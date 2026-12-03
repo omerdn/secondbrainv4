@@ -4,8 +4,14 @@
 //! tables of its own.
 //!
 //! - [`series`]: series and films, with friends' progress side by side (AK5, T6.3.1).
+//! - [`books`]: books by page and courses by lesson, shared the same way (T6.3.2).
+//! - [`progress`]: what both share, the furthest point each person reached.
 
+pub mod books;
 pub mod http;
+pub mod progress;
 pub mod series;
 
+pub use books::{BOOK_KIND, BOOKS, Book, BookKind, Books, COURSE_KIND, CreateBookRequest};
+pub use progress::ProgressItems;
 pub use series::{CreateShowRequest, FILM_KIND, SERIES, SERIES_KIND, Series, Show, ShowKind};

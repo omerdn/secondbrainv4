@@ -5,8 +5,10 @@
  */
 
 import type {
+  Book,
   BudgetCategory,
   BudgetOverview,
+  CreateBookRequest,
   CreateBudgetCategoryRequest,
   CreateShowRequest,
   CreateSubscriptionRequest,
@@ -171,6 +173,13 @@ export function endpoints(api: ApiClient) {
       /** A subscription whose fee is written to a budget category on each renewal day. */
       createSubscription: (body: CreateSubscriptionRequest, options?: MutationOptions) =>
         api.post<Subscription>("/budget/subscriptions", body, options),
+    },
+    books: {
+      /** The visible books and courses with everyone's progress, unfinished first (M3, AK5). */
+      list: () => api.get<Book[]>("/books"),
+      /** A book up to its page count or a course up to its lesson count. */
+      create: (body: CreateBookRequest, options?: MutationOptions) =>
+        api.post<Book>("/books", body, options),
     },
     series: {
       /** The visible series and films with everyone's progress, unfinished first (M3, AK5). */

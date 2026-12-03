@@ -10,7 +10,7 @@ import { act, fireEvent, screen, waitFor } from "expo-router/testing-library";
 
 // Registers the real modules, as the app's root layout does.
 import "@/features/modules";
-import { nextEpisode, parseEpisode, parseShow } from "@/features/modules/series/model";
+import { nextPart, parsePart, parseProgressItem } from "@/lib/modules/progress";
 import { i18n } from "@/lib/i18n";
 
 import SeriesRoute from "../app/(app)/series";
@@ -134,26 +134,29 @@ beforeEach(async () => {
   });
 });
 
-describe("series model (M3)", () => {
-  it("needs a name and, for a series, 1 to 10,000 episodes", () => {
-    expect(parseShow(" Dizi ", "series", "10")).toEqual({ name: "Dizi", episodes: 10 });
-    expect(parseShow("Film", "film", "")).toEqual({ name: "Film", episodes: undefined });
-    expect(parseShow(" ", "film", "")).toEqual({ field: "name", error: "required" });
-    for (const episodes of ["", "0", "10001", "2,5"]) {
-      expect(parseShow("Dizi", "series", episodes)).toEqual({
-        field: "episodes",
-        error: "episodes",
+describe("progress model (M3)", () => {
+  it("needs a name and, unless single, 1 to the most parts", () => {
+    expect(parseProgressItem(" Dizi ", false, "10", 10_000)).toEqual({ name: "Dizi", total: 10 });
+    expect(parseProgressItem("Film", true, "", 10_000)).toEqual({
+      name: "Film",
+      total: undefined,
+    });
+    expect(parseProgressItem(" ", true, "", 10_000)).toEqual({ field: "name", error: "required" });
+    for (const total of ["", "0", "10001", "2,5"]) {
+      expect(parseProgressItem("Dizi", false, total, 10_000)).toEqual({
+        field: "total",
+        error: "total",
       });
     }
   });
 
-  it("records the next episode from the reader's own, up to the last", () => {
-    expect(nextEpisode(shared, "u1")).toBe(4);
-    expect(nextEpisode(shared, "u3")).toBe(1);
-    expect(nextEpisode(show("x", "X", "series", "3", [["u1", "3"]]), "u1")).toBe(3);
-    expect(parseEpisode("8", shared)).toBe(8);
-    expect(parseEpisode("9", shared)).toBeNull();
-    expect(parseEpisode("0", shared)).toBeNull();
+  it("records the next part from the reader's own, up to the last", () => {
+    expect(nextPart(shared.progress, "u1")).toBe(4);
+    expect(nextPart(shared.progress, "u3")).toBe(1);
+    expect(nextPart(show("x", "X", "series", "3", [["u1", "3"]]).progress, "u1")).toBe(3);
+    expect(parsePart("8", shared.progress)).toBe(8);
+    expect(parsePart("9", shared.progress)).toBeNull();
+    expect(parsePart("0", shared.progress)).toBeNull();
   });
 });
 
