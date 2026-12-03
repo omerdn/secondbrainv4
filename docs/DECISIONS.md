@@ -404,3 +404,21 @@
   - React Native bileşen kuralı (ADR-0012) sürdüğü için arayüz kodu platformlara taşınabilir kalır.
 - **Alternatifler:**
   - Her epic sonunda iOS simülatöründe kontrol ve düzenli ara sürümler: zaman ve maliyet nedeniyle şimdilik reddedildi.
+
+## ADR-0025 · Ek modüller sunucuda paket başına bir crate'te, takip motorunun üstünde
+**Durum:** Kabul · 2026-12-03 (T6.2.1; ARCHITECTURE §13'ü uygular, mevcut bir kararı değiştirmez)
+
+- **Bağlam:**
+  - ARCHITECTURE §13 modüllerin manifest ve rotalarla çekirdeğe bağlandığını söylüyor, ama sunucuda nerede duracaklarını söylemiyor.
+  - PRD T4'e göre ek modüller takip motorunun özelleşmiş halleri. PRD M2'deki ilk paket bütçe ve abonelik takibi.
+- **Karar:**
+  - Her modül paketi kendi crate'inde durur. İlki `finance`: bütçe (T6.2.1) ve abonelik (T6.2.2).
+  - Modül crate'i manifestini ve rotalarını dışa verir. `app` manifesti `items::ModuleRegistry`'ye ekler, rotaları `items::modules::gate` arkasına takar.
+  - Modül nesneleri `module:<anahtar>` türünde birer nesnedir. Sayısal kısmı `tracking` taşır (kayıtlar, dönem, kalan miktar). Modül crate'i, gerekmedikçe kendi tablosunu açmaz; servis arayüzleriyle çalışır (ADR-0007).
+  - Bütçe kategorisi TL birimli, aylık, toplamalı ve "sınırın altında kalmalı" yönünde bir takiptir. Harcama kayıtları takip uçlarından girilir.
+- **Sonuçlar:**
+  - Yeni paket yeni bir crate demektir: ARCHITECTURE §3 listesi ve `workspace_layout` testi güncellenir.
+  - Kayıt, dönem ve "sınırı aştı" hesabı tek yerde kalır. Bütçe, "Takipler" ekranındaki genel takiplerle aynı motoru kullanır.
+- **Alternatifler:**
+  - Modülleri `tracking` crate'inin içine koymak: hatırlatma ve abonelik gibi işler `tracking`'e yeni bağımlılıklar getirirdi; reddedildi.
+  - Her modül için ayrı tablolar ve hesaplar: takip motorunu tekrarlardı; reddedildi.

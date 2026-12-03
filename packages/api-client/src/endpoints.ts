@@ -5,6 +5,9 @@
  */
 
 import type {
+  BudgetCategory,
+  BudgetOverview,
+  CreateBudgetCategoryRequest,
   ModuleState,
   SetModuleRequest,
   TeamDashboard,
@@ -152,6 +155,13 @@ export function endpoints(api: ApiClient) {
       appleNative: (body: AppleNativeRequest) => api.post<AuthResponse>("/auth/apple/native", body),
       /** Finishes a sign-in held for consent with every current legal text accepted (HS5). */
       consent: (body: ConsentRequest) => api.post<AuthResponse>("/auth/consent", body),
+    },
+    budget: {
+      /** The visible budget categories with this month's spending (PRD M2, K2, T6.2.1). */
+      overview: () => api.get<BudgetOverview>("/budget"),
+      /** A category with a monthly limit; spending goes through `trackers.addEntry`. */
+      createCategory: (body: CreateBudgetCategoryRequest, options?: MutationOptions) =>
+        api.post<BudgetCategory>("/budget/categories", body, options),
     },
     modules: {
       /** The offered add-on modules, on or off for the caller and available to them (M1). */

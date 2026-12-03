@@ -160,6 +160,7 @@ dependencies = [
  "chrono-tz",
  "db",
  "dotenvy",
+ "finance",
  "getrandom 0.4.3",
  "goals",
  "http-body-util",
@@ -1319,6 +1320,28 @@ checksum = "a1f686ab92a9fb0eaf188f6c6c87b89490baa6fdb0db4544ba4dc47f7942489f"
 dependencies = [
  "rand_core 0.10.1",
  "subtle",
+]
+
+[[package]]
+name = "finance"
+version = "0.0.0"
+dependencies = [
+ "access",
+ "axum",
+ "chrono",
+ "db",
+ "http-body-util",
+ "identity",
+ "items",
+ "kernel",
+ "rust_decimal",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tower",
+ "tracking",
+ "ts-rs",
+ "uuid",
 ]
 
 [[package]]

@@ -21,6 +21,7 @@ dotenvy.workspace = true
 getrandom.workspace = true
 goals = { path = "../goals" }
 identity = { path = "../identity" }
+finance = { path = "../finance" }
 items = { path = "../items" }
 jobs = { path = "../jobs" }
 kernel = { path = "../kernel" }
