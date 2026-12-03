@@ -62,6 +62,33 @@ tx.commit().await?;
 - Etkilenen küme `ACCESS_SYNC_LIMIT`'i (varsayılan 500) aşarsa **genişleme** `access.expand` işine bırakılır; **kaldırma** her zaman senkron uygulanır (karışık değişikliklerde önce kaldırmalar yazılır). İş, çalıştığı andaki duruma göre tam hesaplar; idempotenttir.
 - Yeniden hesaplamalar şema başına bir advisory lock ile sıraya girer; bu yüzden transaction'ı gereksiz uzun tutmayın.
 
+## Erişim performansı (`access`, T5.2.4)
+`server/crates/access/tests/perf.rs`, 1000 üyeli ve 50 bin nesneli bir takımda erişim hesabını ve yeniden hesaplamayı ölçer (ARCHITECTURE §6.4, §18). Takımda 1 admin, %2 yönetici, %8 misafir vardır; nesnelerin beşte biri "sadece atananlar" modundadır.
+
+- Düz `cargo test`te aynı adımlar küçük bir takımla çalışır, yalnız sonuçlar doğrulanır.
+- Ölçüm `ACCESS_PERF=1` ve release derlemesiyle yapılır. CI'daki **Access performance** işi bunu her PR'da ve `main`'de çalıştırır; sonuçlar iş özetinde tablo olarak görünür. Eşiği aşan ölçüm `::warning::` verir, build'i kırmaz. İş zorunlu check değildir.
+- Veritabanı adımları 2 000 nesneyle ölçülür (`ACCESS_PERF_DB_ITEMS`), çünkü 50 bin nesnelik takımın önbelleği ~40 milyon satırdır. Maliyet satır sayısıyla doğrusal büyür.
+
+```sh
+ACCESS_PERF=1 cargo test --release -p access --test perf -- --nocapture --test-threads=1
+```
+
+Eşikler ve yerel ölçüm (Apple Silicon, OrbStack Postgres 17; 2026-12-03, `ACCESS_PERF_DB_ITEMS=5000`, ~4 milyon satır):
+
+| Ölçüm | Ne | Eşik | Ölçülen |
+|---|---|---|---|
+| `graph_build` | 50 bin nesnelik grafiği kurmak | 2 sn | 5 ms |
+| `compute_one_item` | Tek nesnenin erişimi (kontrol, V11) | 50 ms | <1 ms |
+| `affected_by_member_change` | Üye değişikliğinde etkilenen küme | 500 ms | 3 ms |
+| `compute_all_items` | 50 bin nesnenin tamamı (~40 milyon satır, bellekte) | 10 sn | 2,2 sn |
+| `db_full_team_recompute` | Rol matrisi değişikliğinde tüm takım (2 000 nesne) | 15 sn | 15,4 sn (5 000 nesne) |
+| `db_member_join_request` | Katılma isteği (yalnız iş kuyruğa girer) | 1 sn | 7 ms |
+| `db_member_join_expansion` | Katılmanın `access.expand` işi | 2 sn | 23,8 sn (5 000 nesne) ⚠️ |
+| `db_member_leave_request` | Ayrılma isteği (kaldırma senkron) | 1 sn | 26 sn (5 000 nesne) ⚠️ |
+| `db_check_x100` | 100 izin kontrolü | 500 ms | 55 ms |
+
+Sonuç: saf hesap 50 bin nesnede sorunsuz; darboğaz önbelleğe yazmak (~3,8 sn / milyon satır). Tek bir kişinin katılması veya ayrılması bugün takımın tüm satırlarını yeniden yazıyor: 50 bin nesnede katılma işi ~4 dakika, ayrılma isteği ~4 dakika sürer ve bu sırada advisory lock bütün erişim değişikliklerini bekletir. Yalnız değişen kullanıcının satırlarını yazmak T5.2.9'da (#440) yapılacak; o zamana kadar bu iki ölçüm CI'da uyarı verir.
+
 ## Arka plan işleri (`jobs`)
 ```rust
 #[derive(Serialize, Deserialize, Clone)]

@@ -65,6 +65,38 @@ jobs:
             exit 1
           fi
 
+  # T5.2.4: access computation at team scale (server/README.md, "Erişim performansı").
+  # Over-threshold measurements warn; this job is not a required check and does not fail on them.
+  access-perf:
+    name: Access performance
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Rust toolchain
+        run: rustup toolchain install && rustc --version
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: server
+          key: access-perf
+
+      - name: Measure
+        env:
+          ACCESS_PERF: "1"
+        run: |
+          {
+            echo "### Access performance (1000 members, 50 000 items; database steps 2 000 items)"
+            echo
+            echo "| | Measurement | Took | Limit |"
+            echo "|---|---|---|---|"
+          } >> "$GITHUB_STEP_SUMMARY"
+          cargo test --release --locked -p access --test perf -- --nocapture --test-threads=1
+
   typescript:
     name: TypeScript (lint, typecheck, test)
     runs-on: ubuntu-latest
