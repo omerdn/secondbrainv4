@@ -447,6 +447,24 @@ proptest! {
         }
     }
 
+    /// T5.2.9: adding or removing a relation whose subject is a user changes only that user's
+    /// access, on every item; so a recompute may write that user's rows alone.
+    #[test]
+    fn a_users_relation_moves_only_their_access(g in graph_strategy(), t in tuple_strategy()) {
+        prop_assume!(t.subject_type() == SubjectType::User);
+        let mut with = g.clone();
+        with.add(t);
+        let mut without = g;
+        without.remove(t);
+        for n in 0..ITEMS {
+            let mut a = compute_access(&with, item(n));
+            let mut b = compute_access(&without, item(n));
+            a.remove(&t.subject_id());
+            b.remove(&t.subject_id());
+            prop_assert_eq!(a, b, "item {} after {:?}", n, t);
+        }
+    }
+
     /// The result does not depend on the order tuples were added in.
     #[test]
     fn order_independent(tuples in proptest::collection::vec(tuple_strategy(), 0..30)) {

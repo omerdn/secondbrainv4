@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 use sqlx::{PgConnection, PgPool};
 use uuid::Uuid;
 
-use crate::affected::{Change, affected_items, changed_team, compute_inputs};
+use crate::affected::{Change, affected_items, changed_team, changed_user, compute_inputs};
 use crate::compute::{AccessGraph, ItemAttrs, RolePolicy, compute_access};
 use crate::events::AccessRevoked;
 use crate::model::{ObjectType, Perms, Relation, RelationTuple, SubjectType};
@@ -440,9 +440,10 @@ impl<C: AccessContext> AccessEngine<C> {
         lock(conn).await?;
         let mut loader = Loader::default();
         let affected = loader.affected(conn, &change).await?;
+        let only = changed_user(&change);
         if affected.len() <= self.config.sync_limit || direction == Direction::Narrow {
             loader
-                .write(conn, &*self.ctx, &affected, Write::Replace)
+                .write(conn, &*self.ctx, &affected, Write::Replace, only)
                 .await?;
             return Ok(Recomputed {
                 affected: affected.into_iter().collect(),
@@ -451,7 +452,7 @@ impl<C: AccessContext> AccessEngine<C> {
         }
         if direction == Direction::Mixed {
             loader
-                .write(conn, &*self.ctx, &affected, Write::Restrict)
+                .write(conn, &*self.ctx, &affected, Write::Restrict, only)
                 .await?;
         }
         let job = ExpandAccess {
@@ -471,7 +472,13 @@ impl<C: AccessContext> AccessEngine<C> {
         let mut loader = Loader::default();
         let affected = loader.affected(conn, &change).await?;
         loader
-            .write(conn, &*self.ctx, &affected, Write::Replace)
+            .write(
+                conn,
+                &*self.ctx,
+                &affected,
+                Write::Replace,
+                changed_user(&change),
+            )
             .await?;
         Ok(Recomputed {
             affected: affected.into_iter().collect(),
@@ -535,16 +542,21 @@ impl Loader {
         }
     }
 
-    /// Loads what `compute_access` reads for `items`, computes and stores it.
+    /// Loads what `compute_access` reads for `items`, computes and stores it: every user's rows,
+    /// or only `only`'s when the change was one of that user's relations (T5.2.9).
     async fn write(
         &mut self,
         conn: &mut PgConnection,
         ctx: &impl AccessContext,
         items: &BTreeSet<Uuid>,
         mode: Write,
+        only: Option<Uuid>,
     ) -> sqlx::Result<()> {
         self.load_compute_inputs(conn, items).await?;
         self.load_context(conn, ctx).await?;
+        if let Some(user) = only {
+            return self.write_user(conn, items, mode, user).await;
+        }
         for &item in items {
             let entries: Vec<AccessEntry> = compute_access(&self.graph, item)
                 .into_iter()
@@ -574,6 +586,58 @@ impl Loader {
                 let event = AccessRevoked {
                     item_id: item,
                     user_ids: lost,
+                };
+                db::outbox::publish(conn, &event).await.map_err(|err| {
+                    sqlx::Error::Protocol(format!("publish access.revoked: {err}"))
+                })?;
+            }
+        }
+        Ok(())
+    }
+
+    /// [`Self::write`] for one user: their access on each of `items` is computed and their rows
+    /// written in a few statements, whatever the size of the set. Everyone else's access cannot
+    /// have changed: `compute_access` grants each user from their own relations only.
+    async fn write_user(
+        &self,
+        conn: &mut PgConnection,
+        items: &BTreeSet<Uuid>,
+        mode: Write,
+        user: Uuid,
+    ) -> sqlx::Result<()> {
+        let entries: Vec<AccessEntry> = items
+            .iter()
+            .filter_map(|&item| {
+                compute_access(&self.graph, item)
+                    .remove(&user)
+                    .map(|access| AccessEntry {
+                        item_id: item,
+                        user_id: user,
+                        perms: access.perms,
+                        reasons: serde_json::to_value(&access.reasons).unwrap_or_default(),
+                    })
+            })
+            .collect();
+        let ids: Vec<Uuid> = items.iter().copied().collect();
+        let before: HashSet<Uuid> = repo::viewable_by(&mut *conn, user, &ids)
+            .await?
+            .into_iter()
+            .collect();
+        match mode {
+            Write::Replace => repo::replace_user_access(conn, user, &ids, &entries).await?,
+            Write::Restrict => repo::restrict_user_access(conn, user, &ids, &entries).await?,
+        }
+        // V10: one event per item the user can no longer view, as the full write publishes.
+        let still: HashSet<Uuid> = entries
+            .iter()
+            .filter(|e| e.perms.contains(Perms::VIEW))
+            .map(|e| e.item_id)
+            .collect();
+        for &item in items {
+            if before.contains(&item) && !still.contains(&item) {
+                let event = AccessRevoked {
+                    item_id: item,
+                    user_ids: vec![user],
                 };
                 db::outbox::publish(conn, &event).await.map_err(|err| {
                     sqlx::Error::Protocol(format!("publish access.revoked: {err}"))
