@@ -113,7 +113,7 @@ where
         .with_teams(std::sync::Arc::new(teams_service.clone()))
         // Add-on modules offered by this server (M1, ARCHITECTURE §13).
         .with_modules(
-            items::ModuleRegistry::new(vec![finance::BUDGET]).map_err(|err| {
+            items::ModuleRegistry::new(vec![finance::BUDGET, lifestyle::SERIES]).map_err(|err| {
                 RunError::Modules(err.to_string())
             })?,
         );
@@ -486,7 +486,7 @@ where
                     finance::http::router(
                         finance::Budget {
                             items: items.clone(),
-                            trackers: tracker_entries,
+                            trackers: tracker_entries.clone(),
                             identity: identity.clone(),
                         },
                         subscriptions,
@@ -494,6 +494,21 @@ where
                     .layer(axum::middleware::from_fn_with_state(
                         items::ModuleGate {
                             key: finance::BUDGET.key,
+                            items: items.clone(),
+                            identity: identity.clone(),
+                        },
+                        items::modules::gate,
+                    )),
+                )
+                .merge(
+                    lifestyle::http::series_router(lifestyle::Series {
+                        items: items.clone(),
+                        trackers: tracker_entries,
+                        identity: identity.clone(),
+                    })
+                    .layer(axum::middleware::from_fn_with_state(
+                        items::ModuleGate {
+                            key: lifestyle::SERIES.key,
                             items: items.clone(),
                             identity: identity.clone(),
                         },
