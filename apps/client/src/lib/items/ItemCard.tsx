@@ -5,6 +5,7 @@ import { View } from "react-native";
 
 import { kindLabel } from "./labels";
 import { useTagColors } from "../tags";
+import { TeamBadge } from "../teams";
 import { useStatusLine } from "./statusLines";
 import { StatusLineText } from "./StatusLineText";
 
@@ -33,9 +34,12 @@ export function ItemCard({ item, tags = [], onPress }: ItemCardProps) {
     <Card onPress={onPress} accessibilityLabel={`${kind}: ${item.title}`}>
       <View className="gap-2">
         <View className="flex-row items-center justify-between gap-2">
-          <Text variant="caption" tone="muted">
-            {kind}
-          </Text>
+          <View className="flex-row flex-wrap items-center gap-2">
+            <Text variant="caption" tone="muted">
+              {kind}
+            </Text>
+            <TeamBadge item={item} />
+          </View>
           {state !== null ? (
             <Text variant="caption" tone="muted">
               {state}

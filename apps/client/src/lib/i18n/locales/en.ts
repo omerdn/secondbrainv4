@@ -544,6 +544,17 @@ export const en: Catalog = {
     createNotebook: "Create notebook",
     visibility: { all: "Whole team", assignees: "Chosen people" },
   },
+  placement: {
+    owner: "Owner",
+    personal: "Me",
+    visibility: "Who in the team sees it",
+    assignees: "Assignees",
+    watchers: "Watchers",
+    assigneeOf: "Assignee: {{name}}",
+    watcherOf: "Watcher: {{name}}",
+    widen: "Show to the team",
+    changeFailed: "Could not change who sees it. Try again.",
+  },
   friends: {
     add: "Add a friend",
     email: "E-mail address",

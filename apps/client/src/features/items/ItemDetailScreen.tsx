@@ -13,6 +13,7 @@ import { TagPicker } from "@/features/tags";
 import { ItemDetail, type Loadable, roleLabels } from "@/lib/items";
 
 import { MembersSection } from "./MembersSection";
+import { VisibilitySection } from "./VisibilitySection";
 
 function loadable<T, V>(query: UseQueryResult<T>, select: (data: T) => V): Loadable<V> {
   if (query.isSuccess) {
@@ -107,6 +108,12 @@ export function ItemDetailScreen({ id }: { id: string }) {
             : undefined
         }
       />
+      <View className="pt-6">
+        <VisibilitySection
+          item={item.data}
+          canManage={access.data?.permissions.includes("manage") ?? false}
+        />
+      </View>
       <View className="pt-6">
         <MembersSection item={item.data} me={state.status === "signedIn" ? state.user.id : null} />
       </View>

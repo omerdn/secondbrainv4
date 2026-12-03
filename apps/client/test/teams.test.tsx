@@ -2,6 +2,7 @@ import type { NotebookSummary, Tag, Team, TeamDetail, TeamMatrix } from "@second
 import { act, fireEvent, screen, waitFor } from "expo-router/testing-library";
 
 import { i18n } from "@/lib/i18n";
+import { inTeam, teamField, toggledPerson, widens } from "@/lib/teams";
 
 import {
   apiError,
@@ -451,5 +452,140 @@ describe("team activity log (A1, A2, T5.2.3)", () => {
     expect(await screen.findByText("Bu log'u yalnız takımın üyeleri görür.")).toBeTruthy();
     expect(screen.queryByText(/Rapor/)).toBeNull();
     expect(feeds(s.calls)).toHaveLength(0);
+  });
+});
+
+describe("team items (V7, V12, TK4, T5.2.5)", () => {
+  const teamTask = (visibility: "all" | "assignees") => ({
+    ...notebook.item,
+    id: "k1",
+    kind: "task",
+    title: "Rapor",
+    team_visibility: visibility,
+  });
+  const itemRoutes = (visibility: "all" | "assignees", permissions: string[]) => ({
+    "GET /items/k1": () => json(200, teamTask(visibility)),
+    "GET /access/items/k1/explanation": () =>
+      json(200, { permissions, reasons: [{ kind: "team_role", role: "admin" }] }),
+    "GET /items/k1/tags": () => json(200, []),
+    "GET /items/k1/links": () => json(200, []),
+    "GET /items/k1/members": () => json(200, { members: [], pending: [], can_manage: false }),
+  });
+
+  it("creates a task in a team with its mode, assignees and watchers", async () => {
+    const created = {
+      item: teamTask("assignees"),
+      start_date: null,
+      due_date: null,
+      subtasks: [],
+      tags: [],
+      pages: [],
+      member_ids: [],
+    };
+    const s = server("member", {
+      "GET /items/filter": () => json(200, { items: [], next_cursor: null }),
+      "POST /tasks": () => json(201, created),
+      "GET /tasks/k1": () => json(200, created),
+    });
+    await open(s, "/tasks");
+    await fireEvent.press(await screen.findByRole("button", { name: "Yeni görev" }));
+    await fireEvent.changeText(screen.getByLabelText("Başlık"), "Rapor");
+    // Personal by default; the team brings its mode and people.
+    expect(await screen.findByRole("button", { name: "Ben" })).toBeTruthy();
+    // The list's filter bar has a team chip too; the form's comes last.
+    const teamChips = screen.getAllByRole("button", { name: "Ekip" });
+    await fireEvent.press(teamChips[teamChips.length - 1]!);
+    await fireEvent.press(await screen.findByRole("button", { name: "Seçili kişiler" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Sorumlu: Ayşe" }));
+    await fireEvent.press(screen.getByRole("button", { name: "İzleyici: Mehmet" }));
+    // Someone is an assignee or a watcher, not both; the creator and former members are not
+    // offered (N3).
+    await fireEvent.press(screen.getByRole("button", { name: "İzleyici: Ayşe" }));
+    expect(screen.queryByRole("button", { name: "Sorumlu: Ali" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Sorumlu: Deniz" })).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Oluştur" }));
+    await waitFor(() => {
+      expect(s.calls.find((call) => call.method === "POST")?.body).toEqual({
+        title: "Rapor",
+        team: { team_id: "t1", visibility: "assignees", watchers: ["u3", "u2"] },
+      });
+    });
+  });
+
+  it("asks before showing an item to the whole team, and lists who would see it", async () => {
+    const s = server("admin", {
+      ...itemRoutes("assignees", ["view", "edit", "manage"]),
+      "POST /access/preview": () =>
+        json(200, {
+          items: [{ item_id: "k1", new_viewers: ["u3"] }],
+          people: [{ id: "u3", display_name: "Mehmet" }],
+        }),
+      "PUT /items/k1/visibility": () => json(200, teamTask("all")),
+    });
+    await open(s, "/items/k1");
+    // The team badge.
+    expect(await screen.findByText("# Ekip")).toBeTruthy();
+    await fireEvent.press(await screen.findByRole("button", { name: "Tüm takım" }));
+    expect(await screen.findByText("Mehmet")).toBeTruthy();
+    const preview = s.calls.find((call) => call.path === "/access/preview");
+    expect(preview?.body).toEqual({ action: "set_visibility", item_id: "k1", visibility: "all" });
+    expect(writes(s.calls)).toEqual(["POST /access/preview"]);
+    await fireEvent.press(screen.getByRole("button", { name: "Takıma göster" }));
+    await waitFor(() => {
+      expect(writes(s.calls)).toContain("PUT /items/k1/visibility");
+    });
+    const put = s.calls.find((call) => call.method === "PUT");
+    expect(put?.body).toEqual({ visibility: "all" });
+  });
+
+  it("narrows at once, without asking", async () => {
+    const s = server("admin", {
+      ...itemRoutes("all", ["view", "edit", "manage"]),
+      "PUT /items/k1/visibility": () => json(200, teamTask("assignees")),
+    });
+    await open(s, "/items/k1");
+    await fireEvent.press(await screen.findByRole("button", { name: "Seçili kişiler" }));
+    await waitFor(() => {
+      expect(writes(s.calls)).toEqual(["PUT /items/k1/visibility"]);
+    });
+  });
+
+  it("does not let someone change the mode without the manage right", async () => {
+    const viewer = server("member", itemRoutes("all", ["view", "edit"]));
+    await open(viewer, "/items/k1");
+    expect(await screen.findByText("Takımda kim görür")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Seçili kişiler" })).toBeNull();
+  });
+});
+
+describe("team placement model (T5.2.5)", () => {
+  it("leaves a personal item without a team and drops empty lists", () => {
+    expect(teamField(null)).toEqual({});
+    expect(teamField(inTeam("t1", null))).toEqual({ team: { team_id: "t1", visibility: "all" } });
+  });
+
+  it("keeps the mode but not the people when the team changes", () => {
+    const placed = { team_id: "t1", visibility: "assignees" as const, assignees: ["u2"] };
+    expect(inTeam("t2", placed)).toEqual({
+      team_id: "t2",
+      visibility: "assignees",
+      assignees: [],
+      watchers: [],
+    });
+    expect(inTeam(null, placed)).toBeNull();
+  });
+
+  it("makes someone an assignee or a watcher, never both", () => {
+    const placed = { team_id: "t1", assignees: ["u2"], watchers: [] };
+    const watcher = toggledPerson(placed, "watchers", "u2");
+    expect(watcher).toMatchObject({ assignees: [], watchers: ["u2"] });
+    expect(toggledPerson(watcher, "watchers", "u2")).toMatchObject({ assignees: [], watchers: [] });
+  });
+
+  it("warns only when a mode lets more people in (V7)", () => {
+    expect(widens("assignees", "all")).toBe(true);
+    expect(widens("all", "assignees")).toBe(false);
+    expect(widens(null, "all")).toBe(false);
+    expect(widens("assignees", "assignees")).toBe(false);
   });
 });

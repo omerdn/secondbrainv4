@@ -6,6 +6,9 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
+import { useSession } from "@/features/auth";
+import { type Placement, TeamPlacementFields, teamField } from "@/lib/teams";
+
 import {
   emptyGoalForm,
   type GoalErrors,
@@ -29,11 +32,15 @@ export function GoalFormSheet({
   const api = useApi();
   const client = useQueryClient();
   const [form, setForm] = useState<GoalForm>(emptyGoalForm);
+  const [placement, setPlacement] = useState<Placement>(null);
+  const { state: session } = useSession();
+  const me = session.status === "signedIn" ? session.user.id : null;
   const [errors, setErrors] = useState<GoalErrors>({});
   const create = useIdempotentMutation<Goal, CreateGoalRequest>(
     (body, idempotencyKey) => api.goals.create(body, { idempotencyKey }),
     {
       onSuccess: async (goal) => {
+        setPlacement(null);
         await client.invalidateQueries({ queryKey: ["goals"] });
         setForm(emptyGoalForm);
         setErrors({});
@@ -55,7 +62,7 @@ export function GoalFormSheet({
       return;
     }
     setErrors({});
-    create.mutate(request);
+    create.mutate({ ...request, ...teamField(placement) });
   };
 
   return (
@@ -74,6 +81,7 @@ export function GoalFormSheet({
       }
     >
       <View className="gap-3">
+        <TeamPlacementFields value={placement} me={me} onChange={setPlacement} />
         <Input
           label={t("goals.fields.title")}
           value={form.title}

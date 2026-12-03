@@ -4,12 +4,13 @@
 // Integration-test file: panics are the failure mechanism, including in helpers.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use access::http::{AccessHttpState, router};
 use access::{
-    AccessConfig, AccessEngine, DefaultAccessContext, Permission, Perms, PreviewItem, Reason,
-    Relation as R, RelationTuple,
+    AccessConfig, AccessContext, AccessEngine, DefaultAccessContext, ItemAttrs, Permission, Perms,
+    PreviewItem, Reason, Relation as R, RelationTuple, RolePolicy, TeamVisibility,
 };
 use axum::Router;
 use axum::body::Body;
@@ -23,6 +24,7 @@ use identity::{EmailSettings, IdentityService};
 use kernel::email::RecordingEmailSender;
 use kernel::{AppError, FixedClock};
 use serde_json::{Value, json};
+use sqlx::PgConnection;
 use tower::ServiceExt;
 use uuid::Uuid;
 
@@ -226,6 +228,97 @@ async fn preview_lists_new_viewers_without_writing() {
     );
 }
 
+/// Item attributes as the `items` module would give them.
+struct Attrs(HashMap<Uuid, ItemAttrs>);
+
+impl AccessContext for Attrs {
+    async fn item_attrs(
+        &self,
+        _conn: &mut PgConnection,
+        items: &[Uuid],
+    ) -> sqlx::Result<HashMap<Uuid, ItemAttrs>> {
+        Ok(items
+            .iter()
+            .filter_map(|i| self.0.get(i).map(|a| (*i, *a)))
+            .collect())
+    }
+
+    async fn team_policies(
+        &self,
+        _conn: &mut PgConnection,
+        _teams: &[Uuid],
+    ) -> sqlx::Result<HashMap<Uuid, RolePolicy>> {
+        Ok(HashMap::new())
+    }
+}
+
+#[tokio::test]
+async fn preview_visibility_lists_who_a_wider_mode_lets_in() {
+    // V7, V12: "If everyone in the team may see this task, Mehmet and Can will see it too."
+    let db = TestDb::new().await;
+    let (team, ali, ayse, mehmet, can) = (id(), id(), id(), id(), id());
+    let (task, page) = (id(), id());
+    let attrs = ItemAttrs {
+        team_visibility: TeamVisibility::Assignees,
+        created_by: Some(ali),
+    };
+    let engine = AccessEngine::new(
+        Attrs(HashMap::from([(task, attrs)])),
+        AccessConfig::default(),
+    );
+    let mut tx = db.pool().begin().await.unwrap();
+    for tuple in [
+        t(team, R::TeamMember, ali),
+        t(team, R::TeamMember, ayse),
+        t(team, R::TeamMember, mehmet),
+        t(team, R::TeamGuest, can),
+        t(task, R::OwnedBy, team),
+        t(task, R::Assignee, ayse),
+        t(page, R::Owner, ali),
+        t(page, R::LinkedTo, task),
+    ] {
+        engine.grant(&mut tx, tuple).await.unwrap();
+    }
+    tx.commit().await.unwrap();
+    let perms = engine.permissions();
+    let mut conn = db.pool().acquire().await.unwrap();
+
+    let preview = perms
+        .preview_visibility(&mut conn, task, TeamVisibility::All)
+        .await
+        .unwrap();
+    let mut gained = vec![mehmet, can];
+    gained.sort();
+    let mut expected = vec![
+        PreviewItem {
+            item_id: task,
+            new_viewers: gained.clone(),
+        },
+        // The linked page shows its item's viewers (V3).
+        PreviewItem {
+            item_id: page,
+            new_viewers: gained,
+        },
+    ];
+    expected.sort_by_key(|i| i.item_id);
+    assert_eq!(preview, expected);
+    // Nothing was written.
+    assert!(
+        !perms
+            .check(db.pool(), mehmet, task, Perms::VIEW)
+            .await
+            .unwrap()
+    );
+    // Narrowing, or keeping the mode, lets nobody in.
+    assert!(
+        perms
+            .preview_visibility(&mut conn, task, TeamVisibility::Assignees)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+}
+
 // --- endpoints ------------------------------------------------------------------------------
 
 struct App {
@@ -404,4 +497,30 @@ async fn preview_endpoint_checks_the_actors_rights() {
     let body = json_body(response).await;
     assert_eq!(body["people"][0]["id"], json!(stranger));
     assert!(body["people"][0]["display_name"].is_null());
+
+    // V12: changing the mode needs MANAGE. Ayşe (assignee) may not; Ali (owner) may. A personal
+    // item's mode changes nothing, so nobody is listed.
+    let mode = json!({ "action": "set_visibility", "item_id": task, "visibility": "all" });
+    let response = app
+        .call(
+            Method::POST,
+            "/access/preview",
+            &ayse_token,
+            Some(mode.clone()),
+        )
+        .await;
+    assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    let response = app
+        .call(Method::POST, "/access/preview", &ali_token, Some(mode))
+        .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(
+        json_body(response).await,
+        json!({ "items": [], "people": [] })
+    );
+    let hidden = json!({ "action": "set_visibility", "item_id": secret, "visibility": "all" });
+    let response = app
+        .call(Method::POST, "/access/preview", &ali_token, Some(hidden))
+        .await;
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
 }

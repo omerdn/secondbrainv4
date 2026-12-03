@@ -6,6 +6,9 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
+import { useSession } from "@/features/auth";
+import { type Placement, TeamPlacementFields, teamField } from "@/lib/teams";
+
 import {
   AGGREGATIONS,
   DIRECTIONS,
@@ -63,11 +66,15 @@ export function TrackerFormSheet({
   const api = useApi();
   const client = useQueryClient();
   const [form, setForm] = useState<TrackerForm>(emptyForm);
+  const [placement, setPlacement] = useState<Placement>(null);
+  const { state: session } = useSession();
+  const me = session.status === "signedIn" ? session.user.id : null;
   const [errors, setErrors] = useState<FormErrors>({});
   const create = useIdempotentMutation<Tracker, CreateTrackerRequest>(
     (body, idempotencyKey) => api.trackers.create(body, { idempotencyKey }),
     {
       onSuccess: async (tracker) => {
+        setPlacement(null);
         await client.invalidateQueries({ queryKey: ["trackers"] });
         setForm(emptyForm);
         setErrors({});
@@ -89,7 +96,7 @@ export function TrackerFormSheet({
       return;
     }
     setErrors({});
-    create.mutate(result.request);
+    create.mutate({ ...result.request, ...teamField(placement) });
   };
 
   return (
@@ -108,6 +115,7 @@ export function TrackerFormSheet({
       }
     >
       <View className="gap-3">
+        <TeamPlacementFields value={placement} me={me} onChange={setPlacement} />
         <Input
           label={t("trackers.fields.title")}
           value={form.title}

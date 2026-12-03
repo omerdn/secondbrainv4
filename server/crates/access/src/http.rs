@@ -4,7 +4,7 @@
 //! | Method | Path | Auth | Response |
 //! |---|---|---|---|
 //! | GET  | `/access/items/{item_id}/explanation` | yes | 200 [`Explanation`]; 404 if the caller cannot access the item (V9, V11) |
-//! | POST | `/access/preview` | yes | 200 [`AccessPreview`]; body [`PreviewRequest`]; 404/403 if the caller may not take the action (V4, V5, V7) |
+//! | POST | `/access/preview` | yes | 200 [`AccessPreview`]; body [`PreviewRequest`]; 404/403 if the caller may not take the action (V4, V5, V7, V12) |
 
 use axum::extract::{FromRef, Path, State};
 use axum::routing::{get, post};
@@ -17,6 +17,7 @@ use sqlx::PgPool;
 use ts_rs::TS;
 use uuid::Uuid;
 
+use crate::compute::TeamVisibility;
 use crate::model::{Perms, Relation, RelationTuple};
 use crate::permissions::{Explanation, PermissionService, PreviewItem};
 use crate::recompute::AccessContext;
@@ -81,6 +82,29 @@ pub enum PreviewRequest {
         user_id: Uuid,
         role: MemberRole,
     },
+    /// Set the team visibility mode of item `item_id` (V12, T5.2.5).
+    SetVisibility {
+        item_id: Uuid,
+        visibility: PreviewVisibility,
+    },
+}
+
+/// A team item's visibility mode, as `PUT /items/{id}/visibility` takes it (V12).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export, rename = "AccessPreviewVisibility")]
+pub enum PreviewVisibility {
+    All,
+    Assignees,
+}
+
+impl PreviewVisibility {
+    const fn mode(self) -> TeamVisibility {
+        match self {
+            Self::All => TeamVisibility::All,
+            Self::Assignees => TeamVisibility::Assignees,
+        }
+    }
 }
 
 /// Items whose viewers would grow, with the new viewers; empty if nobody gains access.
@@ -165,9 +189,24 @@ async fn preview<C: AccessContext>(
     // anyone with SHARE look up a stranger's name by id. The client already knows whom it picked.
     let invited = match request {
         PreviewRequest::AddMember { user_id, .. } => Some(user_id),
-        PreviewRequest::Link { .. } => None,
+        PreviewRequest::Link { .. } | PreviewRequest::SetVisibility { .. } => None,
     };
+    let mut conn = state.pool.acquire().await.map_err(internal)?;
     let tuple = match request {
+        PreviewRequest::SetVisibility {
+            item_id,
+            visibility,
+        } => {
+            // V12: changing the mode needs MANAGE, as `PUT /items/{id}/visibility` does.
+            permissions
+                .require(&state.pool, actor, item_id, Perms::MANAGE)
+                .await?;
+            let items = permissions
+                .preview_visibility(&mut conn, item_id, visibility.mode())
+                .await
+                .map_err(internal)?;
+            return answer(&state, items, invited).await;
+        }
         PreviewRequest::Link { page_id, item_id } => {
             // V4: only someone who may link the page, and only to an item they can see.
             permissions
@@ -190,11 +229,19 @@ async fn preview<C: AccessContext>(
             RelationTuple::new(item_id, role.relation(), user_id)
         }
     };
-    let mut conn = state.pool.acquire().await.map_err(internal)?;
     let items = permissions
         .preview(&mut conn, tuple)
         .await
         .map_err(internal)?;
+    answer(&state, items, invited).await
+}
+
+/// Names the people who would gain access, except the one the caller picked (see `preview`).
+async fn answer<C: AccessContext>(
+    state: &AccessHttpState<C>,
+    items: Vec<PreviewItem>,
+    invited: Option<Uuid>,
+) -> Result<Json<AccessPreview>, AppError> {
     let ids: Vec<Uuid> = items
         .iter()
         .flat_map(|item| item.new_viewers.iter().copied())
