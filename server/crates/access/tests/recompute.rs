@@ -446,3 +446,201 @@ async fn removing_an_item_clears_its_relations_and_dependents() {
     .unwrap();
     assert_eq!(left, 0);
 }
+
+/// Every `item_access` row: (item, user) -> (perms, reasons).
+async fn snapshot(pool: &PgPool) -> BTreeMap<(Uuid, Uuid), (i32, serde_json::Value)> {
+    sqlx::query_as::<_, (Uuid, Uuid, i32, serde_json::Value)>(
+        "SELECT item_id, user_id, perms, reasons FROM item_access",
+    )
+    .fetch_all(pool)
+    .await
+    .unwrap()
+    .into_iter()
+    .map(|(i, u, p, r)| ((i, u), (p, r)))
+    .collect()
+}
+
+/// T5.2.9: a change to one user's relation writes only that user's rows, in the request or in the
+/// deferred job, and the cache ends up exactly as a full recompute of every item leaves it.
+#[tokio::test]
+async fn a_users_relation_change_matches_a_full_recompute() {
+    let db = TestDb::new().await;
+    let pool = db.pool();
+    let ctx = TestContext::default();
+    let (team, ali, ayse, can) = (id(), id(), id(), id());
+    let (open, closed, page, notebook, inner) = (id(), id(), id(), id(), id());
+    ctx.attrs.lock().unwrap().insert(
+        closed,
+        ItemAttrs {
+            team_visibility: TeamVisibility::Assignees,
+            created_by: Some(ali),
+        },
+    );
+    // Three affected items at most are written in the request; more are deferred.
+    let engine = AccessEngine::new(ctx, AccessConfig { sync_limit: 3 });
+    let mut worker = jobs::Worker::new(jobs::WorkerConfig::default());
+    engine.register(&mut worker, pool.clone());
+    for tuple in [
+        t(open, R::OwnedBy, team),
+        t(closed, R::OwnedBy, team),
+        t(page, R::Owner, can),
+        t(page, R::LinkedTo, open),
+        t(notebook, R::OwnedBy, team),
+        t(inner, R::InNotebook, notebook),
+        t(team, R::TeamAdmin, ali),
+    ] {
+        granted(pool, tuple, &engine).await;
+    }
+    let full = async |engine: &AccessEngine<TestContext>| {
+        let mut tx = pool.begin().await.unwrap();
+        for item in [open, closed, page, notebook, inner] {
+            engine.recompute(&mut tx, Change::Item(item)).await.unwrap();
+        }
+        tx.commit().await.unwrap();
+    };
+    let run_jobs = async |worker: &jobs::Worker| {
+        let outcome = worker.run_batch(pool).await.unwrap();
+        assert_eq!((outcome.failed, outcome.retried), (0, 0), "{outcome:?}");
+    };
+    let steps: [(bool, RelationTuple); 6] = [
+        // Joins: five affected items, so the widening is deferred to the job.
+        (true, t(team, R::TeamMember, ayse)),
+        (true, t(closed, R::Assignee, ayse)),
+        (true, t(team, R::TeamGuest, can)),
+        (true, t(open, R::Watcher, can)),
+        // Leaves: removal is synchronous, whatever the size.
+        (false, t(team, R::TeamMember, ayse)),
+        (false, t(team, R::TeamGuest, can)),
+    ];
+    for (grant, tuple) in steps {
+        if grant {
+            granted(pool, tuple, &engine).await;
+        } else {
+            revoked(pool, tuple, &engine).await;
+        }
+        run_jobs(&worker).await;
+        let incremental = snapshot(pool).await;
+        full(&engine).await;
+        assert_eq!(snapshot(pool).await, incremental, "after {tuple:?}");
+        if tuple == t(team, R::TeamMember, ayse) && grant {
+            // The deferred job wrote her rows: the team's open items and the notebook's page.
+            assert_eq!(access_of(pool, open).await.get(&ayse), Some(&VE));
+            assert_eq!(access_of(pool, inner).await.get(&ayse), Some(&VE));
+            assert_eq!(access_of(pool, closed).await.get(&ayse), None);
+        }
+    }
+
+    // Leaving announced exactly what Ayşe stopped seeing (V10): the team's open items and the
+    // notebook's page; the closed item she is still assigned to stays visible to her.
+    let ayse_lost: Vec<Uuid> = revoked_events(pool)
+        .await
+        .into_iter()
+        .filter(|(_, users)| users == &[ayse])
+        .map(|(item, _)| item)
+        .collect();
+    let mut expected = vec![open, page, notebook, inner];
+    expected.sort();
+    let mut got = ayse_lost.clone();
+    got.sort();
+    assert_eq!(got, expected);
+
+    // A relation recomputed as a mixed change (either way) over a large set: her rows are first
+    // only narrowed, then the job widens them; the result is again a full recompute's.
+    granted(pool, t(team, R::TeamMember, ayse), &engine).await;
+    run_jobs(&worker).await;
+    sqlx::query("DELETE FROM access_relations WHERE object_id = $1 AND subject_id = $2")
+        .bind(team)
+        .bind(ayse)
+        .execute(pool)
+        .await
+        .unwrap();
+    let mut tx = pool.begin().await.unwrap();
+    let done = engine
+        .recompute(&mut tx, Change::Relation(t(team, R::TeamMember, ayse)))
+        .await
+        .unwrap();
+    tx.commit().await.unwrap();
+    assert!(done.deferred);
+    // Narrowed at once: she sees only what she is assigned to.
+    assert_eq!(access_of(pool, open).await.get(&ayse), None);
+    run_jobs(&worker).await;
+    let incremental = snapshot(pool).await;
+    full(&engine).await;
+    assert_eq!(snapshot(pool).await, incremental);
+}
+
+/// What other modules read through the engine instead of the tables (ADR-0007): an item's
+/// members (with since when), a person's relations, a team's items, a notebook's pages and the
+/// team's stored role matrix, whose change recomputes the team's items (TK3, V8).
+#[tokio::test]
+async fn lookups_for_other_modules() {
+    let db = TestDb::new().await;
+    let pool = db.pool();
+    let engine = engine();
+    let (ali, ayse, can, team) = (id(), id(), id(), id());
+    let (task, notebook, page, team_item) = (id(), id(), id(), id());
+    for tuple in [
+        t(task, R::Owner, ali),
+        t(task, R::Assignee, ayse),
+        t(task, R::Watcher, can),
+        t(page, R::Owner, ali),
+        t(page, R::LinkedTo, task),
+        t(notebook, R::Owner, ali),
+        t(page, R::InNotebook, notebook),
+        t(team, R::TeamAdmin, ali),
+        t(team, R::TeamMember, ayse),
+        t(team_item, R::OwnedBy, team),
+    ] {
+        granted(pool, tuple, &engine).await;
+    }
+    let mut conn = pool.acquire().await.unwrap();
+
+    // Links and notebook membership are not people.
+    let mut members = engine.item_members(&mut *conn, task).await.unwrap();
+    members.sort_by_key(|tuple| tuple.subject_id());
+    let mut expected = vec![
+        t(task, R::Owner, ali),
+        t(task, R::Assignee, ayse),
+        t(task, R::Watcher, can),
+    ];
+    expected.sort_by_key(|tuple| tuple.subject_id());
+    assert_eq!(members, expected);
+    let since = engine.item_members_since(&mut *conn, page).await.unwrap();
+    assert_eq!(
+        since.iter().map(|(tuple, _)| *tuple).collect::<Vec<_>>(),
+        [t(page, R::Owner, ali)]
+    );
+    let mut ayse_relations = engine.relations_of_user(&mut *conn, ayse).await.unwrap();
+    ayse_relations.sort_by_key(|tuple| tuple.object_id());
+    let mut expected = vec![t(task, R::Assignee, ayse), t(team, R::TeamMember, ayse)];
+    expected.sort_by_key(|tuple| tuple.object_id());
+    assert_eq!(ayse_relations, expected);
+    assert_eq!(
+        engine.items_of_team(&mut *conn, team).await.unwrap(),
+        [team_item]
+    );
+    assert_eq!(engine.pages_of(&mut *conn, notebook).await.unwrap(), [page]);
+
+    // The defaults until the admin stores a matrix; storing one recomputes the team's items.
+    assert_eq!(
+        engine.team_policy(&mut conn, team).await.unwrap(),
+        RolePolicy::default()
+    );
+    assert_eq!(access_of(pool, team_item).await.get(&ayse), Some(&VE));
+    let read_only = RolePolicy {
+        member: access::Perms::VIEW,
+        ..RolePolicy::default()
+    };
+    let mut tx = pool.begin().await.unwrap();
+    engine
+        .set_team_policy(&mut tx, team, read_only)
+        .await
+        .unwrap();
+    tx.commit().await.unwrap();
+    assert_eq!(
+        engine.team_policy(&mut conn, team).await.unwrap(),
+        read_only
+    );
+    assert_eq!(access_of(pool, team_item).await.get(&ayse), Some(&VIEW));
+    assert_eq!(access_of(pool, team_item).await.get(&ali), Some(&ALL));
+}

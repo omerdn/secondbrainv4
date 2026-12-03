@@ -5,7 +5,7 @@ use std::collections::{BTreeSet, HashSet, VecDeque};
 use uuid::Uuid;
 
 use crate::compute::AccessGraph;
-use crate::model::{ObjectType, Relation, RelationTuple};
+use crate::model::{ObjectType, Relation, RelationTuple, SubjectType};
 
 /// Something that may change who can access what (V8).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -54,6 +54,18 @@ pub(crate) fn changed_team(change: &Change) -> Option<Uuid> {
         }
         Change::Team(team) => Some(team),
         Change::Relation(_) | Change::Item(_) => None,
+    }
+}
+
+/// The user whose own relation changed, if any: then only that user's access can differ, on the
+/// affected items (T5.2.9). `compute_access` grants each user from relations whose subject is that
+/// user (and from structure shared by everyone), never from another user's relations.
+pub(crate) fn changed_user(change: &Change) -> Option<Uuid> {
+    match *change {
+        Change::Relation(tuple) if tuple.subject_type() == SubjectType::User => {
+            Some(tuple.subject_id())
+        }
+        Change::Relation(_) | Change::Item(_) | Change::Team(_) => None,
     }
 }
 

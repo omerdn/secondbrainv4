@@ -81,13 +81,17 @@ Eşikler ve yerel ölçüm (Apple Silicon, OrbStack Postgres 17; 2026-12-03, `AC
 | `compute_one_item` | Tek nesnenin erişimi (kontrol, V11) | 50 ms | <1 ms |
 | `affected_by_member_change` | Üye değişikliğinde etkilenen küme | 500 ms | 3 ms |
 | `compute_all_items` | 50 bin nesnenin tamamı (~40 milyon satır, bellekte) | 10 sn | 2,2 sn |
-| `db_full_team_recompute` | Rol matrisi değişikliğinde tüm takım (2 000 nesne) | 15 sn | 15,4 sn (5 000 nesne) |
+| `db_full_team_recompute` | Rol matrisi değişikliğinde tüm takım (2 000 nesne) | 15 sn | 13,8 sn (5 000 nesne) |
 | `db_member_join_request` | Katılma isteği (yalnız iş kuyruğa girer) | 1 sn | 7 ms |
-| `db_member_join_expansion` | Katılmanın `access.expand` işi | 2 sn | 23,8 sn (5 000 nesne) ⚠️ |
-| `db_member_leave_request` | Ayrılma isteği (kaldırma senkron) | 1 sn | 26 sn (5 000 nesne) ⚠️ |
-| `db_check_x100` | 100 izin kontrolü | 500 ms | 55 ms |
+| `db_member_join_expansion` | Katılmanın `access.expand` işi | 2 sn | 0,24 sn (5 000 nesne; T5.2.9 öncesi 23,8 sn) |
+| `db_member_leave_request` | Ayrılma isteği (kaldırma senkron) | 1 sn | 0,66 sn (5 000 nesne; T5.2.9 öncesi 26 sn) |
+| `db_check_x100` | 100 izin kontrolü | 500 ms | 20 ms |
 
-Sonuç: saf hesap 50 bin nesnede sorunsuz; darboğaz önbelleğe yazmak (~3,8 sn / milyon satır). Tek bir kişinin katılması veya ayrılması bugün takımın tüm satırlarını yeniden yazıyor: 50 bin nesnede katılma işi ~4 dakika, ayrılma isteği ~4 dakika sürer ve bu sırada advisory lock bütün erişim değişikliklerini bekletir. Yalnız değişen kullanıcının satırlarını yazmak T5.2.9'da (#440) yapılacak; o zamana kadar bu iki ölçüm CI'da uyarı verir.
+Sonuç:
+- Saf hesap 50 bin nesnede sorunsuz. Darboğaz önbelleğe yazmak (~3,5 sn / milyon satır).
+- Öznesi kullanıcı olan bir ilişki değiştiğinde (takım rolü, sorumlu, izleyici, defter üyeliği, sahiplik) yalnız o kullanıcının satırları yazılır (T5.2.9). `compute_access` her kullanıcıya yalnız onun ilişkilerinden yetki verdiği için diğerlerinin erişimi değişemez; `a_users_relation_moves_only_their_access` (proptest) ve `a_users_relation_change_matches_a_full_recompute` bunu güvenceye alır.
+- Böylece katılma ve ayrılma takımın büyüklüğünden çok nesne sayısıyla büyür: 50 bin nesnede ~2 sn hesap ve 50 bin satırlık yazma.
+- Rol matrisi ve görünürlük modu değişiklikleri hâlâ tüm satırları yazar (50 bin nesnede ~2,5 dk, `access.expand` işinde). Bunlar seyrek ve admin işidir.
 
 ## Arka plan işleri (`jobs`)
 ```rust

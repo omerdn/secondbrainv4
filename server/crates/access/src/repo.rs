@@ -248,6 +248,92 @@ pub(crate) async fn restrict_item_access(
     Ok(())
 }
 
+/// Replaces the cached access of `user_id` on `items` with `entries` (that user's rows, at most
+/// one per item; entries with no permissions are skipped). Other users' rows are untouched: a
+/// change to one of the user's own relations moves only their access (T5.2.9).
+pub(crate) async fn replace_user_access(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+    items: &[Uuid],
+    entries: &[AccessEntry],
+) -> sqlx::Result<()> {
+    sqlx::query("DELETE FROM item_access WHERE user_id = $1 AND item_id = ANY($2)")
+        .bind(user_id)
+        .bind(items)
+        .execute(&mut *conn)
+        .await?;
+    let kept: Vec<&AccessEntry> = entries.iter().filter(|e| !e.perms.is_empty()).collect();
+    if kept.is_empty() {
+        return Ok(());
+    }
+    let ids: Vec<Uuid> = kept.iter().map(|e| e.item_id).collect();
+    let perms: Vec<i32> = kept.iter().map(|e| i32::from(e.perms.bits())).collect();
+    let reasons: Vec<Value> = kept.iter().map(|e| e.reasons.clone()).collect();
+    sqlx::query(
+        "INSERT INTO item_access (item_id, user_id, perms, reasons)
+         SELECT i, $1, p, r FROM unnest($2::uuid[], $3::int[], $4::jsonb[]) AS t(i, p, r)",
+    )
+    .bind(user_id)
+    .bind(&ids)
+    .bind(&perms)
+    .bind(&reasons)
+    .execute(&mut *conn)
+    .await?;
+    Ok(())
+}
+
+/// [`restrict_item_access`] for one user across `items`: their rows on items missing from
+/// `entries` (or sharing no bit with them) are deleted, the others keep only the bits in both.
+pub(crate) async fn restrict_user_access(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+    items: &[Uuid],
+    entries: &[AccessEntry],
+) -> sqlx::Result<()> {
+    let ids: Vec<Uuid> = entries.iter().map(|e| e.item_id).collect();
+    let perms: Vec<i32> = entries.iter().map(|e| i32::from(e.perms.bits())).collect();
+    let reasons: Vec<Value> = entries.iter().map(|e| e.reasons.clone()).collect();
+    sqlx::query(
+        "WITH n AS (SELECT * FROM unnest($3::uuid[], $4::int[]) AS t(i, p))
+         DELETE FROM item_access a
+         WHERE a.user_id = $1 AND a.item_id = ANY($2)
+           AND NOT EXISTS (SELECT 1 FROM n WHERE n.i = a.item_id AND (n.p & a.perms) <> 0)",
+    )
+    .bind(user_id)
+    .bind(items)
+    .bind(&ids)
+    .bind(&perms)
+    .execute(&mut *conn)
+    .await?;
+    sqlx::query(
+        "UPDATE item_access a SET perms = a.perms & n.p, reasons = n.r, updated_at = now()
+         FROM unnest($2::uuid[], $3::int[], $4::jsonb[]) AS n(i, p, r)
+         WHERE a.user_id = $1 AND a.item_id = n.i",
+    )
+    .bind(user_id)
+    .bind(&ids)
+    .bind(&perms)
+    .bind(&reasons)
+    .execute(&mut *conn)
+    .await?;
+    Ok(())
+}
+
+/// Which of `items` `user_id` can currently view.
+pub(crate) async fn viewable_by(
+    conn: impl PgExecutor<'_>,
+    user_id: Uuid,
+    items: &[Uuid],
+) -> sqlx::Result<Vec<Uuid>> {
+    sqlx::query_scalar(
+        "SELECT item_id FROM item_access WHERE user_id = $1 AND item_id = ANY($2) AND perms & 1 = 1",
+    )
+    .bind(user_id)
+    .bind(items)
+    .fetch_all(conn)
+    .await
+}
+
 /// Users who can currently view `item_id`, sorted.
 pub(crate) async fn viewers(conn: impl PgExecutor<'_>, item_id: Uuid) -> sqlx::Result<Vec<Uuid>> {
     sqlx::query_scalar(
