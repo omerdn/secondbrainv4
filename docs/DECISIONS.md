@@ -355,7 +355,7 @@
   - Postmark, SES, Mailgun: benzer yetenekler; sahip Resend'i tercih etti.
 
 ## ADR-0023 · Dağıtım ve güncellemeler: mağazasız beta, masaüstünde otomatik güncelleme, mobilde OTA
-**Durum:** Kabul · 2026-11-22 (sahibin onayıyla; ROADMAP F4'teki E4.1 ve E4.2'nin bir kısmını öne çeker, T4.2.5'teki EAS Build'in yerine geçer)
+**Durum:** Kabul · 2026-11-22 (sahibin onayıyla; ROADMAP F4'teki E4.1 ve E4.2'nin bir kısmını öne çeker, T4.2.5'teki EAS Build'in yerine geçer). ADR-0026 (2026-12-04): iOS paketleri yalnız deneme amaçlıdır; mağaza yayını ve TestFlight değerlendirmesi kalktı.
 
 - **Bağlam:**
   - Sahip uygulamayı mağazalara yüklemeden, kurulum paketleriyle arkadaşlarına dağıtmak istiyor.
@@ -383,7 +383,7 @@
   - Masaüstünde uzak web adresini yüklemek (her zaman güncel): ADR-0020'de güvenlik nedeniyle reddedildi.
 
 ## ADR-0024 · Web öncelikli geliştirme; platform paketleri ve native özellikler en sona
-**Durum:** Kabul · 2026-11-22 (sahibin onayıyla; ADR-0023'ün altyapısını korur, sürüm çıkarma zamanlamasını değiştirir)
+**Durum:** Kısmen geçersiz · 2026-11-22 (sahibin onayıyla; ADR-0023'ün altyapısını korur, sürüm çıkarma zamanlamasını değiştirir). ADR-0026 (2026-12-04): masaüstü bildirimleri (T4.1.2) en sondan çıktı; ADR-0026'daki işler için yeni native kod ve paket serbest; iOS ile ilgili maddeler geçersiz. Web öncelikli geliştirme ve diğer `zamanlama:en-son` işleri geçerli.
 
 - **Bağlam:**
   - Uygulama tüm fazlar bitince arkadaşlara beta olarak gönderilecek. O zamana kadar ihtiyaç, işlevleri çalışan bir uygulama.
@@ -422,3 +422,28 @@
 - **Alternatifler:**
   - Modülleri `tracking` crate'inin içine koymak: hatırlatma ve abonelik gibi işler `tracking`'e yeni bağımlılıklar getirirdi; reddedildi.
   - Her modül için ayrı tablolar ve hesaplar: takip motorunu tekrarlardı; reddedildi.
+
+## ADR-0026 · iOS'a çıkış yok, imzasız paketler; bazı en-son ve sürüm işleri öne alındı
+**Durum:** Kabul · 2026-12-04 (sahip kararı; ADR-0024'ü kısmen geçersiz kılar, ADR-0023'ü daraltır)
+
+- **Bağlam:**
+  - Sahip iOS'ta yayın yapmamaya ve mağazalara çıkmamaya karar verdi.
+  - Bazı işler beta için yeterince değerli bulundu ve "en son" ile "sürüm" sütunlarından öne alındı.
+- **Karar:**
+  - **iOS:** iOS platformuna çıkış iptal. App Store yayını askıda, Play Store yayını yok. iOS için yalnız imzasız `.ipa` ve simülatör zip'i deneme amaçlı üretilmeye devam eder; iOS'a özgü iş yapılmaz.
+  - **İmza:** Kod imzalama (Apple notarization, Windows imzası, T7.4.1) yapılmaz. Masaüstü paketleri imzasız çıkar. Tauri güncelleme imzası (ADR-0023) ve Android APK anahtarı aynen sürer.
+  - **Öne alınan işler** (bu sırayla):
+    1. T7.3.3 · Şablon galerisi altyapısı (ödeme ve herkese açık yayımlama yok).
+    2. T7.2.3 · Uygulama içi takvimin C1'e göre gözden geçirilmesi (dış entegrasyon yok).
+    3. T4.1.2 · Masaüstü bildirimleri.
+    4. T7.3.1 · Wrapped: haftalık, aylık ve yıllık (OZ2–OZ6).
+    5. T7.3.2 · Widget'lar: Android ana ekran widget'ı ve macOS menü çubuğu (iOS yok).
+    6. T7.4.3 · Masaüstü otomatik güncellemenin imzasız paketlerle uçtan uca denenmesi.
+  - Bu işler için yeni native kod, paket, izin ve SDK eklenebilir. Bitince yeni `desktop-v*` ve `mobile-v*` paketleri çıkarılır.
+  - Diğer `zamanlama:en-son` ve `zamanlama:sürüm` işleri yerinde kalır. Web öncelikli geliştirme (ADR-0024) sürer.
+- **Sonuçlar:**
+  - iOS kullanıcıları web uygulamasını kullanır; imzasız IPA yalnız deneme içindir.
+  - İmzasız masaüstü paketlerinde Gatekeeper ve SmartScreen uyarıları kalıcıdır; kurulum notlarında anlatılır.
+  - Native değişiklikler (bildirim eklentisi, tray, Android widget) kurulu uygulamalara OTA ile gitmez; yeni paket gerekir.
+- **Alternatifler:**
+  - Apple Developer Program ile TestFlight ve notarization: maliyet ve iOS'tan vazgeçilmesi nedeniyle reddedildi.
