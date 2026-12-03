@@ -43,6 +43,10 @@
 //! | PATCH  | `/saved-views/{id}` | 200 [`SavedView`]; rename, refilter, pin, reorder |
 //! | DELETE | `/saved-views/{id}` | 204; 404 if not theirs |
 //! | GET    | `/saved-views/{id}/items?limit=&cursor=` | 200 `Page<Item>` |
+//! | GET    | `/modules` | 200 [`ModuleState`]`[]`: the offered add-on modules, on or off for the caller (M1) |
+//! | PUT    | `/modules/{key}` | 200 [`ModuleState`]; body [`SetModuleRequest`]; 404 for a module not offered |
+//! | GET    | `/teams/{team_id}/modules` | 200 [`ModuleState`]`[]` for the team; 404 outside the team |
+//! | PUT    | `/teams/{team_id}/modules/{key}` | 200 [`ModuleState`]; body [`SetModuleRequest`]; 404 outside the team, 403 for a non-admin |
 
 use axum::extract::{FromRef, Path, Query, State};
 use axum::http::StatusCode;
@@ -60,6 +64,7 @@ use crate::filters::ItemFilter;
 use crate::invitations::{CreateInvitationRequest, Invitation};
 use crate::links::ItemLink;
 use crate::model::{CreateItemRequest, Item, ListQuery, UpdateItemRequest};
+use crate::modules::{ModuleState, SetModuleRequest};
 use crate::service::ItemsService;
 use crate::tags::{CreateTagRequest, Tag, UpdateTagRequest};
 use crate::team_items::{AddTeamMemberRequest, CreateTeamItemRequest, SetTeamVisibilityRequest};
@@ -128,6 +133,10 @@ pub fn router(state: ItemsHttpState) -> Router {
         .route("/saved-views", post(create_view).get(list_views))
         .route("/saved-views/{id}", patch(update_view).delete(delete_view))
         .route("/saved-views/{id}/items", get(view_items))
+        .route("/modules", get(list_modules))
+        .route("/modules/{key}", put(set_module))
+        .route("/teams/{team_id}/modules", get(list_team_modules))
+        .route("/teams/{team_id}/modules/{key}", put(set_team_module))
         .with_state(state)
 }
 
@@ -653,6 +662,55 @@ async fn restore(
     state
         .items
         .set_trashed(auth.user_id.as_uuid(), id, false)
+        .await
+        .map(Json)
+}
+
+async fn list_modules(
+    State(state): State<ItemsHttpState>,
+    Authenticated(auth): Authenticated,
+) -> Result<Json<Vec<ModuleState>>, AppError> {
+    state
+        .items
+        .modules_of_user(auth.user_id.as_uuid())
+        .await
+        .map(Json)
+}
+
+async fn set_module(
+    State(state): State<ItemsHttpState>,
+    Authenticated(auth): Authenticated,
+    Path(key): Path<String>,
+    Json(request): Json<SetModuleRequest>,
+) -> Result<Json<ModuleState>, AppError> {
+    state
+        .items
+        .set_user_module(auth.user_id.as_uuid(), &key, request.enabled)
+        .await
+        .map(Json)
+}
+
+async fn list_team_modules(
+    State(state): State<ItemsHttpState>,
+    Authenticated(auth): Authenticated,
+    Path(team_id): Path<Uuid>,
+) -> Result<Json<Vec<ModuleState>>, AppError> {
+    state
+        .items
+        .modules_of_team(auth.user_id.as_uuid(), team_id)
+        .await
+        .map(Json)
+}
+
+async fn set_team_module(
+    State(state): State<ItemsHttpState>,
+    Authenticated(auth): Authenticated,
+    Path((team_id, key)): Path<(Uuid, String)>,
+    Json(request): Json<SetModuleRequest>,
+) -> Result<Json<ModuleState>, AppError> {
+    state
+        .items
+        .set_team_module(auth.user_id.as_uuid(), team_id, &key, request.enabled)
         .await
         .map(Json)
 }

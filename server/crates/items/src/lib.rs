@@ -1,5 +1,5 @@
 //! `items`: the shared base of every object (ARCHITECTURE §5.3, PRD N1–N4): ownership, archive,
-//! trash and the access facts `compute_access` needs about items.
+//! trash, add-on modules (M1) and the access facts `compute_access` needs about items.
 
 mod activity;
 mod context;
@@ -10,6 +10,7 @@ mod invitations;
 mod links;
 mod members;
 mod model;
+pub mod modules;
 pub mod purge;
 mod reactions;
 mod search;
@@ -35,6 +36,10 @@ pub use members::{ItemMember, ItemMembers, MemberRemoved, MemberRole, PendingMem
 pub use model::{
     CreateItemRequest, DESCRIPTION_MAX_CHARS, Item, ItemChanges, ListQuery, ListState, NewItem,
     Owner, TITLE_MAX_CHARS, UpdateItemRequest, valid_kind,
+};
+pub use modules::{
+    ModuleGate, ModuleManifest, ModuleRegistry, ModuleState, RegistryError, SetModuleRequest,
+    module_key_of,
 };
 pub use reactions::{REACTIONS, ReactRequest, ReactionAdded, ReactionCount, tally};
 pub use service::{ItemsService, LIST_LIMIT, TRASH_RETENTION};

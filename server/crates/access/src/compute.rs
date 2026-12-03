@@ -91,6 +91,9 @@ pub enum TeamVisibility {
 pub struct ItemAttrs {
     pub team_visibility: TeamVisibility,
     pub created_by: Option<Uuid>,
+    /// The item belongs to an add-on module that is turned off for its owner (M1): nobody has
+    /// access to it until the module is turned on again.
+    pub switched_off: bool,
 }
 
 /// Why a user has access ("Why am I seeing this?", V11). Stored in `item_access.reasons`,
@@ -263,6 +266,8 @@ const INHERITED: Perms = Perms::VIEW.union(Perms::EDIT);
 ///   above get their role's permissions (V12).
 /// - Page in a notebook: whatever the user may do on the notebook, capped at view + edit.
 /// - Page linked to items: view + edit for everyone who can view **any** of them (V2, V3).
+/// - An item of an add-on module turned off for its owner ([`ItemAttrs::switched_off`], M1):
+///   nobody, so neither do pages that inherit from it alone.
 ///
 /// Cycles (a page linked to a page linked back) are cut: an item reached again while it is being
 /// computed contributes nothing.
@@ -278,6 +283,13 @@ fn compute(
 ) -> BTreeMap<Uuid, Access> {
     let mut result: BTreeMap<Uuid, Access> = BTreeMap::new();
     if !visiting.insert(item) {
+        return result;
+    }
+    if graph
+        .items
+        .get(&item)
+        .is_some_and(|attrs| attrs.switched_off)
+    {
         return result;
     }
     let mut grant = |user: Uuid, perms: Perms, reason: Reason| {

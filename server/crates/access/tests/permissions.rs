@@ -261,6 +261,7 @@ async fn preview_visibility_lists_who_a_wider_mode_lets_in() {
     let attrs = ItemAttrs {
         team_visibility: TeamVisibility::Assignees,
         created_by: Some(ali),
+        ..ItemAttrs::default()
     };
     let engine = AccessEngine::new(
         Attrs(HashMap::from([(task, attrs)])),

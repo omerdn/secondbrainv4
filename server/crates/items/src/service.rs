@@ -101,6 +101,7 @@ pub struct ItemsService {
     pub(crate) access: AccessEngine<ItemsAccessContext>,
     pub(crate) sharing: Arc<dyn SharingPolicy>,
     pub(crate) teams: Arc<dyn TeamDirectory>,
+    pub(crate) modules: crate::modules::ModuleRegistry,
 }
 
 impl ItemsService {
@@ -111,6 +112,7 @@ impl ItemsService {
             access,
             sharing: Arc::new(NoSharing),
             teams: Arc::new(NoTeams),
+            modules: crate::modules::ModuleRegistry::default(),
         }
     }
 
@@ -167,6 +169,8 @@ impl ItemsService {
         owner: Uuid,
         new: NewItem,
     ) -> Result<Item, AppError> {
+        self.require_module_on(conn, &new.kind, Some(owner), None)
+            .await?;
         let now = self.clock.now();
         let id = kernel::Id::<()>::new_at(now).as_uuid();
         let row = sqlx::query_as::<_, ItemRow>(sqlx::AssertSqlSafe(format!(

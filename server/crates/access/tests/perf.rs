@@ -111,6 +111,7 @@ impl Team {
                 ItemAttrs {
                     team_visibility: visibility,
                     created_by: Some(creator),
+                    ..ItemAttrs::default()
                 },
             );
         }

@@ -204,6 +204,7 @@ fn team_graph(visibility: TeamVisibility) -> AccessGraph {
         ItemAttrs {
             team_visibility: visibility,
             created_by: Some(MEHMET),
+            ..ItemAttrs::default()
         },
     );
     g
@@ -259,6 +260,7 @@ fn assignees_only_mode_limits_viewers() {
         ItemAttrs {
             team_visibility: TeamVisibility::Assignees,
             created_by: Some(AYSE),
+            ..ItemAttrs::default()
         },
     );
     g.add(t(TASK, R::Watcher, DENIZ));
@@ -371,6 +373,7 @@ fn graph_strategy() -> impl Strategy<Value = AccessGraph> {
                             TeamVisibility::All
                         },
                         created_by: creator.map(user),
+                        ..ItemAttrs::default()
                     },
                 );
             }
@@ -476,4 +479,33 @@ proptest! {
             prop_assert_eq!(f, b);
         }
     }
+}
+
+// --- add-on modules (M1, T6.1.1) ---------------------------------------------------------------
+
+#[test]
+fn m1_a_switched_off_module_item_is_seen_by_nobody_nor_through_its_pages() {
+    let mut g: AccessGraph = [
+        t(TASK, R::Owner, ALI),
+        t(TASK, R::Watcher, AYSE),
+        t(PAGE, R::Owner, CAN),
+        t(PAGE, R::LinkedTo, TASK),
+    ]
+    .into_iter()
+    .collect();
+    assert_eq!(perms(&compute_access(&g, PAGE), AYSE), VE);
+
+    g.set_item(
+        TASK,
+        ItemAttrs {
+            switched_off: true,
+            ..ItemAttrs::default()
+        },
+    );
+    assert!(compute_access(&g, TASK).is_empty());
+    // The page keeps its own owner, but nobody inherits it through the switched-off item.
+    let page = compute_access(&g, PAGE);
+    assert_eq!(perms(&page, CAN), Perms::ALL);
+    assert_eq!(perms(&page, ALI), Perms::NONE);
+    assert_eq!(perms(&page, AYSE), Perms::NONE);
 }
