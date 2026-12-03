@@ -15,6 +15,7 @@ use uuid::Uuid;
 
 use crate::activity::ActivityKind;
 use crate::service::ItemsService;
+use crate::team_items::TeamAction;
 
 /// The emoji one may react with.
 pub const REACTIONS: [&str; 6] = ["👏", "🔥", "💪", "🎉", "❤️", "👍"];
@@ -96,15 +97,27 @@ impl ItemsService {
         actor: Uuid,
         activity: Uuid,
     ) -> Result<(Uuid, Uuid, String), AppError> {
-        let row: Option<(Uuid, Option<Uuid>, String)> =
-            sqlx::query_as("SELECT item_id, actor_id, type FROM activity_events WHERE id = $1")
-                .bind(activity)
-                .fetch_optional(&self.pool)
-                .await
-                .map_err(internal)?;
-        let (item, completer, kind) = row.ok_or(AppError::NotFound)?;
+        let row: Option<(Uuid, Option<Uuid>, String, Option<Uuid>)> = sqlx::query_as(
+            "SELECT a.item_id, a.actor_id, a.type, i.owner_team_id
+             FROM activity_events a JOIN items i ON i.id = a.item_id
+             WHERE a.id = $1",
+        )
+        .bind(activity)
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(internal)?;
+        let (item, completer, kind, team) = row.ok_or(AppError::NotFound)?;
         // Not visible: the same answer as an unknown event (V9).
         self.require(actor, item, Perms::VIEW).await?;
+        // Nor is a team item's event to a role without "view activity" (TK3, T5.2.8).
+        if let Some(team) = team
+            && !self
+                .teams
+                .may(actor, team, TeamAction::ViewActivity)
+                .await?
+        {
+            return Err(AppError::NotFound);
+        }
         // A completion, or an entry on a tracker (AK4, T3.5.4).
         let reactable = [ActivityKind::Completed, ActivityKind::Recorded];
         let Some(completer) = completer.filter(|_| reactable.iter().any(|k| k.as_str() == kind))

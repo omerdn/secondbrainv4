@@ -58,8 +58,12 @@ impl items::SharingPolicy for FakeSharing {
 /// (team, user) → (may create items, may assign others and manage tags).
 type TeamRights = std::collections::HashMap<(Uuid, Uuid), (bool, bool)>;
 
+/// The members whose role has lost "view activity" (TK3); everyone else has it.
 #[derive(Clone, Default)]
-struct FakeTeams(Arc<Mutex<TeamRights>>);
+struct FakeTeams(
+    Arc<Mutex<TeamRights>>,
+    Arc<Mutex<std::collections::HashSet<(Uuid, Uuid)>>>,
+);
 
 impl FakeTeams {
     fn join(&self, team: Uuid, user: Uuid, create: bool, assign: bool) {
@@ -67,6 +71,15 @@ impl FakeTeams {
             .lock()
             .unwrap()
             .insert((team, user), (create, assign));
+    }
+
+    fn view_activity(&self, team: Uuid, user: Uuid, allowed: bool) {
+        let mut denied = self.1.lock().unwrap();
+        if allowed {
+            denied.remove(&(team, user));
+        } else {
+            denied.insert((team, user));
+        }
     }
 }
 
@@ -90,9 +103,11 @@ impl items::TeamDirectory for FakeTeams {
 
     fn may(&self, actor: Uuid, team: Uuid, action: items::TeamAction) -> items::TeamFuture<'_> {
         let rights = self.0.lock().unwrap().get(&(team, actor)).copied();
+        let sees_activity = !self.1.lock().unwrap().contains(&(team, actor));
         let allowed = rights.is_some_and(|(create, assign)| match action {
             items::TeamAction::CreateItems | items::TeamAction::CreateNotebooks => create,
             items::TeamAction::Assign | items::TeamAction::ManageTags => assign,
+            items::TeamAction::ViewActivity => sees_activity,
         });
         Box::pin(async move { Ok(allowed) })
     }
@@ -2771,6 +2786,109 @@ async fn a2_activity_filters_only_narrow_what_the_reader_sees() {
             Err(AppError::Validation(_))
         ));
     }
+}
+
+#[tokio::test]
+async fn tk3_team_activity_needs_the_view_activity_right() {
+    use items::ActivityFilter;
+    let w = World::new().await;
+    let (ali, ayse) = (Uuid::now_v7(), Uuid::now_v7());
+    let team = Uuid::now_v7();
+    for (user, relation) in [(ali, R::TeamAdmin), (ayse, R::TeamMember)] {
+        w.teams.join(team, user, true, true);
+        w.grant(RelationTuple::new(team, relation, user)).await;
+    }
+    let shared = w
+        .items
+        .create_team_item(
+            ali,
+            team,
+            items::CreateTeamItemRequest {
+                kind: "task".into(),
+                title: "Takım işi".into(),
+                description: None,
+                visibility: Some(items::TeamVisibilityMode::All),
+                assignees: None,
+                watchers: None,
+            }
+            .validate()
+            .unwrap(),
+        )
+        .await
+        .unwrap();
+    w.clock.set(start() + Duration::minutes(1));
+    let own = w.items.create(ayse, World::task("Kişisel")).await.unwrap();
+
+    let seen = |actor| {
+        let w = &w;
+        async move {
+            let feed = w.items.activity_feed(actor, &first_page()).await.unwrap();
+            let filtered = w
+                .items
+                .filtered_activity(
+                    actor,
+                    &ActivityFilter {
+                        team_ids: Some(vec![team]),
+                        ..ActivityFilter::default()
+                    },
+                    &first_page(),
+                )
+                .await
+                .unwrap();
+            let item = w
+                .items
+                .item_activity(actor, shared.id, &first_page())
+                .await
+                .unwrap();
+            (
+                feed.items.iter().map(|e| e.item_id).collect::<Vec<_>>(),
+                filtered.items.len(),
+                item.items.len(),
+            )
+        }
+    };
+
+    // With the right (the default for members), the team item's events show everywhere.
+    assert_eq!(seen(ayse).await, (vec![own.id, shared.id], 1, 1));
+
+    // Without it, as if they never happened (V9): her own items' activity stays. She still sees
+    // the item itself.
+    w.teams.view_activity(team, ayse, false);
+    assert_eq!(seen(ayse).await, (vec![own.id], 0, 0));
+    assert!(w.items.get(ayse, shared.id).await.is_ok());
+    // Ali's role keeps it.
+    assert_eq!(seen(ali).await, (vec![shared.id], 1, 1));
+    // An event she cannot see cannot be reacted to either: the same answer as an unknown one.
+    let created = w
+        .items
+        .item_activity(ali, shared.id, &first_page())
+        .await
+        .unwrap()
+        .items[0]
+        .id;
+    let react = |actor| {
+        let w = &w;
+        async move {
+            w.items
+                .react(
+                    actor,
+                    created,
+                    items::ReactRequest {
+                        emoji: "👏".into()
+                    },
+                )
+                .await
+        }
+    };
+    assert!(matches!(react(ayse).await, Err(AppError::NotFound)));
+    // With the right she reaches the usual check: a creation is not a completion.
+    w.teams.view_activity(team, ayse, true);
+    assert!(matches!(react(ayse).await, Err(AppError::Validation(_))));
+    w.teams.view_activity(team, ayse, false);
+
+    // The admin gives the right back through the matrix.
+    w.teams.view_activity(team, ayse, true);
+    assert_eq!(seen(ayse).await, (vec![own.id, shared.id], 1, 1));
 }
 
 #[tokio::test]
