@@ -11,20 +11,27 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+access = { path = "../access" }
 axum.workspace = true
 chrono.workspace = true
+chrono-tz.workspace = true
+db = { path = "../db" }
 identity = { path = "../identity" }
 items = { path = "../items" }
+jobs = { path = "../jobs" }
 kernel = { path = "../kernel" }
+recurrence = { path = "../recurrence" }
 rust_decimal.workspace = true
 serde.workspace = true
+sqlx.workspace = true
+tracing.workspace = true
 tracking = { path = "../tracking" }
 ts-rs.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
-access = { path = "../access" }
 db = { path = "../db", features = ["testing"] }
+proptest.workspace = true
 http-body-util.workspace = true
 serde_json.workspace = true
 tokio.workspace = true

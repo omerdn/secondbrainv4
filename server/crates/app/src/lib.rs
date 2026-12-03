@@ -248,6 +248,17 @@ where
     identity::cleanup::register(identity.clone(), &mut worker, &mut scheduler)
         .map_err(RunError::Schedule)?;
     access_engine.register(&mut worker, pool.clone());
+    // Subscription fees and reminders in each creator's time zone (T6.2.2).
+    let subscriptions = finance::Subscriptions {
+        pool: pool.clone(),
+        clock: clock.clone(),
+        permissions: access_engine.permissions(),
+        items: items.clone(),
+        trackers: tracker_entries.clone(),
+        identity: identity.clone(),
+    };
+    finance::subscriptions::register((&mut worker, &mut scheduler), subscriptions.clone())
+        .map_err(RunError::Schedule)?;
     // Routine reminders in each routine's time zone (T2.2.7); the notification center turns
     // them into notifications.
     routines::reminders::register(
@@ -472,11 +483,14 @@ where
                 }))
                 // Add-on module routes answer 404 while the module is off (M1).
                 .merge(
-                    finance::http::router(finance::Budget {
-                        items: items.clone(),
-                        trackers: tracker_entries,
-                        identity: identity.clone(),
-                    })
+                    finance::http::router(
+                        finance::Budget {
+                            items: items.clone(),
+                            trackers: tracker_entries,
+                            identity: identity.clone(),
+                        },
+                        subscriptions,
+                    )
                     .layer(axum::middleware::from_fn_with_state(
                         items::ModuleGate {
                             key: finance::BUDGET.key,

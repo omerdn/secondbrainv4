@@ -8,6 +8,7 @@ import { toggled } from "@/features/notifications/PreferencesScreen";
 import { NOTIFICATIONS_KEY } from "@/features/notifications/useUnreadCount";
 import { i18n } from "@/lib/i18n";
 
+import BudgetRoute from "../app/(app)/budget";
 import { fakeServer, json, memoryTokenStore, resetCredentials, user } from "./support/api";
 import { renderApp } from "./support/router";
 
@@ -324,6 +325,52 @@ describe("routine reminders (R13)", () => {
       expect(server.calls.some((c) => c.path.startsWith("/routines/rt1"))).toBe(true);
     });
     expect(screen.queryByRole("button", { name: "Kabul et" })).toBeNull();
+  });
+});
+
+describe("subscription reminders (M2)", () => {
+  it("says what renews when and opens the budget", async () => {
+    const reminder: Notification = {
+      id: "s1",
+      payload: {
+        type: "subscription_reminder",
+        subscription_id: "sub1",
+        title: "Müzik",
+        amount: "59.99",
+        renewal_date: "2026-12-05",
+      },
+      read_at: null,
+      created_at: "2026-12-03T06:00:00Z",
+    };
+    const server = fakeServer({
+      "GET /me": () => json(200, user),
+      "GET /notifications": () => json(200, { notifications: [reminder], unread: 1 }),
+      "POST /notifications/s1/read": () =>
+        json(200, { ...reminder, read_at: "2026-12-03T06:01:00Z" }),
+      "GET /modules": () => json(200, [{ key: "budget", enabled: true, available: true }]),
+      "GET /budget": () =>
+        json(200, {
+          categories: [],
+          total_limit: "0",
+          total_spent: "0",
+          total_remaining: "0",
+          over_limit: 0,
+        }),
+      "GET /budget/subscriptions": () => json(200, []),
+    });
+    await renderApp(server.api, "/notifications", {
+      tokenStore: memoryTokenStore("t"),
+      routes: { "(app)/budget": BudgetRoute },
+    });
+    await fireEvent.press(
+      await screen.findByRole("button", {
+        name: 'Okunmadı: "Müzik" aboneliğin 5 Ara tarihinde yenileniyor (59,99 TL)',
+      }),
+    );
+    await waitFor(() => {
+      expect(server.calls.some((c) => c.path === "/notifications/s1/read")).toBe(true);
+      expect(server.calls.some((c) => c.path === "/budget")).toBe(true);
+    });
   });
 });
 

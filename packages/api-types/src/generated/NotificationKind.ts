@@ -3,4 +3,4 @@
 /**
  * What a notification is about (BL2).
  */
-export type NotificationKind = "invitation" | "assignment" | "routine_reminder" | "nudge" | "reaction" | "sharing_change" | "forgotten_reminder" | "weekly_summary";
+export type NotificationKind = "invitation" | "assignment" | "routine_reminder" | "nudge" | "reaction" | "sharing_change" | "forgotten_reminder" | "weekly_summary" | "subscription_reminder";

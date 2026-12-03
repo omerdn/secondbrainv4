@@ -8,7 +8,9 @@ import type {
   BudgetCategory,
   BudgetOverview,
   CreateBudgetCategoryRequest,
+  CreateSubscriptionRequest,
   ModuleState,
+  Subscription,
   SetModuleRequest,
   TeamDashboard,
   ActivityFilter,
@@ -162,6 +164,11 @@ export function endpoints(api: ApiClient) {
       /** A category with a monthly limit; spending goes through `trackers.addEntry`. */
       createCategory: (body: CreateBudgetCategoryRequest, options?: MutationOptions) =>
         api.post<BudgetCategory>("/budget/categories", body, options),
+      /** The caller's subscriptions, soonest renewal first (PRD M2, T6.2.2). */
+      subscriptions: () => api.get<Subscription[]>("/budget/subscriptions"),
+      /** A subscription whose fee is written to a budget category on each renewal day. */
+      createSubscription: (body: CreateSubscriptionRequest, options?: MutationOptions) =>
+        api.post<Subscription>("/budget/subscriptions", body, options),
     },
     modules: {
       /** The offered add-on modules, on or off for the caller and available to them (M1). */

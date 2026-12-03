@@ -11,7 +11,11 @@ export type NotificationPayload = { "type": "invitation", invitation_id: string,
 /**
  * `HH:MM` in the routine's time zone.
  */
-time: string, } | { "type": "nudge", from_user: string, from_name: string, } | { "type": "reaction", activity_id: string, item_id: string, item_kind: string, item_title: string, from_user: string, from_name: string, emoji: string, 
+time: string, } | { "type": "subscription_reminder", subscription_id: string, title: string, 
+/**
+ * The fee, a decimal string in TL.
+ */
+amount: string, renewal_date: string, } | { "type": "nudge", from_user: string, from_name: string, } | { "type": "reaction", activity_id: string, item_id: string, item_kind: string, item_title: string, from_user: string, from_name: string, emoji: string, 
 /**
  * `recorded` for a tracker entry (T3.5.4); a completion otherwise.
  */
