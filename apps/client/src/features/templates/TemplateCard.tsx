@@ -1,0 +1,109 @@
+import { useApi, useIdempotentMutation } from "@secondbrain/api-client/react";
+import type { Template, TemplateBody, TemplateVisibility } from "@secondbrain/api-types";
+import { Button, Card, Text } from "@secondbrain/ui";
+import { useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import type { TFunction } from "i18next";
+import { useTranslation } from "react-i18next";
+import { View } from "react-native";
+
+/** The template's structure in one line. */
+function summary(t: TFunction, body: TemplateBody): string {
+  switch (body.kind) {
+    case "task":
+      return body.duration_days === undefined
+        ? t("templates.summary.task", { n: body.subtasks.length })
+        : t("templates.summary.taskDays", { n: body.subtasks.length, days: body.duration_days });
+    case "routine":
+      return t("templates.summary.routine", { n: body.daily_target });
+    case "goal":
+      return t("templates.summary.goal", { days: body.duration_days + 1 });
+    case "notebook":
+      return t("templates.summary.notebook", { n: body.pages.length });
+    case "tracker": {
+      const values = { target: body.target_value, unit: body.unit };
+      switch (body.period.type) {
+        case "day":
+          return t("templates.summary.tracker.day", values);
+        case "week":
+          return t("templates.summary.tracker.week", values);
+        case "month":
+          return t("templates.summary.tracker.month", values);
+        case "total":
+          return t("templates.summary.tracker.total", values);
+        case "range":
+          return t("templates.summary.tracker.range", { ...values, days: body.period.days + 1 });
+      }
+    }
+  }
+}
+
+/** One gallery entry: what it makes, its structure, and what the caller may do with it. */
+export function TemplateCard({ template, onUse }: { template: Template; onUse: () => void }) {
+  const { t } = useTranslation();
+  const api = useApi();
+  const client = useQueryClient();
+  const [confirming, setConfirming] = useState(false);
+  const refresh = () => client.invalidateQueries({ queryKey: ["templates"] });
+  const share = useIdempotentMutation<Template, TemplateVisibility>(
+    (visibility, idempotencyKey) =>
+      api.templates.update(template.id, { visibility }, { idempotencyKey }),
+    { onSuccess: refresh },
+  );
+  const remove = useIdempotentMutation<unknown, undefined>(
+    (_, idempotencyKey) => api.templates.remove(template.id, { idempotencyKey }),
+    { onSuccess: refresh },
+  );
+  const mine = template.source === "mine";
+  const shared = template.visibility === "friends";
+  return (
+    <Card>
+      <View className="gap-2">
+        <Text variant="label" tone="muted">
+          {t(`items.kinds.${template.kind}`)}
+          {template.author !== null ? ` · ${t("templates.by", { name: template.author })}` : ""}
+          {mine ? ` · ${t(shared ? "templates.sharedWithFriends" : "templates.private")}` : ""}
+        </Text>
+        <Text variant="heading">{template.title}</Text>
+        {template.description !== null ? <Text tone="muted">{template.description}</Text> : null}
+        <Text>{summary(t, template.body)}</Text>
+        <View className="flex-row flex-wrap gap-2">
+          <Button
+            title={t("templates.use")}
+            size="sm"
+            accessibilityLabel={t("templates.useOf", { title: template.title })}
+            onPress={onUse}
+          />
+          {mine ? (
+            <Button
+              title={t(shared ? "templates.makePrivate" : "templates.shareWithFriends")}
+              size="sm"
+              variant="secondary"
+              loading={share.isPending}
+              onPress={() => {
+                share.mutate(shared ? "private" : "friends");
+              }}
+            />
+          ) : null}
+          {mine ? (
+            <Button
+              title={t(confirming ? "templates.confirmDelete" : "templates.delete")}
+              size="sm"
+              variant={confirming ? "danger" : "ghost"}
+              loading={remove.isPending}
+              onPress={() => {
+                if (confirming) remove.mutate(undefined);
+                else setConfirming(true);
+              }}
+            />
+          ) : null}
+        </View>
+        {share.isError || remove.isError ? (
+          <Text tone="danger" accessibilityRole="alert">
+            {t("templates.saveFailed")}
+          </Text>
+        ) : null}
+      </View>
+    </Card>
+  );
+}

@@ -240,6 +240,7 @@ where
                 items.clone(),
             )),
             std::sync::Arc::new(idempotency::ForgetUserKeys(pool.clone())),
+            std::sync::Arc::new(templates::ForgetTemplates(pool.clone())),
         ],
         &mut worker,
         &mut scheduler,
@@ -463,6 +464,23 @@ where
                 ))
                 .merge(teams::http::router(teams::http::TeamsHttpState {
                     teams: teams_service.clone(),
+                    identity: identity.clone(),
+                }))
+                .merge(templates::http::router(templates::http::TemplatesHttpState {
+                    templates: templates::TemplatesService {
+                        pool: pool.clone(),
+                        clock: clock.clone(),
+                        permissions: access_engine.permissions(),
+                        items: items.clone(),
+                        friendships: friendships.clone(),
+                        modules: templates::Modules {
+                            tasks: tasks_service.clone(),
+                            routines: routines_service.clone(),
+                            goals: goals_service.clone(),
+                            trackers: tracker_entries.clone(),
+                            notebooks: notebooks_service.clone(),
+                        },
+                    },
                     identity: identity.clone(),
                 }))
                 .merge(social::http::router(social::http::SocialHttpState {

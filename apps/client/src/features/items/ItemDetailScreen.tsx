@@ -10,6 +10,7 @@ import { View } from "react-native";
 import { useSession } from "@/features/auth";
 import { Screen } from "@/features/shell";
 import { TagPicker } from "@/features/tags";
+import { SaveAsTemplate } from "@/features/templates";
 import { ItemDetail, type Loadable, roleLabels } from "@/lib/items";
 
 import { MembersSection } from "./MembersSection";
@@ -108,6 +109,12 @@ export function ItemDetailScreen({ id }: { id: string }) {
             : undefined
         }
       />
+      <View className="pt-6">
+        <SaveAsTemplate
+          item={item.data}
+          canEdit={access.data?.permissions.includes("edit") ?? false}
+        />
+      </View>
       <View className="pt-6">
         <VisibilitySection
           item={item.data}

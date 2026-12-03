@@ -41,6 +41,7 @@ export const destinations: readonly Destination[] = [
   { key: "friends", href: "/friends", icon: "people-outline", tab: false },
   { key: "teams", href: "/teams", icon: "people-circle-outline", tab: false },
   { key: "calendar", href: "/calendar", icon: "calendar-outline", tab: false },
+  { key: "templates", href: "/templates", icon: "copy-outline", tab: false },
   { key: "tags", href: "/tags", icon: "pricetags-outline", tab: false },
   { key: "views", href: "/views", icon: "funnel-outline", tab: false },
   { key: "archive", href: "/archive", icon: "archive-outline", tab: false },

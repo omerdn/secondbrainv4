@@ -1,0 +1,36 @@
+[package]
+name = "templates"
+description = "Template gallery: reusable structure of tasks, routines, goals, trackers and notebooks (T7.3.3)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+access = { path = "../access" }
+axum.workspace = true
+chrono.workspace = true
+chrono-tz.workspace = true
+db = { path = "../db" }
+goals = { path = "../goals" }
+identity = { path = "../identity" }
+items = { path = "../items" }
+kernel = { path = "../kernel" }
+notebooks = { path = "../notebooks" }
+routines = { path = "../routines" }
+rust_decimal.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+social = { path = "../social" }
+sqlx.workspace = true
+tasks = { path = "../tasks" }
+tracking = { path = "../tracking" }
+ts-rs.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true

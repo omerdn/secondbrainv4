@@ -35,6 +35,7 @@ const EXPECTED_CRATES: &[&str] = &[
     "social",
     "tasks",
     "teams",
+    "templates",
     "today",
     "tracking",
     "updates",
