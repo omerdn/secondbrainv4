@@ -14,6 +14,7 @@ use uuid::Uuid;
 
 use crate::invitations::InvitationRole;
 use crate::service::ItemsService;
+use crate::team_items::TeamAction;
 use crate::touch::{self, TouchAction};
 
 /// What happened.
@@ -402,6 +403,18 @@ impl ItemsService {
             .list_accessible(&self.pool, actor, Perms::VIEW)
             .await
             .map_err(internal)?;
+        // TK3, T5.2.8: a team item's events only for roles with "view activity"; for anyone
+        // else they do not exist (V9).
+        let mut activity_teams: Vec<Uuid> = Vec::new();
+        for team in self.teams.teams_of(actor).await? {
+            if self
+                .teams
+                .may(actor, team, TeamAction::ViewActivity)
+                .await?
+            {
+                activity_teams.push(team);
+            }
+        }
         let rows = sqlx::query_as::<_, ActivityRow>(
             "SELECT a.id, a.actor_id, a.item_id, i.kind AS item_kind, i.title AS item_title,
                     a.type AS kind, a.related_item_id, a.payload, a.created_at
@@ -415,6 +428,7 @@ impl ItemsService {
                AND ($8::text[] IS NULL OR a.type = ANY($8))
                AND ($9::timestamptz IS NULL OR a.created_at >= $9)
                AND ($10::timestamptz IS NULL OR a.created_at < $10)
+               AND (i.owner_team_id IS NULL OR i.owner_team_id = ANY($11))
              ORDER BY a.created_at DESC, a.id DESC
              LIMIT $5",
         )
@@ -433,6 +447,7 @@ impl ItemsService {
         }))
         .bind(filter.since)
         .bind(filter.until)
+        .bind(&activity_teams)
         .fetch_all(&self.pool)
         .await
         .map_err(internal)?;

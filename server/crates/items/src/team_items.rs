@@ -118,6 +118,8 @@ pub enum TeamAction {
     CreateNotebooks,
     /// Create, rename, recolor and delete the team's tags (E3, T5.1.4).
     ManageTags,
+    /// See the activity of the team's items (TK3, A2, T5.2.8).
+    ViewActivity,
 }
 
 /// Result of a [`TeamDirectory`] check.
