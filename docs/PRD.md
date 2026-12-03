@@ -244,7 +244,11 @@ Bu bölüm ürünün en kritik bölümüdür. Her kural, sunucu tarafında otoma
 ## 11. Özetler
 
 - `OZ1` **Haftalık özet:** Tamamlanan rutinler, streak'ler, hedeflerdeki ilerleme, nesne bazında Work Session süreleri ve unutulanlar.
-- `OZ2` **Yıl sonu Wrapped:** Paylaşılabilir görsel bir yıllık özet.
+- `OZ2` **Wrapped:** Biten haftanın, ayın ve yılın görsel özeti. Paylaşılabilir bir görsel olarak dışa verilir (ADR-0026).
+- `OZ3` Wrapped, haftalık özetle (`OZ1`) aynı hesapları kullanır: tamamlanan görevler ve rutinler, en uzun streak, hedeflerdeki ilerleme, Work Session süreleri.
+- `OZ4` Wrapped yalnız kişinin kendi verisini ve görebildiği nesneleri içerir (`V1`–`V12`). Paylaşılan görselde yalnız toplamlar ve kişinin sahibi olduğu nesnelerin başlıkları yer alır; başkalarının nesne başlıkları görsele girmez.
+- `OZ5` Ana sayfada biten dönemin Wrapped kartı, sonraki dönem boyunca görünür.
+- `OZ6` Wrapped görseli cihazda üretilir; sunucuda görsel saklanmaz (`§17`, dosya yükleme yok).
 
 ## 12. Ek modüller
 
@@ -274,12 +278,11 @@ Bu bölüm ürünün en kritik bölümüdür. Her kural, sunucu tarafında otoma
 
 ## 15. Platformlar ve dağıtım
 
-- `PL1` Platformlar: web, macOS, Windows, Linux, iOS, Android. Tek bir arayüz kod tabanından çıkar.
+- `PL1` Platformlar: web, macOS, Windows, Linux, Android. Tek bir arayüz kod tabanından çıkar. iOS'a çıkış yoktur; imzasız `.ipa` ve simülatör paketi yalnız deneme amaçlıdır (ADR-0026).
 - `PL2` Geliştirme sırası **önce web**, ancak arayüz baştan mobile hazır yazılır. Sonra masaüstü, sonra mobil.
 - `PL3` **Kapalı beta** eş-dost çevresiyle yapılır. Dağıtım için `.dmg`, `.exe`, `.apk` ve `.ipa` dosyaları üretilir.
-  - iOS betası, Apple Developer hesabı olan kişiler veya TestFlight üzerinden dağıtılır.
-  - İmzasız masaüstü build'lerinde işletim sistemi uyarı verir. Beta için bu kabul edilmiştir.
-- `PL4` Mağaza yayını betadan sonra yapılır.
+  - Paketler imzasızdır; kod imzalama yapılmaz (ADR-0026). İşletim sistemi uyarıları kurulum notlarında anlatılır.
+- `PL4` Mağaza yayını yoktur: App Store yayını askıda, Play Store yayını yapılmaz (ADR-0026).
 
 ## 16. Gelir modeli (taslak)
 
@@ -298,8 +301,6 @@ Bu bölüm ürünün en kritik bölümüdür. Her kural, sunucu tarafında otoma
 **Backlog (sonraki fazlar):**
 - Notion'dan tek yönlü içe aktarma (Notion → uygulama).
 - Google ve Apple Takvim ile iki yönlü entegrasyon.
-- Şablon galerisi.
-- Ana ekran widget'ları ve macOS menü çubuğu.
 - Doğal dille nesne oluşturma.
 - Kotalı dosya yükleme (ücretli).
 - Zanzibar tabanlı yetki servisine geçiş (sadece ölçek gerektirirse).

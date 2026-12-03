@@ -524,6 +524,8 @@ Her spike'ın sonucu bir ADR olarak yazılır.
 
 > **Not (ADR-0024, 2026-11-22):** Kalan platform işleri (T4.1.2, T4.2.1–T4.2.3) ve beta paketlerinin çıkarılması tüm fazlar bittikten sonra yapılır. Ücretli Apple Developer hesabı gerektiren iş yapılmaz; iOS push kapsam dışıdır. T4.2.3 sadece Android'de, FCM ile yapılır. T4.3.3 yasal onay altyapısına dönüştü; metinler T4.3.6'ya taşındı ve en sona kaldı. T4.3.4 (uygulama içi geri bildirim) en sona kaldı; beta geri bildirimleri GitHub issue'larıyla toplanır. T4.4.2 ADR-0021 gereği yapılmaz.
 
+> **Not (ADR-0026, 2026-12-04):** T4.1.2 en sondan çıkarıldı ve F7 işleriyle birlikte şimdi yapılır. iOS'a özgü işler kalktı.
+
 ### E4.1 · Masaüstü · bağımlılık: T0.6.3
 - **T4.1.1** · Tauri 2 uygulaması · infra · M
   - Web build'inin paketlenmesi
@@ -538,7 +540,8 @@ Her spike'ın sonucu bir ADR olarak yazılır.
   - T4.1.1'den ayrıldı
 
 ### E4.2 · Mobil
-- **T4.2.1** · iOS ve Android uyumluluk turu · client · L
+- **T4.2.1** · Android uyumluluk turu · client · L
+  - iOS kısmı ADR-0026 ile kalktı
   - Navigasyon, klavye davranışı, güvenli alanlar, jestler
 - **T4.2.2** · Mobil editör · client · M
   - 10tap-editor entegrasyonu
@@ -668,6 +671,8 @@ Her spike'ın sonucu bir ADR olarak yazılır.
 
 **Amaç:** Gelir modelini devreye almak, dış entegrasyonları eklemek ve uygulamayı mağazalarda yayınlamak.
 
+> **Not (ADR-0026, 2026-12-04):** iOS'a çıkış iptal; App Store yayını askıda, Play Store yayını yok; kod imzalama yapılmaz. Şu işler öne alındı ve bu sırayla yapılır: T7.3.3, T7.2.3, T4.1.2, T7.3.1 (haftalık/aylık/yıllık Wrapped), T7.3.2 (iOS hariç), T7.4.3. Bunlar için yeni native kod ve paket serbesttir; bitince yeni masaüstü ve mobil paketler çıkar.
+
 > **Not (sahip kararı, 2026-11-27):** F7'nin monetizasyon, takvim, Wrapped, widget ve yayın işleri betada gerekmez. Bunlar v1 sürümünde, herkese açılırken yapılır; board'da "Going to be done in the release" sütununda ve `zamanlama:sürüm` etiketlidir. Ücretli paketlerin içeriği henüz belirlenmedi. F7'de şimdilik yalnız T7.3.3 (şablon galerisi ve mağazası altyapısı) yapılır.
 
 ### E7.1 · Monetizasyon
@@ -679,26 +684,29 @@ Her spike'ın sonucu bir ADR olarak yazılır.
 ### E7.2 · Takvim entegrasyonları
 - **T7.2.1** · iCal feed · backend · S
 - **T7.2.2** · Google Takvim ve Apple Takvim · backend · L
+- **T7.2.3** · Uygulama içi takvimin C1'e göre gözden geçirilmesi · backend+client · M (#454)
+  - Gün, hafta ve ay görünümlerindeki eksik ve hatalar; dış entegrasyon yok (ADR-0026)
 
 ### E7.3 · Etkileşim
-- **T7.3.1** · Yıl sonu Wrapped · backend+client · L
-  - OZ2
+- **T7.3.1** · Wrapped: haftalık, aylık, yıllık · backend+client · L
+  - OZ2–OZ6; hesaplar haftalık özetle (`app::weekly`) ortak; ana sayfa kartları (ADR-0026)
 - **T7.3.2** · Widget'lar · client · L
-  - iOS ve Android ana ekran widget'ları (native kod gerektirir)
-  - macOS menü çubuğu
+  - Android ana ekran widget'ı (Expo config plugin ile native kod)
+  - macOS menü çubuğu (Tauri tray)
+  - iOS widget'ı yok (ADR-0026)
 - **T7.3.3** · Şablon galerisi ve mağazası altyapısı · backend+client · L
   - Şablon modeli, galeri, şablondan oluşturma; ödeme ve herkese açık yayımlama yok
 
 ### E7.4 · Yayın
-- **T7.4.1** · Kod imzalama · infra · M
-  - Apple notarization, Windows imzalama
-- **T7.4.2** · App Store ve Play Store yayını · infra · M
+- ~~**T7.4.1** · Kod imzalama · infra · M~~ · yapılmayacak (ADR-0026)
+- ~~**T7.4.2** · App Store ve Play Store yayını · infra · M~~ · App Store askıda, Play Store yok (ADR-0026)
 - **T7.4.3** · Masaüstü otomatik güncelleme · infra · M
-  - Tauri updater
+  - Tauri updater; imzasız paketlerle uçtan uca deneme
 
 
 ### Faz içi düzenlemeler (sonradan açılan)
 - **T7.0.1** · F7'nin sürüm işlerinin "release" sütununa alınması · docs · S (#405)
+- **T7.0.2** · 2026-12-04 sahip kararlarının kaydı (ADR-0026) · docs · S (#453)
 ---
 
 ## Backlog (faza atanmamış)
