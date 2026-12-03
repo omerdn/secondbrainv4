@@ -17,7 +17,7 @@ use identity::{EmailSettings, IdentityService};
 use items::{ItemsAccessContext, ItemsService, ModuleGate, ModuleRegistry};
 use kernel::FixedClock;
 use kernel::email::RecordingEmailSender;
-use lifestyle::{SERIES, Series};
+use lifestyle::{BOOKS, Books, ProgressItems, SERIES, Series};
 use serde_json::{Value, json};
 use tower::ServiceExt;
 use tracking::TrackerEntries;
@@ -41,7 +41,7 @@ impl World {
         let shared: kernel::SharedClock = Arc::new(clock.clone());
         let access = AccessEngine::new(ItemsAccessContext, AccessConfig::default());
         let items = ItemsService::new(db.pool().clone(), shared.clone(), access.clone())
-            .with_modules(ModuleRegistry::new(vec![SERIES]).unwrap());
+            .with_modules(ModuleRegistry::new(vec![SERIES, BOOKS]).unwrap());
         let identity = IdentityService::new(
             db.pool().clone(),
             shared.clone(),
@@ -57,19 +57,24 @@ impl World {
             items.clone(),
             identity.clone(),
         );
-        let series = lifestyle::http::series_router(Series {
+        let progress = ProgressItems {
             items: items.clone(),
             trackers: trackers.clone(),
             identity: identity.clone(),
-        })
-        .layer(axum::middleware::from_fn_with_state(
-            ModuleGate {
-                key: SERIES.key,
-                items: items.clone(),
-                identity: identity.clone(),
-            },
-            items::modules::gate,
-        ));
+        };
+        let gate = |key: &'static str| {
+            axum::middleware::from_fn_with_state(
+                ModuleGate {
+                    key,
+                    items: items.clone(),
+                    identity: identity.clone(),
+                },
+                items::modules::gate,
+            )
+        };
+        let modules = lifestyle::http::series_router(Series(progress.clone()))
+            .layer(gate(SERIES.key))
+            .merge(lifestyle::http::books_router(Books(progress)).layer(gate(BOOKS.key)));
         let router = identity::http::router(identity.clone())
             .merge(identity::http::profile_router(identity.clone()))
             .merge(items::http::router(items::http::ItemsHttpState {
@@ -80,7 +85,7 @@ impl World {
                 entries: trackers,
                 identity,
             }))
-            .merge(series);
+            .merge(modules);
         Self {
             db,
             clock,
@@ -172,9 +177,13 @@ impl World {
     }
 
     pub async fn turn_on(&self, token: &str) {
+        self.switch_on(token, "series").await;
+    }
+
+    pub async fn switch_on(&self, token: &str, module: &str) {
         self.call(
             Method::PUT,
-            "/modules/series",
+            &format!("/modules/{module}"),
             token,
             Some(json!({ "enabled": true })),
         )

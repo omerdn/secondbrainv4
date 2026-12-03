@@ -5,19 +5,16 @@
 //! side (`TrackerSummary::people`). Progress is entered through the tracker routes
 //! (`/trackers/{id}/entries`); renaming, sharing and deleting through the item routes.
 
-use identity::{IdentityService, UserId};
-use items::{ItemFilter, ItemsService, ModuleManifest, TeamPlacementRequest};
+use items::{ModuleManifest, TeamPlacementRequest};
+use kernel::AppError;
 use kernel::validation::{FieldError, FieldErrorCode, ValidationErrors};
-use kernel::{AppError, PageParams, PageRequest};
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
+use tracking::{TrackerSummary, TrackerView};
 use ts_rs::TS;
 use uuid::Uuid;
 
-use tracking::{
-    Aggregation, CreateTrackerRequest, Direction, Period, TrackerEntries, TrackerSummary,
-    TrackerView,
-};
+use crate::progress::{NewProgress, ProgressItems};
 
 /// A series' item kind.
 pub const SERIES_KIND: &str = "module:series";
@@ -31,24 +28,8 @@ pub const SERIES: ModuleManifest = ModuleManifest {
     item_kinds: &[SERIES_KIND, FILM_KIND],
 };
 
-/// The tracker unit of a series or film in the creator's language: the generic tracker
-/// screens show it after the value ("5 bölüm").
-#[must_use]
-pub fn unit(kind: ShowKind, locale: &str) -> &'static str {
-    let turkish = locale.split(['-', '_']).next() == Some("tr");
-    match (kind, turkish) {
-        (ShowKind::Series, true) => "bölüm",
-        (ShowKind::Series, false) => "episode",
-        (ShowKind::Film, true) => "film",
-        (ShowKind::Film, false) => "film",
-    }
-}
-
 /// The most episodes a series can have.
 pub const MAX_EPISODES: u32 = 10_000;
-
-/// The most series and films one list holds.
-pub const SHOW_LIMIT: u32 = kernel::pagination::MAX_LIMIT;
 
 /// Whether it is a series or a film.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -83,14 +64,6 @@ pub struct Show {
     pub kind: ShowKind,
     pub tracker: TrackerView,
     pub progress: TrackerSummary,
-}
-
-impl Show {
-    fn finished(&self) -> bool {
-        self.progress
-            .value
-            .is_some_and(|value| value >= self.progress.target_value)
-    }
 }
 
 fn check(request: &CreateShowRequest) -> Result<Decimal, AppError> {
@@ -130,47 +103,33 @@ fn kind_of(view: &TrackerView) -> ShowKind {
 
 /// The series module's service. Cheap to clone.
 #[derive(Clone)]
-pub struct Series {
-    pub items: ItemsService,
-    pub trackers: TrackerEntries,
-    pub identity: IdentityService,
-}
+pub struct Series(pub ProgressItems);
 
 impl Series {
-    /// Adds a series (a tracker up to its episode count) or a film (a single part).
+    /// Adds a series (up to its episode count) or a film (a single part).
     ///
     /// # Errors
     /// [`AppError::Validation`] for a bad name or episode count, or while the module is off for
     /// the owner; team placement errors as for any team item; [`AppError::Internal`].
     pub async fn create(&self, actor: Uuid, request: CreateShowRequest) -> Result<Show, AppError> {
-        let target = check(&request)?;
-        let kind = match request.kind {
-            ShowKind::Series => SERIES_KIND,
-            ShowKind::Film => FILM_KIND,
+        let total = check(&request)?;
+        let (kind, unit) = match request.kind {
+            ShowKind::Series => (SERIES_KIND, ("bölüm", "episode")),
+            ShowKind::Film => (FILM_KIND, ("film", "film")),
         };
-        let locale = self
-            .identity
-            .current_user(UserId::from_uuid(actor))
-            .await?
-            .locale;
-        let tracker = self
-            .trackers
-            .create_tracker_of_kind(
+        let (tracker, progress) = self
+            .0
+            .create(
                 actor,
-                kind,
-                CreateTrackerRequest {
-                    title: request.name,
-                    description: None,
-                    unit: unit(request.kind, &locale).into(),
-                    target_value: target,
-                    period: Period::Total,
-                    aggregation: Aggregation::Max,
-                    direction: Direction::Increase,
+                NewProgress {
+                    kind,
+                    name: request.name,
+                    unit,
+                    total,
                     team: request.team,
                 },
             )
             .await?;
-        let progress = self.trackers.summary(actor, tracker.item.id).await?;
         Ok(Show {
             kind: request.kind,
             tracker,
@@ -183,32 +142,17 @@ impl Series {
     /// # Errors
     /// [`AppError::Internal`].
     pub async fn list(&self, actor: Uuid) -> Result<Vec<Show>, AppError> {
-        let page = PageRequest::from_params(PageParams {
-            limit: Some(SHOW_LIMIT),
-            cursor: None,
-        })?;
-        let filter = ItemFilter {
-            kinds: Some(vec![SERIES_KIND.into(), FILM_KIND.into()]),
-            ..ItemFilter::default()
-        };
-        let found = self.items.filter_items(actor, &filter, &page).await?.items;
-        let mut shows = Vec::with_capacity(found.len());
-        for item in found {
-            let tracker = self.trackers.tracker(actor, item.id).await?;
-            shows.push(Show {
+        Ok(self
+            .0
+            .list(actor, &[SERIES_KIND, FILM_KIND])
+            .await?
+            .into_iter()
+            .map(|(tracker, progress)| Show {
                 kind: kind_of(&tracker),
-                progress: self.trackers.summary(actor, item.id).await?,
                 tracker,
-            });
-        }
-        shows.sort_by_cached_key(|show| {
-            (
-                show.finished(),
-                show.tracker.item.title.to_lowercase(),
-                show.tracker.item.id,
-            )
-        });
-        Ok(shows)
+                progress,
+            })
+            .collect())
     }
 }
 
@@ -224,14 +168,6 @@ mod tests {
             episodes,
             team: None,
         }
-    }
-
-    #[test]
-    fn the_unit_is_in_the_creators_language() {
-        assert_eq!(unit(ShowKind::Series, "tr"), "bölüm");
-        assert_eq!(unit(ShowKind::Series, "tr-TR"), "bölüm");
-        assert_eq!(unit(ShowKind::Series, "en"), "episode");
-        assert_eq!(unit(ShowKind::Film, "en_US"), "film");
     }
 
     #[test]

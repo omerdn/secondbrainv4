@@ -113,7 +113,7 @@ where
         .with_teams(std::sync::Arc::new(teams_service.clone()))
         // Add-on modules offered by this server (M1, ARCHITECTURE §13).
         .with_modules(
-            items::ModuleRegistry::new(vec![finance::BUDGET, lifestyle::SERIES]).map_err(|err| {
+            items::ModuleRegistry::new(vec![finance::BUDGET, lifestyle::SERIES, lifestyle::BOOKS]).map_err(|err| {
                 RunError::Modules(err.to_string())
             })?,
         );
@@ -500,21 +500,15 @@ where
                         items::modules::gate,
                     )),
                 )
-                .merge(
-                    lifestyle::http::series_router(lifestyle::Series {
+                .merge(lifestyle_routes(
+                    lifestyle::ProgressItems {
                         items: items.clone(),
                         trackers: tracker_entries,
                         identity: identity.clone(),
-                    })
-                    .layer(axum::middleware::from_fn_with_state(
-                        items::ModuleGate {
-                            key: lifestyle::SERIES.key,
-                            items: items.clone(),
-                            identity: identity.clone(),
-                        },
-                        items::modules::gate,
-                    )),
-                ),
+                    },
+                    &items,
+                    &identity,
+                )),
             idempotency,
         ))
         .merge(ws)
@@ -623,4 +617,28 @@ impl std::error::Error for RunError {
             Self::Serve(err) => Some(err),
         }
     }
+}
+
+/// The lifestyle modules' routes (M3), each behind its own module gate (M1).
+fn lifestyle_routes(
+    progress: lifestyle::ProgressItems,
+    items: &items::ItemsService,
+    identity: &identity::IdentityService,
+) -> axum::Router {
+    let gate = |key: &'static str| {
+        axum::middleware::from_fn_with_state(
+            items::ModuleGate {
+                key,
+                items: items.clone(),
+                identity: identity.clone(),
+            },
+            items::modules::gate,
+        )
+    };
+    lifestyle::http::series_router(lifestyle::Series(progress.clone()))
+        .layer(gate(lifestyle::SERIES.key))
+        .merge(
+            lifestyle::http::books_router(lifestyle::Books(progress))
+                .layer(gate(lifestyle::BOOKS.key)),
+        )
 }
