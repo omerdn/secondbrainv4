@@ -1,6 +1,6 @@
 import { useApi } from "@secondbrain/api-client/react";
-import type { Activity, Item } from "@secondbrain/api-types";
-import { Card, EmptyState, TagChip, Text } from "@secondbrain/ui";
+import type { Item } from "@secondbrain/api-types";
+import { Button, Card, EmptyState, TagChip, Text } from "@secondbrain/ui";
 import { useQuery } from "@tanstack/react-query";
 import { type Href, useRouter } from "expo-router";
 import type { ReactNode } from "react";
@@ -11,6 +11,7 @@ import { Screen } from "@/features/shell";
 import { deviceTimeZone, todayIn } from "@/lib/dates";
 import { itemPath } from "@/lib/items";
 
+import { ActivityLine } from "./ActivityLine";
 import { TEAMS_KEY } from "./teamModel";
 
 /** Events shown on the dashboard; the full log has its own screen (T5.2.3). */
@@ -55,26 +56,6 @@ function Row({ item, children }: { item: Item; children: ReactNode }) {
   );
 }
 
-function ActivityLine({ event, names }: { event: Activity; names: Map<string, string> }) {
-  const { t, i18n } = useTranslation();
-  const who =
-    event.actor_id === null
-      ? t("teams.dashboard.system")
-      : (names.get(event.actor_id) ?? t("teams.dashboard.someone"));
-  const when = new Date(event.created_at).toLocaleString(i18n.language, {
-    dateStyle: "short",
-    timeStyle: "short",
-  });
-  return (
-    <View className="gap-0.5 border-t border-border pt-2">
-      <Text>{t(`teams.dashboard.activity.${event.kind}`, { who, title: event.item_title })}</Text>
-      <Text variant="caption" tone="muted">
-        {when}
-      </Text>
-    </View>
-  );
-}
-
 /**
  * The team dashboard (PRD TK6): the team's active goals, how its routines were kept lately, its
  * overdue tasks and its latest activity. Everything comes filtered by what the user can see
@@ -82,6 +63,7 @@ function ActivityLine({ event, names }: { event: Activity; names: Map<string, st
  */
 export function TeamDashboardScreen({ id }: { id: string }) {
   const { t } = useTranslation();
+  const router = useRouter();
   const api = useApi();
   const today = todayIn(deviceTimeZone());
   const detail = useQuery({
@@ -175,6 +157,17 @@ export function TeamDashboardScreen({ id }: { id: string }) {
           <ActivityLine key={event.id} event={event} names={names} />
         ))}
       </Section>
+      <View className="self-start">
+        <Button
+          title={t("teams.activityLog.open")}
+          variant="secondary"
+          size="sm"
+          onPress={() => {
+            const href = `/teams/${encodeURIComponent(id)}/activity` as Href;
+            router.push(href);
+          }}
+        />
+      </View>
     </Screen>
   );
 }
