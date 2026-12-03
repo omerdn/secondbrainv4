@@ -10,6 +10,7 @@ import type {
   CreateTeamNotebookRequest,
   UpdateTagRequest,
   SetRoleRequest,
+  SetTeamVisibilityRequest,
   TeamMatrix,
   CreateTeamRequest,
   InviteToTeamByEmailRequest,
@@ -229,6 +230,9 @@ export function endpoints(api: ApiClient) {
         body: { to_user: string; role: InvitationRole },
         options?: MutationOptions,
       ) => api.post<Invitation>(`/items/${encodeURIComponent(id)}/invitations`, body, options),
+      /** A team item's visibility mode; preview a wider one first (PRD V7, V12, T5.2.5). */
+      setVisibility: (id: string, body: SetTeamVisibilityRequest, options?: MutationOptions) =>
+        api.put<Item>(`/items/${encodeURIComponent(id)}/visibility`, body, options),
       /** A teammate joins a team item directly, no invitation (PRD TK2, T5.1.8). */
       addTeamMember: (
         id: string,

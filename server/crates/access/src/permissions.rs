@@ -12,7 +12,7 @@ use ts_rs::TS;
 use uuid::Uuid;
 
 use crate::affected::Change;
-use crate::compute::{Reason, compute_access};
+use crate::compute::{AccessGraph, ItemAttrs, Reason, TeamVisibility, compute_access};
 use crate::model::{Perms, RelationTuple};
 use crate::recompute::{AccessContext, Loader};
 use crate::repo;
@@ -161,6 +161,35 @@ impl<C: AccessContext> PermissionService<C> {
         }))
     }
 
+    /// What setting `item`'s team visibility mode to `visibility` would do (V7, V12): the items
+    /// whose viewers would grow, with the new viewers. Nothing is written; authorization (MANAGE)
+    /// is the caller's job.
+    ///
+    /// # Errors
+    /// Database errors.
+    pub async fn preview_visibility(
+        &self,
+        conn: &mut PgConnection,
+        item: Uuid,
+        visibility: TeamVisibility,
+    ) -> sqlx::Result<Vec<PreviewItem>> {
+        let change = Change::Item(item);
+        let mut loader = Loader::default();
+        let affected = loader.affected(conn, &change).await?;
+        loader.load_compute_inputs(conn, &affected).await?;
+        loader.load_context(conn, &*self.ctx).await?;
+        let before = &loader.graph;
+        let mut after = before.clone();
+        after.set_item(
+            item,
+            ItemAttrs {
+                team_visibility: visibility,
+                ..before.item(item)
+            },
+        );
+        Ok(new_viewers(before, &after, &affected))
+    }
+
     /// Who would gain access if `tuple` were added (linking a page, adding a member): every item
     /// whose viewers would grow, with the new viewers (V7). Nothing is written. Authorization of
     /// the action itself (V4, V5) is the caller's job, via [`Self::require`].
@@ -189,28 +218,37 @@ impl<C: AccessContext> PermissionService<C> {
         let after = &loader.graph;
         let mut before = after.clone();
         before.remove(tuple);
-        let mut preview = Vec::new();
-        for &item in &affected {
-            let viewers = |graph| -> BTreeSet<Uuid> {
-                compute_access(graph, item)
-                    .into_iter()
-                    .filter(|(_, a)| a.perms.contains(Perms::VIEW))
-                    .map(|(user, _)| user)
-                    .collect()
-            };
-            let new_viewers: Vec<Uuid> = viewers(after)
-                .difference(&viewers(&before))
+        Ok(new_viewers(&before, after, &affected))
+    }
+}
+
+/// For each of `items`, who views it in `after` but not in `before`; items nobody gains are
+/// left out.
+fn new_viewers(
+    before: &AccessGraph,
+    after: &AccessGraph,
+    items: &BTreeSet<Uuid>,
+) -> Vec<PreviewItem> {
+    let viewers = |graph, item| -> BTreeSet<Uuid> {
+        compute_access(graph, item)
+            .into_iter()
+            .filter(|(_, a)| a.perms.contains(Perms::VIEW))
+            .map(|(user, _)| user)
+            .collect()
+    };
+    items
+        .iter()
+        .filter_map(|&item| {
+            let gained: Vec<Uuid> = viewers(after, item)
+                .difference(&viewers(before, item))
                 .copied()
                 .collect();
-            if !new_viewers.is_empty() {
-                preview.push(PreviewItem {
-                    item_id: item,
-                    new_viewers,
-                });
-            }
-        }
-        Ok(preview)
-    }
+            (!gained.is_empty()).then_some(PreviewItem {
+                item_id: item,
+                new_viewers: gained,
+            })
+        })
+        .collect()
 }
 
 #[cfg(test)]

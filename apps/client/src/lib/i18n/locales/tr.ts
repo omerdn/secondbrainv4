@@ -549,6 +549,17 @@ export const tr = {
     createNotebook: "Defter oluştur",
     visibility: { all: "Tüm takım", assignees: "Seçili kişiler" },
   },
+  placement: {
+    owner: "Sahip",
+    personal: "Ben",
+    visibility: "Takımda kim görür",
+    assignees: "Sorumlular",
+    watchers: "İzleyiciler",
+    assigneeOf: "Sorumlu: {{name}}",
+    watcherOf: "İzleyici: {{name}}",
+    widen: "Takıma göster",
+    changeFailed: "Kimin göreceği değiştirilemedi. Tekrar dene.",
+  },
   friends: {
     add: "Arkadaş ekle",
     email: "E-posta adresi",

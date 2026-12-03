@@ -219,6 +219,11 @@ impl AccessGraph {
         self.items.insert(item_id, attrs);
     }
 
+    /// The attributes of `item_id`, or the defaults.
+    pub(crate) fn item(&self, item_id: Uuid) -> ItemAttrs {
+        self.items.get(&item_id).copied().unwrap_or_default()
+    }
+
     /// Teams without a policy use [`RolePolicy::default`].
     pub fn set_team_policy(&mut self, team_id: Uuid, policy: RolePolicy) {
         self.policies.insert(team_id, policy);

@@ -17,6 +17,8 @@ export interface TagChipProps {
   onRemove?: () => void;
   /** Accessibility label of the remove button (localised by the caller, T0.4.7). */
   removeLabel?: string;
+  /** Accessibility label of the chip when `label` alone is ambiguous; defaults to `label`. */
+  accessibilityLabel?: string;
 }
 
 /** Tag label; personal tags are outlined, team tags are filled with the team color. */
@@ -27,6 +29,7 @@ export function TagChip({
   onPress,
   onRemove,
   removeLabel = `Remove ${label}`,
+  accessibilityLabel = label,
 }: TagChipProps) {
   const team = teamColor !== undefined && teamColor !== null;
   const chip = (
@@ -43,7 +46,7 @@ export function TagChip({
         onPress={onPress}
         accessibilityRole={onPress !== undefined ? "button" : "text"}
         accessibilityState={{ selected }}
-        accessibilityLabel={label}
+        accessibilityLabel={accessibilityLabel}
       >
         <Text
           className={cx(

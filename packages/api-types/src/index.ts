@@ -7,6 +7,7 @@ export type * from "./generated/AccessPreview";
 export type * from "./generated/AccessPreviewItem";
 export type * from "./generated/AccessPreviewPerson";
 export type * from "./generated/AccessPreviewRequest";
+export type * from "./generated/AccessPreviewVisibility";
 export type * from "./generated/AccessReason";
 export type * from "./generated/AccountDeletion";
 export type * from "./generated/ActiveGoal";
