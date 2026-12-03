@@ -5,10 +5,12 @@
  */
 
 import type {
+  Belonging,
   Book,
   BudgetCategory,
   BudgetOverview,
   CalorieLimit,
+  CreateBelongingRequest,
   CreateBookRequest,
   CreateBudgetCategoryRequest,
   CreateCalorieLimitRequest,
@@ -175,6 +177,13 @@ export function endpoints(api: ApiClient) {
       /** A subscription whose fee is written to a budget category on each renewal day. */
       createSubscription: (body: CreateSubscriptionRequest, options?: MutationOptions) =>
         api.post<Subscription>("/budget/subscriptions", body, options),
+    },
+    belongings: {
+      /** The visible belongings by place, then name (M3). Moving one is `items.update` with the
+       *  new place as the description. */
+      list: () => api.get<Belonging[]>("/belongings"),
+      create: (body: CreateBelongingRequest, options?: MutationOptions) =>
+        api.post<Belonging>("/belongings", body, options),
     },
     books: {
       /** The visible books and courses with everyone's progress, unfinished first (M3, AK5). */
