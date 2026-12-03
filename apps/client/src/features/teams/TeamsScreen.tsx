@@ -60,7 +60,8 @@ function TeamRow({ team, onLeft }: { team: Team; onLeft: () => Promise<void> }) 
             size="sm"
             accessibilityLabel={t("teams.dashboard.openOf", { name: team.name })}
             onPress={() => {
-              router.push(`/teams/${encodeURIComponent(team.id)}/dashboard` as Href);
+              const href = `/teams/${encodeURIComponent(team.id)}/dashboard` as Href;
+              router.push(href);
             }}
           />
           {canManage(team.role) ? (
@@ -70,7 +71,8 @@ function TeamRow({ team, onLeft }: { team: Team; onLeft: () => Promise<void> }) 
               size="sm"
               accessibilityLabel={t("teams.settingsOf", { name: team.name })}
               onPress={() => {
-                router.push(`/teams/${encodeURIComponent(team.id)}` as Href);
+                const href = `/teams/${encodeURIComponent(team.id)}` as Href;
+                router.push(href);
               }}
             />
           ) : null}

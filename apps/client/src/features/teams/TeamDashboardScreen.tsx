@@ -44,7 +44,8 @@ function Row({ item, children }: { item: Item; children: ReactNode }) {
       accessibilityRole="link"
       accessibilityLabel={item.title}
       onPress={() => {
-        router.push(itemPath(item.kind, item.id) as Href);
+        const href = itemPath(item.kind, item.id) as Href;
+        router.push(href);
       }}
       className="gap-0.5 border-t border-border pt-2"
     >
