@@ -24,6 +24,7 @@ const EXPECTED_CRATES: &[&str] = &[
     "items",
     "jobs",
     "kernel",
+    "lifestyle",
     "notebooks",
     "notifications",
     "realtime",

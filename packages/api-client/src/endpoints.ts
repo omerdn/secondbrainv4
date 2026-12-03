@@ -8,8 +8,10 @@ import type {
   BudgetCategory,
   BudgetOverview,
   CreateBudgetCategoryRequest,
+  CreateShowRequest,
   CreateSubscriptionRequest,
   ModuleState,
+  Show,
   Subscription,
   SetModuleRequest,
   TeamDashboard,
@@ -169,6 +171,13 @@ export function endpoints(api: ApiClient) {
       /** A subscription whose fee is written to a budget category on each renewal day. */
       createSubscription: (body: CreateSubscriptionRequest, options?: MutationOptions) =>
         api.post<Subscription>("/budget/subscriptions", body, options),
+    },
+    series: {
+      /** The visible series and films with everyone's progress, unfinished first (M3, AK5). */
+      list: () => api.get<Show[]>("/series"),
+      /** A series up to its episode count, or a film; progress goes through `trackers.addEntry`. */
+      create: (body: CreateShowRequest, options?: MutationOptions) =>
+        api.post<Show>("/series", body, options),
     },
     modules: {
       /** The offered add-on modules, on or off for the caller and available to them (M1). */

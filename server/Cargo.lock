@@ -168,6 +168,7 @@ dependencies = [
  "items",
  "jobs",
  "kernel",
+ "lifestyle",
  "notebooks",
  "notifications",
  "realtime",
@@ -2519,6 +2520,28 @@ checksum = "b06e69070b7e12262b0cd90832f0a7396f142a2b330181255562decf9f0c6215"
 dependencies = [
  "pkg-config",
  "vcpkg",
+]
+
+[[package]]
+name = "lifestyle"
+version = "0.0.0"
+dependencies = [
+ "access",
+ "axum",
+ "chrono",
+ "db",
+ "http-body-util",
+ "identity",
+ "items",
+ "kernel",
+ "rust_decimal",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tower",
+ "tracking",
+ "ts-rs",
+ "uuid",
 ]
 
 [[package]]

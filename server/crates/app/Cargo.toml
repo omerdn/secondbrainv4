@@ -23,6 +23,7 @@ goals = { path = "../goals" }
 identity = { path = "../identity" }
 finance = { path = "../finance" }
 items = { path = "../items" }
+lifestyle = { path = "../lifestyle" }
 jobs = { path = "../jobs" }
 kernel = { path = "../kernel" }
 notebooks = { path = "../notebooks" }

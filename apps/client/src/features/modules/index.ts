@@ -6,6 +6,7 @@
 import { registerModule } from "@/lib/modules";
 
 import { BudgetCardBody, BudgetWidget } from "./budget";
+import { SeriesCardBody } from "./series";
 
 registerModule({
   key: "budget",
@@ -16,4 +17,13 @@ registerModule({
   CardBody: BudgetCardBody,
 });
 
+registerModule({
+  key: "series",
+  label: (t) => t("series.title"),
+  href: "/series",
+  icon: "tv-outline",
+  CardBody: SeriesCardBody,
+});
+
 export { BudgetScreen } from "./budget";
+export { SeriesScreen } from "./series";
