@@ -218,6 +218,21 @@ export const en: Catalog = {
       notFoundHint: "It may have been deleted, or you may not have access to it.",
     },
   },
+  modules: {
+    title: "Modules",
+    hint: "Turn add-on modules on for yourself. While a module is off, its items are hidden from everyone; turning it on brings them back.",
+    teamHint:
+      "A module turned on for the team is there for all its members. Only admins turn it on and off.",
+    on: "On",
+    offShort: "Off",
+    turnOn: "Turn on {{name}}",
+    turnOff: "Turn off {{name}}",
+    viaTeam: "On through your team",
+    off: "This module is off",
+    offHint: "Turn it on for yourself in Settings, or ask your team's admin to turn it on.",
+    openSettings: "Go to Settings",
+    failed: "Couldn't change the module. Try again.",
+  },
   settings: {
     legal: "Legal",
     legalDocs: { privacy: "Privacy Policy", kvkk: "KVKK Notice", terms: "Terms of Use" },

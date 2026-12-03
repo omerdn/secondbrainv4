@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { APP_NAME } from "@/lib/app-info";
 
+import { useModuleDestinations } from "./moduleNav";
 import { destinations, isActive, settings } from "./nav";
 import { NavItem } from "./NavItem";
 import { SearchEntry } from "./SearchEntry";
@@ -22,6 +23,7 @@ export function Sidebar({
 }) {
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
+  const modules = useModuleDestinations();
   return (
     <View
       accessibilityRole="navigation"
@@ -39,6 +41,14 @@ export function Sidebar({
       )}
       <ScrollView contentContainerClassName="gap-0.5 px-2">
         {destinations.map((d) => (
+          <NavItem
+            key={d.key}
+            destination={d}
+            active={isActive(pathname, d.href)}
+            variant="sidebar"
+          />
+        ))}
+        {modules.map((d) => (
           <NavItem
             key={d.key}
             destination={d}

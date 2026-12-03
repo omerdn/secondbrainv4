@@ -123,7 +123,11 @@ pub fn module_key_of(kind: &str) -> Option<&str> {
 #[ts(export)]
 pub struct ModuleState {
     pub key: String,
+    /// Turned on for this owner: the person themselves, or the team.
     pub enabled: bool,
+    /// The person may use it: on for them or for one of their teams ([`gate`]). For a team, the
+    /// same as `enabled`.
+    pub available: bool,
 }
 
 /// `PUT /modules/{key}` and `PUT /teams/{id}/modules/{key}` body.
@@ -173,7 +177,8 @@ impl ItemsService {
     /// # Errors
     /// [`AppError::Internal`].
     pub async fn modules_of_user(&self, actor: Uuid) -> Result<Vec<ModuleState>, AppError> {
-        self.states(ModuleOwner::User(actor)).await
+        let teams = self.teams.teams_of(actor).await?;
+        self.states(ModuleOwner::User(actor), &teams).await
     }
 
     /// Every offered module and whether it is on for `team`; for its members (TK5).
@@ -188,7 +193,7 @@ impl ItemsService {
         if !self.teams.is_member(team, actor).await? {
             return Err(AppError::NotFound);
         }
-        self.states(ModuleOwner::Team(team)).await
+        self.states(ModuleOwner::Team(team), &[]).await
     }
 
     /// Turns a module on or off for `actor` (M1).
@@ -287,14 +292,18 @@ impl ItemsService {
         }
     }
 
-    async fn states(&self, owner: ModuleOwner) -> Result<Vec<ModuleState>, AppError> {
+    /// The owner's switches; `via` are teams whose switches make a module available too.
+    async fn states(&self, owner: ModuleOwner, via: &[Uuid]) -> Result<Vec<ModuleState>, AppError> {
         let (user, team) = owner.columns();
-        let on: Vec<String> = sqlx::query_scalar(
-            "SELECT module_key FROM enabled_modules
-             WHERE user_id IS NOT DISTINCT FROM $1 AND team_id IS NOT DISTINCT FROM $2",
+        let rows: Vec<(String, bool)> = sqlx::query_as(
+            "SELECT module_key, user_id IS NOT DISTINCT FROM $1 AND team_id IS NOT DISTINCT FROM $2
+             FROM enabled_modules
+             WHERE (user_id IS NOT DISTINCT FROM $1 AND team_id IS NOT DISTINCT FROM $2)
+                OR team_id = ANY($3)",
         )
         .bind(user)
         .bind(team)
+        .bind(via)
         .fetch_all(&self.pool)
         .await
         .map_err(internal)?;
@@ -302,9 +311,13 @@ impl ItemsService {
             .modules
             .manifests()
             .iter()
-            .map(|manifest| ModuleState {
-                key: manifest.key.to_owned(),
-                enabled: on.iter().any(|key| key == manifest.key),
+            .map(|manifest| {
+                let mine = rows.iter().filter(|(key, _)| key == manifest.key);
+                ModuleState {
+                    key: manifest.key.to_owned(),
+                    enabled: mine.clone().any(|(_, own)| *own),
+                    available: mine.count() > 0,
+                }
             })
             .collect())
     }
@@ -369,10 +382,15 @@ impl ItemsService {
             }
         }
         tx.commit().await.map_err(internal)?;
-        Ok(ModuleState {
-            key: manifest.key.to_owned(),
-            enabled,
-        })
+        let via = match owner {
+            ModuleOwner::User(user) => self.teams.teams_of(user).await?,
+            ModuleOwner::Team(_) => Vec::new(),
+        };
+        self.states(owner, &via)
+            .await?
+            .into_iter()
+            .find(|state| state.key == manifest.key)
+            .ok_or(AppError::NotFound)
     }
 }
 

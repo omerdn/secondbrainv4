@@ -11,6 +11,8 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { ConnectivityGate, ConnectivityProvider, useOnConnected } from "@/connectivity";
 import { LanguageSync, SessionProvider, useSession } from "@/features/auth";
+// Registers the add-on modules with the core (M1, T6.1.2).
+import "@/features/modules";
 import { api, idempotencyKey, queryClient } from "@/lib/api";
 import { UpdateRequired } from "@/lib/client-version";
 import { DesktopDeepLinks } from "@/lib/desktop-links";

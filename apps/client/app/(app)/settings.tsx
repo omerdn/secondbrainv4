@@ -8,8 +8,10 @@ import { AccountDeletionCard, DataExportCard } from "@/features/account";
 import { useSession } from "@/features/auth";
 import { Screen } from "@/features/shell";
 import { LANGUAGES, type Language, resolveLanguage } from "@/lib/i18n";
+import { ModuleSwitches } from "@/lib/modules";
 
-/** Settings (more arrive with profile editing): account, language (T0.4.7) and sign-out. */
+/** Settings (more arrive with profile editing): account, language (T0.4.7), add-on modules
+ * (M1), sign-out. */
 export default function Settings() {
   const { t } = useTranslation();
   const api = useApi();
@@ -76,6 +78,7 @@ export default function Settings() {
           })}
         </View>
       </Card>
+      {state.status === "signedIn" ? <ModuleSwitches /> : null}
       {state.status === "signedIn" ? <DataExportCard /> : null}
       {state.status === "signedIn" ? <AccountDeletionCard /> : null}
     </Screen>

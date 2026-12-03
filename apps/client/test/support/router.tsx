@@ -1,5 +1,6 @@
 import { Slot } from "expo-router";
 import { renderRouter } from "expo-router/testing-library";
+import type { ComponentType } from "react";
 
 import type { TokenStore, Transport } from "@/features/auth/session";
 
@@ -50,7 +51,14 @@ export function renderApp(
     transport = "bearer",
     tokenStore = memoryTokenStore(),
     devices,
-  }: { transport?: Transport; tokenStore?: TokenStore; devices?: () => string[] } = {},
+    routes = {},
+  }: {
+    transport?: Transport;
+    tokenStore?: TokenStore;
+    devices?: () => string[];
+    /** More routes, e.g. an add-on module's screen. */
+    routes?: Record<string, ComponentType>;
+  } = {},
 ) {
   function Root() {
     return (
@@ -99,6 +107,7 @@ export function renderApp(
       "legal/[kind]": Legal,
       "reset-password": ResetPassword,
       "verify-email": VerifyEmail,
+      ...routes,
     },
     { initialUrl },
   );

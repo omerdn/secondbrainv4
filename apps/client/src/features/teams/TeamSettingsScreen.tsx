@@ -15,6 +15,7 @@ import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
 import { Screen } from "@/features/shell";
+import { ModuleSwitches } from "@/lib/modules";
 
 import {
   canManage,
@@ -410,7 +411,8 @@ function Notebooks({ teamId }: { teamId: string }) {
 }
 
 /**
- * The team settings page (PRD TK5): members, roles, the permission matrix, tags and notebooks.
+ * The team settings page (PRD TK5): members, roles, the permission matrix, tags, notebooks and
+ * add-on modules (M1).
  * A settings screen, not a workspace; only admins and managers see it.
  */
 export function TeamSettingsScreen({ id }: { id: string }) {
@@ -450,6 +452,7 @@ export function TeamSettingsScreen({ id }: { id: string }) {
       <Permissions teamId={team.id} isAdmin={team.role === "admin"} />
       <Tags teamId={team.id} color={team.color} />
       <Notebooks teamId={team.id} />
+      <ModuleSwitches teamId={team.id} canSwitch={team.role === "admin"} />
     </Screen>
   );
 }

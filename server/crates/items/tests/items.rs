@@ -3002,7 +3002,10 @@ async fn m1_a_personal_module_is_off_until_turned_on_and_its_items_go_with_it() 
 
     // Off by default: listed as off, and no new item can be made (nobody could see it).
     let modules = json_body(w.call(Method::GET, "/modules", &ali_token, None).await).await;
-    assert_eq!(modules, json!([{ "key": "budget", "enabled": false }]));
+    assert_eq!(
+        modules,
+        json!([{ "key": "budget", "enabled": false, "available": false }])
+    );
     assert_eq!(
         status(&w, Method::POST, "/items", &ali_token, Some(entry.clone())).await,
         StatusCode::UNPROCESSABLE_ENTITY
@@ -3017,7 +3020,10 @@ async fn m1_a_personal_module_is_off_until_turned_on_and_its_items_go_with_it() 
         StatusCode::OK
     );
     let modules = json_body(w.call(Method::GET, "/modules", &ali_token, None).await).await;
-    assert_eq!(modules, json!([{ "key": "budget", "enabled": true }]));
+    assert_eq!(
+        modules,
+        json!([{ "key": "budget", "enabled": true, "available": true }])
+    );
     // Turning it on again changes nothing.
     assert_eq!(
         switch(&w, "/modules/budget", &ali_token, true).await,
@@ -3131,7 +3137,7 @@ async fn m1_team_modules_are_switched_by_admins_and_hide_the_teams_items() {
     let listed_modules = json_body(w.call(Method::GET, &modules, &ayse_token, None).await).await;
     assert_eq!(
         listed_modules,
-        json!([{ "key": "budget", "enabled": true }])
+        json!([{ "key": "budget", "enabled": true, "available": true }])
     );
     let shared = w
         .items
@@ -3184,6 +3190,12 @@ async fn m1_module_routes_answer_404_while_the_module_is_off() {
             StatusCode::OK
         );
     }
+    // Ayşe's own list shows it as available through the team, not turned on by her.
+    let mine = json_body(w.call(Method::GET, "/modules", &ayse_token, None).await).await;
+    assert_eq!(
+        mine,
+        json!([{ "key": "budget", "enabled": false, "available": true }])
+    );
     assert_eq!(
         status(&w, Method::GET, "/budget/ping", &can_token, None).await,
         StatusCode::NOT_FOUND

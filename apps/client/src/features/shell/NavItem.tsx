@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Pressable, View } from "react-native";
 
 import { useNavBadge } from "./badges";
-import type { Destination } from "./nav";
+import type { Destination, ModuleDestination } from "./nav";
 
 /**
  * A navigation entry. Sidebar and list entries are links (on web a real `<a href>`: new tab,
@@ -17,14 +17,15 @@ export function NavItem({
   active,
   variant,
 }: {
-  destination: Destination;
+  destination: Destination | ModuleDestination;
   active: boolean;
   variant: "sidebar" | "tab" | "list";
 }) {
   const colors = themes[useScheme()];
   const { t } = useTranslation();
-  const label = t(`nav.${destination.key}`);
-  const badge = useNavBadge(destination.key);
+  const isModule = "label" in destination;
+  const label = isModule ? destination.label : t(`nav.${destination.key}`);
+  const badge = useNavBadge(isModule ? null : destination.key);
   const tint = active ? colors.primary : colors.muted;
   const iconSize = variant === "tab" ? 24 : 20;
   const router = useRouter();

@@ -3,4 +3,13 @@
 /**
  * A module and whether it is on (`GET /modules`, `GET /teams/{id}/modules`).
  */
-export type ModuleState = { key: string, enabled: boolean, };
+export type ModuleState = { key: string, 
+/**
+ * Turned on for this owner: the person themselves, or the team.
+ */
+enabled: boolean, 
+/**
+ * The person may use it: on for them or for one of their teams ([`gate`]). For a team, the
+ * same as `enabled`.
+ */
+available: boolean, };

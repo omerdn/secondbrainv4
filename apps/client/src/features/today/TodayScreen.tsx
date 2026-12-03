@@ -20,6 +20,7 @@ import { SessionGlanceCard } from "@/features/sessions";
 import { Screen } from "@/features/shell";
 import { deviceTimeZone, todayIn } from "@/lib/dates";
 import { itemPath, kindLabel, StatusLineText } from "@/lib/items";
+import { ModuleWidgets } from "@/lib/modules";
 
 import { daysFrom, parseThreshold, percent } from "./model";
 
@@ -70,6 +71,7 @@ export function TodayScreen() {
         />
       ) : (
         <>
+          <ModuleWidgets />
           {screen.data.session === null ? null : (
             <SessionGlanceCard
               glance={screen.data.session}

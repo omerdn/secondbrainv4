@@ -8,8 +8,9 @@ export type NavBadges = Partial<Record<Section, number>>;
 export const NavBadgesContext = createContext<NavBadges>({});
 
 /** The count on `key`'s entry; "More" carries the counts of everything under it. */
-export function useNavBadge(key: Section): number {
+export function useNavBadge(key: Section | null): number {
   const badges = useContext(NavBadgesContext);
+  if (key === null) return 0;
   if (key === "more") {
     return moreItems.reduce((sum, item) => sum + (badges[item.key] ?? 0), 0);
   }
