@@ -183,9 +183,24 @@ impl TrackerEntries {
         actor: Uuid,
         request: CreateTrackerRequest,
     ) -> Result<TrackerView, AppError> {
+        self.create_tracker_of_kind(actor, "tracker", request).await
+    }
+
+    /// [`Self::create_tracker`] for an add-on module's item kind, e.g. a budget category
+    /// (`module:budget`): modules are specialised trackers (PRD T4, M1).
+    ///
+    /// # Errors
+    /// As [`Self::create_tracker`]; [`AppError::Validation`] also while the module is off for the
+    /// owner.
+    pub async fn create_tracker_of_kind(
+        &self,
+        actor: Uuid,
+        kind: &str,
+        request: CreateTrackerRequest,
+    ) -> Result<TrackerView, AppError> {
         request.check()?;
         let new_item = CreateItemRequest {
-            kind: "tracker".into(),
+            kind: kind.into(),
             title: request.title,
             description: request.description,
         }

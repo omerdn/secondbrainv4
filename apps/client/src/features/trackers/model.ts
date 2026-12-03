@@ -7,8 +7,9 @@ import type {
 } from "@secondbrain/api-types";
 
 import { addDays, isDay } from "@/lib/dates";
+import { formatAmount, normalizeDecimal } from "@/lib/decimal";
 
-export { addDays, isDay };
+export { addDays, formatAmount, isDay, normalizeDecimal };
 
 export const PERIODS = ["day", "week", "month", "total", "range"] as const;
 export const AGGREGATIONS = ["sum", "count", "last", "max"] as const;
@@ -18,14 +19,6 @@ export type PeriodType = (typeof PERIODS)[number];
 
 /** Days the history chart covers (PRD K3). */
 export const HISTORY_DAYS = 14;
-
-const DECIMAL = /^-?\d{1,16}(\.\d{1,4})?$/;
-
-/** What the user typed as a decimal string the API accepts; a comma also works (`12,5`). */
-export function normalizeDecimal(raw: string): string | null {
-  const value = raw.trim().replace(",", ".");
-  return DECIMAL.test(value) ? value : null;
-}
 
 export interface TrackerForm {
   title: string;
@@ -156,12 +149,6 @@ export function barShare(value: number | null, series: readonly DayValue[]): num
 export function progressShare(value: string | null, target: string): number {
   const share = Number(value ?? 0) / Number(target);
   return Number.isFinite(share) ? Math.min(1, Math.max(0, share)) : 0;
-}
-
-/** A decimal string for display, with the language's decimal mark. Never rounds. */
-export function formatAmount(value: string | number, language: string): string {
-  const text = String(value);
-  return language.startsWith("tr") ? text.replace(".", ",") : text;
 }
 
 /** People of a shared tracker in the side-by-side view (AK5): the reader first, then by value. */

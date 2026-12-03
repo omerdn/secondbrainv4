@@ -18,6 +18,7 @@ const EXPECTED_CRATES: &[&str] = &[
     "access",
     "app",
     "db",
+    "finance",
     "goals",
     "identity",
     "items",

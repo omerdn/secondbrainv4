@@ -110,7 +110,13 @@ where
             std::sync::Arc::new(teams_service.clone()),
         ])))
         // Team items ask the teams module who is in a team and what their role may do (T5.1.3).
-        .with_teams(std::sync::Arc::new(teams_service.clone()));
+        .with_teams(std::sync::Arc::new(teams_service.clone()))
+        // Add-on modules offered by this server (M1, ARCHITECTURE §13).
+        .with_modules(
+            items::ModuleRegistry::new(vec![finance::BUDGET]).map_err(|err| {
+                RunError::Modules(err.to_string())
+            })?,
+        );
 
     // Domain modules register their subscribers here as they are implemented.
     let mut dispatcher = db::outbox::Dispatcher::new(db::outbox::DispatchConfig::default());
@@ -461,9 +467,25 @@ where
                     identity: identity.clone(),
                 }))
                 .merge(tracking::http::router(tracking::http::TrackingHttpState {
-                    entries: tracker_entries,
+                    entries: tracker_entries.clone(),
                     identity: identity.clone(),
-                })),
+                }))
+                // Add-on module routes answer 404 while the module is off (M1).
+                .merge(
+                    finance::http::router(finance::Budget {
+                        items: items.clone(),
+                        trackers: tracker_entries,
+                        identity: identity.clone(),
+                    })
+                    .layer(axum::middleware::from_fn_with_state(
+                        items::ModuleGate {
+                            key: finance::BUDGET.key,
+                            items: items.clone(),
+                            identity: identity.clone(),
+                        },
+                        items::modules::gate,
+                    )),
+                ),
             idempotency,
         ))
         .merge(ws)
@@ -539,6 +561,8 @@ pub enum RunError {
     Schedule(jobs::ScheduleError),
     /// Web Push could not be set up (e.g. an invalid VAPID key).
     WebPush(String),
+    /// An add-on module's manifest is malformed (M1).
+    Modules(String),
     /// The HTTP server failed or could not drain within the shutdown timeout.
     Serve(io::Error),
 }
@@ -553,6 +577,7 @@ impl fmt::Display for RunError {
             Self::Realtime(err) => write!(f, "realtime bridge failed to start: {err}"),
             Self::Schedule(err) => write!(f, "invalid job schedule: {err}"),
             Self::WebPush(err) => write!(f, "web push setup failed: {err}"),
+            Self::Modules(err) => write!(f, "module registry is invalid: {err}"),
             Self::Serve(err) => write!(f, "server error: {err}"),
         }
     }
@@ -563,7 +588,7 @@ impl std::error::Error for RunError {
         match self {
             Self::Database(err) => Some(err),
             Self::Migrate(err) => Some(err),
-            Self::Google(_) | Self::Apple(_) | Self::WebPush(_) => None,
+            Self::Google(_) | Self::Apple(_) | Self::WebPush(_) | Self::Modules(_) => None,
             Self::Realtime(err) => Some(err),
             Self::Schedule(err) => Some(err),
             Self::Serve(err) => Some(err),

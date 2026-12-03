@@ -83,6 +83,7 @@
 │  │  ├─ tasks/          # görevler, alt kırılımlar, kişisel kanban
 │  │  ├─ routines/       # rutinler, tamamlama modları, rotasyon, streak
 │  │  ├─ goals/          # hedefler, ağırlıklar, ilerleme hesabı
+│  │  ├─ finance/        # ek modül paketi: bütçe ve abonelik takibi (M2, ADR-0025)
 │  │  ├─ notebooks/      # defterler, sayfalar, collab sunucusu (yrs)
 │  │  ├─ sessions/       # Work Session
 │  │  ├─ today/          # "Bugün" ekranı ve takvim: modüllerin servislerinden derlenir (H1–H6, C1)
@@ -361,6 +362,7 @@ struct ModuleManifest {
   - Kapalı modülde yeni nesne oluşturulamaz (422).
   - Modülün kendi rotaları `items::modules::gate` arkasına takılır: modül çağıranın kendisi veya takımlarından biri için açık değilse 404 döner.
   - Takımda modülleri yalnız admin açıp kapatır (rol matrisi gibi).
+- Sunucuda ek modüller, paket başına bir crate'te durur (ADR-0025): `finance` = bütçe + abonelik. Modül crate'i manifestini (`finance::BUDGET`) ve rotalarını verir; `app` manifesti `ModuleRegistry`'ye ekler, rotaları `items::modules::gate` arkasına takar. Modüller takip motorunun özelleşmiş halleridir (T4): bütçe kategorisi `module:budget` türünde, TL birimli, aylık, toplamalı ve "sınırın altında kalmalı" yönünde bir takiptir.
 - İstemcide modüller `features/modules/<ad>` klasöründe durur. Rota, ana sayfa widget'ı ve nesne kartı bileşenini bir kayıt (registry) üzerinden çekirdeğe bildirir.
 - Abonelik takibi = tekrar kuralı (`recurrence`) + hatırlatma + bütçe takibine otomatik kayıt. Bütçe takibi = "sınırın altında kalmalı" yönünde bir takip.
 
