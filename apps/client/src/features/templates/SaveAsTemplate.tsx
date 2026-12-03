@@ -43,7 +43,8 @@ export function SaveAsTemplate({ item, canEdit }: { item: Item; canEdit: boolean
             variant="ghost"
             size="sm"
             onPress={() => {
-              router.push("/templates" as Href);
+              const href = "/templates" as Href;
+              router.push(href);
             }}
           />
         ) : null}
