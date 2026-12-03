@@ -792,6 +792,7 @@ impl TeamDirectory for TeamsService {
             TeamAction::Assign => TeamPermission::Assign,
             TeamAction::ManageTags => TeamPermission::ManageTags,
             TeamAction::CreateNotebooks => TeamPermission::CreateNotebooks,
+            TeamAction::ViewActivity => TeamPermission::ViewActivity,
         };
         Box::pin(Self::may(self, actor, team, permission))
     }

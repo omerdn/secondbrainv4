@@ -319,6 +319,7 @@ async fn tk3_v8_admins_change_roles_but_a_team_keeps_an_admin() {
 #[tokio::test]
 async fn team_directory_counts_only_active_members() {
     use items::{TeamAction, TeamDirectory};
+    use teams::TeamPermission;
     let w = World::new().await;
     let ada = w.user("ada@example.com", "Ada").await;
     let bob = w.user("bob@example.com", "Bob").await;
@@ -346,6 +347,46 @@ async fn team_directory_counts_only_active_members() {
     assert!(
         directory
             .may(bob, team, TeamAction::CreateItems)
+            .await
+            .unwrap()
+    );
+
+    // T5.2.8: members see the team's activity by default; taking the right away from their role
+    // in the matrix hides it, giving it back shows it again (TK3).
+    assert!(
+        directory
+            .may(bob, team, TeamAction::ViewActivity)
+            .await
+            .unwrap()
+    );
+    let mut matrix = w.teams.matrix(ada, team).await.unwrap();
+    for row in &mut matrix.roles {
+        if row.role == TeamRole::Member {
+            row.team.retain(|p| *p != TeamPermission::ViewActivity);
+        }
+    }
+    w.teams.set_matrix(ada, team, matrix.clone()).await.unwrap();
+    assert!(
+        !directory
+            .may(bob, team, TeamAction::ViewActivity)
+            .await
+            .unwrap()
+    );
+    assert!(
+        directory
+            .may(ada, team, TeamAction::ViewActivity)
+            .await
+            .unwrap()
+    );
+    for row in &mut matrix.roles {
+        if row.role == TeamRole::Member {
+            row.team.push(TeamPermission::ViewActivity);
+        }
+    }
+    w.teams.set_matrix(ada, team, matrix).await.unwrap();
+    assert!(
+        directory
+            .may(bob, team, TeamAction::ViewActivity)
             .await
             .unwrap()
     );
