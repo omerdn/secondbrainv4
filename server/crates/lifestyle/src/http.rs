@@ -8,8 +8,11 @@
 //! | POST   | `/series` | 201 [`Show`]; body [`CreateShowRequest`] |
 //! | GET    | `/books` | 200 [`Book`]s: visible books and courses, unfinished first (T6.3.2) |
 //! | POST   | `/books` | 201 [`Book`]; body [`CreateBookRequest`] |
+//! | GET    | `/calories` | 200 [`CalorieLimit`]s with today's total (T6.3.3) |
+//! | POST   | `/calories` | 201 [`CalorieLimit`]; body [`CreateCalorieLimitRequest`] |
 //!
-//! Progress goes through `/trackers/{id}/entries` (the furthest episode, page or lesson),
+//! Progress and meals go through `/trackers/{id}/entries` (the furthest episode, page or lesson;
+//! a meal's kcal with its name as the note),
 //! renaming, sharing and deleting through `/items/{id}`.
 
 use axum::extract::{FromRef, State};
@@ -21,6 +24,7 @@ use identity::http::Authenticated;
 use kernel::AppError;
 
 use crate::books::{Book, Books, CreateBookRequest};
+use crate::calories::{CalorieLimit, Calories, CreateCalorieLimitRequest};
 use crate::series::{CreateShowRequest, Series, Show};
 
 impl FromRef<Series> for IdentityService {
@@ -33,6 +37,19 @@ impl FromRef<Books> for IdentityService {
     fn from_ref(books: &Books) -> Self {
         books.0.identity.clone()
     }
+}
+
+impl FromRef<Calories> for IdentityService {
+    fn from_ref(calories: &Calories) -> Self {
+        calories.identity.clone()
+    }
+}
+
+/// The calories routes; the app wraps them in the module gate.
+pub fn calories_router(calories: Calories) -> Router {
+    Router::new()
+        .route("/calories", get(list_limits).post(create_limit))
+        .with_state(calories)
 }
 
 /// The series routes; the app wraps them in the module gate.
@@ -79,4 +96,20 @@ async fn create_book(
 ) -> Result<(StatusCode, Json<Book>), AppError> {
     let book = books.create(auth.user_id.as_uuid(), request).await?;
     Ok((StatusCode::CREATED, Json(book)))
+}
+
+async fn list_limits(
+    State(calories): State<Calories>,
+    Authenticated(auth): Authenticated,
+) -> Result<Json<Vec<CalorieLimit>>, AppError> {
+    calories.list(auth.user_id.as_uuid()).await.map(Json)
+}
+
+async fn create_limit(
+    State(calories): State<Calories>,
+    Authenticated(auth): Authenticated,
+    Json(request): Json<CreateCalorieLimitRequest>,
+) -> Result<(StatusCode, Json<CalorieLimit>), AppError> {
+    let limit = calories.create(auth.user_id.as_uuid(), request).await?;
+    Ok((StatusCode::CREATED, Json(limit)))
 }
