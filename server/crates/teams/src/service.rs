@@ -788,6 +788,12 @@ impl TeamDirectory for TeamsService {
 
     fn may(&self, actor: Uuid, team: Uuid, action: TeamAction) -> TeamFuture<'_> {
         let permission = match action {
+            // Not in the role matrix: like the matrix itself, only admins (TK3, M1).
+            TeamAction::ManageModules => {
+                return Box::pin(async move {
+                    Ok(self.role_of(actor, team).await? == Some(TeamRole::Admin))
+                });
+            }
             TeamAction::CreateItems => TeamPermission::CreateItems,
             TeamAction::Assign => TeamPermission::Assign,
             TeamAction::ManageTags => TeamPermission::ManageTags,

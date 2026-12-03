@@ -186,6 +186,7 @@ async fn team_role_change() {
         ItemAttrs {
             team_visibility: TeamVisibility::Assignees,
             created_by: Some(ali),
+            ..ItemAttrs::default()
         },
     );
     granted(db.pool(), t(team, R::TeamAdmin, ali), &engine).await;
@@ -240,6 +241,7 @@ async fn visibility_mode_and_role_matrix_changes() {
         ItemAttrs {
             team_visibility: TeamVisibility::Assignees,
             created_by: Some(ali),
+            ..ItemAttrs::default()
         },
     );
     let mut tx = db.pool().begin().await.unwrap();
@@ -474,6 +476,7 @@ async fn a_users_relation_change_matches_a_full_recompute() {
         ItemAttrs {
             team_visibility: TeamVisibility::Assignees,
             created_by: Some(ali),
+            ..ItemAttrs::default()
         },
     );
     // Three affected items at most are written in the request; more are deferred.

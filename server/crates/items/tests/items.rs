@@ -17,12 +17,21 @@ use db::testing::TestDb;
 use http_body_util::BodyExt;
 use identity::{EmailSettings, IdentityService};
 use items::http::{ItemsHttpState, router};
-use items::{ItemsAccessContext, ItemsService, ListState, NewItem, TRASH_RETENTION};
+use items::{
+    ItemsAccessContext, ItemsService, ListState, ModuleRegistry as ItemsModules, NewItem,
+    TRASH_RETENTION,
+};
 use kernel::email::RecordingEmailSender;
 use kernel::{AppError, FixedClock};
 use serde_json::{Value, json};
 use tower::ServiceExt;
 use uuid::Uuid;
+
+/// The add-on module the tests turn on and off (M1).
+const BUDGET: items::ModuleManifest = items::ModuleManifest {
+    key: "budget",
+    item_kinds: &["module:budget", "module:budget-category"],
+};
 
 fn start() -> DateTime<Utc> {
     Utc.with_ymd_and_hms(2026, 11, 22, 12, 0, 0).unwrap()
@@ -106,7 +115,9 @@ impl items::TeamDirectory for FakeTeams {
         let sees_activity = !self.1.lock().unwrap().contains(&(team, actor));
         let allowed = rights.is_some_and(|(create, assign)| match action {
             items::TeamAction::CreateItems | items::TeamAction::CreateNotebooks => create,
-            items::TeamAction::Assign | items::TeamAction::ManageTags => assign,
+            items::TeamAction::Assign
+            | items::TeamAction::ManageTags
+            | items::TeamAction::ManageModules => assign,
             items::TeamAction::ViewActivity => sees_activity,
         });
         Box::pin(async move { Ok(allowed) })
@@ -133,7 +144,8 @@ impl World {
         let teams = FakeTeams::default();
         let items = ItemsService::new(db.pool().clone(), shared.clone(), access.clone())
             .with_sharing(Arc::new(sharing.clone()))
-            .with_teams(Arc::new(teams.clone()));
+            .with_teams(Arc::new(teams.clone()))
+            .with_modules(ItemsModules::new(vec![BUDGET]).unwrap());
         let identity = IdentityService::new(
             db.pool().clone(),
             shared,
@@ -142,10 +154,23 @@ impl World {
                 web_url: "https://app.test".into(),
             },
         );
-        let router = identity::http::router(identity.clone()).merge(router(ItemsHttpState {
-            items: items.clone(),
-            identity,
-        }));
+        // A module's own route behind the gate (M1).
+        let budget = Router::new()
+            .route("/budget/ping", axum::routing::get(|| async { "ok" }))
+            .layer(axum::middleware::from_fn_with_state(
+                items::ModuleGate {
+                    key: BUDGET.key,
+                    items: items.clone(),
+                    identity: identity.clone(),
+                },
+                items::modules::gate,
+            ));
+        let router = identity::http::router(identity.clone())
+            .merge(router(ItemsHttpState {
+                items: items.clone(),
+                identity,
+            }))
+            .merge(budget);
         Self {
             db,
             clock,
@@ -2934,4 +2959,247 @@ fn urlencode(raw: &str) -> String {
             _ => format!("%{b:02X}"),
         })
         .collect()
+}
+
+// --- add-on modules (T6.1.1, M1) ------------------------------------------------------------------
+
+async fn status(
+    w: &World,
+    method: Method,
+    uri: &str,
+    token: &str,
+    body: Option<Value>,
+) -> StatusCode {
+    w.call(method, uri, token, body).await.status()
+}
+
+async fn switch(w: &World, uri: &str, token: &str, enabled: bool) -> StatusCode {
+    status(
+        w,
+        Method::PUT,
+        uri,
+        token,
+        Some(json!({ "enabled": enabled })),
+    )
+    .await
+}
+
+async fn listed(w: &World, token: &str) -> Vec<String> {
+    let body = json_body(w.call(Method::GET, "/items", token, None).await).await;
+    body.as_array()
+        .unwrap()
+        .iter()
+        .map(|item| item["id"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+#[tokio::test]
+async fn m1_a_personal_module_is_off_until_turned_on_and_its_items_go_with_it() {
+    let w = World::new().await;
+    let (ali, ali_token) = w.user("ali-m1@example.test").await;
+    let (ayse, ayse_token) = w.user("ayse-m1@example.test").await;
+    let entry = json!({ "kind": "module:budget-category", "title": "Market" });
+
+    // Off by default: listed as off, and no new item can be made (nobody could see it).
+    let modules = json_body(w.call(Method::GET, "/modules", &ali_token, None).await).await;
+    assert_eq!(modules, json!([{ "key": "budget", "enabled": false }]));
+    assert_eq!(
+        status(&w, Method::POST, "/items", &ali_token, Some(entry.clone())).await,
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+    assert_eq!(
+        switch(&w, "/modules/calories", &ali_token, true).await,
+        StatusCode::NOT_FOUND
+    );
+
+    assert_eq!(
+        switch(&w, "/modules/budget", &ali_token, true).await,
+        StatusCode::OK
+    );
+    let modules = json_body(w.call(Method::GET, "/modules", &ali_token, None).await).await;
+    assert_eq!(modules, json!([{ "key": "budget", "enabled": true }]));
+    // Turning it on again changes nothing.
+    assert_eq!(
+        switch(&w, "/modules/budget", &ali_token, true).await,
+        StatusCode::OK
+    );
+    let response = w
+        .call(Method::POST, "/items", &ali_token, Some(entry))
+        .await;
+    assert_eq!(response.status(), StatusCode::CREATED);
+    let id: Uuid = json_body(response).await["id"]
+        .as_str()
+        .unwrap()
+        .parse()
+        .unwrap();
+    w.grant(RelationTuple::new(id, R::Watcher, ayse)).await;
+    let path = format!("/items/{id}");
+    assert_eq!(
+        status(&w, Method::GET, &path, &ayse_token, None).await,
+        StatusCode::OK
+    );
+    assert!(listed(&w, &ali_token).await.contains(&id.to_string()));
+
+    // Off: the owner's module items are gone for everyone, owner and watcher alike (V9).
+    assert_eq!(
+        switch(&w, "/modules/budget", &ali_token, false).await,
+        StatusCode::OK
+    );
+    for token in [&ali_token, &ayse_token] {
+        assert_eq!(
+            status(&w, Method::GET, &path, token, None).await,
+            StatusCode::NOT_FOUND
+        );
+        assert!(!listed(&w, token).await.contains(&id.to_string()));
+    }
+    assert!(w.items.get(ali, id).await.is_err());
+    // Ayşe's own switch does not bring Ali's items back: the owner's switch decides.
+    assert_eq!(
+        switch(&w, "/modules/budget", &ayse_token, true).await,
+        StatusCode::OK
+    );
+    assert_eq!(
+        status(&w, Method::GET, &path, &ayse_token, None).await,
+        StatusCode::NOT_FOUND
+    );
+
+    // On again: everything is back as it was.
+    assert_eq!(
+        switch(&w, "/modules/budget", &ali_token, true).await,
+        StatusCode::OK
+    );
+    for token in [&ali_token, &ayse_token] {
+        assert_eq!(
+            status(&w, Method::GET, &path, token, None).await,
+            StatusCode::OK
+        );
+    }
+}
+
+#[tokio::test]
+async fn m1_team_modules_are_switched_by_admins_and_hide_the_teams_items() {
+    let w = World::new().await;
+    let (ali, ali_token) = w.user("ali-m1t@example.test").await;
+    let (ayse, ayse_token) = w.user("ayse-m1t@example.test").await;
+    let (_, can_token) = w.user("can-m1t@example.test").await;
+    let team = Uuid::now_v7();
+    // The fake grants "manage modules" with the second right: Ali is the admin.
+    w.teams.join(team, ali, true, true);
+    w.teams.join(team, ayse, true, false);
+    for (user, relation) in [(ali, R::TeamAdmin), (ayse, R::TeamMember)] {
+        w.grant(RelationTuple::new(team, relation, user)).await;
+    }
+    let modules = format!("/teams/{team}/modules");
+    let budget = format!("{modules}/budget");
+
+    assert_eq!(
+        status(&w, Method::GET, &modules, &can_token, None).await,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        switch(&w, &budget, &can_token, true).await,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        switch(&w, &budget, &ayse_token, true).await,
+        StatusCode::FORBIDDEN
+    );
+    let new_item = || {
+        items::CreateTeamItemRequest {
+            kind: "module:budget".into(),
+            title: "Ekip bütçesi".into(),
+            description: None,
+            visibility: Some(items::TeamVisibilityMode::All),
+            assignees: None,
+            watchers: None,
+        }
+        .validate()
+        .unwrap()
+    };
+    // Ali's personal switch does not turn it on for the team.
+    assert_eq!(
+        switch(&w, "/modules/budget", &ali_token, true).await,
+        StatusCode::OK
+    );
+    let refused = w.items.create_team_item(ali, team, new_item()).await;
+    assert!(
+        matches!(refused, Err(AppError::Validation(_))),
+        "{refused:?}"
+    );
+
+    assert_eq!(switch(&w, &budget, &ali_token, true).await, StatusCode::OK);
+    let listed_modules = json_body(w.call(Method::GET, &modules, &ayse_token, None).await).await;
+    assert_eq!(
+        listed_modules,
+        json!([{ "key": "budget", "enabled": true }])
+    );
+    let shared = w
+        .items
+        .create_team_item(ali, team, new_item())
+        .await
+        .unwrap();
+    let personal = w
+        .items
+        .create(
+            ali,
+            NewItem {
+                kind: "module:budget".into(),
+                title: "Kişisel bütçe".into(),
+                description: None,
+            },
+        )
+        .await
+        .unwrap();
+    assert!(w.items.get(ayse, shared.id).await.is_ok());
+
+    // Off for the team: its module items are gone; Ali's personal one stays.
+    assert_eq!(switch(&w, &budget, &ali_token, false).await, StatusCode::OK);
+    assert!(w.items.get(ayse, shared.id).await.is_err());
+    assert!(w.items.get(ali, shared.id).await.is_err());
+    assert!(w.items.get(ali, personal.id).await.is_ok());
+}
+
+#[tokio::test]
+async fn m1_module_routes_answer_404_while_the_module_is_off() {
+    let w = World::new().await;
+    let (ali, ali_token) = w.user("ali-m1r@example.test").await;
+    let (ayse, ayse_token) = w.user("ayse-m1r@example.test").await;
+    let (_, can_token) = w.user("can-m1r@example.test").await;
+    let team = Uuid::now_v7();
+    w.teams.join(team, ali, true, true);
+    w.teams.join(team, ayse, true, false);
+
+    for token in [&ali_token, &ayse_token, &can_token] {
+        assert_eq!(
+            status(&w, Method::GET, "/budget/ping", token, None).await,
+            StatusCode::NOT_FOUND
+        );
+    }
+    // On for the team: its members may use the routes, others still may not.
+    let budget = format!("/teams/{team}/modules/budget");
+    assert_eq!(switch(&w, &budget, &ali_token, true).await, StatusCode::OK);
+    for token in [&ali_token, &ayse_token] {
+        assert_eq!(
+            status(&w, Method::GET, "/budget/ping", token, None).await,
+            StatusCode::OK
+        );
+    }
+    assert_eq!(
+        status(&w, Method::GET, "/budget/ping", &can_token, None).await,
+        StatusCode::NOT_FOUND
+    );
+    // On for oneself.
+    assert_eq!(
+        switch(&w, "/modules/budget", &can_token, true).await,
+        StatusCode::OK
+    );
+    assert_eq!(
+        status(&w, Method::GET, "/budget/ping", &can_token, None).await,
+        StatusCode::OK
+    );
+    // Without a session, the route asks for one.
+    assert_eq!(
+        status(&w, Method::GET, "/budget/ping", "not-a-token", None).await,
+        StatusCode::UNAUTHORIZED
+    );
 }

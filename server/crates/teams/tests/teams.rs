@@ -390,6 +390,19 @@ async fn team_directory_counts_only_active_members() {
             .await
             .unwrap()
     );
+    // Turning add-on modules on and off is not in the matrix: admins only (M1, T6.1.1).
+    assert!(
+        directory
+            .may(ada, team, TeamAction::ManageModules)
+            .await
+            .unwrap()
+    );
+    assert!(
+        !directory
+            .may(bob, team, TeamAction::ManageModules)
+            .await
+            .unwrap()
+    );
 }
 
 /// TK5, TK7 (T5.1.6): members leave; "invite members" removes members and guests, only admins

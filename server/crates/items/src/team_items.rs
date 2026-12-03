@@ -120,6 +120,8 @@ pub enum TeamAction {
     ManageTags,
     /// See the activity of the team's items (TK3, A2, T5.2.8).
     ViewActivity,
+    /// Turn add-on modules on and off for the team (M1, T6.1.1): admins only.
+    ManageModules,
 }
 
 /// Result of a [`TeamDirectory`] check.
@@ -521,6 +523,8 @@ impl ItemsService {
         new: &NewItem,
         visibility: TeamVisibilityMode,
     ) -> Result<Item, AppError> {
+        self.require_module_on(conn, &new.kind, None, Some(team))
+            .await?;
         let now = self.clock.now();
         let id = kernel::Id::<()>::new_at(now).as_uuid();
         let row = sqlx::query_as::<_, ItemRow>(sqlx::AssertSqlSafe(format!(

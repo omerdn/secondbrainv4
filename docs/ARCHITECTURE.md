@@ -77,7 +77,7 @@
 │  │  ├─ db/             # bağlantı havuzu, migration'lar, test yardımcıları
 │  │  ├─ identity/       # kullanıcılar, kimlik doğrulama, oturumlar
 │  │  ├─ access/         # ilişki tuple'ları, erişim hesaplama, PermissionService
-│  │  ├─ items/          # nesne tabanı, etiketler, bağlantılar, kayıtlı görünümler, aktivite
+│  │  ├─ items/          # nesne tabanı, etiketler, bağlantılar, kayıtlı görünümler, aktivite, ek modül kaydı
 │  │  ├─ tracking/       # takip motoru: takipler, kayıtlar, ProgressProvider
 │  │  ├─ recurrence/     # RRULE, tekrar üretimi, plan sürümleri (saf kütüphane)
 │  │  ├─ tasks/          # görevler, alt kırılımlar, kişisel kanban
@@ -354,7 +354,13 @@ struct ModuleManifest {
     default_tracker_templates: &'static [TrackerTemplate],
 }
 ```
-- Modüller kullanıcı veya takım bazında açılıp kapatılır: `enabled_modules(owner, module_key)`.
+- Modüller kullanıcı veya takım bazında açılıp kapatılır: `enabled_modules(owner, module_key)` (T6.1.1).
+  - Kayıt (`ModuleRegistry`) ve tablo `items` crate'indedir, çünkü modül nesneleri birer nesnedir: türleri `module:<anahtar>` veya `module:<anahtar>-<ad>`.
+  - Modül kayıtlı olmadıkça ve sahibi açmadıkça kapalıdır.
+  - Sahibine (kişi ya da takım nesnesinde takım) kapalı modülün nesnesine kimse erişemez: `ItemAttrs::switched_off`, erişim hesabında nesneyi herkese kapatır. Böylece listeler, arama, aktivite ve tekil okumalar tek noktadan gizlenir. Açıp kapamak, sahibin o modüldeki nesnelerini aynı transaction'da yeniden hesaplar; tekrar açınca her şey eski haline döner.
+  - Kapalı modülde yeni nesne oluşturulamaz (422).
+  - Modülün kendi rotaları `items::modules::gate` arkasına takılır: modül çağıranın kendisi veya takımlarından biri için açık değilse 404 döner.
+  - Takımda modülleri yalnız admin açıp kapatır (rol matrisi gibi).
 - İstemcide modüller `features/modules/<ad>` klasöründe durur. Rota, ana sayfa widget'ı ve nesne kartı bileşenini bir kayıt (registry) üzerinden çekirdeğe bildirir.
 - Abonelik takibi = tekrar kuralı (`recurrence`) + hatırlatma + bütçe takibine otomatik kayıt. Bütçe takibi = "sınırın altında kalmalı" yönünde bir takip.
 
