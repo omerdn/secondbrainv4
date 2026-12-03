@@ -113,7 +113,7 @@ where
         .with_teams(std::sync::Arc::new(teams_service.clone()))
         // Add-on modules offered by this server (M1, ARCHITECTURE §13).
         .with_modules(
-            items::ModuleRegistry::new(vec![finance::BUDGET, lifestyle::SERIES, lifestyle::BOOKS, lifestyle::CALORIES]).map_err(|err| {
+            items::ModuleRegistry::new(vec![finance::BUDGET, lifestyle::SERIES, lifestyle::BOOKS, lifestyle::CALORIES, lifestyle::BELONGINGS]).map_err(|err| {
                 RunError::Modules(err.to_string())
             })?,
         );
@@ -635,6 +635,10 @@ fn lifestyle_routes(
             items::modules::gate,
         )
     };
+    let belongings = lifestyle::Belongings {
+        items: progress.items.clone(),
+        identity: progress.identity.clone(),
+    };
     let calories = lifestyle::Calories {
         items: progress.items.clone(),
         trackers: progress.trackers.clone(),
@@ -647,4 +651,7 @@ fn lifestyle_routes(
                 .layer(gate(lifestyle::BOOKS.key)),
         )
         .merge(lifestyle::http::calories_router(calories).layer(gate(lifestyle::CALORIES.key)))
+        .merge(
+            lifestyle::http::belongings_router(belongings).layer(gate(lifestyle::BELONGINGS.key)),
+        )
 }

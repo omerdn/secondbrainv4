@@ -7,6 +7,7 @@ import { registerModule } from "@/lib/modules";
 
 import { BudgetCardBody, BudgetWidget } from "./budget";
 import { CaloriesCardBody, CaloriesWidget } from "./calories";
+import { BelongingsCardBody } from "./belongings";
 import { BooksCardBody } from "./books";
 import { SeriesCardBody } from "./series";
 
@@ -44,6 +45,15 @@ registerModule({
   CardBody: CaloriesCardBody,
 });
 
+registerModule({
+  key: "belongings",
+  label: (t) => t("belongings.title"),
+  href: "/belongings",
+  icon: "file-tray-stacked-outline",
+  CardBody: BelongingsCardBody,
+});
+
+export { BelongingsScreen } from "./belongings";
 export { BooksScreen } from "./books";
 export { BudgetScreen } from "./budget";
 export { CaloriesScreen } from "./calories";

@@ -8,12 +8,15 @@
 //! | POST   | `/series` | 201 [`Show`]; body [`CreateShowRequest`] |
 //! | GET    | `/books` | 200 [`Book`]s: visible books and courses, unfinished first (T6.3.2) |
 //! | POST   | `/books` | 201 [`Book`]; body [`CreateBookRequest`] |
+//! | GET    | `/belongings` | 200 [`Belonging`]s by place, then name (T6.3.4) |
+//! | POST   | `/belongings` | 201 [`Belonging`]; body [`CreateBelongingRequest`] |
 //! | GET    | `/calories` | 200 [`CalorieLimit`]s with today's total (T6.3.3) |
 //! | POST   | `/calories` | 201 [`CalorieLimit`]; body [`CreateCalorieLimitRequest`] |
 //!
 //! Progress and meals go through `/trackers/{id}/entries` (the furthest episode, page or lesson;
 //! a meal's kcal with its name as the note),
-//! renaming, sharing and deleting through `/items/{id}`.
+//! renaming, sharing and deleting through `/items/{id}`, as is moving a belonging (its place is
+//! the item's description).
 
 use axum::extract::{FromRef, State};
 use axum::http::StatusCode;
@@ -23,6 +26,7 @@ use identity::IdentityService;
 use identity::http::Authenticated;
 use kernel::AppError;
 
+use crate::belongings::{Belonging, Belongings, CreateBelongingRequest};
 use crate::books::{Book, Books, CreateBookRequest};
 use crate::calories::{CalorieLimit, Calories, CreateCalorieLimitRequest};
 use crate::series::{CreateShowRequest, Series, Show};
@@ -37,6 +41,19 @@ impl FromRef<Books> for IdentityService {
     fn from_ref(books: &Books) -> Self {
         books.0.identity.clone()
     }
+}
+
+impl FromRef<Belongings> for IdentityService {
+    fn from_ref(belongings: &Belongings) -> Self {
+        belongings.identity.clone()
+    }
+}
+
+/// The belongings routes; the app wraps them in the module gate.
+pub fn belongings_router(belongings: Belongings) -> Router {
+    Router::new()
+        .route("/belongings", get(list_belongings).post(create_belonging))
+        .with_state(belongings)
 }
 
 impl FromRef<Calories> for IdentityService {
@@ -112,4 +129,20 @@ async fn create_limit(
 ) -> Result<(StatusCode, Json<CalorieLimit>), AppError> {
     let limit = calories.create(auth.user_id.as_uuid(), request).await?;
     Ok((StatusCode::CREATED, Json(limit)))
+}
+
+async fn list_belongings(
+    State(belongings): State<Belongings>,
+    Authenticated(auth): Authenticated,
+) -> Result<Json<Vec<Belonging>>, AppError> {
+    belongings.list(auth.user_id.as_uuid()).await.map(Json)
+}
+
+async fn create_belonging(
+    State(belongings): State<Belongings>,
+    Authenticated(auth): Authenticated,
+    Json(request): Json<CreateBelongingRequest>,
+) -> Result<(StatusCode, Json<Belonging>), AppError> {
+    let belonging = belongings.create(auth.user_id.as_uuid(), request).await?;
+    Ok((StatusCode::CREATED, Json(belonging)))
 }
