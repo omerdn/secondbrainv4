@@ -3,6 +3,7 @@
 //! redelivery makes nothing new.
 
 use db::outbox::{Dispatcher, HandlerError};
+use finance::SubscriptionRenewalDue;
 use identity::IdentityService;
 use items::{InvitationCreated, ItemsService, MemberRemoved, OwnershipTransferred, ReactionAdded};
 use routines::reminders::RoutineReminderDue;
@@ -21,6 +22,7 @@ pub fn register(
     identity: IdentityService,
 ) {
     let reminders = notifications.clone();
+    let renewals = notifications.clone();
     let (nudges, nudge_names) = (notifications.clone(), identity.clone());
     let (requests, request_names) = (notifications.clone(), identity.clone());
     let (assignments, assignment_items, assignment_names) =
@@ -108,6 +110,25 @@ pub fn register(
             },
         );
     }
+    dispatcher.subscribe(
+        "notifications.subscription-reminder",
+        move |event: SubscriptionRenewalDue, stored| {
+            let notifications = renewals.clone();
+            async move {
+                let payload = NotificationPayload::SubscriptionReminder {
+                    subscription_id: event.subscription_id,
+                    title: event.title,
+                    amount: event.amount.to_string(),
+                    renewal_date: event.renewal_date,
+                };
+                notifications
+                    .deliver(event.user_id, &payload, stored.id)
+                    .await
+                    .map_err(|err| Box::new(err) as HandlerError)?;
+                Ok(())
+            }
+        },
+    );
     dispatcher.subscribe(
         "notifications.reaction",
         move |event: ReactionAdded, stored| {

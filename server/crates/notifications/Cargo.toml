@@ -15,6 +15,7 @@ axum.workspace = true
 base64.workspace = true
 chrono.workspace = true
 db = { path = "../db" }
+finance = { path = "../finance" }
 http.workspace = true
 identity = { path = "../identity" }
 jobs = { path = "../jobs" }

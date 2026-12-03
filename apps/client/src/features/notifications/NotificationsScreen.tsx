@@ -9,6 +9,7 @@ import { useTranslation } from "react-i18next";
 import { Pressable, View } from "react-native";
 
 import { Screen } from "@/features/shell";
+import { formatAmount } from "@/lib/decimal";
 import { itemPath, kindLabel } from "@/lib/items";
 
 import { NOTIFICATIONS_KEY } from "./useUnreadCount";
@@ -158,10 +159,16 @@ function NotificationRow({
                         from: shortDate(payload.week_start, i18n.language),
                         to: shortDate(payload.week_end, i18n.language),
                       })
-                    : t("notifications.routineReminder", {
-                        title: payload.title,
-                        time: payload.time,
-                      });
+                    : payload.type === "subscription_reminder"
+                      ? t("notifications.subscriptionReminder", {
+                          title: payload.title,
+                          amount: `${formatAmount(payload.amount, i18n.language)} TL`,
+                          date: shortDate(payload.renewal_date, i18n.language),
+                        })
+                      : t("notifications.routineReminder", {
+                          title: payload.title,
+                          time: payload.time,
+                        });
   const when = new Date(notification.created_at).toLocaleString(i18n.language, {
     dateStyle: "medium",
     timeStyle: "short",
@@ -176,6 +183,8 @@ function NotificationRow({
       router.push(href);
     } else if (payload.type === "forgotten_reminder") {
       router.push("/");
+    } else if (payload.type === "subscription_reminder") {
+      router.push("/budget");
     } else if (payload.type === "sharing_change" && payload.item_id !== null) {
       const href = `/items/${payload.item_id}` as Href;
       router.push(href);

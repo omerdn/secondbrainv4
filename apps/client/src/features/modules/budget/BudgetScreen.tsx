@@ -17,6 +17,7 @@ import { formatAmount, normalizeMoney } from "@/lib/decimal";
 
 import { BudgetBar } from "./BudgetBar";
 import { BUDGET_KEY, type CategoryError, parseCategory } from "./model";
+import { Subscriptions } from "./Subscriptions";
 
 function useMoney() {
   const { i18n } = useTranslation();
@@ -198,7 +199,7 @@ function NewCategory() {
   );
 }
 
-/** The budget (PRD M2, K2): this month's spending per category against its limit. */
+/** The budget (PRD M2, K2): this month's spending per category against its limit, and subscriptions. */
 export function BudgetScreen() {
   const { t } = useTranslation();
   const api = useApi();
@@ -230,6 +231,7 @@ export function BudgetScreen() {
         </>
       )}
       <NewCategory />
+      <Subscriptions categories={overview.data.categories} />
     </View>
   );
 }

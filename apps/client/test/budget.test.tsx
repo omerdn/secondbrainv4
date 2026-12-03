@@ -3,6 +3,7 @@ import type {
   BudgetOverview,
   Item,
   ModuleState,
+  Subscription,
   Today,
   TrackerSummary,
 } from "@secondbrain/api-types";
@@ -10,7 +11,7 @@ import { act, fireEvent, screen, waitFor } from "expo-router/testing-library";
 
 // Registers the real modules, as the app's root layout does.
 import "@/features/modules";
-import { parseCategory, spentShare } from "@/features/modules/budget/model";
+import { parseCategory, parseSubscription, spentShare } from "@/features/modules/budget/model";
 import { normalizeMoney } from "@/lib/decimal";
 import { i18n } from "@/lib/i18n";
 
@@ -105,8 +106,24 @@ const on: ModuleState = { key: "budget", enabled: true, available: true };
 const writes = (calls: Call[]) =>
   calls.filter((call) => call.method !== "GET").map((call) => `${call.method} ${call.path}`);
 
-function server(overview: BudgetOverview, modules: ModuleState[] = [on]) {
+const music: Subscription = {
+  item: { ...item("s1", "Müzik"), kind: "module:budget-subscription" },
+  amount: "59.99",
+  every: "month",
+  first_renewal: "2026-11-05",
+  next_renewal: "2026-12-05",
+  category_id: "c1",
+  remind_days: 2,
+};
+
+function server(
+  overview: BudgetOverview,
+  modules: ModuleState[] = [on],
+  subscriptions: Subscription[] = [],
+) {
   return fakeServer({
+    "GET /budget/subscriptions": () => json(200, subscriptions),
+    "POST /budget/subscriptions": () => json(201, music),
     "GET /me": () => json(200, user),
     "GET /modules": () => json(200, modules),
     "GET /budget": () => json(200, overview),
@@ -228,5 +245,86 @@ describe("budget screen (M2, K2)", () => {
 
     await open(server(full), "/more");
     expect(await screen.findByRole("link", { name: "Bütçe" })).toBeTruthy();
+  });
+});
+
+describe("subscriptions (M2)", () => {
+  it("need a name, a positive fee, a day and at most 30 reminder days", () => {
+    const valid = { name: " Müzik ", amount: "59,99", firstRenewal: "2026-12-05", remindDays: "" };
+    expect(parseSubscription(valid, "tr")).toEqual({
+      name: "Müzik",
+      amount: "59.99",
+      firstRenewal: "2026-12-05",
+      remindDays: undefined,
+    });
+    expect(parseSubscription({ ...valid, remindDays: "2" }, "tr")).toMatchObject({ remindDays: 2 });
+    expect(parseSubscription({ ...valid, name: " " }, "tr")).toEqual({
+      field: "name",
+      error: "required",
+    });
+    expect(parseSubscription({ ...valid, amount: "0" }, "tr")).toEqual({
+      field: "amount",
+      error: "positive",
+    });
+    expect(parseSubscription({ ...valid, firstRenewal: "2026-02-30" }, "tr")).toEqual({
+      field: "firstRenewal",
+      error: "invalidDay",
+    });
+    for (const remindDays of ["31", "-1", "1,5"]) {
+      expect(parseSubscription({ ...valid, remindDays }, "tr")).toEqual({
+        field: "remindDays",
+        error: "remind",
+      });
+    }
+  });
+
+  it("lists them with their next renewal and category", async () => {
+    await open(server(full, [on], [music]), "/budget");
+    expect(await screen.findByText("Müzik")).toBeTruthy();
+    expect(screen.getByText("59,99 TL / ay")).toBeTruthy();
+    expect(screen.getByText("Sonraki yenileme: 5 Aralık 2026")).toBeTruthy();
+    expect(screen.getByText("Market kategorisine yazılır · 2 gün önce hatırlatılır")).toBeTruthy();
+  });
+
+  it("adds one to a chosen category", async () => {
+    const s = server(full);
+    await open(s, "/budget");
+    expect(await screen.findByText(/Henüz abonelik yok/)).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText("Abonelik adı"), "Alan adı");
+    await fireEvent.changeText(screen.getByLabelText("Ücret (TL)"), "300");
+    await fireEvent.changeText(screen.getByLabelText("İlk yenileme (YYYY-AA-GG)"), "2027-02-11");
+    await fireEvent.press(screen.getByRole("button", { name: "Abonelik ekle" }));
+    expect(screen.getByText("Bir kategori seç.")).toBeTruthy();
+    await fireEvent.changeText(
+      screen.getByLabelText("Kaç gün önce hatırlatılsın (boş: hatırlatma yok)"),
+      "31",
+    );
+    await fireEvent.press(screen.getByRole("button", { name: "Abonelik ekle" }));
+    expect(screen.getByText("0 ile 30 arasında bir gün sayısı yaz ya da boş bırak.")).toBeTruthy();
+    expect(writes(s.calls)).toEqual([]);
+
+    await fireEvent.changeText(
+      screen.getByLabelText("Kaç gün önce hatırlatılsın (boş: hatırlatma yok)"),
+      "0",
+    );
+    await fireEvent.press(screen.getByRole("radio", { name: "Yıllık" }));
+    await fireEvent.press(screen.getByRole("radio", { name: "Eğlence" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Abonelik ekle" }));
+    await waitFor(() => {
+      expect(writes(s.calls)).toEqual(["POST /budget/subscriptions"]);
+    });
+    expect(s.calls.find((call) => call.method === "POST")?.body).toEqual({
+      name: "Alan adı",
+      amount: "300",
+      every: "year",
+      first_renewal: "2027-02-11",
+      category_id: "c2",
+      remind_days: 0,
+    });
+  });
+
+  it("asks for a category first", async () => {
+    await open(server(none), "/budget");
+    expect(await screen.findByText("Abonelik eklemek için önce bir kategori ekle.")).toBeTruthy();
   });
 });

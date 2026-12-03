@@ -441,6 +441,21 @@ pub fn message_of(payload: &NotificationPayload) -> PushMessage {
             url: format!("/routines/{routine_id}"),
             tag: format!("reminder:{routine_id}:{local_date}:{time}"),
         },
+        NotificationPayload::SubscriptionReminder {
+            subscription_id,
+            title,
+            amount,
+            renewal_date,
+        } => PushMessage {
+            title: title.clone(),
+            body: format!(
+                "Abonelik yenileniyor · {} · {} TL",
+                renewal_date.format("%d.%m.%Y"),
+                amount.replace('.', ",")
+            ),
+            url: "/budget".into(),
+            tag: format!("subscription:{subscription_id}:{renewal_date}"),
+        },
         NotificationPayload::Nudge {
             from_user,
             from_name,
@@ -722,6 +737,16 @@ mod tests {
         assert_eq!(reminder.title, "Su iç");
         assert_eq!(reminder.body, "Rutin hatırlatması · 09:00");
         assert_eq!(reminder.url, format!("/routines/{routine}"));
+        let subscription = Uuid::now_v7();
+        let renewal = message_of(&NotificationPayload::SubscriptionReminder {
+            subscription_id: subscription,
+            title: "Müzik".into(),
+            amount: "59.99".into(),
+            renewal_date: chrono::NaiveDate::from_ymd_opt(2026, 12, 15).unwrap(),
+        });
+        assert_eq!(renewal.title, "Müzik");
+        assert_eq!(renewal.body, "Abonelik yenileniyor · 15.12.2026 · 59,99 TL");
+        assert_eq!(renewal.url, "/budget");
         let nudge = message_of(&NotificationPayload::Nudge {
             from_user: Uuid::now_v7(),
             from_name: "Ali".into(),

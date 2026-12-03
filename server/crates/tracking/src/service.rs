@@ -280,6 +280,24 @@ impl TrackerEntries {
         tracker: Uuid,
         request: CreateEntryRequest,
     ) -> Result<EntryView, AppError> {
+        let mut tx = self.pool.begin().await.map_err(internal)?;
+        let entry = self.add_in(&mut tx, actor, tracker, request).await?;
+        tx.commit().await.map_err(internal)?;
+        Ok(entry)
+    }
+
+    /// [`Self::add`] in the caller's transaction, for a module that records the entry together
+    /// with its own rows (a subscription's renewal, T6.2.2).
+    ///
+    /// # Errors
+    /// As [`Self::add`].
+    pub async fn add_in(
+        &self,
+        tx: &mut sqlx::PgConnection,
+        actor: Uuid,
+        tracker: Uuid,
+        request: CreateEntryRequest,
+    ) -> Result<EntryView, AppError> {
         self.permissions
             .require(&self.pool, actor, tracker, Perms::EDIT)
             .await?;
@@ -297,13 +315,12 @@ impl TrackerEntries {
             note_block_id: None,
             note: entry.note,
         };
-        let mut tx = self.pool.begin().await.map_err(internal)?;
         let stored = repo::insert_entry(&mut *tx, &new, now)
             .await
             .map_err(internal)?;
         // Touches the tracker and writes the "recorded" activity friends react to (AK4).
         self.items
-            .record_entry(&mut tx, actor, tracker)
+            .record_entry(&mut *tx, actor, tracker)
             .await
             .map_err(internal)?;
         if let Some(note) = &stored.note {
@@ -315,11 +332,10 @@ impl TrackerEntries {
                 local_date: stored.local_date,
                 note: note.clone(),
             };
-            db::outbox::publish(&mut tx, &event)
+            db::outbox::publish(&mut *tx, &event)
                 .await
                 .map_err(internal)?;
         }
-        tx.commit().await.map_err(internal)?;
         Ok(stored.into())
     }
 

@@ -25,7 +25,7 @@ pub const BUDGET_UNIT: &str = "TL";
 /// The budget module's manifest (M1).
 pub const BUDGET: ModuleManifest = ModuleManifest {
     key: "budget",
-    item_kinds: &[BUDGET_KIND],
+    item_kinds: &[BUDGET_KIND, crate::subscriptions::SUBSCRIPTION_KIND],
 };
 
 /// The most categories one overview lists.

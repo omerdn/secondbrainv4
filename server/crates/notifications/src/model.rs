@@ -22,10 +22,11 @@ pub enum NotificationKind {
     SharingChange,
     ForgottenReminder,
     WeeklySummary,
+    SubscriptionReminder,
 }
 
 impl NotificationKind {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::Invitation,
         Self::Assignment,
         Self::RoutineReminder,
@@ -34,6 +35,7 @@ impl NotificationKind {
         Self::SharingChange,
         Self::ForgottenReminder,
         Self::WeeklySummary,
+        Self::SubscriptionReminder,
     ];
 
     #[must_use]
@@ -47,6 +49,7 @@ impl NotificationKind {
             Self::SharingChange => "sharing_change",
             Self::ForgottenReminder => "forgotten_reminder",
             Self::WeeklySummary => "weekly_summary",
+            Self::SubscriptionReminder => "subscription_reminder",
         }
     }
 
@@ -118,6 +121,15 @@ pub enum NotificationPayload {
         local_date: chrono::NaiveDate,
         /// `HH:MM` in the routine's time zone.
         time: String,
+    },
+    /// A subscription renews soon; its fee goes to the budget that day (M2, T6.2.2).
+    SubscriptionReminder {
+        subscription_id: Uuid,
+        title: String,
+        /// The fee, a decimal string in TL.
+        amount: String,
+        #[ts(type = "string")]
+        renewal_date: chrono::NaiveDate,
     },
     /// A friend nudged the user (AK3).
     Nudge { from_user: Uuid, from_name: String },
@@ -257,6 +269,7 @@ impl NotificationPayload {
             Self::TeamInvitation { .. } => NotificationKind::Invitation,
             Self::Invitation { .. } => NotificationKind::Invitation,
             Self::RoutineReminder { .. } => NotificationKind::RoutineReminder,
+            Self::SubscriptionReminder { .. } => NotificationKind::SubscriptionReminder,
             Self::Nudge { .. } => NotificationKind::Nudge,
             Self::Reaction { .. } => NotificationKind::Reaction,
         }
