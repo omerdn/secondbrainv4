@@ -8,8 +8,10 @@ import type {
   Book,
   BudgetCategory,
   BudgetOverview,
+  CalorieLimit,
   CreateBookRequest,
   CreateBudgetCategoryRequest,
+  CreateCalorieLimitRequest,
   CreateShowRequest,
   CreateSubscriptionRequest,
   ModuleState,
@@ -180,6 +182,13 @@ export function endpoints(api: ApiClient) {
       /** A book up to its page count or a course up to its lesson count. */
       create: (body: CreateBookRequest, options?: MutationOptions) =>
         api.post<Book>("/books", body, options),
+    },
+    calories: {
+      /** The visible daily calorie limits with today's total (M3, K2). */
+      list: () => api.get<CalorieLimit[]>("/calories"),
+      /** A daily limit in kcal; meals go through `trackers.addEntry` with the meal as the note. */
+      create: (body: CreateCalorieLimitRequest, options?: MutationOptions) =>
+        api.post<CalorieLimit>("/calories", body, options),
     },
     series: {
       /** The visible series and films with everyone's progress, unfinished first (M3, AK5). */

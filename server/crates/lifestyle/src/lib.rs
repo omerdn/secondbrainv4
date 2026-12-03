@@ -5,13 +5,16 @@
 //!
 //! - [`series`]: series and films, with friends' progress side by side (AK5, T6.3.1).
 //! - [`books`]: books by page and courses by lesson, shared the same way (T6.3.2).
-//! - [`progress`]: what both share, the furthest point each person reached.
+//! - [`calories`]: a daily calorie limit, summed by the day (K2, T6.3.3).
+//! - [`progress`]: what series and books share, the furthest point each person reached.
 
 pub mod books;
+pub mod calories;
 pub mod http;
 pub mod progress;
 pub mod series;
 
 pub use books::{BOOK_KIND, BOOKS, Book, BookKind, Books, COURSE_KIND, CreateBookRequest};
+pub use calories::{CALORIES, CALORIES_KIND, CalorieLimit, Calories, CreateCalorieLimitRequest};
 pub use progress::ProgressItems;
 pub use series::{CreateShowRequest, FILM_KIND, SERIES, SERIES_KIND, Series, Show, ShowKind};

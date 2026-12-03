@@ -17,7 +17,7 @@ use identity::{EmailSettings, IdentityService};
 use items::{ItemsAccessContext, ItemsService, ModuleGate, ModuleRegistry};
 use kernel::FixedClock;
 use kernel::email::RecordingEmailSender;
-use lifestyle::{BOOKS, Books, ProgressItems, SERIES, Series};
+use lifestyle::{BOOKS, Books, CALORIES, Calories, ProgressItems, SERIES, Series};
 use serde_json::{Value, json};
 use tower::ServiceExt;
 use tracking::TrackerEntries;
@@ -41,7 +41,7 @@ impl World {
         let shared: kernel::SharedClock = Arc::new(clock.clone());
         let access = AccessEngine::new(ItemsAccessContext, AccessConfig::default());
         let items = ItemsService::new(db.pool().clone(), shared.clone(), access.clone())
-            .with_modules(ModuleRegistry::new(vec![SERIES, BOOKS]).unwrap());
+            .with_modules(ModuleRegistry::new(vec![SERIES, BOOKS, CALORIES]).unwrap());
         let identity = IdentityService::new(
             db.pool().clone(),
             shared.clone(),
@@ -72,9 +72,15 @@ impl World {
                 items::modules::gate,
             )
         };
+        let calories = Calories {
+            items: progress.items.clone(),
+            trackers: progress.trackers.clone(),
+            identity: progress.identity.clone(),
+        };
         let modules = lifestyle::http::series_router(Series(progress.clone()))
             .layer(gate(SERIES.key))
-            .merge(lifestyle::http::books_router(Books(progress)).layer(gate(BOOKS.key)));
+            .merge(lifestyle::http::books_router(Books(progress)).layer(gate(BOOKS.key)))
+            .merge(lifestyle::http::calories_router(calories).layer(gate(CALORIES.key)));
         let router = identity::http::router(identity.clone())
             .merge(identity::http::profile_router(identity.clone()))
             .merge(items::http::router(items::http::ItemsHttpState {

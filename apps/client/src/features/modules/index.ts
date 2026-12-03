@@ -6,6 +6,7 @@
 import { registerModule } from "@/lib/modules";
 
 import { BudgetCardBody, BudgetWidget } from "./budget";
+import { CaloriesCardBody, CaloriesWidget } from "./calories";
 import { BooksCardBody } from "./books";
 import { SeriesCardBody } from "./series";
 
@@ -34,6 +35,16 @@ registerModule({
   CardBody: BooksCardBody,
 });
 
+registerModule({
+  key: "calories",
+  label: (t) => t("calories.title"),
+  href: "/calories",
+  icon: "nutrition-outline",
+  HomeWidget: CaloriesWidget,
+  CardBody: CaloriesCardBody,
+});
+
 export { BooksScreen } from "./books";
 export { BudgetScreen } from "./budget";
+export { CaloriesScreen } from "./calories";
 export { SeriesScreen } from "./series";
