@@ -220,6 +220,20 @@ export const tr = {
       notFoundHint: "Silinmiş olabilir ya da görme yetkin olmayabilir.",
     },
   },
+  modules: {
+    title: "Modüller",
+    hint: "Ek modülleri kendin için aç. Kapattığında o modüldeki nesnelerin kimseye görünmez; tekrar açınca geri gelir.",
+    teamHint: "Takım için açılan modülü takımın tüm üyeleri kullanır. Yalnız admin açıp kapatır.",
+    on: "Açık",
+    offShort: "Kapalı",
+    turnOn: "{{name}} modülünü aç",
+    turnOff: "{{name}} modülünü kapat",
+    viaTeam: "Takımın üzerinden açık",
+    off: "Bu modül kapalı",
+    offHint: "Ayarlar'dan kendin için açabilir ya da takımının adminine açtırabilirsin.",
+    openSettings: "Ayarlar'a git",
+    failed: "Modül değiştirilemedi. Tekrar dene.",
+  },
   settings: {
     legal: "Yasal",
     legalDocs: {

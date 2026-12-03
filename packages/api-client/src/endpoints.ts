@@ -5,6 +5,8 @@
  */
 
 import type {
+  ModuleState,
+  SetModuleRequest,
   TeamDashboard,
   ActivityFilter,
   CreateTeamNotebookRequest,
@@ -150,6 +152,21 @@ export function endpoints(api: ApiClient) {
       appleNative: (body: AppleNativeRequest) => api.post<AuthResponse>("/auth/apple/native", body),
       /** Finishes a sign-in held for consent with every current legal text accepted (HS5). */
       consent: (body: ConsentRequest) => api.post<AuthResponse>("/auth/consent", body),
+    },
+    modules: {
+      /** The offered add-on modules, on or off for the caller and available to them (M1). */
+      list: () => api.get<ModuleState[]>("/modules"),
+      set: (key: string, body: SetModuleRequest, options?: MutationOptions) =>
+        api.put<ModuleState>(`/modules/${encodeURIComponent(key)}`, body, options),
+      /** A team's modules; its admins turn them on and off (M1, T6.1.1). */
+      team: (teamId: string) =>
+        api.get<ModuleState[]>(`/teams/${encodeURIComponent(teamId)}/modules`),
+      setTeam: (teamId: string, key: string, body: SetModuleRequest, options?: MutationOptions) =>
+        api.put<ModuleState>(
+          `/teams/${encodeURIComponent(teamId)}/modules/${encodeURIComponent(key)}`,
+          body,
+          options,
+        ),
     },
     teams: {
       /** The caller's teams (TK1, T5.1.1). */

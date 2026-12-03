@@ -5,6 +5,7 @@ import { View } from "react-native";
 
 import { kindLabel } from "./labels";
 import { useTagColors } from "../tags";
+import { ModuleCardBody } from "../modules";
 import { TeamBadge } from "../teams";
 import { useStatusLine } from "./statusLines";
 import { StatusLineText } from "./StatusLineText";
@@ -49,6 +50,7 @@ export function ItemCard({ item, tags = [], onPress }: ItemCardProps) {
         <Text className="font-semibold" numberOfLines={2}>
           {item.title}
         </Text>
+        <ModuleCardBody item={item} />
         {line !== null ? <StatusLineText line={line} /> : null}
         {item.description !== null ? (
           <Text variant="label" tone="muted" className="font-normal" numberOfLines={2}>

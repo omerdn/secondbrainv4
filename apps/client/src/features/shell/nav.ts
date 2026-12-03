@@ -17,6 +17,14 @@ export interface Destination {
   tab: boolean;
 }
 
+/** An add-on module's entry: its label comes from the module (M1, T6.1.2). */
+export interface ModuleDestination {
+  key: `module:${string}`;
+  href: string;
+  icon: IconName;
+  label: string;
+}
+
 /**
  * Top-level sections in display order; labels come from `nav.<key>` (T0.4.7). Modules (PRD §12)
  * will register more destinations through the module registry (ARCHITECTURE §13).
