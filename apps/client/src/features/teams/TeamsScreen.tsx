@@ -55,6 +55,15 @@ function TeamRow({ team, onLeft }: { team: Team; onLeft: () => Promise<void> }) 
         </View>
       ) : (
         <View className="flex-row flex-wrap gap-2">
+          <Button
+            title={t("teams.dashboard.open")}
+            size="sm"
+            accessibilityLabel={t("teams.dashboard.openOf", { name: team.name })}
+            onPress={() => {
+              const href = `/teams/${encodeURIComponent(team.id)}/dashboard` as Href;
+              router.push(href);
+            }}
+          />
           {canManage(team.role) ? (
             <Button
               title={t("teams.settings")}
@@ -62,7 +71,8 @@ function TeamRow({ team, onLeft }: { team: Team; onLeft: () => Promise<void> }) 
               size="sm"
               accessibilityLabel={t("teams.settingsOf", { name: team.name })}
               onPress={() => {
-                router.push(`/teams/${encodeURIComponent(team.id)}` as Href);
+                const href = `/teams/${encodeURIComponent(team.id)}` as Href;
+                router.push(href);
               }}
             />
           ) : null}

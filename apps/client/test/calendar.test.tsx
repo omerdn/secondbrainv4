@@ -163,8 +163,15 @@ describe("calendar screen (C1)", () => {
     const server = calendarServer();
     await open(server);
     await fireEvent.press(await screen.findByRole("radio", { name: "Gün" }));
-    // Go to 26 November from wherever today is, through the month grid.
+    // Go to 26 November 2026 from wherever today is, through the month grid.
     await fireEvent.press(screen.getByRole("radio", { name: "Ay" }));
+    const [year, month] = todayIn(deviceTimeZone()).split("-").map(Number);
+    const monthsAway = ((year ?? 2026) - 2026) * 12 + ((month ?? 11) - 11);
+    for (let step = 0; step < Math.abs(monthsAway); step += 1) {
+      await fireEvent.press(
+        screen.getByRole("button", { name: monthsAway > 0 ? "Önceki" : "Sonraki" }),
+      );
+    }
     await fireEvent.press(await screen.findByRole("button", { name: /^26 Kasım, \d+ kayıt$/ }));
     expect(await screen.findByRole("link", { name: "Görev bitiyor: Rapor" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Rutin: Koşu" })).toBeTruthy();
