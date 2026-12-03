@@ -433,6 +433,27 @@ export const en: Catalog = {
     failed: "That did not work. Try again.",
   },
   teams: {
+    activityLog: {
+      title: "Activity log",
+      titleOf: "{{name}} activity",
+      open: "Full activity log",
+      person: "Person",
+      kind: "Kind",
+      date: "Date",
+      kinds: {
+        created: "Created",
+        completed: "Completed",
+        assigned: "Assigned",
+        shared: "Shared",
+        linked: "Linked",
+        unlinked: "Unlinked",
+        recorded: "Recorded",
+      },
+      empty: "No activity matches.",
+      loadFailed: "Could not load the activity log.",
+      notMember: "Only the team's members see this log.",
+      more: "Show more",
+    },
     dashboard: {
       title: "Dashboard",
       open: "Dashboard",

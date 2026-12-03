@@ -439,6 +439,27 @@ export const tr = {
     failed: "İşlem yapılamadı. Tekrar dene.",
   },
   teams: {
+    activityLog: {
+      title: "Aktivite log'u",
+      titleOf: "{{name}} aktiviteleri",
+      open: "Tüm aktivite log'u",
+      person: "Kişi",
+      kind: "Tür",
+      date: "Tarih",
+      kinds: {
+        created: "Oluşturma",
+        completed: "Tamamlama",
+        assigned: "Atama",
+        shared: "Paylaşım",
+        linked: "Bağlama",
+        unlinked: "Bağlantı kaldırma",
+        recorded: "Kayıt",
+      },
+      empty: "Eşleşen aktivite yok.",
+      loadFailed: "Aktivite log'u yüklenemedi.",
+      notMember: "Bu log'u yalnız takımın üyeleri görür.",
+      more: "Daha fazla göster",
+    },
     dashboard: {
       title: "Pano",
       open: "Pano",

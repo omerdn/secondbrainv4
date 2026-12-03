@@ -359,3 +359,97 @@ describe("team dashboard (TK6)", () => {
     expect(screen.queryByText("Rapor")).toBeNull();
   });
 });
+
+describe("team activity log (A1, A2, T5.2.3)", () => {
+  const event = (id: string, actor: string, kind: string, title: string) => ({
+    id,
+    actor_id: actor,
+    item_id: `i-${id}`,
+    item_kind: "task",
+    item_title: title,
+    kind,
+    related_item_id: null,
+    member_user_id: null,
+    member_role: null,
+    created_at: at,
+    reactions: [],
+  });
+  const filterOf = (call: Call | undefined) =>
+    JSON.parse(new URL(`http://x${call?.path ?? ""}`).searchParams.get("filter") ?? "null") as {
+      team_ids?: string[];
+      people?: string[];
+      kinds?: string[];
+      since?: string;
+    };
+  const feeds = (calls: Call[]) => calls.filter((call) => call.path.startsWith("/activity"));
+
+  it("opens from the dashboard and lists what the server returns", async () => {
+    const s = server("member", {
+      "GET /teams/t1/dashboard": () =>
+        json(200, { today: "2026-11-28", goals: [], routines: [], adherence_days: 7, overdue: [] }),
+      "GET /activity": () =>
+        json(200, { items: [event("e1", "u2", "completed", "Rapor")], next_cursor: null }),
+    });
+    await open(s, "/teams/t1/dashboard");
+    await fireEvent.press(await screen.findByRole("button", { name: "Tüm aktivite log'u" }));
+    expect(await screen.findByText("Ekip aktiviteleri")).toBeTruthy();
+    expect(await screen.findAllByText("Ayşe, Rapor nesnesini tamamladı")).toBeTruthy();
+  });
+
+  it("narrows by person, kind and date, always within the team", async () => {
+    const s = server("member", {
+      "GET /activity": () => json(200, { items: [], next_cursor: null }),
+    });
+    await open(s, "/teams/t1/activity");
+    expect(await screen.findByText("Eşleşen aktivite yok.")).toBeTruthy();
+    expect(filterOf(feeds(s.calls).at(-1))).toEqual({ team_ids: ["t1"] });
+
+    await fireEvent.press(screen.getByRole("button", { name: "Mehmet" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Ayşe" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Tamamlama" }));
+    const before = Date.now();
+    await fireEvent.press(screen.getByRole("button", { name: "Son 7 gün" }));
+    await waitFor(() => {
+      expect(filterOf(feeds(s.calls).at(-1)).since).toBeDefined();
+    });
+    const last = filterOf(feeds(s.calls).at(-1));
+    // People keep the members' order; the date range starts 7 days back from now.
+    expect(last).toMatchObject({ team_ids: ["t1"], people: ["u2", "u3"], kinds: ["completed"] });
+    const since = Date.parse(last.since ?? "");
+    expect(before - since).toBeGreaterThanOrEqual(7 * 86_400_000 - 1000);
+    expect(before - since).toBeLessThan(7 * 86_400_000 + 60_000);
+
+    // Choosing a value again clears it.
+    await fireEvent.press(screen.getByRole("button", { name: "Son 7 gün" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Tamamlama" }));
+    await waitFor(() => {
+      expect(filterOf(feeds(s.calls).at(-1))).toEqual({ team_ids: ["t1"], people: ["u2", "u3"] });
+    });
+  });
+
+  it("loads more pages with the cursor", async () => {
+    const s = server("member", {
+      "GET /activity": (call) =>
+        call.path.includes("cursor=c2")
+          ? json(200, { items: [event("e2", "u3", "created", "Plan")], next_cursor: null })
+          : json(200, { items: [event("e1", "u2", "completed", "Rapor")], next_cursor: "c2" }),
+    });
+    await open(s, "/teams/t1/activity");
+    expect(await screen.findByText("Ayşe, Rapor nesnesini tamamladı")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Daha fazla göster" }));
+    expect(await screen.findByText("Mehmet, Plan nesnesini oluşturdu")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Daha fazla göster" })).toBeNull();
+  });
+
+  it("shows nothing to someone outside the team (V9)", async () => {
+    const s = server("member", {
+      "GET /teams/t1": () => apiError(404, "not_found"),
+      "GET /activity": () =>
+        json(200, { items: [event("e1", "u2", "completed", "Rapor")], next_cursor: null }),
+    });
+    await open(s, "/teams/t1/activity");
+    expect(await screen.findByText("Bu log'u yalnız takımın üyeleri görür.")).toBeTruthy();
+    expect(screen.queryByText(/Rapor/)).toBeNull();
+    expect(feeds(s.calls)).toHaveLength(0);
+  });
+});

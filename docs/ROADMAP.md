@@ -626,6 +626,10 @@ Her spike'ın sonucu bir ADR olarak yazılır.
   - T5.1.3'ten çıktı; sahip seçimi, mod, sorumlular ve izleyiciler; genişletmeden önce uyarı (V12, V7)
 - **T5.2.6** · Takıma e-postayla davet · backend · S
   - T5.2.1 için; hesap varlığı sızmaz (TK2, AK2)
+- **T5.2.7** · Takım panosu ve aktivite filtresi uçları · backend · M
+  - T5.2.2 ve T5.2.3 için (TK6, A2)
+- **T5.2.8** · "Aktivite log'unu görme" hakkının uygulanması · backend · S
+  - TK3, A2
 
 ---
 

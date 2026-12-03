@@ -7,6 +7,7 @@ import AppLayout from "../../app/(app)/_layout";
 import Archive from "../../app/(app)/archive";
 import Calendar from "../../app/(app)/calendar";
 import Friends from "../../app/(app)/friends";
+import TeamActivityRoute from "../../app/(app)/teams/[id]/activity";
 import TeamDashboardRoute from "../../app/(app)/teams/[id]/dashboard";
 import TeamDetailRoute from "../../app/(app)/teams/[id]/index";
 import Teams from "../../app/(app)/teams/index";
@@ -70,6 +71,7 @@ export function renderApp(
       "(app)/teams/index": Teams,
       "(app)/teams/[id]/index": TeamDetailRoute,
       "(app)/teams/[id]/dashboard": TeamDashboardRoute,
+      "(app)/teams/[id]/activity": TeamActivityRoute,
       "(app)/goals": Goals,
       "(app)/goals/[id]": GoalDetail,
       "(app)/routines/[id]": RoutineDetail,
