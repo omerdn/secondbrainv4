@@ -630,6 +630,8 @@ Her spike'ın sonucu bir ADR olarak yazılır.
   - T5.2.2 ve T5.2.3 için (TK6, A2)
 - **T5.2.8** · "Aktivite log'unu görme" hakkının uygulanması · backend · S
   - TK3, A2
+- **T5.2.9** · Takım rolü değişikliğinde yalnız değişen kullanıcının erişimini hesaplama · backend · M
+  - T5.2.4 ölçümünden çıktı (V8, V10, §6.4)
 
 ---
 
