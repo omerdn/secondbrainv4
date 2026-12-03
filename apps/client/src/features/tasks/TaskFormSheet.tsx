@@ -6,6 +6,9 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
+import { useSession } from "@/features/auth";
+import { type Placement, TeamPlacementFields, teamField } from "@/lib/teams";
+
 import { createRequest, type DraftErrors, draftErrors, emptyDraft, type TaskDraft } from "./model";
 import { TaskFields } from "./TaskFields";
 
@@ -23,12 +26,16 @@ export function TaskFormSheet({
   const api = useApi();
   const client = useQueryClient();
   const [draft, setDraft] = useState<TaskDraft>(emptyDraft);
+  const [placement, setPlacement] = useState<Placement>(null);
+  const { state: session } = useSession();
+  const me = session.status === "signedIn" ? session.user.id : null;
   const [subtasks, setSubtasks] = useState<string[]>([]);
   const [errors, setErrors] = useState<DraftErrors>({});
   const create = useIdempotentMutation<Task, CreateTaskRequest>(
     (body, idempotencyKey) => api.tasks.create(body, { idempotencyKey }),
     {
       onSuccess: async (task) => {
+        setPlacement(null);
         await client.invalidateQueries({ queryKey: ["tasks"] });
         setDraft(emptyDraft);
         setSubtasks([]);
@@ -41,7 +48,7 @@ export function TaskFormSheet({
     const found = draftErrors(draft);
     setErrors(found);
     if (Object.keys(found).length === 0) {
-      create.mutate(createRequest(draft, subtasks));
+      create.mutate({ ...createRequest(draft, subtasks), ...teamField(placement) });
     }
   };
   return (
@@ -60,6 +67,7 @@ export function TaskFormSheet({
       }
     >
       <View className="gap-3">
+        <TeamPlacementFields value={placement} me={me} onChange={setPlacement} />
         <TaskFields
           draft={draft}
           errors={errors}

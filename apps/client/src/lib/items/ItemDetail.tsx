@@ -6,6 +6,7 @@ import { View } from "react-native";
 
 import { ItemCard } from "./ItemCard";
 import { useTagColors } from "../tags";
+import { TeamBadge } from "../teams";
 import { useStatusLine } from "./statusLines";
 import { StatusLineText } from "./StatusLineText";
 import { kindLabel, type RoleLabel } from "./labels";
@@ -108,7 +109,10 @@ export function ItemDetail({
       {line !== null ? <StatusLineText line={line} /> : null}
       {item.description !== null ? <Text>{item.description}</Text> : null}
       <Section title={t("items.detail.owner")}>
-        <Text>{owner}</Text>
+        <View className="flex-row flex-wrap items-center gap-2">
+          <Text>{owner}</Text>
+          <TeamBadge item={item} />
+        </View>
       </Section>
       <Section title={t("items.detail.roles")}>
         <SectionBody data={roles} empty={t("items.detail.noRoles")}>

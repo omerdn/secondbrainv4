@@ -6,6 +6,9 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
+import { useSession } from "@/features/auth";
+import { type Placement, TeamPlacementFields, teamField } from "@/lib/teams";
+
 import { deviceTimeZone, todayIn } from "@/lib/dates";
 
 import { describePlan, formatDay, formatMonthDay, monthName } from "./describe";
@@ -99,6 +102,9 @@ export function RoutineFormSheet({
     return emptyForm(todayIn(zone), zone);
   };
   const [form, setForm] = useState<RoutineForm>(initial);
+  const [placement, setPlacement] = useState<Placement>(null);
+  const { state: session } = useSession();
+  const me = session.status === "signedIn" ? session.user.id : null;
   const [errors, setErrors] = useState<FormErrors>({});
   const [time, setTime] = useState("");
   const [timeError, setTimeError] = useState(false);
@@ -109,6 +115,7 @@ export function RoutineFormSheet({
     (body, idempotencyKey) => api.routines.create(body, { idempotencyKey }),
     {
       onSuccess: async (routine) => {
+        setPlacement(null);
         await client.invalidateQueries({ queryKey: ["routines"] });
         setForm(initial());
         setErrors({});
@@ -152,7 +159,7 @@ export function RoutineFormSheet({
       return;
     }
     setErrors({});
-    create.mutate(result.request);
+    create.mutate({ ...result.request, ...teamField(placement) });
   };
 
   return (
@@ -171,6 +178,7 @@ export function RoutineFormSheet({
       }
     >
       <View className="gap-3">
+        <TeamPlacementFields value={placement} me={me} onChange={setPlacement} />
         <Input
           label={t("routines.fields.title")}
           value={form.title}
