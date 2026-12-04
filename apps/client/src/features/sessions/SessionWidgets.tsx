@@ -1,12 +1,11 @@
 import { useApi } from "@secondbrain/api-client/react";
-import type { SessionDayStats, SessionSummary } from "@secondbrain/api-types";
-import { Button, Card, EmptyState, IconButton, Text } from "@secondbrain/ui";
+import type { SessionDayStats, SessionStats, SessionSummary } from "@secondbrain/api-types";
+import { Button, Card, EmptyState, Icon, IconButton, Text } from "@secondbrain/ui";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, View } from "react-native";
 
-import { Screen } from "@/features/shell";
 import { deviceTimeZone, todayIn } from "@/lib/dates";
 
 import { useItemTitles } from "./itemTitles";
@@ -24,8 +23,13 @@ function useDuration() {
   };
 }
 
-/** Work session statistics and history (PRD W5): time is only counted, never completed. */
-export function SessionStatsScreen() {
+/**
+ * Work session statistics and history (PRD W5, §6.7) as side widgets of the session screen
+ * (T7.6.14): totals, per day, per item and past sessions. Time is only counted, never completed.
+ * `column`: cards in the narrow right column of wide screens. `sections`: under the session on
+ * phones, each one folded until opened.
+ */
+export function SessionWidgets({ layout }: { layout: "column" | "sections" }) {
   const { t, i18n } = useTranslation();
   const api = useApi();
   const duration = useDuration();
@@ -48,71 +52,80 @@ export function SessionStatsScreen() {
     : [];
   const items = useItemTitles(itemIds);
   const sessions = history.data?.pages.flat() ?? [];
+  const folds = layout === "sections";
+
+  const statsBody = (render: (data: SessionStats) => ReactNode) =>
+    stats.isPending ? (
+      <Text tone="muted">{t("common.loading")}</Text>
+    ) : stats.isError ? (
+      <EmptyState
+        title={t("sessions.stats.loadFailed")}
+        action={{
+          title: t("items.detail.retry"),
+          onPress: () => {
+            void stats.refetch();
+          },
+        }}
+      />
+    ) : (
+      render(stats.data)
+    );
 
   return (
-    <Screen title={t("sessions.stats.title")}>
-      <View className="flex-row gap-2">
-        {RANGES.map((days) => (
-          <Pressable
-            key={days}
-            accessibilityRole="radio"
-            accessibilityState={{ selected: range === days }}
-            onPress={() => {
-              setRange(days);
-            }}
-            className={`rounded-full border px-3 py-1.5 ${
-              range === days ? "border-primary bg-primary/10" : "border-border"
-            }`}
-          >
-            <Text>{t("sessions.stats.lastDays", { count: days })}</Text>
-          </Pressable>
-        ))}
-      </View>
-
-      {stats.isPending ? (
-        <Text tone="muted">{t("common.loading")}</Text>
-      ) : stats.isError ? (
-        <EmptyState
-          title={t("sessions.stats.loadFailed")}
-          action={{
-            title: t("items.detail.retry"),
-            onPress: () => {
-              void stats.refetch();
-            },
-          }}
-        />
-      ) : (
-        <>
+    <View className="gap-3">
+      <Widget title={t("sessions.widgets.totals")} folds={folds}>
+        <View className="flex-row flex-wrap gap-2">
+          {RANGES.map((days) => (
+            <Pressable
+              key={days}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: range === days }}
+              onPress={() => {
+                setRange(days);
+              }}
+              className={`rounded-full border px-3 py-1.5 ${
+                range === days ? "border-primary bg-primary/10" : "border-border"
+              }`}
+            >
+              <Text variant="caption">{t("sessions.stats.lastDays", { count: days })}</Text>
+            </Pressable>
+          ))}
+        </View>
+        {statsBody((data) => (
           <View className="flex-row flex-wrap gap-3">
-            <Card className="min-w-36 flex-1 gap-1">
+            <View className="min-w-28 flex-1 gap-1">
               <Text variant="caption" tone="muted">
                 {t("sessions.stats.work")}
               </Text>
               <Text variant="heading" accessibilityLabel={t("sessions.stats.workTotal")}>
-                {duration(stats.data.work_ms)}
+                {duration(data.work_ms)}
               </Text>
-            </Card>
-            <Card className="min-w-36 flex-1 gap-1">
+            </View>
+            <View className="min-w-28 flex-1 gap-1">
               <Text variant="caption" tone="muted">
                 {t("sessions.stats.breaks")}
               </Text>
               <Text variant="heading" accessibilityLabel={t("sessions.stats.breakTotal")}>
-                {duration(stats.data.break_ms)}
+                {duration(data.break_ms)}
               </Text>
-            </Card>
+            </View>
           </View>
+        ))}
+      </Widget>
 
-          <Card className="gap-2">
-            <Text variant="heading">{t("sessions.stats.daily")}</Text>
-            <Days days={stats.data.days} locale={i18n.language} duration={duration} />
-          </Card>
+      <Widget title={t("sessions.stats.daily")} folds={folds}>
+        {statsBody((data) => (
+          <Days days={data.days} locale={i18n.language} duration={duration} />
+        ))}
+      </Widget>
 
-          <Card className="gap-2">
-            <Text variant="heading">{t("sessions.stats.byItem")}</Text>
-            {stats.data.items.length === 0 ? (
-              <Text tone="muted">{t("sessions.stats.noWork")}</Text>
-            ) : (
-              stats.data.items.map((entry) => {
+      <Widget title={t("sessions.stats.byItem")} folds={folds}>
+        {statsBody((data) =>
+          data.items.length === 0 ? (
+            <Text tone="muted">{t("sessions.stats.noWork")}</Text>
+          ) : (
+            <View className="gap-2">
+              {data.items.map((entry) => {
                 const title =
                   entry.item_id === null
                     ? t("sessions.stats.noItem")
@@ -129,14 +142,13 @@ export function SessionStatsScreen() {
                     <Text tone="muted">{duration(entry.work_ms)}</Text>
                   </View>
                 );
-              })
-            )}
-          </Card>
-        </>
-      )}
+              })}
+            </View>
+          ),
+        )}
+      </Widget>
 
-      <Card className="gap-2">
-        <Text variant="heading">{t("sessions.stats.history")}</Text>
+      <Widget title={t("sessions.stats.history")} folds={folds}>
         {history.isPending ? (
           <Text tone="muted">{t("common.loading")}</Text>
         ) : history.isError ? (
@@ -181,8 +193,44 @@ export function SessionStatsScreen() {
             ) : null}
           </>
         )}
-      </Card>
-    </Screen>
+      </Widget>
+    </View>
+  );
+}
+
+/** One widget: a card; on phones its title folds and unfolds it (no hover, ADR-0012). */
+function Widget({
+  title,
+  folds,
+  children,
+}: {
+  title: string;
+  folds: boolean;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(!folds);
+  return (
+    <Card className="gap-2">
+      {folds ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={title}
+          accessibilityState={{ expanded: open }}
+          onPress={() => {
+            setOpen(!open);
+          }}
+          className="min-h-8 flex-row items-center justify-between gap-2 active:opacity-70"
+        >
+          <Text className="font-semibold">{title}</Text>
+          <Icon icon={open ? "collapse" : "expand"} size={16} tone="muted" />
+        </Pressable>
+      ) : (
+        <Text accessibilityRole="header" className="font-semibold">
+          {title}
+        </Text>
+      )}
+      {open ? children : null}
+    </Card>
   );
 }
 

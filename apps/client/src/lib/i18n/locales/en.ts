@@ -1078,7 +1078,11 @@ export const en: Catalog = {
     logWork: "{{minutes}} min of work",
     logBreak: "{{minutes}} min break",
     now: "ongoing",
-    statsLink: "History and statistics",
+    widgets: {
+      totals: "Totals",
+      show: "Show history and statistics",
+      hide: "Hide history and statistics",
+    },
     stats: {
       title: "History and statistics",
       lastDays_one: "Last {{count}} day",

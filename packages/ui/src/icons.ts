@@ -67,6 +67,7 @@ export const icons = {
   notebook: ion("book-outline"),
   notebookAdd: ion("library-outline"),
   details: ion("information-circle-outline"),
+  collapse: ion("chevron-up"),
   stats: ion("stats-chart-outline"),
   readAll: ion("checkmark-done"),
   warning: ion("alert-circle-outline"),
