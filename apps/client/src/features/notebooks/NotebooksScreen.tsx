@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { Pressable, View } from "react-native";
 
 import { Screen } from "@/features/shell";
+import { TagFilterEmpty, useTagFiltered } from "@/lib/tag-filter";
 import { attachTags, useAttachWarning } from "@/lib/tags";
 
 import { NameSheet } from "./NameSheet";
@@ -25,6 +26,7 @@ export function NotebooksScreen() {
   const [naming, setNaming] = useState<Naming | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const notebooks = useQuery({ queryKey: ["notebooks"], queryFn: () => api.notebooks.list() });
+  const shown = useTagFiltered(notebooks.data, (notebook) => notebook.item.id);
 
   const openPage = (id: string) => {
     const href = `/pages/${encodeURIComponent(id)}` as Href;
@@ -128,7 +130,8 @@ export function NotebooksScreen() {
               }}
             />
           </View>
-          {notebooks.data.map((notebook) => (
+          {notebooks.data.length > 0 && shown.length === 0 ? <TagFilterEmpty /> : null}
+          {shown.map((notebook) => (
             <NotebookNode
               key={notebook.item.id}
               notebook={notebook}

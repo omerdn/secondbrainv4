@@ -1,5 +1,7 @@
 import type { Calendar, Item } from "@secondbrain/api-types";
 
+import { keepTagged } from "@/lib/tag-filter";
+
 import { addDays } from "@/lib/dates";
 
 /**
@@ -187,4 +189,16 @@ export function runningOn(calendar: Calendar, day: string): Running[] {
     done: false,
   }));
   return [...tasks, ...goals].sort(byTitle);
+}
+
+/** The calendar narrowed by the top strip (E6). With no filter, `calendar` itself. */
+export function filterCalendar(calendar: Calendar, ids: ReadonlySet<string> | null): Calendar {
+  if (ids === null) return calendar;
+  const byItem = (entry: { item: { id: string } }) => entry.item.id;
+  return {
+    ...calendar,
+    tasks: keepTagged(calendar.tasks, ids, byItem),
+    routines: keepTagged(calendar.routines, ids, byItem),
+    goals: keepTagged(calendar.goals, ids, byItem),
+  };
 }

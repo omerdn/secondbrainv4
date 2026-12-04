@@ -26,11 +26,13 @@ import {
   virtualCardLayouts,
   visibleWindow,
 } from "@/lib/dnd/board";
+import { useTagFilter } from "@/lib/tag-filter";
 
 import {
   applyMove,
   cardStepTarget,
   columnStepTarget,
+  filterBoard,
   moveRequest,
   pressOpensCard,
   toDndBoard,
@@ -835,6 +837,7 @@ export function KanbanBoard() {
   const { t } = useTranslation();
   const api = useApi();
   const board = useQuery({ queryKey: BOARD_KEY, queryFn: api.board.get });
+  const { ids } = useTagFilter();
   if (board.isPending) {
     return <Text tone="muted">{t("common.loading")}</Text>;
   }
@@ -851,5 +854,6 @@ export function KanbanBoard() {
       />
     );
   }
-  return <BoardColumns board={board.data} />;
+  // Moves name the visible card to land after, so a filtered board still moves correctly.
+  return <BoardColumns board={filterBoard(board.data, ids)} />;
 }

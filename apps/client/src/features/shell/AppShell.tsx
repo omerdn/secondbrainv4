@@ -15,6 +15,7 @@ import { TabBar } from "./TabBar";
 export function AppShell({
   account,
   sidebarExtra,
+  topBar,
   onSearch,
   badges = {},
   children,
@@ -22,6 +23,8 @@ export function AppShell({
   account: string | null;
   /** Shown in the sidebar under the sections (pinned saved views). */
   sidebarExtra?: ReactNode;
+  /** Above every screen, centered: the tag strip (PRD E5). Under the search bar on phones. */
+  topBar?: ReactNode;
   /** Opens global search; its entry is in the sidebar, or above the screen on phones. */
   onSearch?: () => void;
   /** Counts on navigation entries (unread notifications). */
@@ -41,6 +44,9 @@ export function AppShell({
               <SearchEntry onPress={onSearch} variant="bar" />
             </View>
           ) : null}
+          {topBar === undefined ? null : (
+            <View className={compact ? undefined : "border-b border-border"}>{topBar}</View>
+          )}
           {children}
         </View>
         {compact ? <TabBar /> : null}

@@ -8,6 +8,7 @@ import { View } from "react-native";
 
 import { Screen } from "@/features/shell";
 import { ItemCard } from "@/lib/items";
+import { TagFilterEmpty, useTagFiltered } from "@/lib/tag-filter";
 
 import { TrackerFormSheet } from "./TrackerFormSheet";
 
@@ -21,6 +22,7 @@ export function TrackersScreen() {
     queryKey: ["trackers"],
     queryFn: () => api.items.filter({ kinds: ["tracker"] }, { limit: 200 }),
   });
+  const shown = useTagFiltered(trackers.data?.items, (item) => item.id);
   const openTracker = (id: string) => {
     const href = `/trackers/${encodeURIComponent(id)}` as Href;
     router.push(href);
@@ -54,15 +56,19 @@ export function TrackersScreen() {
           <View className="self-start">
             <Button title={t("trackers.new")} size="sm" onPress={startCreating} />
           </View>
-          {trackers.data.items.map((item) => (
-            <ItemCard
-              key={item.id}
-              item={item}
-              onPress={() => {
-                openTracker(item.id);
-              }}
-            />
-          ))}
+          {shown.length === 0 ? (
+            <TagFilterEmpty />
+          ) : (
+            shown.map((item) => (
+              <ItemCard
+                key={item.id}
+                item={item}
+                onPress={() => {
+                  openTracker(item.id);
+                }}
+              />
+            ))
+          )}
         </View>
       )}
       <TrackerFormSheet

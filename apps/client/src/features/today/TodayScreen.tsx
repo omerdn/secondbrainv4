@@ -12,7 +12,7 @@ import type {
 import { Button, Card, EmptyState, Input, Sheet, Text } from "@secondbrain/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type Href, useRouter } from "expo-router";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, View } from "react-native";
 
@@ -23,8 +23,9 @@ import { WrappedCards } from "@/features/wrapped";
 import { deviceTimeZone, todayIn } from "@/lib/dates";
 import { itemPath, kindLabel, StatusLineText } from "@/lib/items";
 import { ModuleWidgets } from "@/lib/modules";
+import { useTagFilter } from "@/lib/tag-filter";
 
-import { daysFrom, parseThreshold, percent } from "./model";
+import { daysFrom, filterToday, parseThreshold, percent } from "./model";
 
 /** The Today screen (PRD H1-H6): everything for the day in one place. */
 export function TodayScreen() {
@@ -34,7 +35,10 @@ export function TodayScreen() {
   const router = useRouter();
   const today = todayIn(deviceTimeZone());
   const key = ["today", today] as const;
-  const screen = useQuery({ queryKey: key, queryFn: () => api.today.get(today) });
+  const { ids } = useTagFilter();
+  // Narrowed on the way out; the cache keeps the whole day for in-place updates (E6).
+  const narrow = useCallback((day: Today) => filterToday(day, ids), [ids]);
+  const screen = useQuery({ queryKey: key, queryFn: () => api.today.get(today), select: narrow });
   const [settings, setSettings] = useState(false);
   // The Android widget shows the same day (T7.3.2): redraw it whenever Today changes.
   useEffect(() => {

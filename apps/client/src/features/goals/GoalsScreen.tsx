@@ -8,6 +8,7 @@ import { View } from "react-native";
 
 import { Screen } from "@/features/shell";
 import { ItemCard } from "@/lib/items";
+import { TagFilterEmpty, useTagFiltered } from "@/lib/tag-filter";
 
 import { GoalFormSheet } from "./GoalFormSheet";
 
@@ -21,6 +22,7 @@ export function GoalsScreen() {
     queryKey: ["goals"],
     queryFn: () => api.items.filter({ kinds: ["goal"] }, { limit: 200 }),
   });
+  const shown = useTagFiltered(goals.data?.items, (item) => item.id);
   const openGoal = (id: string) => {
     const href = `/goals/${encodeURIComponent(id)}` as Href;
     router.push(href);
@@ -54,15 +56,19 @@ export function GoalsScreen() {
           <View className="self-start">
             <Button title={t("goals.new")} size="sm" onPress={startCreating} />
           </View>
-          {goals.data.items.map((item) => (
-            <ItemCard
-              key={item.id}
-              item={item}
-              onPress={() => {
-                openGoal(item.id);
-              }}
-            />
-          ))}
+          {shown.length === 0 ? (
+            <TagFilterEmpty />
+          ) : (
+            shown.map((item) => (
+              <ItemCard
+                key={item.id}
+                item={item}
+                onPress={() => {
+                  openGoal(item.id);
+                }}
+              />
+            ))
+          )}
         </View>
       )}
       <GoalFormSheet
