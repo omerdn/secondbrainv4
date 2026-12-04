@@ -11,6 +11,9 @@ import { Pressable, View } from "react-native";
 import { Screen } from "@/features/shell";
 import { personalColor, TAG_COLORS, useTagColors } from "@/lib/tags";
 
+import { SortableTags } from "./SortableTags";
+import { TAG_ORDER_KEY, useTagOrderMode } from "./TagOrderSetting";
+
 /** The color swatches of a personal tag, plus "no color". */
 function ColorChoice({
   value,
@@ -250,8 +253,50 @@ export function TagsScreen() {
   const { t } = useTranslation();
   const api = useApi();
   const router = useRouter();
+  const client = useQueryClient();
   const tags = useQuery({ queryKey: ["tags"], queryFn: api.tags.list });
   const colorOf = useTagColors(tags.data);
+  const custom = useTagOrderMode() === "custom";
+  // The new order shows at once; a failed save brings back the server's (E5a, T7.6.12).
+  const reorder = useIdempotentMutation<unknown, string[]>(
+    (ids, idempotencyKey) =>
+      api.tags.setOrder({ mode: "custom", tag_ids: ids }, { idempotencyKey }),
+    {
+      onMutate: (ids) => {
+        client.setQueryData<Tag[]>(["tags"], (current) =>
+          current === undefined
+            ? current
+            : ids.flatMap((id) => current.filter((tag) => tag.id === id)),
+        );
+      },
+      onSuccess: (order) => {
+        client.setQueryData(TAG_ORDER_KEY, order);
+      },
+      onError: async () => {
+        await client.invalidateQueries({ queryKey: ["tags"], exact: true });
+      },
+    },
+  );
+  const row = (tag: Tag) =>
+    tag.team_id === null ? (
+      <PersonalTagRow tag={tag} />
+    ) : (
+      <View className="flex-row flex-wrap items-center gap-2">
+        <View className="flex-1">
+          <TagChip label={tag.name} teamColor={colorOf(tag)} />
+        </View>
+        <Button
+          title={t("tags.manageInTeam")}
+          size="sm"
+          variant="ghost"
+          accessibilityLabel={t("tags.manageInTeamOf", { name: tag.name })}
+          onPress={() => {
+            const href = `/teams/${encodeURIComponent(tag.team_id ?? "")}` as Href;
+            router.push(href);
+          }}
+        />
+      </View>
+    );
 
   return (
     <Screen title={t("nav.tags")}>
@@ -275,27 +320,25 @@ export function TagsScreen() {
         ) : (
           // One list for both kinds; team tags stand apart by style, not by list (E3).
           <Card className="gap-3">
-            {tags.data.map((tag) =>
-              tag.team_id === null ? (
-                <PersonalTagRow key={tag.id} tag={tag} />
-              ) : (
-                <View key={tag.id} className="flex-row flex-wrap items-center gap-2">
-                  <View className="flex-1">
-                    <TagChip label={tag.name} teamColor={colorOf(tag)} />
-                  </View>
-                  <Button
-                    title={t("tags.manageInTeam")}
-                    size="sm"
-                    variant="ghost"
-                    accessibilityLabel={t("tags.manageInTeamOf", { name: tag.name })}
-                    onPress={() => {
-                      const href = `/teams/${encodeURIComponent(tag.team_id ?? "")}` as Href;
-                      router.push(href);
-                    }}
-                  />
-                </View>
-              ),
+            <Text variant="caption" tone="muted">
+              {custom ? t("tags.customOrderHint") : t("tags.recentOrderHint")}
+            </Text>
+            {custom ? (
+              <SortableTags
+                items={tags.data}
+                onReorder={(ids) => {
+                  reorder.mutate(ids);
+                }}
+                renderRow={row}
+              />
+            ) : (
+              tags.data.map((tag) => <View key={tag.id}>{row(tag)}</View>)
             )}
+            {reorder.isError ? (
+              <Text tone="danger" accessibilityRole="alert">
+                {t("tags.failed")}
+              </Text>
+            ) : null}
           </Card>
         )}
       </View>

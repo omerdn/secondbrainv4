@@ -1,4 +1,4 @@
-import { useApi } from "@secondbrain/api-client/react";
+import { useApi, useIdempotentMutation } from "@secondbrain/api-client/react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createContext,
@@ -87,7 +87,11 @@ export function TagFilterProvider({ userId, children }: { userId: string; childr
   useEffect(
     () =>
       client.getMutationCache().subscribe((event) => {
-        if (event.type === "updated" && event.action.type === "success") {
+        if (
+          event.type === "updated" &&
+          event.action.type === "success" &&
+          event.mutation.options.meta?.tagUse !== true
+        ) {
           void client.invalidateQueries({ queryKey: TAGGED_KEY });
         }
       }),
@@ -102,11 +106,23 @@ export function TagFilterProvider({ userId, children }: { userId: string; childr
     placeholderData: keepPreviousData,
   });
 
-  const toggle = useCallback((tagId: string) => {
-    setSelected((current) =>
-      current.includes(tagId) ? current.filter((id) => id !== tagId) : [...current, tagId],
-    );
-  }, []);
+  // Choosing a tag counts as using it, for the "recently used first" strip (E5a, T7.6.12). The
+  // strip keeps its order until the next fetch, so a chip does not jump away under the finger.
+  const { mutate: markUsed } = useIdempotentMutation<void, string>(
+    (tagId, idempotencyKey) => api.tags.markUsed(tagId, { idempotencyKey }),
+    { meta: { tagUse: true } },
+  );
+  const latest = useRef(selected);
+  latest.current = selected;
+  const toggle = useCallback(
+    (tagId: string) => {
+      if (!latest.current.includes(tagId)) markUsed(tagId);
+      setSelected((current) =>
+        current.includes(tagId) ? current.filter((id) => id !== tagId) : [...current, tagId],
+      );
+    },
+    [markUsed],
+  );
   const clear = useCallback(() => {
     setSelected([]);
   }, []);

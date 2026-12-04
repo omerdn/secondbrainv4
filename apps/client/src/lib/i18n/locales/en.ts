@@ -126,6 +126,13 @@ export const en: Catalog = {
     confirmDelete: "Confirm delete",
     manageInTeam: "Manage in team settings",
     manageInTeamOf: "Manage tag {{name}} in team settings",
+    customOrderHint: "The strip follows this order. Drag a handle or use the arrows.",
+    recentOrderHint:
+      "Your strip shows recently used tags first. Switch to your own order in Settings.",
+    dragOf: "Drag {{name}}",
+    dragHint: "Drag to change its place. On a keyboard, use the up and down buttons.",
+    moveUpOf: "Move {{name}} up",
+    moveDownOf: "Move {{name}} down",
   },
   archive: {
     restore: "Restore",
@@ -480,6 +487,13 @@ export const en: Catalog = {
     language: "Language",
     languages: { tr: "Türkçe", en: "English" },
     languageFailed: "Could not change the language. Try again.",
+    tagOrder: {
+      title: "Tag strip order",
+      hint: "You arrange your own order on the Tags screen. Your choice applies on all your devices.",
+      recent: "Recently used first",
+      custom: "My own order",
+      failed: "Could not save the order preference. Try again.",
+    },
   },
   board: {
     inbox: "Inbox",
