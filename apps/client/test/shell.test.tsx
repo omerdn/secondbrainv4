@@ -12,7 +12,9 @@ import {
   moreItems,
   PlaceholderScreen,
   settings,
+  sidebarDestinations,
   tabs,
+  topBarDestinations,
 } from "@/features/shell";
 import { i18n } from "@/lib/i18n";
 
@@ -87,6 +89,11 @@ describe("phone layout (< md)", () => {
     expect(screen.getAllByRole("tab")).toHaveLength(tabs.length);
     expect(screen.queryByTestId("sidebar")).toBeNull();
     expect(screen.getByRole("tab", { name: "Bugün" })).toBeSelected();
+    // The top row: search, notifications and the account menu; calendar and friends stay in More.
+    expect(screen.getByRole("button", { name: "Ara" })).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "Bildirimler" })).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "Hesap menüsü, Ali" })).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: "Takvim" })).toBeNull();
   });
 
   it("switches sections from the tab bar", async () => {
@@ -110,17 +117,68 @@ describe("phone layout (< md)", () => {
 });
 
 describe("wide layout (≥ md)", () => {
-  it("shows the sidebar with every section, the account and settings", async () => {
+  it("shows the modules in the sidebar and the rest in the top bar (UX4, T7.6.8)", async () => {
     setWidth(1280);
     await signedIn("/");
     await header("Bugün");
     expect(screen.getByTestId("sidebar")).toBeOnTheScreen();
+    expect(screen.getByTestId("top-bar")).toBeOnTheScreen();
     expect(screen.queryByTestId("tab-bar")).toBeNull();
-    for (const d of [...destinations, settings]) {
+    for (const d of sidebarDestinations) {
       expect(screen.getByRole("link", { name: i18n.t(`nav.${d.key}`) })).toBeOnTheScreen();
     }
-    expect(screen.getByText("Ali")).toBeOnTheScreen();
+    // Calendar, friends, notifications and settings left the sidebar for the top bar.
+    for (const key of [...topBarDestinations.map((d) => d.key), "settings"] as const) {
+      expect(screen.queryByRole("link", { name: i18n.t(`nav.${key}`) })).toBeNull();
+    }
+    for (const d of topBarDestinations) {
+      expect(screen.getByRole("button", { name: i18n.t(`nav.${d.key}`) })).toBeOnTheScreen();
+    }
+    expect(screen.getByRole("button", { name: "Ara" })).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "Hesap menüsü, Ali" })).toBeOnTheScreen();
     expect(screen.getByRole("link", { name: "Bugün" })).toBeSelected();
+  });
+
+  it("opens settings and notification preferences from the account menu", async () => {
+    setWidth(1280);
+    await signedIn("/");
+    await header("Bugün");
+    await act(() => fireEvent.press(screen.getByRole("button", { name: "Hesap menüsü, Ali" })));
+    expect(screen.getByText(user.email)).toBeOnTheScreen();
+    await act(() => fireEvent.press(screen.getByRole("menuitem", { name: "Bildirim tercihleri" })));
+    expect(screen).toHavePathname("/notifications/preferences");
+    await act(() => fireEvent.press(screen.getByRole("button", { name: "Hesap menüsü, Ali" })));
+    await act(() => fireEvent.press(screen.getByRole("menuitem", { name: "Ayarlar" })));
+    expect(await header("Ayarlar")).toBeOnTheScreen();
+  });
+
+  it("signs out from the account menu only after confirming", async () => {
+    setWidth(1280);
+    const server = fakeServer({
+      "GET /me": () => json(200, user),
+      "POST /auth/logout": () => json(204),
+    });
+    await renderApp(server.api, "/", { tokenStore: memoryTokenStore("t") });
+    await header("Bugün");
+    await act(() => fireEvent.press(screen.getByRole("button", { name: "Hesap menüsü, Ali" })));
+    await act(() => fireEvent.press(screen.getByRole("menuitem", { name: "Çıkış yap" })));
+    expect(screen.getByText("Çıkış yapılsın mı?")).toBeOnTheScreen();
+    await act(() => fireEvent.press(screen.getByRole("button", { name: "Vazgeç" })));
+    expect(screen.queryByText("Çıkış yapılsın mı?")).toBeNull();
+    expect(screen).toHavePathname("/");
+    await act(() => fireEvent.press(screen.getByRole("menuitem", { name: "Çıkış yap" })));
+    await act(() => fireEvent.press(screen.getByRole("button", { name: "Çıkış yap" })));
+    expect(await screen.findByRole("button", { name: i18n.t("auth.login.submit") })).toBeTruthy();
+  });
+
+  it("goes to calendar from the top bar", async () => {
+    setWidth(800);
+    await signedIn("/");
+    await header("Bugün");
+    await act(() => fireEvent.press(screen.getByRole("button", { name: "Takvim" })));
+    expect(await header("Takvim")).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "Takvim" })).toBeSelected();
+    expect(screen.getByRole("link", { name: "Bugün" })).not.toBeSelected();
   });
 
   it("describes what each placeholder section will hold (T0.7.5)", async () => {
@@ -142,9 +200,8 @@ describe("wide layout (≥ md)", () => {
     setWidth(800);
     await signedIn("/");
     await header("Bugün");
-    await act(() => fireEvent.press(screen.getByRole("link", { name: "Takvim" })));
-    expect(await header("Takvim")).toBeOnTheScreen();
-    expect(screen.getByRole("link", { name: "Takvim" })).toBeSelected();
-    expect(screen.getByRole("link", { name: "Bugün" })).not.toBeSelected();
+    await act(() => fireEvent.press(screen.getByRole("link", { name: "Takipler" })));
+    expect(await header("Takipler")).toBeOnTheScreen();
+    expect(screen.getByRole("link", { name: "Takipler" })).toBeSelected();
   });
 });

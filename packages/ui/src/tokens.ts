@@ -157,6 +157,8 @@ export const breakpoints = {
 export const layout = {
   /** Sidebar width from `md` on. */
   sidebarWidth: 240,
+  /** Height of the wide top bar (T7.6.8); the sidebar title row matches it. */
+  topBarHeight: 56,
   /** Height of the bottom tab bar, without the safe-area inset. */
   tabBarHeight: 56,
   /** Readable content width on wide screens. */

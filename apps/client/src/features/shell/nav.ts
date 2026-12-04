@@ -62,6 +62,14 @@ export const more: Destination = {
   tab: true,
 };
 
+/** Destinations the wide top bar carries instead of the sidebar (PRD UX4, T7.6.8). */
+export const topBarKeys: readonly Section[] = ["calendar", "friends", "notifications"];
+
+/** What the sidebar lists on wide screens: the modules, without the top bar's entries. */
+export const sidebarDestinations: readonly Destination[] = destinations.filter(
+  (d) => !topBarKeys.includes(d.key),
+);
+
 /** Bottom tabs on phones: the primary destinations plus "More". */
 export const tabs: readonly Destination[] = [...destinations.filter((d) => d.tab), more];
 

@@ -54,6 +54,8 @@ export const icons = {
   settings: ion("settings-outline"),
   members: ion("people-outline"),
   person: ion("person-circle-outline"),
+  signOut: ion("log-out-outline"),
+  expand: ion("chevron-down"),
   personAdd: ion("person-add-outline"),
   tag: ion("pricetag-outline"),
   calendar: ion("calendar-outline"),

@@ -74,6 +74,17 @@ export const en: Catalog = {
     settings: "Settings",
     more: "More",
   },
+  shell: {
+    topBar: "Top bar",
+    userMenu: "Account menu, {{name}}",
+    notificationsUnread: "Notifications, {{count}} unread",
+    friendsRequests: "Friends, {{count}} requests",
+    notificationPrefs: "Notification preferences",
+    signOutConfirm: "Sign out?",
+    signOutHint: "Your session on this device ends.",
+    cancel: "Cancel",
+  },
+
   tagFilter: {
     label: "Tag filter",
     chip: "Filter by tag {{name}}",

@@ -4,13 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Platform, Pressable, View } from "react-native";
 
 /** The touchable way into global search (T2.7.6); on web it also shows the shortcut. */
-export function SearchEntry({
-  onPress,
-  variant,
-}: {
-  onPress: () => void;
-  variant: "sidebar" | "bar";
-}) {
+export function SearchEntry({ onPress, variant }: { onPress: () => void; variant: "top" | "bar" }) {
   const { t } = useTranslation();
   const colors = themes[useScheme()];
   return (
@@ -20,7 +14,7 @@ export function SearchEntry({
       onPress={onPress}
       className={cx(
         "flex-row items-center gap-3 rounded-md border border-border px-3 py-2 active:opacity-70",
-        variant === "bar" && "bg-surface",
+        "bg-surface",
       )}
     >
       <Ionicons name="search-outline" size={18} color={colors.muted} />
@@ -29,7 +23,7 @@ export function SearchEntry({
           {t("search.open")}
         </Text>
       </View>
-      {Platform.OS === "web" && variant === "sidebar" ? (
+      {Platform.OS === "web" && variant === "top" ? (
         <Text variant="caption" tone="muted">
           {t("search.shortcut")}
         </Text>
