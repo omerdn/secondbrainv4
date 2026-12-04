@@ -27,6 +27,15 @@ Hiçbiri birbirine bağlı değildir ve bu yüzden bağlam kopar.
 5. **Modülerlik.** Yeni takip türleri (kalori, dizi, bütçe…) çekirdeği değiştirmeden eklenir.
 6. **Sadece çevrimiçi.** İnternet yoksa uygulama kullanılmaz (bkz. §14). Bu yüzden veri kaybı ve senkronizasyon çatışması yaşanmaz.
 
+### 2.1 Arayüz ilkeleri *(2026-12-04, sahip kararı, E7.6, ADR-0028)*
+- `UX1` İşlemler önce **ikonla** anlatılır (ekle, sil, temizle, düzenle, kalın, italik, kapat…). Tek bir ikon ailesi ve tek bir anlam sözlüğü kullanılır. Her ikonun erişilebilirlik etiketi vardır; anlamı hover'a bağlı değildir (ADR-0012). Birincil ve geri alınamaz eylemler (kaydet, silme onayı, oturumu kapat) metinli kalır.
+- `UX2` **Kritik olmayan** kural uyarıları yalnız kullanıcı kuralı çiğnemeye kalktığında, ilgili alanın yanında görünür ve ihlal kalkınca kaybolur (ör. `G2`: son alt kırılımı silmeye kalkınca). **Kritik** uyarılar her zaman ve eylemden önce görünür: veri kaybı, geri alınamaz silme ve görünürlüğün genişlemesi (ilke 3).
+- `UX3` Nesne detayları (görev, rutin, hedef, takip, modül nesneleri) ayrı sayfa yerine, açıldığı ekranın üstünde **açılır pencerede (modal)** açılır. Detayın adresi (URL) değişir ve paylaşılabilir; adresle gelindiğinde nesnenin modül ekranı arkada, modal üstte açılır. Geri, Esc ve dışarı dokunma modalı kapatır. Defter sayfaları bu kuralın dışındadır (`Y6`).
+- `UX4` Modallar ve form pencereleri kompakttır ve geniş ekranı kullanır: alanlar uzun tek bir sütun yerine gruplar halinde yan yana dizilir. Dar ekranda tam ekran pencere olarak açılır.
+- `UX5` Detayda üyeler bir **kişi** ikonundan; etiketler, bağlantılar ve nesne ayarları bir **çark** ikonundan açılır.
+- `UX6` Geniş ekranda uygulamanın tepesinde bir **üst çubuk** bulunur: arama, takvim, arkadaşlar, bildirimler (okunmamış rozetiyle) ve kullanıcı menüsü (ayarlar, bildirim tercihleri, hesap, çıkış). Kenar çubuğu yalnız modüller arası gezinmeye kalır. Dar ekranda alt sekmeler ve "Daha fazla" korunur; üst satırda arama, bildirimler ve kullanıcı menüsü ikonları durur.
+- `UX7` Geçişler kısa ve anlamlıdır (açılma, kapanma, sıra değişimi, uyarının girişi); sistemin "hareketi azalt" ayarında kapanır.
+
 ## 3. Hedef kitle ve sıralama
 
 1. **Bireysel kullanıcılar ve arkadaşlar** (ilk hedef): hobiler, öğrenme, alışkanlıklar, ortak izlenen diziler.
@@ -69,8 +78,9 @@ Hiçbiri birbirine bağlı değildir ve bu yüzden bağlam kopar.
 - `E2` Kişisel etiketleri sadece sahibi görür. Ortak bir nesneye kişisel etiket takılsa bile diğer üyeler o etiketi görmez.
 - `E3` Takım etiketlerini takım üyeleri görür. Takım etiketleri, takımın rengi ve ayırt edici bir stille gösterilir. Ayrım ayrı listelerle değil, UI ile yapılır.
 - `E4` Kenar çubuğundaki **Etiketler** ekranı etiket yönetimi içindir: kullanıcının görebildiği tüm etiketler listelenir; kişisel etiketler burada oluşturulur, yeniden adlandırılır, rengi değiştirilir ve silinir. Takım etiketlerini yalnız yetkisi olanlar yönetir (TK3), diğer üyeler salt okunur görür. *(2026-12-04: etikete göre nesne listeleme E5–E6'daki üst şeride taşındı.)*
-- `E5` Uygulamanın tepesinde, ortada, yatay kaydırılabilen bir **etiket şeridi** bulunur ve kullanıcının görebildiği tüm etiketleri gösterir. Dar ekranda (kenar çubuğu yokken) arama çubuğunun hemen altında durur.
-- `E6` Şeritte etiket seçilince uygulama geneli bir filtre açılır: görevler (liste ve kanban), rutinler, hedefler, takipler, defterler, Bugün ve takvim yalnız seçili etiketlerden **en az birini** (VEYA) taşıyan nesneleri gösterir. Hiç etiket seçili değilse filtre yoktur. Filtre açıkken bu görünür ve tek dokunuşla temizlenebilir. Arama, bildirimler ve kayıtlı görünümler kendi filtreleriyle çalışır.
+- `E5` Uygulamanın tepesinde, ortada, yatay kaydırılabilen bir **etiket şeridi** bulunur ve kullanıcının görebildiği tüm etiketleri gösterir. Dar ekranda (kenar çubuğu yokken) arama çubuğunun hemen altında durur. *(2026-12-04, E7.6:)* Geniş ekranda şerit, üst çubuğun (`UX6`) alt kenarına ortalanmış, yarısı üst çubuğa yarısı içeriğe taşan bir kutudadır. Taşan kenarlar solar; sol ve sağ oklar bir sayfa kaydırır, uçta pasifleşir; dokunarak kaydırma da çalışır.
+- `E5a` Şeridin sırası kullanıcının tercihidir: **son kullanılanlar önde** (varsayılan) ya da **kullanıcının kendi sırası**. Bir etiket nesneye takıldığında veya şeritte ya da aramada seçildiğinde "kullanılmış" sayılır. Tercih ve kendi sıra sunucuda, kullanıcı başına tutulur; takım etiketlerinin sırası da yalnız o kullanıcıyı etkiler.
+- `E6` Şeritte etiket seçilince uygulama geneli bir filtre açılır: görevler (kanban ve takvim), rutinler, hedefler, takipler, defterler, Bugün ve takvim yalnız seçili etiketlerden **en az birini** (VEYA) taşıyan nesneleri gösterir. Hiç etiket seçili değilse filtre yoktur. Filtre açıkken bu görünür ve tek dokunuşla temizlenebilir. Arama, bildirimler ve kayıtlı görünümler kendi filtreleriyle çalışır. *(2026-12-04, E7.6:)* Etiket arama kutusundan da seçilebilir: yazarken eşleşen etiketler sonuçların üstünde ayrı bir grupta önerilir (`#` ile başlayınca yalnız etiketler), seçilen etiket şeritteki seçimle aynı filtreye eklenir ve arama kutusunda kaldırılabilir bir çip olarak görünür. Yalnız kullanıcının görebildiği etiketler önerilir (`E2`, `E3`). Etiket seçmek nesne aramasının (`AR1`) sonuçlarını değiştirmez.
 - `E7` Şeritteki seçim cihazda hatırlanır. Silinen veya artık görünmeyen etiketler seçimden sessizce düşer.
 - `E8` Her nesne türü (görev, rutin, hedef, takip, defter) oluşturulurken ve düzenlenirken etiket eklenebilir.
 
@@ -127,7 +137,7 @@ Hiçbiri birbirine bağlı değildir ve bu yüzden bağlam kopar.
   - Her kullanıcının kendi sütunları vardır ve özelleştirilebilir.
   - Bir görevin kullanıcının hangi sütununda durduğu sadece o kullanıcıyı ilgilendirir. Görevin gerçek ilerlemesini etkilemez (`G3`).
   - Kullanıcıya yeni bir ortak görev geldiğinde, görev o kullanıcının ilk sütununa düşer.
-- `G7` Görünümler: kanban, liste, takvim.
+- `G7` Görünümler: kanban ve takvim. *(2026-12-04, E7.6: liste görünümü kaldırıldı.)* Kartlarda görünür bir "Taşı" düğmesi yoktur; kart sürükle-bırakla taşınır, ekran okuyucu ve klavye ile "sütuna taşı" menüsü açılabilir (ADR-0012).
 
 ### 6.3 Rutinler
 - `R1` Tekrar türleri:
@@ -174,6 +184,7 @@ Hiçbiri birbirine bağlı değildir ve bu yüzden bağlam kopar.
 - `Y3` Sayfalar gerçek zamanlı olarak birden fazla kişi tarafından düzenlenebilir. **Hiçbir koşulda veri kaybı olmaz.** Canlı imleçler gösterilir ve sürüm geçmişinden eski bir sürüme dönülebilir.
 - `Y4` Zengin metin desteklenir: başlıklar, listeler, yapılacaklar listesi, kod, alıntı, tablo. Dış kaynak embed'leri de desteklenir: YouTube, Google Drive, Spotify, SoundCloud ve link önizlemesi. **Dosya yükleme yoktur** (bkz. §17).
 - `Y5` Sayfa sahipliği: Sayfanın sahibi, bağlı olduğu defterin sahibidir. **Düzenleme yetkisi sahiplik değildir** (bkz. §7).
+- `Y6` *(2026-12-04, E7.6)* Yerleşim: geniş ekranda **defter → sayfa listesi → açık sayfa**. Ana kenar çubuğunun yanında bir iç sol menü bulunur: en üstte açık defterin adı ve defterler arası açılır geçiş (yeni defter ve defter ayarları dahil), altında o defterin sayfaları; açık sayfa sağda durur. Son açılan defter ve sayfa hatırlanır, adres (URL) defteri ve sayfayı taşır. Dar ekranda defter → sayfalar → sayfa sırasıyla ilerlenir.
 
 ### 6.7 Work Session
 - `W1` Bir oturum, kullanıcı **"Oturumu kapat"** diyene kadar açık kalır. Oturum, ardışık **dilimlerden** oluşur.
@@ -187,6 +198,7 @@ Hiçbiri birbirine bağlı değildir ve bu yüzden bağlam kopar.
 - `W6` **Ortak oturum:**
   - Arkadaşlar veya aynı nesnenin üyeleri aynı timer'ı görür. Herkes duraklatabilir ve durdurabilir.
   - Bağlı nesneyi her katılımcı **kendisi** seçer, herkesin log'u kendine aittir.
+- `W7` *(2026-12-04, E7.6)* Yerleşim: geniş ekranda oturum (zamanlayıcı, kontroller, dilim log'u) solda; bugünün toplamı, nesne bazında toplam ve geçmiş oturumlar (`W5`) sağda dar, daraltılabilir widget'lardadır. İstatistik için ayrı bir sayfa yoktur. Dar ekranda widget'lar oturumun altında katlanabilir bölümlerdir.
 
 ### 6.8 Takvim
 - `C1` Uygulamanın kendi takvim görünümü vardır: görevlerin başlangıç/bitiş tarihleri, rutin tekrarları ve hedef aralıkları (gün, hafta ve ay görünümleri).
