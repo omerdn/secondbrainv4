@@ -1,8 +1,10 @@
 import type { Item, Notebook, NotebookPage, NotebookSummary } from "@secondbrain/api-types";
 import { act, fireEvent, screen, waitFor } from "expo-router/testing-library";
 import type * as RN from "react-native";
+import { useWindowDimensions } from "react-native";
 
 import { TITLE_MAX_CHARS, titleError } from "@/features/notebooks/model";
+import { parseLastOpened } from "@/features/notebooks/NotebookWorkspace";
 import { i18n } from "@/lib/i18n";
 
 import { fakeServer, json, memoryTokenStore, resetCredentials, user } from "./support/api";
@@ -15,6 +17,15 @@ jest.mock("@/lib/editor/CollabEditor", () => {
     CollabEditor: ({ pageId }: { pageId: string }) => <MockText>{`editor ${pageId}`}</MockText>,
   };
 });
+
+jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
+  __esModule: true,
+  default: jest.fn(),
+}));
+
+const setWidth = (width: number) => {
+  jest.mocked(useWindowDimensions).mockReturnValue({ width, height: 900, scale: 2, fontScale: 1 });
+};
 
 const at = "2026-11-26T12:00:00Z";
 
@@ -54,6 +65,7 @@ const open = (server: ReturnType<typeof fakeServer>, url: string) =>
   renderApp(server.api, url, { tokenStore: memoryTokenStore("t") });
 
 beforeEach(async () => {
+  setWidth(750);
   resetCredentials();
   await act(async () => {
     await i18n.changeLanguage("tr");
@@ -322,5 +334,77 @@ describe("page links (B1, V4, V7)", () => {
     });
     expect(screen.queryByRole("button", { name: "Nesneye bağla" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Taşınma bağlantısını kaldır" })).toBeNull();
+  });
+});
+
+describe("notebook workspace on wide screens (Y1, T7.6.13)", () => {
+  const workspace = () =>
+    fakeServer({
+      "GET /me": () => json(200, user),
+      "GET /notebooks": () => json(200, summaries(work)),
+      "GET /notebooks/n1": () =>
+        json(200, notebook(mine, [pageOf("p1", "Okuma notları"), pageOf("p2", "Fikirler")])),
+      "GET /notebooks/n2": () => json(200, notebook(work, [pageOf("p3", "Toplantı", "n2")])),
+      "GET /pages/p1": () => json(200, pageOf("p1", "Okuma notları")),
+      "GET /pages/p3": () => json(200, pageOf("p3", "Toplantı", "n2")),
+      "GET /items/p1/links": () => json(200, []),
+      "GET /items/p3/links": () => json(200, []),
+      "GET /access/items/p1/explanation": () => json(200, { permissions: [], reasons: [] }),
+      "GET /access/items/p3/explanation": () => json(200, { permissions: [], reasons: [] }),
+    });
+
+  it("lists the notebook's pages beside the open page and switches notebooks", async () => {
+    setWidth(1280);
+    const server = workspace();
+    await open(server, "/notebooks?nb=n1");
+    expect(await screen.findByTestId("notebook-menu")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Defter değiştir: Defterim" })).toBeTruthy();
+    expect(await screen.findByText("Soldan bir sayfa seç.")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("link", { name: "Okuma notları" }));
+    expect(screen).toHaveSearchParams({ nb: "n1", page: "p1" });
+    expect(await screen.findByRole("header", { name: "Okuma notları" })).toBeTruthy();
+    expect(await screen.findByText("editor p1")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Okuma notları" })).toBeSelected();
+
+    // The switcher lists every notebook; picking one opens its pages.
+    await fireEvent.press(screen.getByRole("button", { name: "Defter değiştir: Defterim" }));
+    expect(screen.getByRole("menuitem", { name: "Defterim" })).toBeSelected();
+    await fireEvent.press(screen.getByRole("menuitem", { name: "İş" }));
+    expect(screen).toHaveSearchParams({ nb: "n2" });
+    expect(await screen.findByRole("link", { name: "Toplantı" })).toBeTruthy();
+    expect(screen.queryByText("editor p1")).toBeNull();
+  });
+
+  it("opens old page links in their notebook (Y3 untouched)", async () => {
+    setWidth(1280);
+    const server = workspace();
+    await open(server, "/pages/p3");
+    await waitFor(() => {
+      expect(screen).toHavePathname("/notebooks");
+    });
+    expect(await screen.findByText("editor p3")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Defter değiştir: İş" })).toBeTruthy();
+  });
+
+  it("shows nothing it cannot see: unknown notebooks and pages fall back", async () => {
+    setWidth(1280);
+    const server = workspace();
+    await open(server, "/notebooks?nb=hidden&page=secret");
+    // An id the list does not hold opens the default notebook, and no page is fetched.
+    expect(await screen.findByRole("button", { name: "Defter değiştir: Defterim" })).toBeTruthy();
+    expect(await screen.findByText("Soldan bir sayfa seç.")).toBeTruthy();
+    expect(server.calls.some((call) => call.path.includes("hidden"))).toBe(false);
+    expect(server.calls.some((call) => call.path.includes("secret"))).toBe(false);
+  });
+
+  it("reads the remembered notebook defensively", () => {
+    expect(parseLastOpened(null)).toBeNull();
+    expect(parseLastOpened("nope")).toBeNull();
+    expect(parseLastOpened(JSON.stringify({ nb: "" }))).toBeNull();
+    expect(parseLastOpened(JSON.stringify({ nb: "n1", page: null }))).toEqual({ nb: "n1" });
+    expect(parseLastOpened(JSON.stringify({ nb: "n1", page: "p1" }))).toEqual({
+      nb: "n1",
+      page: "p1",
+    });
   });
 });

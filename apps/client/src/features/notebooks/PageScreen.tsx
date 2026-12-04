@@ -1,9 +1,9 @@
 import { ApiError } from "@secondbrain/api-client";
 import { useApi, useIdempotentMutation } from "@secondbrain/api-client/react";
 import type { Item } from "@secondbrain/api-types";
-import { Button, EmptyState, IconButton, Text } from "@secondbrain/ui";
+import { Button, EmptyState, IconButton, Text, useBreakpoint } from "@secondbrain/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { type Href, useRouter } from "expo-router";
+import { type Href, Redirect, useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
@@ -16,8 +16,9 @@ import { PageEditor } from "./PageEditor";
 import { PageLinks } from "./PageLinks";
 
 /** A page of a notebook: its collaborative editor (web, T2.5.7), rename and delete. The mobile
- * editor comes with T4.2.2 (ADR-0024). */
-export function PageScreen({ id }: { id: string }) {
+ * editor comes with T4.2.2 (ADR-0024). In the notebook workspace (T7.6.13) it is the right-hand
+ * pane, drawn without its own title; `onDeleted` then says where to go. */
+export function PageScreen({ id, onDeleted }: { id: string; onDeleted?: () => void }) {
   const { t } = useTranslation();
   const api = useApi();
   const client = useQueryClient();
@@ -44,6 +45,10 @@ export function PageScreen({ id }: { id: string }) {
     {
       onSuccess: async () => {
         if (page.data !== undefined) await refresh(page.data.notebook_id);
+        if (onDeleted !== undefined) {
+          onDeleted();
+          return;
+        }
         const href = "/notebooks" as Href;
         router.replace(href);
       },
@@ -150,4 +155,26 @@ export function PageScreen({ id }: { id: string }) {
       />
     </Screen>
   );
+}
+
+/**
+ * `/pages/[id]`: on wide screens a page opens inside its notebook's workspace (T7.6.13), so old
+ * links and search results land there; phones keep the page as its own screen.
+ */
+export function PageRoute({ id }: { id: string }) {
+  const { t } = useTranslation();
+  const api = useApi();
+  const compact = useBreakpoint() === "compact";
+  const page = useQuery({
+    queryKey: ["page", id],
+    queryFn: () => api.notebooks.page(id),
+    enabled: !compact,
+  });
+  if (!compact && page.isSuccess) {
+    const href =
+      `/notebooks?nb=${encodeURIComponent(page.data.notebook_id)}&page=${encodeURIComponent(id)}` as Href;
+    return <Redirect href={href} />;
+  }
+  if (!compact && page.isPending) return <Screen title={t("common.loading")}>{null}</Screen>;
+  return <PageScreen key={id} id={id} />;
 }
