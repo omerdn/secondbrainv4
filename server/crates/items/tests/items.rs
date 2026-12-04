@@ -1879,6 +1879,217 @@ async fn tag_endpoints() {
     assert_eq!(body, json!([]));
 }
 
+// --- tag strip order (T7.6.11, E5a) -------------------------------------------------------------
+
+fn names(tags: &[items::Tag]) -> Vec<&str> {
+    tags.iter().map(|t| t.name.as_str()).collect()
+}
+
+#[tokio::test]
+async fn e5a_recent_order_puts_the_last_used_tag_first() {
+    let w = World::new().await;
+    let ali = Uuid::now_v7();
+    let a = w.items.create_tag(ali, tag("Alpha")).await.unwrap();
+    let b = w.items.create_tag(ali, tag("Beta")).await.unwrap();
+    let c = w.items.create_tag(ali, tag("Gamma")).await.unwrap();
+    // Nothing used yet: by name.
+    assert_eq!(
+        w.items.tag_order(ali).await.unwrap().mode,
+        items::TagOrderMode::Recent
+    );
+    assert_eq!(
+        names(&w.items.list_tags(ali).await.unwrap()),
+        ["Alpha", "Beta", "Gamma"]
+    );
+
+    // Picked in the strip, then attached to an item: the newest use leads.
+    w.clock.advance(Duration::minutes(1));
+    w.items.mark_tag_used(ali, c.id).await.unwrap();
+    w.clock.advance(Duration::minutes(1));
+    let item = w.items.create(ali, World::task("T")).await.unwrap();
+    w.items.attach_tag(ali, item.id, b.id).await.unwrap();
+    assert_eq!(
+        names(&w.items.list_tags(ali).await.unwrap()),
+        ["Beta", "Gamma", "Alpha"]
+    );
+    // Marking again is harmless and never moves the time back.
+    let used = w.items.tag_last_used(ali, b.id).await.unwrap();
+    w.clock.set(start());
+    w.items.mark_tag_used(ali, b.id).await.unwrap();
+    assert_eq!(w.items.tag_last_used(ali, b.id).await.unwrap(), used);
+    assert_eq!(w.items.tag_last_used(ali, a.id).await.unwrap(), None);
+}
+
+#[tokio::test]
+async fn e5a_custom_order_keeps_new_tags_last() {
+    let w = World::new().await;
+    let ali = Uuid::now_v7();
+    let mut made = Vec::new();
+    for name in ["Alpha", "Beta", "Gamma"] {
+        w.clock.advance(Duration::minutes(1));
+        made.push(w.items.create_tag(ali, tag(name)).await.unwrap());
+    }
+    let (a, b, c) = (made[0].id, made[1].id, made[2].id);
+    let custom = |ids: Option<Vec<Uuid>>| items::SetTagOrderRequest {
+        mode: items::TagOrderMode::Custom,
+        tag_ids: ids,
+    };
+    let saved = w
+        .items
+        .set_tag_order(ali, custom(Some(vec![c, a, b])))
+        .await
+        .unwrap();
+    assert_eq!(saved.mode, items::TagOrderMode::Custom);
+    assert_eq!(
+        names(&w.items.list_tags(ali).await.unwrap()),
+        ["Gamma", "Alpha", "Beta"]
+    );
+
+    // A new tag goes to the end; use does not move anything in this mode.
+    w.clock.advance(Duration::minutes(1));
+    let d = w.items.create_tag(ali, tag("Delta")).await.unwrap();
+    w.items.mark_tag_used(ali, b).await.unwrap();
+    assert_eq!(
+        names(&w.items.list_tags(ali).await.unwrap()),
+        ["Gamma", "Alpha", "Beta", "Delta"]
+    );
+
+    // Changing only the mode keeps the order; a shorter list unplaces the rest (oldest first).
+    let recent = items::SetTagOrderRequest {
+        mode: items::TagOrderMode::Recent,
+        tag_ids: None,
+    };
+    w.items.set_tag_order(ali, recent).await.unwrap();
+    assert_eq!(names(&w.items.list_tags(ali).await.unwrap())[0], "Beta");
+    w.items.set_tag_order(ali, custom(None)).await.unwrap();
+    assert_eq!(
+        names(&w.items.list_tags(ali).await.unwrap()),
+        ["Gamma", "Alpha", "Beta", "Delta"]
+    );
+    w.items
+        .set_tag_order(ali, custom(Some(vec![d.id])))
+        .await
+        .unwrap();
+    assert_eq!(
+        names(&w.items.list_tags(ali).await.unwrap()),
+        ["Delta", "Alpha", "Beta", "Gamma"]
+    );
+    assert!(matches!(
+        w.items.set_tag_order(ali, custom(Some(vec![a, a]))).await,
+        Err(AppError::Validation(_))
+    ));
+}
+
+#[tokio::test]
+async fn e5a_order_and_use_are_per_person_and_leak_no_hidden_tag() {
+    let w = World::new().await;
+    let (lead, member, ayse) = (Uuid::now_v7(), Uuid::now_v7(), Uuid::now_v7());
+    let team = Uuid::now_v7();
+    w.teams.join(team, lead, true, true);
+    w.teams.join(team, member, true, false);
+    w.grant(RelationTuple::new(team, R::TeamAdmin, lead)).await;
+    w.grant(RelationTuple::new(team, R::TeamMember, member))
+        .await;
+    let sprint = w
+        .items
+        .create_team_tag(lead, team, tag("Sprint"))
+        .await
+        .unwrap();
+    let own = w.items.create_tag(member, tag("Mine")).await.unwrap();
+    let hidden = w.items.create_tag(ayse, tag("Secret")).await.unwrap();
+
+    // The lead's own order of a team tag, with someone else's tag slipped in.
+    let request = items::SetTagOrderRequest {
+        mode: items::TagOrderMode::Custom,
+        tag_ids: Some(vec![hidden.id, sprint.id]),
+    };
+    w.items.set_tag_order(lead, request).await.unwrap();
+    assert_eq!(names(&w.items.list_tags(lead).await.unwrap()), ["Sprint"]);
+    let rows: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM tag_usage WHERE user_id = $1 AND tag_id = $2")
+            .bind(lead)
+            .bind(hidden.id)
+            .fetch_one(w.db.pool())
+            .await
+            .unwrap();
+    assert_eq!(rows, 0);
+
+    // The member's choice and use of the same team tag stay theirs.
+    assert_eq!(
+        w.items.tag_order(member).await.unwrap().mode,
+        items::TagOrderMode::Recent
+    );
+    w.clock.advance(Duration::minutes(1));
+    w.items.mark_tag_used(member, own.id).await.unwrap();
+    w.clock.advance(Duration::minutes(1));
+    w.items.mark_tag_used(member, sprint.id).await.unwrap();
+    assert_eq!(
+        names(&w.items.list_tags(member).await.unwrap()),
+        ["Sprint", "Mine"]
+    );
+    assert_eq!(w.items.tag_last_used(lead, sprint.id).await.unwrap(), None);
+    assert_eq!(names(&w.items.list_tags(ayse).await.unwrap()), ["Secret"]);
+
+    // A tag one cannot see cannot be marked: the same answer as for an unknown id.
+    for id in [hidden.id, Uuid::now_v7()] {
+        assert!(matches!(
+            w.items.mark_tag_used(lead, id).await,
+            Err(AppError::NotFound)
+        ));
+    }
+    assert_eq!(w.items.tag_last_used(lead, hidden.id).await.unwrap(), None);
+}
+
+#[tokio::test]
+async fn tag_order_endpoints() {
+    let w = World::new().await;
+    let (_, token) = w.user("order@example.com").await;
+    let (_, other) = w.user("order-other@example.com").await;
+    let mut ids = Vec::new();
+    for name in ["Alpha", "Beta"] {
+        let body = json_body(
+            w.call(Method::POST, "/tags", &token, Some(json!({"name": name})))
+                .await,
+        )
+        .await;
+        ids.push(body["id"].as_str().unwrap().to_owned());
+    }
+    let body = json_body(w.call(Method::GET, "/tags/order", &token, None).await).await;
+    assert_eq!(body, json!({"mode": "recent"}));
+
+    let response = w
+        .call(
+            Method::PUT,
+            "/tags/order",
+            &token,
+            Some(json!({"mode": "custom", "tag_ids": [ids[1], ids[0]]})),
+        )
+        .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(json_body(response).await, json!({"mode": "custom"}));
+    let body = json_body(w.call(Method::GET, "/tags", &token, None).await).await;
+    assert_eq!(body[0]["name"], "Beta");
+    assert_eq!(body[1]["name"], "Alpha");
+    let body = json_body(w.call(Method::GET, "/tags/order", &other, None).await).await;
+    assert_eq!(body, json!({"mode": "recent"}));
+
+    let used = format!("/tags/{}/used", ids[0]);
+    let response = w.call(Method::POST, &used, &token, None).await;
+    assert_eq!(response.status(), StatusCode::NO_CONTENT);
+    let response = w.call(Method::POST, &used, &other, None).await;
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
+
+    let response = w
+        .call(
+            Method::PUT,
+            "/tags/order",
+            &token,
+            Some(json!({"mode": "custom", "tag_ids": [ids[0], ids[0]]})),
+        )
+        .await;
+    assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+}
+
 // --- service --------------------------------------------------------------------------------
 
 #[tokio::test]

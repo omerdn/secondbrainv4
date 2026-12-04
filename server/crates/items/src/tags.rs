@@ -243,24 +243,14 @@ impl ItemsService {
         .map_err(name_conflict)
     }
 
-    /// The tags `actor` can see: their own and their teams' (E4), by name. One list; clients
-    /// tell team tags apart by style, not by a separate list (E3).
+    /// The tags `actor` can see: their own and their teams' (E4), in the strip order they chose
+    /// (E5a): recently used first, or their own order. One list; clients tell team tags apart by
+    /// style, not by a separate list (E3).
     ///
     /// # Errors
     /// [`AppError::Internal`] on database errors.
     pub async fn list_tags(&self, actor: Uuid) -> Result<Vec<Tag>, AppError> {
-        let teams = self.tag_teams(actor).await?;
-        let visible = visible_tag_sql("$1", "$3");
-        sqlx::query_as::<_, Tag>(sqlx::AssertSqlSafe(format!(
-            "SELECT {TAG_COLUMNS} FROM tags t WHERE {visible}
-             ORDER BY lower(name), id LIMIT $2"
-        )))
-        .bind(actor)
-        .bind(TAG_LIST_LIMIT)
-        .bind(&teams)
-        .fetch_all(&self.pool)
-        .await
-        .map_err(internal)
+        self.ordered_tags(actor).await
     }
 
     /// Renames or recolors a tag: one of `actor`'s own, or a team tag their role manages.
@@ -372,7 +362,8 @@ impl ItemsService {
         .execute(&self.pool)
         .await
         .map_err(internal)?;
-        Ok(())
+        // Attaching counts as using the tag (E5a).
+        self.mark_tag_used(actor, tag_id).await
     }
 
     /// Detaches a tag as [`Self::attach_tag`] allows. Detaching an absent tag is a no-op.
