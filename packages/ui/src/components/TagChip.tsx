@@ -10,6 +10,8 @@ export interface TagChipProps {
    * they stand apart from personal tags without separate lists (PRD E3). Omit for personal tags.
    */
   teamColor?: string | null;
+  /** Personal tag: the color its owner chose, drawn as a dot before the label. Ignored for team tags. */
+  color?: string | null;
   /** Selected state, e.g. in a filter bar. */
   selected?: boolean;
   onPress?: () => void;
@@ -25,6 +27,7 @@ export interface TagChipProps {
 export function TagChip({
   label,
   teamColor,
+  color,
   selected = false,
   onPress,
   onRemove,
@@ -42,12 +45,20 @@ export function TagChip({
       )}
     >
       <Pressable
+        className="flex-row items-center gap-1"
         disabled={onPress === undefined}
         onPress={onPress}
         accessibilityRole={onPress !== undefined ? "button" : "text"}
         accessibilityState={{ selected }}
         accessibilityLabel={accessibilityLabel}
       >
+        {!team && color !== undefined && color !== null ? (
+          <View
+            testID="tag-dot"
+            className="h-2 w-2 rounded-full"
+            style={{ backgroundColor: color }}
+          />
+        ) : null}
         <Text
           className={cx(
             "text-xs",

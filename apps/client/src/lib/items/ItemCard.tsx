@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
 import { kindLabel } from "./labels";
-import { useTagColors } from "../tags";
+import { personalColor, useTagColors } from "../tags/colors";
 import { ModuleCardBody } from "../modules";
 import { TeamBadge } from "../teams";
 import { useStatusLine } from "./statusLines";
@@ -60,7 +60,12 @@ export function ItemCard({ item, tags = [], onPress }: ItemCardProps) {
         {tags.length > 0 ? (
           <View className="flex-row flex-wrap gap-1">
             {tags.map((tag) => (
-              <TagChip key={tag.id} label={tag.name} teamColor={colorOf(tag)} />
+              <TagChip
+                key={tag.id}
+                label={tag.name}
+                teamColor={colorOf(tag)}
+                color={personalColor(tag)}
+              />
             ))}
           </View>
         ) : null}

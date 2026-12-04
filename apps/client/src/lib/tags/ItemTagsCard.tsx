@@ -6,7 +6,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
-import { useTagColors } from "./colors";
+import { personalColor, useTagColors } from "./colors";
 import { TagPicker } from "./TagPicker";
 
 /**
@@ -43,7 +43,12 @@ export function ItemTagsCard({
       ) : (
         <View className="flex-row flex-wrap gap-2">
           {tags.data.map((tag) => (
-            <TagChip key={tag.id} label={tag.name} teamColor={colorOf(tag)} />
+            <TagChip
+              key={tag.id}
+              label={tag.name}
+              teamColor={colorOf(tag)}
+              color={personalColor(tag)}
+            />
           ))}
         </View>
       )}

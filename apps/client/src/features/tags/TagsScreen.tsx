@@ -1,107 +1,307 @@
-import { useApi } from "@secondbrain/api-client/react";
-import { Button, EmptyState, TagChip, Text } from "@secondbrain/ui";
-import { useQuery } from "@tanstack/react-query";
-import { type Href, useLocalSearchParams, useRouter } from "expo-router";
+import type { Tag } from "@secondbrain/api-types";
+import { ApiError } from "@secondbrain/api-client";
+import { useApi, useIdempotentMutation } from "@secondbrain/api-client/react";
+import { Button, Card, EmptyState, Input, TagChip, Text } from "@secondbrain/ui";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { type Href, useRouter } from "expo-router";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
 
 import { Screen } from "@/features/shell";
-import { ItemCard } from "@/lib/items";
-import { useTagColors } from "@/lib/tags";
+import { personalColor, TAG_COLORS, useTagColors } from "@/lib/tags";
 
-function TagItems({ tagId }: { tagId: string }) {
+/** The color swatches of a personal tag, plus "no color". */
+function ColorChoice({
+  value,
+  onChange,
+}: {
+  value: string | null;
+  onChange: (color: string | null) => void;
+}) {
   const { t } = useTranslation();
-  const api = useApi();
-  const router = useRouter();
-  const items = useQuery({
-    queryKey: ["tags", tagId, "items"],
-    queryFn: () => api.tags.items(tagId),
-  });
-  if (items.isPending) {
-    return <Text tone="muted">{t("common.loading")}</Text>;
-  }
-  if (items.isError) {
-    return (
-      <View className="flex-row items-center gap-2">
-        <Text tone="danger">{t("tags.loadFailed")}</Text>
-        <Button
-          title={t("items.detail.retry")}
-          variant="ghost"
-          size="sm"
-          onPress={() => {
-            void items.refetch();
-          }}
-        />
-      </View>
-    );
-  }
-  if (items.data.length === 0) {
-    return <EmptyState title={t("tags.noItems")} />;
-  }
   return (
-    <View className="gap-2">
-      {items.data.map((item) => (
-        <ItemCard
-          key={item.id}
-          item={item}
+    <View className="flex-row flex-wrap items-center gap-2">
+      <Text variant="caption" tone="muted">
+        {t("tags.color")}
+      </Text>
+      <Pressable
+        accessibilityRole="radio"
+        accessibilityLabel={t("tags.noColor")}
+        accessibilityState={{ selected: value === null }}
+        onPress={() => {
+          onChange(null);
+        }}
+        className={
+          value === null
+            ? "h-6 w-6 rounded-full border-2 border-foreground"
+            : "h-6 w-6 rounded-full border border-border"
+        }
+      />
+      {TAG_COLORS.map((color) => (
+        <Pressable
+          key={color}
+          accessibilityRole="radio"
+          accessibilityLabel={t("tags.colorOption", { color })}
+          accessibilityState={{ selected: value === color }}
           onPress={() => {
-            const href = `/items/${encodeURIComponent(item.id)}` as Href;
-            router.push(href);
+            onChange(color);
           }}
+          className={
+            value === color
+              ? "h-6 w-6 rounded-full border-2 border-foreground"
+              : "h-6 w-6 rounded-full"
+          }
+          style={{ backgroundColor: color }}
         />
       ))}
     </View>
   );
 }
 
-/** The tags the user can see; choosing one lists its items (PRD E4). */
+const errorText = (err: unknown, t: (key: "tags.nameTaken" | "tags.failed") => string) =>
+  err instanceof ApiError && err.status === 409 ? t("tags.nameTaken") : t("tags.failed");
+
+/** Creates a personal tag (E1, E4). */
+function NewTag() {
+  const { t } = useTranslation();
+  const api = useApi();
+  const client = useQueryClient();
+  const [name, setName] = useState("");
+  const [color, setColor] = useState<string | null>(null);
+  const create = useIdempotentMutation<Tag, { name: string; color: string | null }>(
+    (body, idempotencyKey) =>
+      api.tags.create(
+        body.color === null ? { name: body.name } : { name: body.name, color: body.color },
+        { idempotencyKey },
+      ),
+    {
+      onSuccess: async () => {
+        setName("");
+        setColor(null);
+        await client.invalidateQueries({ queryKey: ["tags"], exact: true });
+      },
+    },
+  );
+  const trimmed = name.trim();
+  return (
+    <Card className="gap-3">
+      <Input
+        label={t("tags.newTag")}
+        value={name}
+        onChangeText={setName}
+        maxLength={50}
+        autoCapitalize="none"
+      />
+      <ColorChoice value={color} onChange={setColor} />
+      <View className="self-start">
+        <Button
+          title={t("tags.createTag")}
+          disabled={trimmed === "" || create.isPending}
+          loading={create.isPending}
+          onPress={() => {
+            create.mutate({ name: trimmed, color });
+          }}
+        />
+      </View>
+      {create.isError ? (
+        <Text tone="danger" accessibilityRole="alert">
+          {errorText(create.error, t)}
+        </Text>
+      ) : null}
+    </Card>
+  );
+}
+
+/** One personal tag: rename, recolor, delete after confirming (E4). */
+function PersonalTagRow({ tag }: { tag: Tag }) {
+  const { t } = useTranslation();
+  const api = useApi();
+  const client = useQueryClient();
+  const [editing, setEditing] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [name, setName] = useState(tag.name);
+  const [color, setColor] = useState<string | null>(tag.color);
+  const refresh = async () => {
+    // Items show their tags; a renamed or deleted tag must not linger there.
+    await Promise.all([
+      client.invalidateQueries({ queryKey: ["tags"] }),
+      client.invalidateQueries({ queryKey: ["item"] }),
+      client.invalidateQueries({ queryKey: ["task"] }),
+    ]);
+  };
+  const save = useIdempotentMutation<Tag, { name: string; color: string | null }>(
+    (body, idempotencyKey) =>
+      // An empty color clears it on the server.
+      api.tags.update(tag.id, { name: body.name, color: body.color ?? "" }, { idempotencyKey }),
+    {
+      onSuccess: async () => {
+        setEditing(false);
+        await refresh();
+      },
+    },
+  );
+  const remove = useIdempotentMutation<void, void>(
+    (_none, idempotencyKey) => api.tags.remove(tag.id, { idempotencyKey }),
+    { onSuccess: refresh },
+  );
+  const trimmed = name.trim();
+
+  if (editing) {
+    return (
+      <Card className="gap-3">
+        <Input
+          label={t("tags.name")}
+          value={name}
+          onChangeText={setName}
+          maxLength={50}
+          autoCapitalize="none"
+        />
+        <ColorChoice value={color} onChange={setColor} />
+        <View className="flex-row flex-wrap gap-2">
+          <Button
+            title={t("tags.save")}
+            size="sm"
+            disabled={trimmed === "" || save.isPending}
+            loading={save.isPending}
+            onPress={() => {
+              save.mutate({ name: trimmed, color });
+            }}
+          />
+          <Button
+            title={t("tags.cancel")}
+            size="sm"
+            variant="ghost"
+            onPress={() => {
+              setName(tag.name);
+              setColor(tag.color);
+              save.reset();
+              setEditing(false);
+            }}
+          />
+        </View>
+        {save.isError ? (
+          <Text tone="danger" accessibilityRole="alert">
+            {errorText(save.error, t)}
+          </Text>
+        ) : null}
+      </Card>
+    );
+  }
+  return (
+    <View className="flex-row flex-wrap items-center gap-2">
+      <View className="flex-1">
+        <TagChip label={tag.name} color={personalColor(tag)} />
+      </View>
+      <Button
+        title={t("tags.editTag")}
+        size="sm"
+        variant="ghost"
+        accessibilityLabel={t("tags.editOf", { name: tag.name })}
+        onPress={() => {
+          setName(tag.name);
+          setColor(tag.color);
+          setEditing(true);
+        }}
+      />
+      {confirming ? (
+        <>
+          <Button
+            title={t("tags.confirmDelete")}
+            size="sm"
+            variant="danger"
+            loading={remove.isPending}
+            onPress={() => {
+              remove.mutate();
+            }}
+          />
+          <Button
+            title={t("tags.cancel")}
+            size="sm"
+            variant="ghost"
+            onPress={() => {
+              setConfirming(false);
+            }}
+          />
+        </>
+      ) : (
+        <Button
+          title={t("tags.delete")}
+          size="sm"
+          variant="dangerOutline"
+          accessibilityLabel={t("tags.deleteOf", { name: tag.name })}
+          onPress={() => {
+            setConfirming(true);
+          }}
+        />
+      )}
+      {remove.isError ? (
+        <Text tone="danger" accessibilityRole="alert">
+          {t("tags.failed")}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+/**
+ * Tag management (PRD E4): personal tags are created, renamed, recolored and deleted here. Team
+ * tags are listed in their team's style and managed in the team's settings, where the role's
+ * "manage tags" right is checked (TK3, TK5). Filtering by tag lives in the top strip (E5, E6).
+ */
 export function TagsScreen() {
   const { t } = useTranslation();
   const api = useApi();
   const router = useRouter();
-  const { tag: selectedParam } = useLocalSearchParams<{ tag?: string }>();
   const tags = useQuery({ queryKey: ["tags"], queryFn: api.tags.list });
   const colorOf = useTagColors(tags.data);
-  const selected = tags.data?.find((tag) => tag.id === selectedParam);
 
   return (
     <Screen title={t("nav.tags")}>
-      {tags.isPending ? (
-        <Text tone="muted">{t("common.loading")}</Text>
-      ) : tags.isError ? (
-        <EmptyState
-          title={t("tags.loadFailed")}
-          action={{
-            title: t("items.detail.retry"),
-            onPress: () => {
-              void tags.refetch();
-            },
-          }}
-        />
-      ) : tags.data.length === 0 ? (
-        <EmptyState title={t("tags.emptyTitle")} description={t("tags.emptyHint")} />
-      ) : (
-        <View className="gap-4">
-          <View className="flex-row flex-wrap gap-2">
-            {tags.data.map((tag) => (
-              <TagChip
-                key={tag.id}
-                label={tag.name}
-                teamColor={colorOf(tag)}
-                selected={tag.id === selected?.id}
-                onPress={() => {
-                  router.setParams({ tag: tag.id === selected?.id ? "" : tag.id });
-                }}
-              />
-            ))}
-          </View>
-          {selected !== undefined ? (
-            <TagItems tagId={selected.id} />
-          ) : (
-            <Text tone="muted">{t("tags.chooseHint")}</Text>
-          )}
-        </View>
-      )}
+      <View className="gap-4">
+        <Text tone="muted">{t("tags.manageHint")}</Text>
+        <NewTag />
+        {tags.isPending ? (
+          <Text tone="muted">{t("common.loading")}</Text>
+        ) : tags.isError ? (
+          <EmptyState
+            title={t("tags.loadFailed")}
+            action={{
+              title: t("items.detail.retry"),
+              onPress: () => {
+                void tags.refetch();
+              },
+            }}
+          />
+        ) : tags.data.length === 0 ? (
+          <EmptyState title={t("tags.emptyTitle")} description={t("tags.emptyHint")} />
+        ) : (
+          // One list for both kinds; team tags stand apart by style, not by list (E3).
+          <Card className="gap-3">
+            {tags.data.map((tag) =>
+              tag.team_id === null ? (
+                <PersonalTagRow key={tag.id} tag={tag} />
+              ) : (
+                <View key={tag.id} className="flex-row flex-wrap items-center gap-2">
+                  <View className="flex-1">
+                    <TagChip label={tag.name} teamColor={colorOf(tag)} />
+                  </View>
+                  <Button
+                    title={t("tags.manageInTeam")}
+                    size="sm"
+                    variant="ghost"
+                    accessibilityLabel={t("tags.manageInTeamOf", { name: tag.name })}
+                    onPress={() => {
+                      const href = `/teams/${encodeURIComponent(tag.team_id ?? "")}` as Href;
+                      router.push(href);
+                    }}
+                  />
+                </View>
+              ),
+            )}
+          </Card>
+        )}
+      </View>
     </Screen>
   );
 }

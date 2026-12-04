@@ -14,3 +14,20 @@ export function useTagColors(tags: readonly Tag[] | undefined): (tag: Tag) => st
   const colors = new Map(teams.data?.map((team) => [team.id, team.color]));
   return (tag) => (tag.team_id === null ? null : (colors.get(tag.team_id) ?? null));
 }
+
+/** Colors offered for a personal tag; the server accepts any `#rrggbb` (E4). */
+export const TAG_COLORS = [
+  "#ef4444",
+  "#f97316",
+  "#eab308",
+  "#22c55e",
+  "#06b6d4",
+  "#3b82f6",
+  "#8b5cf6",
+  "#ec4899",
+] as const;
+
+/** The dot color of a personal tag; team tags take their team's style instead (E3). */
+export function personalColor(tag: Tag): string | null {
+  return tag.team_id === null ? tag.color : null;
+}

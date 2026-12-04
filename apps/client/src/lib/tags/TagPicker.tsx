@@ -7,7 +7,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
-import { useTagColors } from "./colors";
+import { personalColor, useTagColors } from "./colors";
 
 export interface TagPickerProps {
   itemId: string;
@@ -103,6 +103,7 @@ export function TagPicker({ itemId, visible, onClose }: TagPickerProps) {
                   key={tag.id}
                   label={tag.name}
                   teamColor={colorOf(tag)}
+                  color={personalColor(tag)}
                   selected={selected}
                   onPress={
                     busy

@@ -91,39 +91,89 @@ describe("team tags (E3, T5.1.4)", () => {
   });
 });
 
-describe("tags screen (E4)", () => {
+describe("tag management (E4, T7.5.3)", () => {
+  const team = { ...tag("t", "Sprint"), team_id: "team-1" };
   const routes = {
     "GET /me": () => json(200, user),
-    "GET /tags": () => json(200, [tag("a", "İş"), tag("b", "Ev")]),
-    "GET /tags/a/items": () => json(200, [item("i1", "Rapor yaz")]),
-    "GET /tags/b/items": () => json(200, []),
-    "GET /items/i1": () => json(200, item("i1", "Rapor yaz")),
-    "GET /access/items/i1/explanation": () => json(200, { permissions: [], reasons: [] }),
-    "GET /items/i1/tags": () => json(200, []),
-    "GET /items/i1/links": () => json(200, []),
+    "GET /tags": () => json(200, [tag("a", "İş"), team]),
+    "GET /teams": () =>
+      json(200, [
+        {
+          id: "team-1",
+          name: "Ekip",
+          color: "#22c55e",
+          logo_url: null,
+          role: "member",
+          created_at: at,
+        },
+      ]),
   };
 
-  it("lists the tags and asks for a choice", async () => {
+  it("lists personal and team tags together, team tags managed in the team", async () => {
     await open(fakeServer(routes), "/tags");
-    expect(await screen.findByRole("button", { name: "İş" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Ev" })).toBeTruthy();
-    expect(screen.getByText("Nesnelerini görmek için bir etiket seç.")).toBeTruthy();
+    expect(await screen.findByText("# Sprint")).toBeTruthy();
+    expect(screen.getByText("İş")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "İş etiketini düzenle" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "İş etiketini sil" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Sprint etiketini sil" })).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Sprint etiketini takım ayarlarında yönet" }),
+    ).toBeTruthy();
   });
 
-  it("shows the items of the chosen tag, and clears on a second press", async () => {
-    await open(fakeServer(routes), "/tags");
-    await fireEvent.press(await screen.findByRole("button", { name: "İş" }));
-    expect(await screen.findByRole("button", { name: "Görev: Rapor yaz" })).toBeTruthy();
-    await fireEvent.press(screen.getByRole("button", { name: "Ev" }));
-    expect(await screen.findByText("Bu etikette nesne yok")).toBeTruthy();
-    await fireEvent.press(screen.getByRole("button", { name: "Ev" }));
-    expect(await screen.findByText("Nesnelerini görmek için bir etiket seç.")).toBeTruthy();
+  it("creates a personal tag with a color", async () => {
+    const server = fakeServer({ ...routes, "POST /tags": () => json(201, tag("n", "Ev")) });
+    await open(server, "/tags");
+    await fireEvent.changeText(await screen.findByLabelText("Yeni etiket"), " Ev ");
+    await fireEvent.press(screen.getAllByRole("radio", { name: "Renk #22c55e" })[0]!);
+    await fireEvent.press(screen.getByRole("button", { name: "Etiket oluştur" }));
+    await waitFor(() => {
+      expect(mutations(server.calls)).toEqual(["POST /tags"]);
+    });
+    expect(server.calls.find((call) => call.method === "POST")?.body).toEqual({
+      name: "Ev",
+      color: "#22c55e",
+    });
   });
 
-  it("opens an item from the list", async () => {
-    await open(fakeServer(routes), "/tags?tag=a");
-    await fireEvent.press(await screen.findByRole("button", { name: "Görev: Rapor yaz" }));
-    expect(await screen.findByRole("header", { name: "Rapor yaz" })).toBeTruthy();
+  it("explains a taken name", async () => {
+    await open(fakeServer({ ...routes, "POST /tags": () => apiError(409, "conflict") }), "/tags");
+    await fireEvent.changeText(await screen.findByLabelText("Yeni etiket"), "İş");
+    await fireEvent.press(screen.getByRole("button", { name: "Etiket oluştur" }));
+    expect(await screen.findByText("Bu adda bir etiketin var.")).toBeTruthy();
+  });
+
+  it("renames a tag and clears its color", async () => {
+    const colored = { ...tag("a", "İş"), color: "#ef4444" };
+    const server = fakeServer({
+      ...routes,
+      "GET /tags": () => json(200, [colored]),
+      "PATCH /tags/a": () => json(200, { ...colored, name: "Çalışma", color: null }),
+    });
+    await open(server, "/tags");
+    await fireEvent.press(await screen.findByRole("button", { name: "İş etiketini düzenle" }));
+    await fireEvent.changeText(screen.getByLabelText("Ad"), "Çalışma");
+    // The new-tag form comes first; the edited row's swatches come last.
+    await fireEvent.press(screen.getAllByRole("radio", { name: "Renksiz" }).at(-1)!);
+    await fireEvent.press(screen.getByRole("button", { name: "Kaydet" }));
+    await waitFor(() => {
+      expect(mutations(server.calls)).toEqual(["PATCH /tags/a"]);
+    });
+    expect(server.calls.find((call) => call.method === "PATCH")?.body).toEqual({
+      name: "Çalışma",
+      color: "",
+    });
+  });
+
+  it("deletes a tag only after confirming", async () => {
+    const server = fakeServer({ ...routes, "DELETE /tags/a": () => json(204, null) });
+    await open(server, "/tags");
+    await fireEvent.press(await screen.findByRole("button", { name: "İş etiketini sil" }));
+    expect(mutations(server.calls)).toEqual([]);
+    await fireEvent.press(screen.getByRole("button", { name: "Silmeyi onayla" }));
+    await waitFor(() => {
+      expect(mutations(server.calls)).toEqual(["DELETE /tags/a"]);
+    });
   });
 
   it("explains an empty list", async () => {
@@ -146,7 +196,7 @@ describe("tags screen (E4)", () => {
     const retry = await screen.findByRole("button", { name: "Tekrar dene" });
     fail = false;
     await fireEvent.press(retry);
-    expect(await screen.findByRole("button", { name: "İş" })).toBeTruthy();
+    expect(await screen.findByText("İş")).toBeTruthy();
   });
 });
 
