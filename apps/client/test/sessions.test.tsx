@@ -1,3 +1,4 @@
+import { useWindowDimensions } from "react-native";
 import type {
   Item,
   SessionStats,
@@ -161,10 +162,20 @@ describe("timer arithmetic (ARCHITECTURE §11)", () => {
   });
 });
 
+jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
+  __esModule: true,
+  default: jest.fn(),
+}));
+
+const setWidth = (width: number) => {
+  jest.mocked(useWindowDimensions).mockReturnValue({ width, height: 900, scale: 2, fontScale: 1 });
+};
+
 const open = (server: ReturnType<typeof fakeServer>) =>
   renderApp(server.api, "/session", { tokenStore: memoryTokenStore("t") });
 
 beforeEach(async () => {
+  setWidth(750);
   resetCredentials();
   await act(async () => {
     await i18n.changeLanguage("tr");
@@ -336,8 +347,9 @@ const summary = (id: string, created: number, open = false): SessionSummary => (
   segments: 3,
 });
 
-describe("statistics screen (W5)", () => {
+describe("statistics beside the session (W5, T7.6.14)", () => {
   it("shows daily and per-item totals and pages through the history", async () => {
+    setWidth(1280);
     const stats = (from: string, to: string): SessionStats => ({
       from,
       to,
@@ -371,8 +383,14 @@ describe("statistics screen (W5)", () => {
       "GET /items/i1": () => json(200, item("i1", "task", "Gitar kursu")),
       "GET /items/i2": () => json(200, item("i2", "task", "Rapor")),
       "GET /items/hidden": () => json(404, { error: { code: "not_found", message: "not_found" } }),
+      "GET /sessions/current": () => json(404, { error: { code: "not_found", message: "x" } }),
+      "GET /sessions/shared": () => json(200, []),
     });
+    // The old statistics link lands on the session screen, where the widgets are.
     await renderApp(server.api, "/session/stats", { tokenStore: memoryTokenStore("t") });
+    await waitFor(() => {
+      expect(screen).toHavePathname("/session");
+    });
     expect(await screen.findByLabelText("Toplam çalışma")).toHaveTextContent("1 sa 35 dk");
     expect(screen.getByLabelText("Toplam mola")).toHaveTextContent("5 dk");
     expect(await screen.findByLabelText("Gitar kursu: 45 dk")).toBeTruthy();
@@ -402,7 +420,8 @@ describe("statistics screen (W5)", () => {
     expect(screen.queryByRole("button", { name: "Daha eski oturumlar" })).toBeNull();
   });
 
-  it("is reached from the timer screen", async () => {
+  it("sits in a column that folds away and stays folded", async () => {
+    setWidth(1280);
     const server = fakeServer({
       "GET /me": () => json(200, user),
       "GET /sessions/stats": () =>
@@ -415,11 +434,45 @@ describe("statistics screen (W5)", () => {
           break_ms: 0,
         }),
       "GET /sessions": () => json(200, []),
+      "GET /sessions/current": () => json(404, { error: { code: "not_found", message: "x" } }),
+      "GET /sessions/shared": () => json(200, []),
     });
     await open(server);
-    await fireEvent.press(await screen.findByRole("button", { name: "Geçmiş ve istatistik" }));
     expect(await screen.findByText("Bu aralıkta çalışma yok.")).toBeTruthy();
     expect(screen.getByText("Henüz oturum yok.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Geçmiş ve istatistik" })).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Geçmiş ve istatistiği gizle" }));
+    expect(screen.queryByTestId("session-widgets")).toBeNull();
+    expect(globalThis.localStorage?.getItem("pref.session.widgets.collapsed") ?? "true").toBe(
+      "true",
+    );
+    await fireEvent.press(screen.getByRole("button", { name: "Geçmiş ve istatistiği göster" }));
+    expect(await screen.findByTestId("session-widgets")).toBeTruthy();
+  });
+
+  it("folds each widget under the session on phones", async () => {
+    const server = fakeServer({
+      "GET /me": () => json(200, user),
+      "GET /sessions/stats": () =>
+        json(200, {
+          from: "2026-11-20",
+          to: "2026-11-26",
+          days: [],
+          items: [],
+          work_ms: 0,
+          break_ms: 0,
+        }),
+      "GET /sessions": () => json(200, []),
+      "GET /sessions/current": () => json(404, { error: { code: "not_found", message: "x" } }),
+      "GET /sessions/shared": () => json(200, []),
+    });
+    await open(server);
+    const history = await screen.findByRole("button", { name: "Geçmiş oturumlar" });
+    expect(history).not.toBeExpanded();
+    expect(screen.queryByText("Henüz oturum yok.")).toBeNull();
+    await fireEvent.press(history);
+    expect(await screen.findByText("Henüz oturum yok.")).toBeTruthy();
+    expect(screen.queryByTestId("session-widgets")).toBeNull();
   });
 });
 

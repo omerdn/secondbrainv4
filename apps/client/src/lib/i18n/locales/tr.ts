@@ -1082,7 +1082,11 @@ export const tr = {
     logWork: "{{minutes}} dk çalışma",
     logBreak: "{{minutes}} dk mola",
     now: "sürüyor",
-    statsLink: "Geçmiş ve istatistik",
+    widgets: {
+      totals: "Toplamlar",
+      show: "Geçmiş ve istatistiği göster",
+      hide: "Geçmiş ve istatistiği gizle",
+    },
     stats: {
       title: "Geçmiş ve istatistik",
       lastDays_one: "Son {{count}} gün",

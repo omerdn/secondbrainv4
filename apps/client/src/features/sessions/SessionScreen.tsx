@@ -1,9 +1,18 @@
 import { ApiError } from "@secondbrain/api-client";
 import { useApi, useIdempotentMutation } from "@secondbrain/api-client/react";
 import type { PomodoroConfig, TimerCommand, WorkSession } from "@secondbrain/api-types";
-import { Button, Card, EmptyState, IconButton, Input, Sheet, Text } from "@secondbrain/ui";
+import {
+  Button,
+  Card,
+  EmptyState,
+  IconButton,
+  Input,
+  Sheet,
+  Text,
+  useBreakpoint,
+} from "@secondbrain/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { type Href, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, View } from "react-native";
@@ -11,9 +20,11 @@ import { Pressable, View } from "react-native";
 import { useServerEvent } from "@/connectivity";
 import { useSession } from "@/features/auth";
 import { Screen } from "@/features/shell";
+import { useDevicePref } from "@/lib/device-prefs";
 import { kindLabel } from "@/lib/items";
 
 import { useItemTitles } from "./itemTitles";
+import { SessionWidgets } from "./SessionWidgets";
 import { Participants, SHARED_KEY, SharedSessions } from "./SharedSessions";
 import {
   clockFace,
@@ -88,10 +99,8 @@ export function SessionScreen({ sharedId }: { sharedId?: string | undefined }) {
   });
 
   const router = useRouter();
-  const openStats = () => {
-    const href = "/session/stats" as Href;
-    router.push(href);
-  };
+  const compact = useBreakpoint() === "compact";
+  const [collapsed, setCollapsed] = useDevicePref("session.widgets.collapsed", false);
   const settle = (next: WorkSession) => {
     client.setQueryData(key, loaded(next));
   };
@@ -104,11 +113,8 @@ export function SessionScreen({ sharedId }: { sharedId?: string | undefined }) {
     { onSuccess: settle },
   );
 
-  return (
-    <Screen title={t("nav.session")}>
-      <View className="self-start">
-        <Button title={t("sessions.statsLink")} variant="secondary" size="sm" onPress={openStats} />
-      </View>
+  const main = (
+    <>
       {session.isPending ? (
         <Text tone="muted">{t("common.loading")}</Text>
       ) : session.isError ? (
@@ -154,9 +160,55 @@ export function SessionScreen({ sharedId }: { sharedId?: string | undefined }) {
         />
       )}
       {shared ? null : <SharedSessions />}
+    </>
+  );
+
+  // W5 next to the session (§6.7, T7.6.14): a narrow column on wide screens that folds away and
+  // stays folded on this device; folded sections under the session on phones.
+  return (
+    <Screen title={t("nav.session")}>
+      {compact ? (
+        <>
+          {main}
+          <SessionWidgets layout="sections" />
+        </>
+      ) : (
+        <View className="flex-row items-start gap-4">
+          <View className="gap-4" style={{ flex: 1, minWidth: 0 }}>
+            {main}
+          </View>
+          {collapsed ? (
+            <IconButton
+              icon="stats"
+              label={t("sessions.widgets.show")}
+              onPress={() => {
+                setCollapsed(false);
+              }}
+            />
+          ) : (
+            <View testID="session-widgets" className="gap-2" style={{ width: WIDGETS_WIDTH }}>
+              <View className="flex-row items-center justify-between">
+                <Text variant="label">{t("sessions.stats.title")}</Text>
+                <IconButton
+                  icon="forward"
+                  size="sm"
+                  label={t("sessions.widgets.hide")}
+                  onPress={() => {
+                    setCollapsed(true);
+                  }}
+                />
+              </View>
+              <SessionWidgets layout="column" />
+            </View>
+          )}
+        </View>
+      )}
     </Screen>
   );
 }
+
+/** Width of the statistics column on wide screens. */
+const WIDGETS_WIDTH = 300;
 
 /** Pomodoro lengths, then "Oturum başlat" (W1, W2). */
 function OpenForm({
