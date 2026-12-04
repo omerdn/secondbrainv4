@@ -3,7 +3,8 @@
 //! The web app keeps its session token in the OS secure storage through the
 //! `session_token_*` commands (macOS Keychain, Windows Credential Manager, Linux Secret
 //! Service) and opens `/ws` through the WebSocket plugin, which can send the bearer header.
-//! On launch it checks GitHub Releases for a signed update and installs it (ADR-0023).
+//! On launch a released build checks GitHub Releases for a signed update and installs it
+//! (ADR-0023, T7.4.3).
 //! `routune://` links open the running app and route inside it (T4.1.5). The menu bar shows
 //! today at a glance (T7.3.2, [`tray`]).
 
@@ -58,9 +59,22 @@ fn show_main_window<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
     }
 }
 
+/// Version of builds made without a release tag (`tauri dev`, local `tauri build`); the
+/// release workflow writes the tag's version into `tauri.conf.json`.
+const UNRELEASED: &str = "0.0.0";
+
+/// Whether this build may update itself from GitHub Releases (T7.4.3). A local build is
+/// always "older" than the latest release, so with the updater it would replace itself with
+/// the production build on its first launch.
+fn self_updates(version: &str) -> bool {
+    version != UNRELEASED
+}
+
 /// Builds and runs the desktop app.
 pub fn run() {
-    tauri::Builder::default()
+    let context = tauri::generate_context!();
+    let updates = self_updates(&context.package_info().version.to_string());
+    let builder = tauri::Builder::default()
         // First: a second launch (e.g. a clicked routune:// link on Windows/Linux) hands its
         // arguments to the running app instead of opening another window.
         .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
@@ -78,8 +92,14 @@ pub fn run() {
             }
             Ok(())
         })
-        .plugin(tauri_plugin_websocket::init())
-        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_websocket::init());
+    // Without the plugin the web app's update check fails and it keeps running (`desktop-update`).
+    let builder = if updates {
+        builder.plugin(tauri_plugin_updater::Builder::new().build())
+    } else {
+        builder
+    };
+    builder
         .plugin(tauri_plugin_process::init())
         // OS notifications for the push channel (T4.1.2, BL3).
         .plugin(tauri_plugin_notification::init())
@@ -90,6 +110,18 @@ pub fn run() {
             focus_main_window,
             tray::set_tray_glance
         ])
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("error while running the desktop app");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_released_builds_update_themselves() {
+        assert!(!self_updates("0.0.0"));
+        assert!(self_updates("0.1.2"));
+        assert!(self_updates("99.0.0"));
+    }
 }

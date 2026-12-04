@@ -14,12 +14,22 @@ EXPO_PUBLIC_API_URL=https://api.routune.dev pnpm --filter @secondbrain/desktop b
 
 Çıktılar `src-tauri/target/release/bundle/` altına yazılır. `pnpm --filter @secondbrain/desktop build:app` hızlı bir debug `.app` üretir.
 
+Yerel sunucuya bağlı bir debug paketi için:
+
+```bash
+EXPO_PUBLIC_API_URL=http://127.0.0.1:8080 pnpm --filter @secondbrain/desktop build:app
+```
+
+- Adres `localhost` değil `127.0.0.1` olmalı: WKWebView `localhost`'u IPv6'ya (`::1`) çözer, yerel sunucu ise yalnız IPv4'te dinler.
+- Yerel derlemelerin sürümü `0.0.0`'dır ve bu sürümde güncelleyici kapalıdır (T7.4.3); aksi hâlde paket ilk açılışta kendini canlı sürümle değiştirirdi. Güncelleyiciyi yerelde denemek için sürümü elle verin: `--config '{"version":"0.0.1"}'`.
+- `TAURI_SIGNING_PRIVATE_KEY` tanımlı değilse derleme, paketi ürettikten sonra güncelleme imzası adımında hata verir; `.app` yine de oluşur.
+
 ## Sürüm yayınlama
 
 `desktop-v<sürüm>` biçiminde bir etiket push edilir (ör. `git tag desktop-v0.1.0 && git push origin desktop-v0.1.0`). `.github/workflows/desktop-release.yml` şunları üretip GitHub'da normal bir sürüme (ön sürüm değil; güncelleyici `releases/latest`'i okur) ekler:
 - macOS: universal `.dmg` (Apple Silicon ve Intel)
 - Windows: `.exe` (NSIS kurulum)
-- Linux: AppImage
+- Linux: AppImage ve `.deb` (`.deb` kendini güncellemez; güncellemeler AppImage'a gelir)
 
 Sürüm numarası etiketten alınır.
 
@@ -36,4 +46,6 @@ Adım adım kurulum ve imzasız uygulama uyarılarının geçilmesi: [docs/BETA-
 - Uygulama her açılışta `https://github.com/omerdn/secondbrainv4/releases/latest/download/latest.json` adresine bakar. Daha yeni bir sürüm varsa indirir, kurar ve yeniden başlar; bu sırada "Routune güncelleniyor" ekranı görünür. Kontrol ya da indirme başarısız olursa mevcut sürüm çalışmaya devam eder.
 - Güncellemeler Tauri'nin kendi anahtarıyla imzalanır; açık anahtar `tauri.conf.json` içinde (`plugins.updater.pubkey`). İmzası tutmayan paket kurulmaz. Bu imza Apple ya da Windows sertifikası değildir; ilk kurulumdaki işletim sistemi uyarısı yine çıkar.
 - Özel anahtar ve parolası GitHub secrets'ta durur: `TAURI_SIGNING_PRIVATE_KEY` ve `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Yedekleri sahibin Mac'inde, `~/.tauri/routune-updater.key` ve `~/.tauri/routune-updater.password` dosyalarında. **Anahtar kaybolursa** mevcut kurulumlar yeni sürümleri kabul etmez; kullanıcıların yeni sürümü bir kez elle kurması gerekir.
+- Yalnız etiketle derlenen sürümler kendini günceller. Sürümü `0.0.0` olan yerel derlemelerde güncelleyici eklentisi yüklenmez; kontrol hata verir ve uygulama çalışmaya devam eder.
+- Uçtan uca deneme (T7.4.3, imzasız paketlerle macOS'ta): eski `.dmg` kurulur, yeni `desktop-v*` etiketi push edilir, release yayınlanınca uygulama açılır. Güncelleme ekranı görünür, uygulama yeniden başlar ve **Routune → Routune Hakkında** yeni sürümü gösterir. Güncelleyici paketi kendisi indirdiği için Gatekeeper uyarısı yalnız ilk kurulumda çıkar.
 - `releases/latest` GitHub'daki en yeni **ön sürüm olmayan** release'i gösterir. Bu yüzden masaüstü release'leri normal sürüm olarak, mobil release'ler ise ön sürüm olarak yayınlanır.
