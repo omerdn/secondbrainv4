@@ -58,7 +58,6 @@ jest.mock("@10play/tentap-editor", () => {
     },
   };
 });
-jest.mock("@/lib/editor/native/editorHtml", () => ({ editorHtml: "<html></html>" }));
 
 /** Sockets the relay opened, with the headers they were opened with. */
 const sockets: FakeSocket[] = [];
