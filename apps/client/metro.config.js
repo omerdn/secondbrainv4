@@ -12,11 +12,15 @@ const { withNativeWind } = require("nativewind/metro");
  */
 function ensureEditorBundle() {
   const output = join(__dirname, "src/lib/editor/native/editorHtml.js");
-  const sources = [join(__dirname, "editor-web"), join(__dirname, "src/lib/editor/native")].flatMap(
-    (dir) =>
-      readdirSync(dir)
-        .filter((name) => /\.(tsx?|html|mts)$/u.test(name) && !name.endsWith(".d.ts"))
-        .map((name) => join(dir, name)),
+  // The bundle also includes the shared page schema in src/lib/editor (T4.2.2).
+  const sources = [
+    join(__dirname, "editor-web"),
+    join(__dirname, "src/lib/editor"),
+    join(__dirname, "src/lib/editor/native"),
+  ].flatMap((dir) =>
+    readdirSync(dir)
+      .filter((name) => /\.(tsx?|html|mts)$/u.test(name) && !name.endsWith(".d.ts"))
+      .map((name) => join(dir, name)),
   );
   const newest = Math.max(...sources.map((file) => statSync(file).mtimeMs));
   if (existsSync(output) && statSync(output).mtimeMs >= newest) return;

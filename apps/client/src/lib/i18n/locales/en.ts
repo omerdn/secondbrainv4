@@ -568,6 +568,7 @@ export const en: Catalog = {
       connected: "Saved · live",
       disconnected: "Offline · read-only",
       viewOnly: "Read-only",
+      schemaMismatch: "This page has content the mobile editor can't open; edit it on the web.",
     },
     actions: {
       h1: "Heading 1",
@@ -625,7 +626,6 @@ export const en: Catalog = {
     noPages: "No pages in this notebook yet.",
     loadFailed: "Notebooks could not be loaded",
     saveFailed: "Could not save. Try again.",
-    editorSoon: "The page editor is coming to mobile soon; edit on the web for now.",
     errors: { required: "This field is required.", tooLong: "At most 500 characters." },
   },
   members: {

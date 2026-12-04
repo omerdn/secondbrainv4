@@ -1,11 +1,20 @@
 import type { Item, Notebook, NotebookPage, NotebookSummary } from "@secondbrain/api-types";
 import { act, fireEvent, screen, waitFor } from "expo-router/testing-library";
+import type * as RN from "react-native";
 
 import { TITLE_MAX_CHARS, titleError } from "@/features/notebooks/model";
 import { i18n } from "@/lib/i18n";
 
 import { fakeServer, json, memoryTokenStore, resetCredentials, user } from "./support/api";
 import { renderApp } from "./support/router";
+
+// The WebView editor has its own tests (`page-editor.test.tsx`).
+jest.mock("@/lib/editor/CollabEditor", () => {
+  const { Text: MockText } = jest.requireActual<typeof RN>("react-native");
+  return {
+    CollabEditor: ({ pageId }: { pageId: string }) => <MockText>{`editor ${pageId}`}</MockText>,
+  };
+});
 
 const at = "2026-11-26T12:00:00Z";
 
@@ -79,7 +88,7 @@ describe("notebooks screen (Y1)", () => {
     expect(screen.getByRole("button", { name: "Defterim defterini kapat" })).toBeTruthy();
     await fireEvent.press(screen.getByRole("link", { name: "Okuma notları" }));
     expect(await screen.findByRole("header", { name: "Okuma notları" })).toBeTruthy();
-    expect(screen.getByText(i18n.t("notebooks.editorSoon"))).toBeTruthy();
+    expect(screen.getByText("editor p1")).toBeTruthy();
   });
 
   it("marks shared notebooks and shares one after the access preview (Y2, V7)", async () => {

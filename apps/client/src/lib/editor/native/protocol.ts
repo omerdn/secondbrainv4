@@ -11,9 +11,17 @@
  * stale (the WebView reconnected, or its page was replaced) and are ignored on both sides;
  * otherwise the old socket's close would tear down the new connection.
  */
+/** What the WebView needs to start: who edits, whether they may, and the app's colours. */
+export interface StartOptions {
+  /** Shown to others as the live cursor's label and colour (the web editor reads `id` too). */
+  user: { id: string; name: string; color: string };
+  readOnly: boolean;
+  theme: { foreground: string; background: string; muted: string; border: string; primary: string };
+}
+
 export type ToWeb =
-  /** Start collaborating: who the local user is (live cursor label and colour). */
-  | { type: "collab-start"; payload: { name: string; color: string } }
+  /** Start collaborating. */
+  | { type: "collab-start"; payload: StartOptions }
   | { type: "collab-open"; payload: { id: string } }
   /** A binary y-sync frame from the server, base64. */
   | { type: "collab-recv"; payload: { id: string; data: string } }
@@ -24,12 +32,20 @@ export type ToNative =
   | { type: "collab-connect"; payload: { id: string } }
   /** A binary y-sync frame for the server, base64. */
   | { type: "collab-send"; payload: { id: string; data: string } }
-  | { type: "collab-disconnect"; payload: { id: string } };
+  | { type: "collab-disconnect"; payload: { id: string } }
+  /** Whether the first sync is done and the page can be edited now. */
+  | { type: "collab-state"; payload: { synced: boolean; editable: boolean } }
+  /** The WebView's schema differs from the web editor's; it stays read-only (see `schema.ts`). */
+  | { type: "collab-schema-mismatch"; payload: Record<string, never> };
+
+const TO_NATIVE = new Set<string>([
+  "collab-connect",
+  "collab-send",
+  "collab-disconnect",
+  "collab-state",
+  "collab-schema-mismatch",
+]);
 
 export function isToNative(message: { type: string }): message is ToNative {
-  return (
-    message.type === "collab-connect" ||
-    message.type === "collab-send" ||
-    message.type === "collab-disconnect"
-  );
+  return TO_NATIVE.has(message.type);
 }
