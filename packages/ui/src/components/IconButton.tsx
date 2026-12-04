@@ -7,7 +7,7 @@ import { type IconGlyph, type IconMeaning, icons } from "../icons";
 import { useScheme } from "../ThemeProvider";
 import { themes } from "../tokens";
 
-export type IconTone = "default" | "muted" | "primary" | "danger";
+export type IconTone = "default" | "muted" | "primary" | "danger" | "warning";
 export type IconButtonSize = "sm" | "md" | "lg";
 
 const glyphSize: Record<IconButtonSize, number> = { sm: 16, md: 20, lg: 24 };
@@ -27,6 +27,8 @@ function toneColor(tone: IconTone, scheme: ReturnType<typeof useScheme>): string
       return colors.danger;
     case "muted":
       return colors.muted;
+    case "warning":
+      return colors.warning;
     default:
       return colors.foreground;
   }
@@ -157,7 +159,10 @@ export function IconButton({
           onLongPress?.(event);
         }}
         onFocus={(event) => {
-          setFocused(true);
+          // Web: only keyboard focus shows the ring and the hint, not a mouse click.
+          const target = (event as { nativeEvent?: { target?: unknown } } | undefined)?.nativeEvent
+            ?.target as { matches?: (query: string) => boolean } | undefined;
+          setFocused(typeof target?.matches !== "function" || target.matches(":focus-visible"));
           onFocus?.(event);
         }}
         onBlur={(event) => {

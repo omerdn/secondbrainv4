@@ -67,6 +67,7 @@ export const icons = {
   details: ion("information-circle-outline"),
   stats: ion("stats-chart-outline"),
   readAll: ion("checkmark-done"),
+  warning: ion("alert-circle-outline"),
   // Session controls
   start: ion("play"),
   pause: ion("pause"),
