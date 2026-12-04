@@ -185,6 +185,7 @@ export type * from "./generated/SummaryGoal";
 export type * from "./generated/SummaryRoutine";
 export type * from "./generated/SummarySession";
 export type * from "./generated/Tag";
+export type * from "./generated/TaggedItemIds";
 export type * from "./generated/Task";
 export type * from "./generated/Team";
 export type * from "./generated/TeamDashboard";

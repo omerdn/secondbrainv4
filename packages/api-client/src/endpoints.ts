@@ -131,6 +131,7 @@ import type {
   WorkSession,
   Subtask,
   Tag,
+  TaggedItemIds,
   Task,
   Tracker,
   TrackerEntry,
@@ -387,6 +388,11 @@ export function endpoints(api: ApiClient) {
         api.post<Tag>(`/teams/${encodeURIComponent(teamId)}/tags`, body, options),
       /** Accessible items carrying the tag. */
       items: (id: string) => api.get<Item[]>(`/tags/${encodeURIComponent(id)}/items`),
+      /** Active items the caller sees carrying any of `tagIds` (E6, ADR-0027). */
+      itemIds: (tagIds: readonly string[]) =>
+        api.get<TaggedItemIds>(
+          `/tags/item-ids?tag_ids=${tagIds.map((id) => encodeURIComponent(id)).join(",")}`,
+        ),
     },
     tasks: {
       create: (body: CreateTaskRequest, options?: MutationOptions) =>

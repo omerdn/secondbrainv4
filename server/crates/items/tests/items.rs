@@ -3215,3 +3215,163 @@ async fn m1_module_routes_answer_404_while_the_module_is_off() {
         StatusCode::UNAUTHORIZED
     );
 }
+
+// --- app-wide tag filter (T7.5.4, E6, ADR-0027) -----------------------------------------------
+
+async fn tagged(w: &World, actor: Uuid, tags: &[Uuid]) -> HashSet<Uuid> {
+    let found = w.items.tagged_item_ids(actor, tags).await.unwrap();
+    assert!(!found.truncated);
+    found.item_ids.into_iter().collect()
+}
+
+#[tokio::test]
+async fn e6_tagged_item_ids_match_any_tag_among_active_items() {
+    let w = World::new().await;
+    let ali = Uuid::now_v7();
+    let work = w.items.create_tag(ali, tag("Work")).await.unwrap();
+    let home = w.items.create_tag(ali, tag("Home")).await.unwrap();
+    let only_work = w.items.create(ali, World::task("A")).await.unwrap();
+    let only_home = w.items.create(ali, World::task("B")).await.unwrap();
+    let both = w.items.create(ali, World::task("C")).await.unwrap();
+    let none = w.items.create(ali, World::task("D")).await.unwrap();
+    let archived = w.items.create(ali, World::task("E")).await.unwrap();
+    let trashed = w.items.create(ali, World::task("F")).await.unwrap();
+    for (item, tags) in [
+        (only_work.id, vec![work.id]),
+        (only_home.id, vec![home.id]),
+        (both.id, vec![work.id, home.id]),
+        (archived.id, vec![work.id]),
+        (trashed.id, vec![work.id]),
+    ] {
+        for tag_id in tags {
+            w.items.attach_tag(ali, item, tag_id).await.unwrap();
+        }
+    }
+    w.items.set_archived(ali, archived.id, true).await.unwrap();
+    w.items.set_trashed(ali, trashed.id, true).await.unwrap();
+
+    // OR across the chosen tags; archived and trashed items never appear (E6).
+    assert_eq!(
+        tagged(&w, ali, &[work.id, home.id]).await,
+        HashSet::from([only_work.id, only_home.id, both.id])
+    );
+    assert_eq!(
+        tagged(&w, ali, &[work.id]).await,
+        HashSet::from([only_work.id, both.id])
+    );
+    assert!(
+        !tagged(&w, ali, &[work.id, home.id])
+            .await
+            .contains(&none.id)
+    );
+}
+
+#[tokio::test]
+async fn e6_tagged_item_ids_leak_no_hidden_tag_or_item() {
+    let w = World::new().await;
+    let (ali, ayse) = (Uuid::now_v7(), Uuid::now_v7());
+    let shared = w.items.create(ali, World::task("Shared")).await.unwrap();
+    let private = w.items.create(ali, World::task("Private")).await.unwrap();
+    let watch = RelationTuple::new(shared.id, R::Watcher, ayse);
+    w.grant(watch).await;
+    let alis = w.items.create_tag(ali, tag("Work")).await.unwrap();
+    w.items.attach_tag(ali, shared.id, alis.id).await.unwrap();
+    w.items.attach_tag(ali, private.id, alis.id).await.unwrap();
+
+    // E2: Ali's tag id matches nothing for Ayse, even on the item she sees; the answer is the
+    // same as for an unknown id.
+    assert!(tagged(&w, ayse, &[alis.id]).await.is_empty());
+    assert!(tagged(&w, ayse, &[Uuid::now_v7()]).await.is_empty());
+
+    // Ayse's own tag on the shared item works for her; access revoked, it is gone.
+    let ayses = w.items.create_tag(ayse, tag("Read")).await.unwrap();
+    w.items.attach_tag(ayse, shared.id, ayses.id).await.unwrap();
+    assert_eq!(
+        tagged(&w, ayse, &[ayses.id]).await,
+        HashSet::from([shared.id])
+    );
+    let mut tx = w.db.pool().begin().await.unwrap();
+    w.access.revoke(&mut tx, watch).await.unwrap();
+    tx.commit().await.unwrap();
+    assert!(tagged(&w, ayse, &[ayses.id]).await.is_empty());
+
+    // E3: a team tag counts for teammates only.
+    let (lead, outsider) = (Uuid::now_v7(), Uuid::now_v7());
+    let team = Uuid::now_v7();
+    w.teams.join(team, lead, true, true);
+    w.grant(RelationTuple::new(team, R::TeamAdmin, lead)).await;
+    let sprint = w
+        .items
+        .create_team_tag(lead, team, tag("Sprint"))
+        .await
+        .unwrap();
+    let new = items::CreateTeamItemRequest {
+        kind: "task".into(),
+        title: "Rapor".into(),
+        description: None,
+        visibility: None,
+        assignees: None,
+        watchers: None,
+    }
+    .validate()
+    .unwrap();
+    let item = w.items.create_team_item(lead, team, new).await.unwrap();
+    w.items.attach_tag(lead, item.id, sprint.id).await.unwrap();
+    w.grant(RelationTuple::new(item.id, R::Watcher, outsider))
+        .await;
+    assert_eq!(
+        tagged(&w, lead, &[sprint.id]).await,
+        HashSet::from([item.id])
+    );
+    assert!(tagged(&w, outsider, &[sprint.id]).await.is_empty());
+}
+
+#[tokio::test]
+async fn e6_tagged_item_ids_need_one_to_fifty_tags() {
+    let w = World::new().await;
+    let ali = Uuid::now_v7();
+    let too_many: Vec<Uuid> = (0..=items::TAGGED_IDS_MAX_TAGS)
+        .map(|_| Uuid::now_v7())
+        .collect();
+    for tags in [Vec::new(), too_many] {
+        assert!(matches!(
+            w.items.tagged_item_ids(ali, &tags).await,
+            Err(AppError::Validation(_))
+        ));
+    }
+}
+
+#[tokio::test]
+async fn tagged_item_ids_endpoint() {
+    let w = World::new().await;
+    let (_, token) = w.user("tagged@example.com").await;
+    let item = json_body(
+        w.call(
+            Method::POST,
+            "/items",
+            &token,
+            Some(json!({"kind": "task", "title": "T"})),
+        )
+        .await,
+    )
+    .await;
+    let tag = json_body(
+        w.call(Method::POST, "/tags", &token, Some(json!({"name": "Work"})))
+            .await,
+    )
+    .await;
+    let (item, tag) = (item["id"].as_str().unwrap(), tag["id"].as_str().unwrap());
+    let uri = format!("/items/{item}/tags/{tag}");
+    let response = w.call(Method::PUT, &uri, &token, None).await;
+    assert!(response.status().is_success());
+
+    let other = Uuid::now_v7();
+    let uri = format!("/tags/item-ids?tag_ids={tag},{other}");
+    let body = json_body(w.call(Method::GET, &uri, &token, None).await).await;
+    assert_eq!(body, json!({"item_ids": [item], "truncated": false}));
+
+    for uri in ["/tags/item-ids", "/tags/item-ids?tag_ids=nope"] {
+        let response = w.call(Method::GET, uri, &token, None).await;
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    }
+}
