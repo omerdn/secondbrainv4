@@ -1,6 +1,6 @@
 import { useApi } from "@secondbrain/api-client/react";
 import type { SearchHit } from "@secondbrain/api-types";
-import { Input, Sheet, Text } from "@secondbrain/ui";
+import { Input, Sheet, TagChip, Text } from "@secondbrain/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -8,20 +8,34 @@ import { Pressable, View } from "react-native";
 
 import { useOpenItem } from "@/lib/detail";
 import { kindLabel } from "@/lib/items";
+import { suggestTags, useTagFilter } from "@/lib/tag-filter";
+import { personalColor, useTagColors } from "@/lib/tags";
 
 /** How long typing pauses before a search goes out. */
 export const SEARCH_DEBOUNCE_MS = 250;
 
-/** Global search (PRD AR1): titles, descriptions, the caller's tags and page contents. */
+/**
+ * Global search (PRD AR1): titles, descriptions, the caller's tags and page contents. It also
+ * sets the app-wide tag filter (E6, T7.6.10): matching tags are offered above the results (`#`
+ * first: tags only), and the chosen tags show as chips that can be removed. Choosing a tag changes
+ * the filter, not the search.
+ */
 export function SearchSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const { t } = useTranslation();
   const api = useApi();
   const openItem = useOpenItem();
   const [text, setText] = useState("");
   const [query, setQuery] = useState("");
+  const filter = useTagFilter();
+  const tags = useQuery({ queryKey: ["tags"], queryFn: api.tags.list, enabled: visible });
+  const colorOf = useTagColors(tags.data);
+  const suggestions = suggestTags(tags.data ?? [], text, filter.selected);
+  const chosen = (tags.data ?? []).filter((tag) => filter.selected.includes(tag.id));
   useEffect(() => {
     const id = setTimeout(() => {
-      setQuery(text.trim());
+      const trimmed = text.trim();
+      // `#…` looks for tags only; no item search goes out.
+      setQuery(trimmed.startsWith("#") ? "" : trimmed);
     }, SEARCH_DEBOUNCE_MS);
     return () => {
       clearTimeout(id);
@@ -58,7 +72,53 @@ export function SearchSheet({ visible, onClose }: { visible: boolean; onClose: (
             if (first !== undefined) open(first);
           }}
         />
-        {query === "" ? (
+        {chosen.length > 0 ? (
+          <View className="gap-1">
+            <Text variant="label" tone="muted">
+              {t("search.chosenTags")}
+            </Text>
+            <View className="flex-row flex-wrap gap-2">
+              {chosen.map((tag) => (
+                <TagChip
+                  key={tag.id}
+                  label={tag.name}
+                  teamColor={colorOf(tag)}
+                  color={personalColor(tag)}
+                  selected
+                  accessibilityLabel={t("search.removeTag", { name: tag.name })}
+                  onPress={() => {
+                    filter.toggle(tag.id);
+                  }}
+                />
+              ))}
+            </View>
+          </View>
+        ) : null}
+        {suggestions.matches.length > 0 ? (
+          <View className="gap-1">
+            <Text variant="label" tone="muted">
+              {t("search.tags")}
+            </Text>
+            <View className="flex-row flex-wrap gap-2">
+              {suggestions.matches.map((tag) => (
+                <TagChip
+                  key={tag.id}
+                  label={tag.name}
+                  teamColor={colorOf(tag)}
+                  color={personalColor(tag)}
+                  selected={false}
+                  accessibilityLabel={t("search.addTag", { name: tag.name })}
+                  onPress={() => {
+                    filter.toggle(tag.id);
+                  }}
+                />
+              ))}
+            </View>
+          </View>
+        ) : suggestions.tagsOnly ? (
+          <Text tone="muted">{t("search.noTags")}</Text>
+        ) : null}
+        {suggestions.tagsOnly ? null : query === "" ? (
           <Text tone="muted">{t("search.hint")}</Text>
         ) : results.isPending ? (
           <Text tone="muted">{t("common.loading")}</Text>
