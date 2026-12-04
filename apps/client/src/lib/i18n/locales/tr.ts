@@ -75,6 +75,15 @@ export const tr = {
     settings: "Ayarlar",
     more: "Daha fazla",
   },
+  tagFilter: {
+    label: "Etiket filtresi",
+    chip: "{{name}} etiketine göre süz",
+    clear: "Temizle",
+    failed: "Etiket filtresi uygulanamadı. Tekrar denenecek.",
+    truncated: "Çok fazla nesne var; yalnız ilk 5000 tanesi süzüldü.",
+    active: "Etiket filtresi açık",
+    noMatch: "Seçili etiketlerde burada nesne yok",
+  },
   tags: {
     noneOnItem: "Bu nesnede etiket yok.",
     noneYet: "Henüz etiketin yok. Aşağıdan oluşturabilirsin.",

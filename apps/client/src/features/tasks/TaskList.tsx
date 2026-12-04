@@ -8,6 +8,7 @@ import { View } from "react-native";
 
 import { FilterBar } from "@/features/views";
 import { ItemCard } from "@/lib/items";
+import { TagFilterEmpty, useTagFilter, useTagFiltered } from "@/lib/tag-filter";
 
 import { isDefaultTaskFilter, taskFilter } from "./model";
 
@@ -24,7 +25,14 @@ export function TaskList({
   const { t } = useTranslation();
   const api = useApi();
   const [selection, setSelection] = useState<ItemFilter>({});
-  const filter = taskFilter(selection);
+  const global = useTagFilter();
+  // The top strip narrows the list too (E6). With no tag chosen here, the server applies the
+  // strip's tags so pages stay full; otherwise both apply, the strip's on this side.
+  const own = taskFilter(selection);
+  const filter =
+    own.tag_ids === undefined && global.selected.length > 0
+      ? { ...own, tag_ids: [...global.selected].sort() }
+      : own;
   const tags = useQuery({ queryKey: ["tags"], queryFn: api.tags.list });
   const tasks = useInfiniteQuery({
     queryKey: ["tasks", "list", filter],
@@ -33,7 +41,10 @@ export function TaskList({
     initialPageParam: null as string | null,
     getNextPageParam: (page) => page.next_cursor,
   });
-  const items = tasks.data?.pages.flatMap((page) => page.items) ?? [];
+  const items = useTagFiltered(
+    tasks.data?.pages.flatMap((page) => page.items),
+    (item) => item.id,
+  );
 
   return (
     <View className="gap-3">
@@ -59,7 +70,9 @@ export function TaskList({
           }}
         />
       ) : items.length === 0 ? (
-        isDefaultTaskFilter(selection) ? (
+        isDefaultTaskFilter(selection) && global.selected.length > 0 ? (
+          <TagFilterEmpty />
+        ) : isDefaultTaskFilter(selection) ? (
           <EmptyState title={t("tasks.emptyTitle")} description={t("tasks.emptyHint")} />
         ) : (
           <EmptyState

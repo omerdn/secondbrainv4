@@ -1,3 +1,7 @@
+import type { Item, Today } from "@secondbrain/api-types";
+
+import { keepTagged } from "@/lib/tag-filter";
+
 /** Pure helpers of the Today screen (PRD H1-H6). */
 
 /** A 0..1 ratio as a whole percent. */
@@ -17,4 +21,22 @@ export function parseThreshold(text: string): number | null {
   if (!/^\d{1,3}$/.test(trimmed)) return null;
   const days = Number(trimmed);
   return days >= 1 && days <= 365 ? days : null;
+}
+
+/**
+ * Today narrowed by the top strip (E6): every list keeps only items in `ids`; the work session
+ * glance is not an item list and stays. With no filter, `today` itself.
+ */
+export function filterToday(today: Today, ids: ReadonlySet<string> | null): Today {
+  if (ids === null) return today;
+  const byItem = (entry: { item: Item }) => entry.item.id;
+  return {
+    ...today,
+    routines: keepTagged(today.routines, ids, byItem),
+    overdue: keepTagged(today.overdue, ids, byItem),
+    upcoming: keepTagged(today.upcoming, ids, byItem),
+    goals: keepTagged(today.goals, ids, byItem),
+    forgotten: keepTagged(today.forgotten, ids, (item) => item.id),
+    resume: keepTagged(today.resume, ids, byItem),
+  };
 }

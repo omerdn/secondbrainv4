@@ -73,8 +73,9 @@ describe("team tags (E3, T5.1.4)", () => {
         ]),
     });
     await open(server, "/tags");
-    expect(await screen.findByText("# Sprint")).toBeTruthy();
-    expect(screen.getByText("İş")).toBeTruthy();
+    // Shown in the top strip (E5) and in the list.
+    expect(await screen.findAllByText("# Sprint")).toHaveLength(2);
+    expect(screen.getAllByText("İş")).toHaveLength(2);
     await waitFor(() => {
       expect(server.calls.some((call) => call.path === "/teams")).toBe(true);
     });
@@ -111,9 +112,7 @@ describe("tag management (E4, T7.5.3)", () => {
 
   it("lists personal and team tags together, team tags managed in the team", async () => {
     await open(fakeServer(routes), "/tags");
-    expect(await screen.findByText("# Sprint")).toBeTruthy();
-    expect(screen.getByText("İş")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "İş etiketini düzenle" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "İş etiketini düzenle" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "İş etiketini sil" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Sprint etiketini sil" })).toBeNull();
     expect(
@@ -196,7 +195,7 @@ describe("tag management (E4, T7.5.3)", () => {
     const retry = await screen.findByRole("button", { name: "Tekrar dene" });
     fail = false;
     await fireEvent.press(retry);
-    expect(await screen.findByText("İş")).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "İş etiketini düzenle" })).toBeTruthy();
   });
 });
 

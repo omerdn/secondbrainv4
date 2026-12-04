@@ -90,3 +90,14 @@ export const DROP_CLICK_MS = 350;
 export function pressOpensCard(dragging: boolean, lastDropAt: number | null, now: number): boolean {
   return !dragging && (lastDropAt === null || now - lastDropAt >= DROP_CLICK_MS);
 }
+
+/** The board with only the cards in `ids`; columns stay (E6). With no filter, the board itself. */
+export function filterBoard(board: Board, ids: ReadonlySet<string> | null): Board {
+  if (ids === null) return board;
+  return {
+    columns: board.columns.map((column) => ({
+      ...column,
+      cards: column.cards.filter((card) => ids.has(card.task_id)),
+    })),
+  };
+}

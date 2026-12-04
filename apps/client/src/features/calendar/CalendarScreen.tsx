@@ -3,18 +3,20 @@ import type { Calendar, Item } from "@secondbrain/api-types";
 import { Button, Card, EmptyState, Text } from "@secondbrain/ui";
 import { useQuery } from "@tanstack/react-query";
 import { type Href, useRouter } from "expo-router";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, View } from "react-native";
 
 import { Screen } from "@/features/shell";
 import { deviceTimeZone, todayIn } from "@/lib/dates";
 import { itemPath } from "@/lib/items";
+import { useTagFilter } from "@/lib/tag-filter";
 
 import {
   type CalendarView,
   type Entry,
   entriesByDay,
+  filterCalendar,
   rangeFor,
   type Running,
   runningOn,
@@ -42,9 +44,12 @@ export function CalendarScreen() {
   const [view, setView] = useState<CalendarView>("month");
   const [anchor, setAnchor] = useState(today);
   const { from, to } = rangeFor(view, anchor);
+  const { ids } = useTagFilter();
+  const narrow = useCallback((data: Calendar) => filterCalendar(data, ids), [ids]);
   const calendar = useQuery({
     queryKey: ["calendar", from, to],
     queryFn: () => api.calendar.get(from, to),
+    select: narrow,
   });
   const locale = i18n.language;
   const title =

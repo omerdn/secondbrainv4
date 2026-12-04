@@ -74,6 +74,15 @@ export const en: Catalog = {
     settings: "Settings",
     more: "More",
   },
+  tagFilter: {
+    label: "Tag filter",
+    chip: "Filter by tag {{name}}",
+    clear: "Clear",
+    failed: "Could not apply the tag filter. It will retry.",
+    truncated: "Too many items; only the first 5000 are filtered.",
+    active: "Tag filter on",
+    noMatch: "Nothing here carries the chosen tags",
+  },
   tags: {
     noneOnItem: "No tags on this yet.",
     noneYet: "No tags yet. Create one below.",

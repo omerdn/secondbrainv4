@@ -250,7 +250,8 @@ describe("team settings (TK5)", () => {
         }),
     });
     await open(s, "/teams/t1");
-    expect(await screen.findByText("# Sprint")).toBeTruthy();
+    // In the top strip (E5) and in the team's tag list.
+    expect(await screen.findAllByText("# Sprint")).toHaveLength(2);
     expect(await screen.findByText("Toplantılar")).toBeTruthy();
     expect(screen.getAllByText("Seçili kişiler").length).toBeGreaterThan(0);
     await fireEvent.press(screen.getByRole("button", { name: "Sprint etiketini sil" }));

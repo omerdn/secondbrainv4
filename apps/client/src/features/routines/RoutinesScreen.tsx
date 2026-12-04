@@ -8,6 +8,7 @@ import { View } from "react-native";
 
 import { Screen } from "@/features/shell";
 import { ItemCard } from "@/lib/items";
+import { TagFilterEmpty, useTagFiltered } from "@/lib/tag-filter";
 
 import { RoutineFormSheet } from "./RoutineFormSheet";
 
@@ -21,6 +22,7 @@ export function RoutinesScreen() {
     queryKey: ["routines"],
     queryFn: () => api.items.filter({ kinds: ["routine"] }, { limit: 200 }),
   });
+  const shown = useTagFiltered(routines.data?.items, (item) => item.id);
   const openRoutine = (id: string) => {
     const href = `/routines/${encodeURIComponent(id)}` as Href;
     router.push(href);
@@ -54,15 +56,19 @@ export function RoutinesScreen() {
           <View className="self-start">
             <Button title={t("routines.new")} size="sm" onPress={startCreating} />
           </View>
-          {routines.data.items.map((item) => (
-            <ItemCard
-              key={item.id}
-              item={item}
-              onPress={() => {
-                openRoutine(item.id);
-              }}
-            />
-          ))}
+          {shown.length === 0 ? (
+            <TagFilterEmpty />
+          ) : (
+            shown.map((item) => (
+              <ItemCard
+                key={item.id}
+                item={item}
+                onPress={() => {
+                  openRoutine(item.id);
+                }}
+              />
+            ))
+          )}
         </View>
       )}
       <RoutineFormSheet
