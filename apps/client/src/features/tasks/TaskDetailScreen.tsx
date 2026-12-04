@@ -8,7 +8,6 @@ import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
 import { Screen } from "@/features/shell";
-import { useOpenItem } from "@/lib/detail";
 import { ItemTagsCard } from "@/lib/tags";
 
 import {
@@ -96,7 +95,6 @@ function TaskEditor({ task }: { task: Task }) {
 export function TaskDetailScreen({ id }: { id: string }) {
   const { t } = useTranslation();
   const api = useApi();
-  const openItem = useOpenItem();
   const task = useQuery({ queryKey: ["task", id], queryFn: () => api.tasks.get(id) });
   if (task.isPending) {
     return <Screen title={t("common.loading")}>{null}</Screen>;
@@ -125,18 +123,8 @@ export function TaskDetailScreen({ id }: { id: string }) {
     );
   }
   return (
-    <Screen title={task.data.item.title}>
+    <Screen title={task.data.item.title} item={task.data.item.id}>
       <TaskEditor task={task.data} />
-      <View className="self-start">
-        <Button
-          title={t("trackers.itemDetails")}
-          variant="ghost"
-          size="sm"
-          onPress={() => {
-            openItem("item", task.data.item.id);
-          }}
-        />
-      </View>
     </Screen>
   );
 }

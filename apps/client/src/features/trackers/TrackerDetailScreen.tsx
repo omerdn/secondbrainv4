@@ -14,7 +14,6 @@ import { View } from "react-native";
 
 import { useSession } from "@/features/auth";
 import { Screen } from "@/features/shell";
-import { useOpenItem } from "@/lib/detail";
 import { ItemTagsCard } from "@/lib/tags";
 
 import { HistoryChart } from "./HistoryChart";
@@ -181,7 +180,6 @@ function EntryForm({ id, unit }: { id: string; unit: string }) {
 export function TrackerDetailScreen({ id }: { id: string }) {
   const { t, i18n } = useTranslation();
   const api = useApi();
-  const openItem = useOpenItem();
   const tracker = useQuery({
     queryKey: ["tracker", id, "definition"],
     queryFn: () => api.trackers.get(id),
@@ -245,7 +243,7 @@ export function TrackerDetailScreen({ id }: { id: string }) {
 
   const { unit, aggregation, item } = tracker.data;
   return (
-    <Screen title={item.title}>
+    <Screen title={item.title} item={item.id}>
       <View className="gap-4">
         {summary.isSuccess ? (
           <SummaryCard tracker={tracker.data} summary={summary.data} />
@@ -293,16 +291,6 @@ export function TrackerDetailScreen({ id }: { id: string }) {
           ))}
         </Card>
         <ItemTagsCard itemId={id} readOnly={item.deleted_at !== null} />
-        <View className="self-start">
-          <Button
-            title={t("trackers.itemDetails")}
-            variant="ghost"
-            size="sm"
-            onPress={() => {
-              openItem("item", id);
-            }}
-          />
-        </View>
       </View>
     </Screen>
   );

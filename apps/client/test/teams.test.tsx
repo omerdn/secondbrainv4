@@ -523,7 +523,7 @@ describe("team items (V7, V12, TK4, T5.2.5)", () => {
         }),
       "PUT /items/k1/visibility": () => json(200, teamTask("all")),
     });
-    await open(s, "/items/k1");
+    await open(s, "/?detail=item%3Ak1&panel=people");
     // The team badge.
     expect(await screen.findByText("# Ekip")).toBeTruthy();
     await fireEvent.press(await screen.findByRole("button", { name: "Tüm takım" }));
@@ -544,7 +544,7 @@ describe("team items (V7, V12, TK4, T5.2.5)", () => {
       ...itemRoutes("all", ["view", "edit", "manage"]),
       "PUT /items/k1/visibility": () => json(200, teamTask("assignees")),
     });
-    await open(s, "/items/k1");
+    await open(s, "/?detail=item%3Ak1&panel=people");
     await fireEvent.press(await screen.findByRole("button", { name: "Seçili kişiler" }));
     await waitFor(() => {
       expect(writes(s.calls)).toEqual(["PUT /items/k1/visibility"]);
@@ -553,7 +553,7 @@ describe("team items (V7, V12, TK4, T5.2.5)", () => {
 
   it("does not let someone change the mode without the manage right", async () => {
     const viewer = server("member", itemRoutes("all", ["view", "edit"]));
-    await open(viewer, "/items/k1");
+    await open(viewer, "/?detail=item%3Ak1&panel=people");
     expect(await screen.findByText("Takımda kim görür")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Seçili kişiler" })).toBeNull();
   });

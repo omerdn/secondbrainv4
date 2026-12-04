@@ -7,7 +7,14 @@ import { ScrollView, View } from "react-native";
 import { destinations, type Section, settings } from "./nav";
 
 /** Where a {@link Screen} is drawn: as a page in the shell, or as the body of a detail modal. */
-export type ScreenFrame = { mode: "page" } | { mode: "modal"; setTitle: (title: string) => void };
+export type ScreenFrame =
+  | { mode: "page" }
+  | {
+      mode: "modal";
+      setTitle: (title: string) => void;
+      /** The item the body shows; the modal puts its people and settings icons (T7.6.6). */
+      setItem: (id: string | null) => void;
+    };
 
 export const ScreenFrameContext = createContext<ScreenFrame>({ mode: "page" });
 
@@ -17,19 +24,26 @@ export const ScreenFrameContext = createContext<ScreenFrame>({ mode: "page" });
  */
 export function Screen({
   title,
+  item,
   width = "content",
   children,
 }: {
   title: string;
+  /** In a detail modal: the shown item, whose people and settings icons the modal header gets. */
+  item?: string;
   width?: "content" | "form";
   children: ReactNode;
 }) {
   const frame = useContext(ScreenFrameContext);
   const inModal = frame.mode === "modal";
   const setTitle = inModal ? frame.setTitle : undefined;
+  const setItem = inModal ? frame.setItem : undefined;
   useEffect(() => {
     setTitle?.(title);
   }, [setTitle, title]);
+  useEffect(() => {
+    setItem?.(item ?? null);
+  }, [setItem, item]);
   // In a detail modal (UX3) the modal draws the title and scrolls; the screen is just its body.
   if (inModal) return <View className="gap-4">{children}</View>;
   const maxWidth = width === "form" ? layout.formMaxWidth : layout.contentMaxWidth;

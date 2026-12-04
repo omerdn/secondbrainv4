@@ -153,7 +153,7 @@ export function NotebooksScreen() {
               onOpenPage={openPage}
               onShare={() => {
                 // The item details hold members, roles and the V7 preview (T3.2.5).
-                openItem("item", notebook.item.id);
+                openItem("item", notebook.item.id, "people");
               }}
             />
           ))}

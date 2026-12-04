@@ -100,9 +100,25 @@ describe("member rules", () => {
 });
 
 describe("member management (N2, V5, V7)", () => {
-  it("invites a friend only after the access preview is confirmed", async () => {
+  it("keeps people behind the person icon and settings behind the gear (UX1, T7.6.6)", async () => {
     const server = backend("u1", owned);
     await renderApp(server.api, "/items/t1", { tokenStore: memoryTokenStore("t") });
+    // One member besides the owner: the count is in the label and on the badge.
+    const people = await screen.findByRole("button", { name: "Kişiler ve paylaşım, 1 üye" });
+    expect(screen.getByTestId("icon-button-badge", { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Ayarlar, etiketler ve bağlantılar" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Etiketler, bağlantılar ve üyeler" })).toBeNull();
+    // Members are not in the body until the person icon opens them.
+    expect(screen.queryByRole("button", { name: "Üye ekle" })).toBeNull();
+    await fireEvent.press(people);
+    expect(await screen.findByRole("button", { name: "Üye ekle" })).toBeTruthy();
+  });
+
+  it("invites a friend only after the access preview is confirmed", async () => {
+    const server = backend("u1", owned);
+    await renderApp(server.api, "/?detail=item%3At1&panel=people", {
+      tokenStore: memoryTokenStore("t"),
+    });
     expect(await screen.findByText("Ali (sen)")).toBeTruthy();
     expect(screen.getByText("Sorumlu")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Üye ekle" }));
@@ -127,7 +143,9 @@ describe("member management (N2, V5, V7)", () => {
 
   it("does not invite when the preview is cancelled", async () => {
     const server = backend("u1", owned);
-    await renderApp(server.api, "/items/t1", { tokenStore: memoryTokenStore("t") });
+    await renderApp(server.api, "/?detail=item%3At1&panel=people", {
+      tokenStore: memoryTokenStore("t"),
+    });
     await fireEvent.press(await screen.findByRole("button", { name: "Üye ekle" }));
     await fireEvent.press(await screen.findByRole("button", { name: "Can kişisini davet et" }));
     await screen.findByText("Can");
@@ -140,7 +158,9 @@ describe("member management (N2, V5, V7)", () => {
 
   it("lets the owner remove a member", async () => {
     const server = backend("u1", owned);
-    await renderApp(server.api, "/items/t1", { tokenStore: memoryTokenStore("t") });
+    await renderApp(server.api, "/?detail=item%3At1&panel=people", {
+      tokenStore: memoryTokenStore("t"),
+    });
     await fireEvent.press(await screen.findByRole("button", { name: "Ayşe kişisini çıkar" }));
     await waitFor(() => {
       expect(screen.queryByText("Ayşe")).toBeNull();
@@ -157,7 +177,9 @@ describe("member management (N2, V5, V7)", () => {
       can_manage: false,
     };
     const server = backend("u2", asMember);
-    await renderApp(server.api, "/items/t1", { tokenStore: memoryTokenStore("t") });
+    await renderApp(server.api, "/?detail=item%3At1&panel=people", {
+      tokenStore: memoryTokenStore("t"),
+    });
     expect(await screen.findByText("Ali (sen)")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Üye ekle" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Ayşe kişisini çıkar" })).toBeNull();
@@ -178,7 +200,9 @@ describe("member management (N2, V5, V7)", () => {
       "GET /items/t1/links": () => json(200, []),
       "GET /items/t1/members": () => apiError(500, "internal"),
     });
-    await renderApp(server.api, "/items/t1", { tokenStore: memoryTokenStore("t") });
+    await renderApp(server.api, "/?detail=item%3At1&panel=people", {
+      tokenStore: memoryTokenStore("t"),
+    });
     expect(await screen.findByRole("header", { name: "Ortak liste" })).toBeTruthy();
     expect(screen.queryByText("Üyeler")).toBeNull();
   });

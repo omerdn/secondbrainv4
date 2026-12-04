@@ -173,6 +173,11 @@ export const en: Catalog = {
     failed: "That didn't work. Try again.",
   },
   items: {
+    actions: {
+      people: "People and sharing",
+      peopleCount: "People and sharing, {{count}} members",
+      settings: "Settings, tags and links",
+    },
     statusLine: {
       today: "today",
       yesterday: "yesterday",
@@ -548,7 +553,6 @@ export const en: Catalog = {
     doneOf: "{{value}} of {{target}}",
     remaining: "Left: {{value}}",
     overLimit: "Limit exceeded by {{value}}",
-    itemDetails: "Tags, links and members",
     fields: {
       title: "Name",
       unit: "Unit",

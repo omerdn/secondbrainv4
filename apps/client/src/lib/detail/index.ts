@@ -9,6 +9,9 @@ import { useCallback } from "react";
 export type DetailKind = "task" | "routine" | "goal" | "tracker" | "item";
 
 export const DETAIL_PARAM = "detail";
+/** Opens a panel of the detail at once, e.g. `people` for "share" (T7.6.6). */
+export const DETAIL_PANEL_PARAM = "panel";
+export type DetailPanel = "people" | "settings";
 
 const KINDS: readonly DetailKind[] = ["task", "routine", "goal", "tracker", "item"];
 
@@ -59,17 +62,19 @@ export function withDetail(
   pathname: string,
   params: Record<string, string | string[] | undefined>,
   target: DetailTarget | null,
+  panel?: DetailPanel,
 ): string {
   const segments = new Set(pathname.split("/").map((part) => decodeURIComponent(part)));
   const query = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) {
-    if (key === DETAIL_PARAM || value === undefined) continue;
+    if (key === DETAIL_PARAM || key === DETAIL_PANEL_PARAM || value === undefined) continue;
     const first = Array.isArray(value) ? value[0] : value;
     // Dynamic route segments come back as params too; they already are in the path.
     if (first === undefined || segments.has(first)) continue;
     query.set(key, first);
   }
   if (target !== null) query.set(DETAIL_PARAM, detailParam(target));
+  if (target !== null && panel !== undefined) query.set(DETAIL_PANEL_PARAM, panel);
   const search = query.toString();
   return search === "" ? pathname : `${pathname}?${search}`;
 }
@@ -89,10 +94,14 @@ export function useDetail() {
   const pathname = usePathname();
   const params = useGlobalSearchParams<Record<string, string | string[]>>();
   const current = parseDetail(params[DETAIL_PARAM]);
+  const rawPanel = params[DETAIL_PANEL_PARAM];
+  const panel: DetailPanel | null =
+    rawPanel === "people" || rawPanel === "settings" ? rawPanel : null;
   const open = useCallback(
-    (itemKind: string, id: string) => {
+    (itemKind: string, id: string, openPanel?: DetailPanel) => {
       pushed += 1;
-      const href = withDetail(pathname, params, { kind: detailKindOf(itemKind), id }) as Href;
+      const target = { kind: detailKindOf(itemKind), id };
+      const href = withDetail(pathname, params, target, openPanel) as Href;
       router.push(href);
     },
     [router, pathname, params],
@@ -107,7 +116,7 @@ export function useDetail() {
     const href = withDetail(pathname, params, null) as Href;
     router.replace(href);
   }, [router, pathname, params]);
-  return { current, open, close };
+  return { current, panel, open, close };
 }
 
 /**
@@ -118,12 +127,12 @@ export function useOpenItem() {
   const router = useRouter();
   const { open } = useDetail();
   return useCallback(
-    (itemKind: string, id: string) => {
+    (itemKind: string, id: string, panel?: DetailPanel) => {
       if (itemKind === "page") {
         router.push(`/pages/${encodeURIComponent(id)}` as Href);
         return;
       }
-      open(itemKind, id);
+      open(itemKind, id, panel);
     },
     [router, open],
   );
