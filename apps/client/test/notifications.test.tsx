@@ -1,5 +1,5 @@
 import type { Notification, NotificationPreference } from "@secondbrain/api-types";
-import { act, fireEvent, screen, waitFor, within } from "expo-router/testing-library";
+import { act, fireEvent, screen, waitFor } from "expo-router/testing-library";
 import { useWindowDimensions } from "react-native";
 
 import { defaultRules } from "@/connectivity";
@@ -96,7 +96,7 @@ describe("notification center (BL1)", () => {
       }),
     ).toBeTruthy();
     expect(screen.getByText('Ada seni bir görev için davet etti: "Eski"')).toBeTruthy();
-    expect(within(screen.getByTestId("nav-badge-notifications")).getByText("1")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Bildirimler, 1 okunmamış" })).toBeTruthy();
   });
 
   it("shows an assignment and opens its task (BL2)", async () => {
@@ -230,12 +230,12 @@ describe("notification center (BL1)", () => {
       }),
     );
     await waitFor(() => {
-      expect(within(screen.getByTestId("nav-badge-notifications")).getByText("1")).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Bildirimler, 1 okunmamış" })).toBeTruthy();
     });
     expect(server.calls.some((c) => c.path === "/notifications/n1/read")).toBe(true);
     await fireEvent.press(screen.getByRole("button", { name: "Tümünü okundu işaretle" }));
     await waitFor(() => {
-      expect(screen.queryByTestId("nav-badge-notifications")).toBeNull();
+      expect(screen.getByRole("button", { name: "Bildirimler" })).toBeTruthy();
     });
     expect(screen.queryAllByTestId("unread-dot")).toHaveLength(0);
   });

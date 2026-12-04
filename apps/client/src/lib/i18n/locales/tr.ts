@@ -75,6 +75,17 @@ export const tr = {
     settings: "Ayarlar",
     more: "Daha fazla",
   },
+  shell: {
+    topBar: "Üst çubuk",
+    userMenu: "Hesap menüsü, {{name}}",
+    notificationsUnread: "Bildirimler, {{count}} okunmamış",
+    friendsRequests: "Arkadaşlar, {{count}} istek",
+    notificationPrefs: "Bildirim tercihleri",
+    signOutConfirm: "Çıkış yapılsın mı?",
+    signOutHint: "Bu cihazdaki oturumun kapanır.",
+    cancel: "Vazgeç",
+  },
+
   tagFilter: {
     label: "Etiket filtresi",
     chip: "{{name}} etiketine göre süz",

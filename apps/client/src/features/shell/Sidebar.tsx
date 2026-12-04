@@ -7,20 +7,15 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { APP_NAME } from "@/lib/app-info";
 
 import { useModuleDestinations } from "./moduleNav";
-import { destinations, isActive, settings } from "./nav";
+import { isActive, sidebarDestinations } from "./nav";
 import { NavItem } from "./NavItem";
-import { SearchEntry } from "./SearchEntry";
 
-/** Left navigation from the `md` breakpoint on (web, desktop, tablets). */
-export function Sidebar({
-  account,
-  extra,
-  onSearch,
-}: {
-  account: string | null;
-  extra?: ReactNode;
-  onSearch?: () => void;
-}) {
+/**
+ * Left navigation from the `md` breakpoint on (web, desktop, tablets). It holds the modules only:
+ * search, calendar, friends, notifications, settings and the account live in the top bar (PRD UX4,
+ * T7.6.8).
+ */
+export function Sidebar({ extra }: { extra?: ReactNode }) {
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
   const modules = useModuleDestinations();
@@ -31,24 +26,14 @@ export function Sidebar({
       className="border-r border-border bg-surface"
       style={{ width: layout.sidebarWidth, paddingTop: insets.top, paddingBottom: insets.bottom }}
     >
-      <View className="px-4 py-4">
+      <View
+        className="justify-center border-b border-border px-4"
+        style={{ height: layout.topBarHeight }}
+      >
         <Text variant="heading">{APP_NAME}</Text>
       </View>
-      {onSearch === undefined ? null : (
-        <View className="px-2 pb-2">
-          <SearchEntry onPress={onSearch} variant="sidebar" />
-        </View>
-      )}
-      <ScrollView contentContainerClassName="gap-0.5 px-2">
-        {destinations.map((d) => (
-          <NavItem
-            key={d.key}
-            destination={d}
-            active={isActive(pathname, d.href)}
-            variant="sidebar"
-          />
-        ))}
-        {modules.map((d) => (
+      <ScrollView contentContainerClassName="gap-0.5 px-2 py-2">
+        {[...sidebarDestinations, ...modules].map((d) => (
           <NavItem
             key={d.key}
             destination={d}
@@ -58,18 +43,6 @@ export function Sidebar({
         ))}
         {extra}
       </ScrollView>
-      <View className="gap-1 border-t border-border px-2 py-2">
-        {account !== null ? (
-          <Text variant="caption" tone="muted" numberOfLines={1} className="px-3 pt-1">
-            {account}
-          </Text>
-        ) : null}
-        <NavItem
-          destination={settings}
-          active={isActive(pathname, settings.href)}
-          variant="sidebar"
-        />
-      </View>
     </View>
   );
 }

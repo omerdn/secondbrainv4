@@ -6,7 +6,7 @@ import type {
   IncomingFriendRequest,
   OutgoingFriendRequest,
 } from "@secondbrain/api-types";
-import { act, fireEvent, screen, waitFor, within } from "expo-router/testing-library";
+import { act, fireEvent, screen, waitFor } from "expo-router/testing-library";
 import { useWindowDimensions } from "react-native";
 
 import { friendCompletions, reactionAction, reactionCount } from "@/features/friends/social";
@@ -104,11 +104,11 @@ describe("friends screen (AK1)", () => {
     const server = social();
     await open(server);
     expect(await screen.findByText("Ayşe seninle arkadaş olmak istiyor.")).toBeTruthy();
-    expect(within(screen.getByTestId("nav-badge-friends")).getByText("1")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Arkadaşlar, 1 istek" })).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Ayşe isteğini kabul et" }));
     expect(await screen.findByRole("button", { name: "Ayşe profilini aç" })).toBeTruthy();
     await waitFor(() => {
-      expect(screen.queryByTestId("nav-badge-friends")).toBeNull();
+      expect(screen.getByRole("button", { name: "Arkadaşlar" })).toBeTruthy();
     });
   });
 

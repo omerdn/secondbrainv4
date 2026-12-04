@@ -21,7 +21,7 @@ export default function AppLayout() {
 }
 
 function Shell() {
-  const { state } = useSession();
+  const { state, signOut } = useSession();
   const [searching, setSearching] = useState(false);
   const openSearch = () => {
     setSearching(true);
@@ -34,7 +34,16 @@ function Shell() {
   return (
     <TagFilterProvider userId={userId}>
       <AppShell
-        account={state.status === "signedIn" ? state.user.display_name : null}
+        account={
+          state.status === "signedIn"
+            ? {
+                name: state.user.display_name,
+                email: state.user.email,
+                avatarUrl: state.user.avatar_url,
+              }
+            : null
+        }
+        onSignOut={() => void signOut()}
         sidebarExtra={<PinnedViews />}
         topBar={<TagStrip />}
         onSearch={openSearch}

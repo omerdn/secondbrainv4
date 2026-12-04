@@ -9,7 +9,10 @@ export {
   moreItems,
   type Section,
   settings,
+  sidebarDestinations,
   tabs,
 } from "./nav";
+export { type ShellAccount } from "./UserMenu";
+export { topBarDestinations } from "./TopBar";
 export { PlaceholderScreen, Screen, type ScreenFrame, ScreenFrameContext } from "./Screen";
 export { type NavBadges, NavBadgesContext } from "./badges";
