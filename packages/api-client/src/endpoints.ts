@@ -379,14 +379,9 @@ export function endpoints(api: ApiClient) {
     tags: {
       /** The caller's own tags and their teams' tags, in one list, in their strip order (PRD E3, E4, E5a). */
       list: () => api.get<Tag[]>("/tags"),
-      /** The caller's strip order: recently used first or their own (E5a, T7.6.11). */
-      order: () => api.get<TagOrder>("/tags/order"),
-      /** Saves the strip order and, with `tag_ids`, the caller's own order of tags. */
+      /** Saves the caller's own order of tags; the strip follows it (E5a, T7.6.17). */
       setOrder: (body: SetTagOrderRequest, options?: MutationOptions) =>
         api.put<TagOrder>("/tags/order", body, options),
-      /** The caller picked or attached a tag; idempotent (E5a). */
-      markUsed: (id: string, options?: MutationOptions) =>
-        api.post<void>(`/tags/${encodeURIComponent(id)}/used`, undefined, options),
       create: (body: CreateTagRequest, options?: MutationOptions) =>
         api.post<Tag>("/tags", body, options),
       update: (id: string, body: UpdateTagRequest, options?: MutationOptions) =>

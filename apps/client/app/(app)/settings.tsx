@@ -8,7 +8,6 @@ import { AccountDeletionCard, DataExportCard } from "@/features/account";
 import { ThemeSetting } from "@/features/appearance";
 import { useSession } from "@/features/auth";
 import { Screen } from "@/features/shell";
-import { TagOrderSetting } from "@/features/tags";
 import { LANGUAGES, type Language, resolveLanguage } from "@/lib/i18n";
 import { ModuleSwitches } from "@/lib/modules";
 
@@ -82,7 +81,6 @@ export default function Settings() {
           })}
         </View>
       </Card>
-      {state.status === "signedIn" ? <TagOrderSetting /> : null}
       {state.status === "signedIn" ? <ModuleSwitches /> : null}
       {state.status === "signedIn" ? <DataExportCard /> : null}
       {state.status === "signedIn" ? <AccountDeletionCard /> : null}

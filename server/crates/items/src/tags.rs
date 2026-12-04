@@ -362,8 +362,7 @@ impl ItemsService {
         .execute(&self.pool)
         .await
         .map_err(internal)?;
-        // Attaching counts as using the tag (E5a).
-        self.mark_tag_used(actor, tag_id).await
+        Ok(())
     }
 
     /// Detaches a tag as [`Self::attach_tag`] allows. Detaching an absent tag is a no-op.

@@ -1,4 +1,4 @@
-import type { Tag, TagOrderMode } from "@secondbrain/api-types";
+import type { Tag } from "@secondbrain/api-types";
 import { act, fireEvent, screen, waitFor } from "expo-router/testing-library";
 
 import { dropIndex, moveTag } from "@/features/tags/order";
@@ -27,24 +27,20 @@ const tag = (id: string, name: string): Tag => ({
 
 const tags = [tag("a", "İş"), tag("b", "Ev"), tag("c", "Spor")];
 
-/** A server that keeps the order mode and the person's own order, like `/tags/order` does. */
-const orderServer = (initial: TagOrderMode) => {
-  let mode = initial;
+/** A server that keeps the person's own order, like `PUT /tags/order` does. */
+const orderServer = () => {
   let list = [...tags];
   return fakeServer({
     "GET /me": () => json(200, user),
     "GET /tags": () => json(200, list),
-    "GET /tags/order": () => json(200, { mode }),
     "PUT /tags/order": (call) => {
-      const body = call.body as { mode: TagOrderMode; tag_ids?: string[] };
-      mode = body.mode;
+      const body = call.body as { tag_ids?: string[] };
       if (body.tag_ids !== undefined) {
         const ids = body.tag_ids;
         list = ids.flatMap((id) => list.filter((x) => x.id === id));
       }
-      return json(200, { mode });
+      return json(200, { mode: "custom" });
     },
-    "POST /tags/a/used": () => new Response(null, { status: 204 }),
     "GET /tags/item-ids": () => json(200, { item_ids: [], truncated: false }),
   });
 };
@@ -83,30 +79,23 @@ describe("own tag order model (E5a, T7.6.12)", () => {
   });
 });
 
-describe("strip order preference (E5a, T7.6.12)", () => {
-  it("is chosen in Settings and saved on the server", async () => {
-    const server = orderServer("recent");
+describe("own tag order (E5a, T7.6.17)", () => {
+  it("offers no order choice in Settings", async () => {
+    const server = orderServer();
     await open(server, "/settings");
-    const own = await screen.findByRole("radio", { name: "Kendi sıram" });
-    expect(screen.getByRole("radio", { name: "Son kullanılanlar önde" })).toBeChecked();
-    await fireEvent.press(own);
-    await waitFor(() => {
-      expect(screen.getByRole("radio", { name: "Kendi sıram" })).toBeChecked();
-    });
-    expect(writes(server.calls)).toEqual([{ path: "PUT /tags/order", body: { mode: "custom" } }]);
+    expect(await screen.findByRole("radio", { name: "Türkçe" })).toBeTruthy();
+    expect(screen.queryByText("Etiket şeridi sırası")).toBeNull();
+    expect(screen.queryByRole("radio", { name: /Son kullanılanlar/ })).toBeNull();
+    expect(server.calls.some((call) => call.path === "/tags/order")).toBe(false);
   });
 
-  it("offers no reordering on the Tags screen while recent tags lead", async () => {
-    const server = orderServer("recent");
-    await open(server, "/tags");
-    expect(await screen.findByText(/son kullandıkların önde/)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Ev etiketini yukarı taşı" })).toBeNull();
-  });
-
-  it("arranges the own order on the Tags screen with the buttons", async () => {
-    const server = orderServer("custom");
+  it("arranges the order on the Tags screen with the buttons", async () => {
+    const server = orderServer();
     await open(server, "/tags");
     const up = await screen.findByRole("button", { name: "Ev etiketini yukarı taşı" });
+    expect(
+      screen.getByText("Şerit bu sırayı izler. Tutamaçtan sürükle ya da oklarla taşı."),
+    ).toBeTruthy();
     expect(screen.getByRole("button", { name: "İş etiketini yukarı taşı" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Spor etiketini aşağı taşı" })).toBeDisabled();
     expect(screen.getByLabelText("Ev etiketini sürükle")).toBeTruthy();
@@ -122,14 +111,11 @@ describe("strip order preference (E5a, T7.6.12)", () => {
     });
   });
 
-  it("tells the server a tag was used when it is chosen, not when it is let go", async () => {
-    const server = orderServer("recent");
+  it("does not reorder the strip when a tag is chosen", async () => {
+    const server = orderServer();
     await open(server, "/tags");
-    const chip = await screen.findByRole("button", { name: "İş etiketine göre süz" });
-    await fireEvent.press(chip);
-    await fireEvent.press(screen.getByRole("button", { name: "İş etiketine göre süz" }));
-    await waitFor(() => {
-      expect(writes(server.calls).map((w) => w.path)).toEqual(["POST /tags/a/used"]);
-    });
+    await fireEvent.press(await screen.findByRole("button", { name: "Spor etiketine göre süz" }));
+    expect(screen.getByRole("button", { name: "Spor etiketine göre süz" })).toBeSelected();
+    expect(writes(server.calls)).toEqual([]);
   });
 });
