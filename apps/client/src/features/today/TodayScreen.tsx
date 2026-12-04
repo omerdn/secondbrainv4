@@ -18,6 +18,7 @@ import { Pressable, View } from "react-native";
 
 import { SessionGlanceCard } from "@/features/sessions";
 import { Screen } from "@/features/shell";
+import { WrappedCards } from "@/features/wrapped";
 import { deviceTimeZone, todayIn } from "@/lib/dates";
 import { itemPath, kindLabel, StatusLineText } from "@/lib/items";
 import { ModuleWidgets } from "@/lib/modules";
@@ -72,6 +73,7 @@ export function TodayScreen() {
       ) : (
         <>
           <ModuleWidgets />
+          <WrappedCards />
           {screen.data.session === null ? null : (
             <SessionGlanceCard
               glance={screen.data.session}

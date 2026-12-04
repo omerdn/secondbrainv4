@@ -5,6 +5,8 @@
  */
 
 import type {
+  Wrapped,
+  WrappedPeriod,
   CreateTemplateRequest,
   Template,
   TemplateQuery,
@@ -545,6 +547,10 @@ export function endpoints(api: ApiClient) {
     calendar: {
       /** Task dates, routine occurrences and goal ranges of `from..=to`, at most 62 days (C1). */
       get: (from: string, to: string) => api.get<Calendar>("/calendar", { query: { from, to } }),
+    },
+    wrapped: {
+      /** The Wrapped of the last finished week, month or year (PRD OZ2, T7.3.1). */
+      get: (period: WrappedPeriod) => api.get<Wrapped>("/wrapped", { query: { period } }),
     },
     today: {
       /** The Today screen on the caller's local day (PRD H1-H6). */

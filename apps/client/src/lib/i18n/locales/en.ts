@@ -1069,6 +1069,32 @@ export const en: Catalog = {
       underMinute: "under 1 min",
     },
   },
+  wrapped: {
+    title: {
+      week: "Your last week",
+      month: "Your {{month}}",
+      year: "Your {{year}}",
+    },
+    range: "{{from}} – {{to}}",
+    tasks: "Tasks completed",
+    routineDays: "Routine days",
+    routineDaysOf: "{{done}}/{{due}}",
+    streak: "Longest streak",
+    streakDays: "{{n}} days",
+    work: "Time worked",
+    topRoutine: "Top routine",
+    topWork: "Most worked on",
+    goals: "Goals",
+    goal: "{{title}}: {{actual}}%",
+    share: "Share as image",
+    shared: "Image ready.",
+    shareFailed: "Could not share the image.",
+    imageTitle: {
+      week: "My week",
+      month: "My {{month}}",
+      year: "My {{year}}",
+    },
+  },
   templates: {
     intro:
       "Templates keep an object's structure: subtasks, a routine's plan, tracker settings, notebook pages. Entries, members and links are not kept.",
