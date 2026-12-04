@@ -573,6 +573,7 @@ export const tr = {
       connected: "Kaydedildi · canlı",
       disconnected: "Bağlantı yok · salt okunur",
       viewOnly: "Salt okunur",
+      schemaMismatch: "Bu sayfa mobilde açılamayan içerik barındırıyor; web'de düzenle.",
     },
     actions: {
       h1: "Başlık 1",
@@ -630,7 +631,6 @@ export const tr = {
     noPages: "Bu defterde henüz sayfa yok.",
     loadFailed: "Defterler yüklenemedi",
     saveFailed: "Kaydedilemedi. Tekrar dene.",
-    editorSoon: "Sayfa düzenleyici mobilde yakında gelecek; şimdilik web'de düzenleyebilirsin.",
     errors: { required: "Bu alan gerekli.", tooLong: "En fazla 500 karakter olabilir." },
   },
   members: {

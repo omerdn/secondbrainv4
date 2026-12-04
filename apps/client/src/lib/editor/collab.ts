@@ -10,14 +10,7 @@ export function collabServerUrl(apiUrl: string = API_URL): string {
   return `${apiUrl.replace(/\/+$/u, "").replace(/^http/u, "ws")}/collab`;
 }
 
-/**
- * The Yjs fragment holding the page body (ProseMirror document). The server reads the same
- * root for plain text, snapshots and process page lines (`notebooks::snapshots`).
- */
-export const PAGE_FIELD = "default";
-
-/** Paragraph attributes the server writes on process page lines (T3); the editor keeps them. */
-export const SERVER_LINE_ATTRIBUTES = ["blockId", "date"] as const;
+export { PAGE_FIELD, SERVER_LINE_ATTRIBUTES } from "./schema";
 
 /** The y-websocket connection state. */
 export type CollabStatus = "connecting" | "connected" | "disconnected";

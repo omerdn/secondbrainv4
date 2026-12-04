@@ -1,17 +1,7 @@
 import Collaboration from "@tiptap/extension-collaboration";
 import CollaborationCaret from "@tiptap/extension-collaboration-caret";
-import { TaskItem, TaskList } from "@tiptap/extension-list";
-import { TableKit } from "@tiptap/extension-table";
 import { useApi } from "@secondbrain/api-client/react";
-import {
-  type Editor,
-  EditorContent,
-  Extension,
-  Node,
-  useEditor,
-  useEditorState,
-} from "@tiptap/react";
-import StarterKit from "@tiptap/starter-kit";
+import { type Editor, EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { WebsocketProvider } from "y-websocket";
@@ -25,9 +15,9 @@ import {
   PAGE_FIELD,
   type Presence,
   presentPeople,
-  SERVER_LINE_ATTRIBUTES,
 } from "./collab";
-import { isAllowedEmbed, previewNode, safeImage, safeLink } from "./embeds";
+import { previewNode } from "./embeds";
+import { pageExtensions } from "./schema";
 
 /** Theme colours for the editable area, the Y4 blocks and live cursors (TipTap ships none). */
 const EDITOR_CSS = `
@@ -70,116 +60,6 @@ const EDITOR_CSS = `
   color: #fff; user-select: none; pointer-events: none;
 }
 `;
-
-/**
- * Keeps the attributes the server writes on process page lines (T3: `blockId`, `date`), so
- * editing a line never drops its link to the entry.
- */
-const ServerLineAttributes = Extension.create({
-  name: "serverLineAttributes",
-  addGlobalAttributes() {
-    return [
-      {
-        types: ["paragraph"],
-        attributes: Object.fromEntries(
-          SERVER_LINE_ATTRIBUTES.map((name) => [
-            name,
-            {
-              default: null,
-              parseHTML: (element: HTMLElement) => element.getAttribute(`data-${name}`),
-              renderHTML: (attributes: Record<string, unknown>) => {
-                const value = attributes[name];
-                return typeof value === "string" ? { [`data-${name}`]: value } : {};
-              },
-            },
-          ]),
-        ),
-      },
-    ];
-  },
-});
-
-/** An allowed provider's player (Y4); anything else stays a plain link. */
-const EmbedNode = Node.create({
-  name: "embed",
-  group: "block",
-  atom: true,
-  draggable: true,
-  addAttributes() {
-    return { src: { default: null }, provider: { default: null }, url: { default: null } };
-  },
-  parseHTML() {
-    return [{ tag: "div[data-embed]" }];
-  },
-  renderHTML({ node }) {
-    const { src, provider, url } = node.attrs as Record<string, unknown>;
-    if (!isAllowedEmbed(src)) {
-      const href = safeLink(url);
-      return ["p", {}, href === null ? "" : ["a", { href, rel: "noopener noreferrer" }, href]];
-    }
-    return [
-      "div",
-      { "data-embed": typeof provider === "string" ? provider : "", class: "page-embed" },
-      [
-        "iframe",
-        {
-          src,
-          loading: "lazy",
-          sandbox: "allow-scripts allow-same-origin allow-popups allow-presentation",
-          allow: "encrypted-media; picture-in-picture; fullscreen",
-          referrerpolicy: "strict-origin-when-cross-origin",
-          title: typeof provider === "string" ? provider : "embed",
-        },
-      ],
-    ];
-  },
-});
-
-/** A card for any other link (Y4): title, description, site, image. */
-const LinkPreviewNode = Node.create({
-  name: "linkPreview",
-  group: "block",
-  atom: true,
-  draggable: true,
-  addAttributes() {
-    return {
-      url: { default: null },
-      title: { default: null },
-      description: { default: null },
-      image: { default: null },
-      site: { default: null },
-    };
-  },
-  parseHTML() {
-    return [{ tag: "a[data-link-preview]" }];
-  },
-  renderHTML({ node }) {
-    const { url, title, description, image, site } = node.attrs as Record<string, unknown>;
-    const href = safeLink(url) ?? "";
-    const text = (value: unknown) => (typeof value === "string" ? value : "");
-    const host = href === "" ? "" : new URL(href).host;
-    const img = safeImage(image);
-    const body = [
-      "span",
-      {},
-      ["strong", {}, text(title) || href],
-      ...(text(description) === "" ? [] : [["span", {}, text(description)]]),
-      ["small", {}, text(site) || host],
-    ];
-    return [
-      "a",
-      {
-        href,
-        target: "_blank",
-        rel: "noopener noreferrer nofollow",
-        class: "page-link-card",
-        "data-link-preview": "",
-      },
-      ...(img === null ? [] : [["img", { src: img, alt: "", referrerpolicy: "no-referrer" }]]),
-      body,
-    ];
-  },
-});
 
 /** "Add link": asks the server what the link becomes and inserts it. */
 function LinkForm({ editor, editable }: { editor: Editor; editable: boolean }) {
@@ -426,14 +306,7 @@ export function CollabEditor({ pageId, user, readOnly = false }: CollabEditorPro
   const editor = useEditor({
     editable: false,
     extensions: [
-      // Yjs keeps the history; the editor's own undo stack would fight it.
-      StarterKit.configure({ undoRedo: false }),
-      TaskList,
-      TaskItem.configure({ nested: true }),
-      TableKit.configure({ table: { resizable: false } }),
-      ServerLineAttributes,
-      EmbedNode,
-      LinkPreviewNode,
+      ...pageExtensions(),
       Collaboration.configure({ document: doc, field: PAGE_FIELD }),
       CollaborationCaret.configure({
         provider,
