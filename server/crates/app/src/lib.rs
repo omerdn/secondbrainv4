@@ -18,6 +18,7 @@ pub mod idempotency;
 pub mod server;
 pub mod telemetry;
 pub mod weekly;
+pub mod wrapped;
 
 pub use config::{Config, ConfigError};
 
@@ -325,21 +326,21 @@ where
         sessions_service.clone(),
     );
     // OZ1 (T4.3.5): the weekly summary on each user's Monday morning.
-    weekly::register(
-        weekly::WeeklySummaries {
-            pool: pool.clone(),
-            clock: clock.clone(),
-            identity: identity.clone(),
-            items: items.clone(),
-            routines: routines_service.clone(),
-            sessions: sessions_service.clone(),
-            today: today_service.clone(),
-            notifications: notifications_service.clone(),
-        },
-        &mut worker,
-        &mut scheduler,
-    )
-    .map_err(RunError::Schedule)?;
+    let summaries = weekly::WeeklySummaries {
+        pool: pool.clone(),
+        clock: clock.clone(),
+        identity: identity.clone(),
+        items: items.clone(),
+        routines: routines_service.clone(),
+        sessions: sessions_service.clone(),
+        today: today_service.clone(),
+        notifications: notifications_service.clone(),
+    };
+    // OZ2 (T7.3.1): Wrapped reads and computes exactly like the weekly summary (OZ3).
+    let wrapped_service = wrapped::WrappedService {
+        summaries: summaries.clone(),
+    };
+    weekly::register(summaries, &mut worker, &mut scheduler).map_err(RunError::Schedule)?;
     // H4 (T4.3.9): the forgotten items reminder at each user's local morning.
     forgotten::register(
         forgotten::ForgottenReminders {
@@ -450,6 +451,10 @@ where
                 }))
                 .merge(sessions::http::router(sessions::http::SessionsHttpState {
                     sessions: sessions_service.clone(),
+                    identity: identity.clone(),
+                }))
+                .merge(wrapped::http::router(wrapped::http::WrappedHttpState {
+                    wrapped: wrapped_service,
                     identity: identity.clone(),
                 }))
                 .merge(exports::http::router(exports::http::ExportsHttpState {

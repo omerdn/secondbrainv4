@@ -171,6 +171,7 @@ dependencies = [
  "lifestyle",
  "notebooks",
  "notifications",
+ "proptest",
  "realtime",
  "routines",
  "rust_decimal",

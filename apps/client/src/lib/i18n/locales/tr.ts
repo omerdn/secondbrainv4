@@ -1074,6 +1074,32 @@ export const tr = {
       underMinute: "1 dk'dan az",
     },
   },
+  wrapped: {
+    title: {
+      week: "Geçen haftan",
+      month: "{{month}} ayın",
+      year: "{{year}} yılın",
+    },
+    range: "{{from}} – {{to}}",
+    tasks: "Tamamlanan görev",
+    routineDays: "Rutin günü",
+    routineDaysOf: "{{done}}/{{due}}",
+    streak: "En uzun seri",
+    streakDays: "{{n}} gün",
+    work: "Çalışma süresi",
+    topRoutine: "Öne çıkan rutin",
+    topWork: "En çok çalıştığın",
+    goals: "Hedefler",
+    goal: "{{title}}: %{{actual}}",
+    share: "Görsel olarak paylaş",
+    shared: "Görsel hazır.",
+    shareFailed: "Görsel paylaşılamadı.",
+    imageTitle: {
+      week: "Haftam",
+      month: "{{month}} ayım",
+      year: "{{year}} yılım",
+    },
+  },
   templates: {
     intro:
       "Şablonlar bir nesnenin yapısını saklar: alt görevler, rutin planı, takip ayarları, defter sayfaları. Kayıtlar, üyeler ve bağlantılar şablona girmez.",

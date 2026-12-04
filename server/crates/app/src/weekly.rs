@@ -68,6 +68,33 @@ pub struct RoutineWeek {
     pub streak: u32,
 }
 
+/// A period read through the services as the user (see [`WeeklySummaries::read`]).
+#[derive(Debug, Clone)]
+pub struct PeriodReading {
+    pub range: (NaiveDate, NaiveDate),
+    pub routines: Vec<RoutineWeek>,
+    pub goals: Vec<goals::ActiveGoal>,
+    /// `(item, title, work ms)` per item; `None` is time on no item.
+    pub sessions: Vec<(Option<Uuid>, String, i64)>,
+    pub forgotten: Vec<String>,
+    /// Ids of the items above that the user owns personally (OZ4).
+    pub own: Vec<Uuid>,
+}
+
+impl PeriodReading {
+    /// The OZ1 summary of the reading ([`summarize`]).
+    #[must_use]
+    pub fn summarize(&self) -> WeeklySummary {
+        summarize(
+            self.range,
+            &self.routines,
+            &self.goals,
+            &self.sessions,
+            &self.forgotten,
+        )
+    }
+}
+
 /// Whole percent of a 0–1 share, clamped.
 fn percent(share: f64) -> u32 {
     if share.is_finite() {
@@ -253,17 +280,38 @@ impl WeeklySummaries {
         user: Uuid,
         week_start: NaiveDate,
     ) -> Result<WeeklySummary, AppError> {
+        let week_end = week_start
+            .checked_add_days(Days::new(6))
+            .unwrap_or(week_start);
+        let reading = self.read(user, (week_start, week_end)).await?;
+        Ok(reading.summarize())
+    }
+
+    /// Reads `user`'s period `start..=end` through the services, as them: what the weekly
+    /// summary (OZ1) and Wrapped (OZ2, OZ3) are made of. Only what the user sees (V9).
+    ///
+    /// # Errors
+    /// [`AppError::Internal`]; [`AppError::Unauthenticated`] once the user is gone.
+    pub async fn read(
+        &self,
+        user: Uuid,
+        (start, end): (NaiveDate, NaiveDate),
+    ) -> Result<PeriodReading, AppError> {
         let profile = self
             .identity
             .current_user(identity::UserId::from_uuid(user))
             .await?;
         let tz = timezone(&profile.timezone);
-        let week_end = week_start
-            .checked_add_days(Days::new(6))
-            .unwrap_or(week_start);
-        let monday = week_end.succ_opt().unwrap_or(week_end);
-        // The Today screen as of this Monday: routines, active goals and forgotten items.
-        let screen = self.today.today(user, Some(monday)).await?;
+        let next = end.succ_opt().unwrap_or(end);
+        let owns = |item: &items::Item| matches!(item.owner, items::Owner::User { user_id } if user_id == user);
+        let mut own = Vec::new();
+        // The Today screen as of the day after: routines, active goals and forgotten items. It
+        // is served only around the present, so a period further back (Wrapped, OZ5) is read
+        // with today's routines and goal progress.
+        let screen = match self.today.today(user, Some(next)).await {
+            Err(AppError::Validation(_)) => self.today.today(user, None).await?,
+            other => other?,
+        };
         let mut routines = Vec::new();
         for routine in &screen.routines {
             let id = routine.item.id;
@@ -273,33 +321,50 @@ impl WeeklySummaries {
                     user,
                     id,
                     routines::RoutineDaysQuery {
-                        from: Some(week_start),
-                        to: Some(week_end),
+                        from: Some(start),
+                        to: Some(end),
                     },
                 )
                 .await;
             let streak = self.routines.streak(user, id).await;
             match (days, streak) {
-                (Ok(days), Ok(streak)) => routines.push(RoutineWeek {
-                    id,
-                    title: routine.item.title.clone(),
-                    days,
-                    streak: streak.current,
-                }),
+                (Ok(days), Ok(streak)) => {
+                    if owns(&routine.item) {
+                        own.push(id);
+                    }
+                    routines.push(RoutineWeek {
+                        id,
+                        title: routine.item.title.clone(),
+                        days,
+                        streak: streak.current,
+                    });
+                }
                 (Err(AppError::NotFound), _) | (_, Err(AppError::NotFound)) => {}
                 (Err(err), _) | (_, Err(err)) => return Err(err),
             }
         }
+        own.extend(
+            screen
+                .goals
+                .iter()
+                .filter(|goal| owns(&goal.item))
+                .map(|goal| goal.item.id),
+        );
         let stats = self
             .sessions
-            .stats(user, (Some(week_start), Some(week_end)), tz)
+            .stats(user, (Some(start), Some(end)), tz)
             .await?;
         // One row per item already.
         let mut sessions = Vec::new();
         for item in &stats.items {
             let title = match item.item_id {
                 Some(id) => match self.items.get(user, id).await {
-                    Ok(found) => found.title,
+                    Ok(found) => {
+                        if owns(&found) {
+                            own.push(id);
+                        }
+                        found.title
+                    }
                     // Hidden or gone since: its time is not attributed to a title.
                     Err(AppError::NotFound) => continue,
                     Err(err) => return Err(err),
@@ -309,13 +374,14 @@ impl WeeklySummaries {
             sessions.push((item.item_id, title, item.work_ms));
         }
         let forgotten: Vec<String> = screen.forgotten.iter().map(|i| i.title.clone()).collect();
-        Ok(summarize(
-            (week_start, week_end),
-            &routines,
-            &screen.goals,
-            &sessions,
-            &forgotten,
-        ))
+        Ok(PeriodReading {
+            range: (start, end),
+            routines,
+            goals: screen.goals,
+            sessions,
+            forgotten,
+            own,
+        })
     }
 
     /// Builds and delivers one summary; a week with nothing to tell sends nothing.

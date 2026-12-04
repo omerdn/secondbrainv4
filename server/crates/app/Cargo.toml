@@ -53,6 +53,7 @@ updates = { path = "../updates" }
 uuid.workspace = true
 
 [dev-dependencies]
+proptest.workspace = true
 db = { path = "../db", features = ["testing"] }
 http-body-util.workspace = true
 rust_decimal.workspace = true
