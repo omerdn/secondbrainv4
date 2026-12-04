@@ -9,7 +9,7 @@ import { View } from "react-native";
 
 import { useSession } from "@/features/auth";
 import { Screen } from "@/features/shell";
-import { TagPicker } from "@/features/tags";
+import { TagPicker } from "@/lib/tags";
 import { SaveAsTemplate } from "@/features/templates";
 import { ItemDetail, type Loadable, roleLabels } from "@/lib/items";
 

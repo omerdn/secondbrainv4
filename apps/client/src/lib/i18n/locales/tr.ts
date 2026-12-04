@@ -76,6 +76,10 @@ export const tr = {
     more: "Daha fazla",
   },
   tags: {
+    noneOnItem: "Bu nesnede etiket yok.",
+    noneYet: "Henüz etiketin yok. Aşağıdan oluşturabilirsin.",
+    add: "Ekle",
+    attachFailed: "Kaydedildi, ama bazı etiketler takılamadı.",
     pickerTitle: "Etiketler",
     edit: "Etiketleri düzenle",
     close: "Kapat",
@@ -489,7 +493,6 @@ export const tr = {
     newSubtask: "Yeni alt kırılım",
     renameSubtask: "Alt kırılım adı",
     lastSubtask: "Görevde en az bir alt kırılım kalmalı.",
-    noTags: "Etiket yok.",
     fields: {
       title: "Başlık",
       description: "Açıklama",

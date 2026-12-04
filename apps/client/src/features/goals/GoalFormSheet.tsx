@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
 import { useSession } from "@/features/auth";
+import { attachTags, TagSelect, useAttachWarning } from "@/lib/tags";
 import { type Placement, TeamPlacementFields, teamField } from "@/lib/teams";
 
 import {
@@ -36,14 +37,21 @@ export function GoalFormSheet({
   const { state: session } = useSession();
   const me = session.status === "signedIn" ? session.user.id : null;
   const [errors, setErrors] = useState<GoalErrors>({});
-  const create = useIdempotentMutation<Goal, CreateGoalRequest>(
-    (body, idempotencyKey) => api.goals.create(body, { idempotencyKey }),
+  const [tagIds, setTagIds] = useState<string[]>([]);
+  const warnUntagged = useAttachWarning();
+  const create = useIdempotentMutation<Goal, { body: CreateGoalRequest; tagIds: string[] }>(
+    async ({ body, tagIds: chosen }, idempotencyKey) => {
+      const created = await api.goals.create(body, { idempotencyKey });
+      warnUntagged(await attachTags(api, created.item.id, chosen, idempotencyKey));
+      return created;
+    },
     {
       onSuccess: async (goal) => {
         setPlacement(null);
         await client.invalidateQueries({ queryKey: ["goals"] });
         setForm(emptyGoalForm);
         setErrors({});
+        setTagIds([]);
         onCreated(goal);
       },
     },
@@ -62,7 +70,7 @@ export function GoalFormSheet({
       return;
     }
     setErrors({});
-    create.mutate({ ...request, ...teamField(placement) });
+    create.mutate({ body: { ...request, ...teamField(placement) }, tagIds });
   };
 
   return (
@@ -116,6 +124,7 @@ export function GoalFormSheet({
             update({ endDate });
           }}
         />
+        <TagSelect value={tagIds} onChange={setTagIds} />
         {create.isError ? (
           <Text tone="danger" accessibilityRole="alert">
             {t("goals.saveFailed")}

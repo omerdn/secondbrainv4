@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
 import { Screen } from "@/features/shell";
+import { ItemTagsCard } from "@/lib/tags";
 
 import { GoalLinks } from "./GoalLinks";
 import { GoalProgressCard } from "./GoalProgressCard";
@@ -64,6 +65,7 @@ export function GoalDetailScreen({ id }: { id: string }) {
         </Card>
         <GoalProgressCard goalId={id} />
         <GoalLinks goal={goal.data} />
+        <ItemTagsCard itemId={id} readOnly={item.deleted_at !== null} />
         <View className="self-start">
           <Button
             title={t("trackers.itemDetails")}

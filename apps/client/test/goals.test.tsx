@@ -277,3 +277,27 @@ describe("goals screens (D1-D3)", () => {
     expect(await screen.findByText(i18n.t("items.detail.notFound"))).toBeTruthy();
   });
 });
+
+describe("goal tags (E8, T7.5.2)", () => {
+  it("shows the goal's tags and lets them be edited", async () => {
+    const work = {
+      id: "x1",
+      name: "İş",
+      team_id: null,
+      color: null,
+      created_at: at,
+      updated_at: at,
+    };
+    await open(
+      fakeServer({
+        "GET /me": () => json(200, user),
+        "GET /goals/g1": () => json(200, goal()),
+        "GET /goals/g1/progress": () => json(200, noProgress),
+        "GET /items/g1/tags": () => json(200, [work]),
+      }),
+      "/goals/g1",
+    );
+    expect(await screen.findByText("İş")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Etiketleri düzenle" })).toBeTruthy();
+  });
+});

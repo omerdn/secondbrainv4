@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { Pressable, View } from "react-native";
 
 import { Screen } from "@/features/shell";
+import { attachTags, useAttachWarning } from "@/lib/tags";
 
 import { NameSheet } from "./NameSheet";
 
@@ -44,8 +45,13 @@ export function NotebooksScreen() {
     }
   };
 
-  const createNotebook = useIdempotentMutation<Notebook, string>(
-    (title, idempotencyKey) => api.notebooks.create({ title }, { idempotencyKey }),
+  const warnUntagged = useAttachWarning();
+  const createNotebook = useIdempotentMutation<Notebook, { title: string; tagIds: string[] }>(
+    async ({ title, tagIds }, idempotencyKey) => {
+      const notebook = await api.notebooks.create({ title }, { idempotencyKey });
+      warnUntagged(await attachTags(api, notebook.item.id, tagIds, idempotencyKey));
+      return notebook;
+    },
     {
       onSuccess: async (notebook) => {
         await refresh();
@@ -54,9 +60,15 @@ export function NotebooksScreen() {
       },
     },
   );
-  const createPage = useIdempotentMutation<NotebookPage, { notebook: string; title: string }>(
-    ({ notebook, title }, idempotencyKey) =>
-      api.notebooks.createPage(notebook, { title }, { idempotencyKey }),
+  const createPage = useIdempotentMutation<
+    NotebookPage,
+    { notebook: string; title: string; tagIds: string[] }
+  >(
+    async ({ notebook, title, tagIds }, idempotencyKey) => {
+      const page = await api.notebooks.createPage(notebook, { title }, { idempotencyKey });
+      warnUntagged(await attachTags(api, page.item.id, tagIds, idempotencyKey));
+      return page;
+    },
     {
       onSuccess: async (page) => {
         await refresh(page.notebook_id);
@@ -77,10 +89,11 @@ export function NotebooksScreen() {
   const saving = createNotebook.isPending || createPage.isPending || rename.isPending;
   const failed = createNotebook.isError || createPage.isError || rename.isError;
 
-  const submitName = (title: string) => {
+  const submitName = (title: string, tagIds: string[]) => {
     if (naming === null) return;
-    if (naming.kind === "notebook") createNotebook.mutate(title);
-    else if (naming.kind === "page") createPage.mutate({ notebook: naming.notebook.id, title });
+    if (naming.kind === "notebook") createNotebook.mutate({ title, tagIds });
+    else if (naming.kind === "page")
+      createPage.mutate({ notebook: naming.notebook.id, title, tagIds });
     else rename.mutate({ id: naming.item.id, title });
   };
   const startNaming = (next: Naming) => {
@@ -153,6 +166,7 @@ export function NotebooksScreen() {
         initial={naming?.kind === "rename" ? naming.item.title : ""}
         saving={saving}
         failed={failed}
+        withTags={naming?.kind === "notebook" || naming?.kind === "page"}
         onClose={() => {
           setNaming(null);
         }}
