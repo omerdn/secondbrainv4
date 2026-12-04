@@ -1,9 +1,4 @@
-import type {
-  CreateTaskRequest,
-  ItemFilter,
-  Task,
-  UpdateTaskRequest,
-} from "@secondbrain/api-types";
+import type { CreateTaskRequest, Task, UpdateTaskRequest } from "@secondbrain/api-types";
 
 import { isDay } from "@/lib/dates";
 
@@ -92,27 +87,4 @@ export function itemPatch(
     patch.description = description;
   }
   return Object.keys(patch).length === 0 ? null : patch;
-}
-
-/** The server filter for the task list: always tasks, with the chosen state and tags. */
-export function taskFilter(selection: ItemFilter): ItemFilter {
-  const sorted = (list: readonly string[] | undefined) => [...(list ?? [])].sort();
-  const tagIds = sorted(selection.tag_ids);
-  const statuses = sorted(selection.statuses);
-  const people = sorted(selection.people);
-  return {
-    kinds: ["task"],
-    ...(tagIds.length === 0 ? {} : { tag_ids: tagIds }),
-    ...(statuses.length === 0 ? {} : { statuses }),
-    ...(people.length === 0 ? {} : { people }),
-    ...(selection.date === undefined ? {} : { date: selection.date }),
-    ...(selection.state === undefined || selection.state === "active"
-      ? {}
-      : { state: selection.state }),
-  };
-}
-
-/** Whether nothing narrows the list, so an empty result means the user has no tasks. */
-export function isDefaultTaskFilter(selection: ItemFilter): boolean {
-  return Object.keys(taskFilter(selection)).length === 1;
 }

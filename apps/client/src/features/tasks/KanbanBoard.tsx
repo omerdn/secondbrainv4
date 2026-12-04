@@ -48,8 +48,8 @@ import {
 const BOARD_KEY = ["board"];
 const COLUMN_WIDTH = 256;
 const COLUMN_MAX_HEIGHT = 480;
-/** A card with its "move" button, until it is measured. */
-const CARD_HEIGHT_ESTIMATE = 106;
+/** A card until it is measured. */
+const CARD_HEIGHT_ESTIMATE = 72;
 const CARD_GAP = 8;
 /** Cards kept rendered beyond each edge of a column's viewport. */
 const OVERSCAN = 4;
@@ -117,34 +117,43 @@ function DraggableCard({
 }) {
   const { t } = useTranslation();
   const id = card.task_id;
+  // G7 (T7.6.4): no visible "move" button. Cards move by drag and drop; the column menu stays
+  // reachable as a screen reader action and, on the web, with the M key on a focused card.
+  const keyboard = {
+    onKeyDown: (event: { key?: string; preventDefault?: () => void }) => {
+      if (event.key === "m" || event.key === "M" || event.key === "ContextMenu") {
+        event.preventDefault?.();
+        onMenu();
+      }
+    },
+  };
   return (
-    <View className="gap-1">
-      <DragHandle id={id} offset={offset} onStart={onStart} onMove={onMove} onEnd={onEnd}>
-        <View
-          ref={registerRef}
-          collapsable={false}
-          testID={`card-${id}`}
-          style={{ opacity: lifted ? 0.3 : 1 }}
+    <DragHandle id={id} offset={offset} onStart={onStart} onMove={onMove} onEnd={onEnd}>
+      <View
+        ref={registerRef}
+        collapsable={false}
+        testID={`card-${id}`}
+        style={{ opacity: lifted ? 0.3 : 1 }}
+        {...keyboard}
+      >
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t("board.openCard", { title: card.title })}
+          accessibilityHint={t("board.moveHint")}
+          accessibilityActions={[
+            { name: "activate" },
+            { name: "move", label: t("board.moveCard", { title: card.title }) },
+          ]}
+          onAccessibilityAction={(event) => {
+            if (event.nativeEvent.actionName === "move") onMenu();
+            else onOpen();
+          }}
+          onPress={onOpen}
         >
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t("board.openCard", { title: card.title })}
-            onPress={onOpen}
-          >
-            <CardBody card={card} />
-          </Pressable>
-        </View>
-      </DragHandle>
-      <View className="self-end">
-        <Button
-          title={t("board.move")}
-          accessibilityLabel={t("board.moveCard", { title: card.title })}
-          variant="ghost"
-          size="sm"
-          onPress={onMenu}
-        />
+          <CardBody card={card} />
+        </Pressable>
       </View>
-    </View>
+    </DragHandle>
   );
 }
 
