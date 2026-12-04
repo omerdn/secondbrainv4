@@ -28,7 +28,7 @@ export function AppShell({
   onSignOut: () => void;
   /** Shown in the sidebar under the sections (pinned saved views). */
   sidebarExtra?: ReactNode;
-  /** Under the top bar, above every screen: the tag strip (PRD E5). */
+  /** Under the top bar, above every screen: the tag strip (PRD E5); on wide screens it overlaps the bar's edge. */
   topBar?: ReactNode;
   /** Opens global search from the top bar. */
   onSearch?: () => void;
@@ -45,9 +45,8 @@ export function AppShell({
         {/* The top inset sits here so anything above a screen (banners) clears the notch too. */}
         <View className="flex-1" style={{ paddingTop: insets.top }}>
           <TopBar compact={compact} account={account} onSearch={onSearch} onSignOut={onSignOut} />
-          {topBar === undefined ? null : (
-            <View className={compact ? undefined : "border-b border-border"}>{topBar}</View>
-          )}
+          {/* Wide: the strip floats on the top bar's bottom edge (E5, T7.6.9) and draws itself. */}
+          {topBar}
           {children}
         </View>
         {compact ? <TabBar /> : null}

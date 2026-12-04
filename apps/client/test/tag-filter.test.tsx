@@ -1,5 +1,6 @@
 import type { Board, Calendar, Item, Tag, Today } from "@secondbrain/api-types";
 import { act, fireEvent, screen, waitFor } from "expo-router/testing-library";
+import { useWindowDimensions } from "react-native";
 
 import { filterCalendar } from "@/features/calendar/model";
 import { filterBoard } from "@/features/tasks/boardModel";
@@ -9,6 +10,15 @@ import { keepTagged, parseSelection, pruneSelection } from "@/lib/tag-filter";
 
 import { fakeServer, json, memoryTokenStore, resetCredentials, user } from "./support/api";
 import { renderApp } from "./support/router";
+
+jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
+  __esModule: true,
+  default: jest.fn(),
+}));
+
+const setWidth = (width: number) => {
+  jest.mocked(useWindowDimensions).mockReturnValue({ width, height: 900, scale: 2, fontScale: 1 });
+};
 
 const mockSaved = new Map<string, string>();
 jest.mock("@/lib/tag-filter/storage", () => ({
@@ -54,6 +64,7 @@ const taggedCalls = (server: ReturnType<typeof fakeServer>) =>
   server.calls.filter((call) => call.path.startsWith("/tags/item-ids")).map((call) => call.path);
 
 beforeEach(async () => {
+  setWidth(750);
   mockSaved.clear();
   resetCredentials();
   await act(async () => {
@@ -182,5 +193,49 @@ describe("top tag strip (E5–E7, T7.5.5)", () => {
     await open(server, "/routines");
     expect(await screen.findByRole("button", { name: "Rutin: Koş" })).toBeTruthy();
     expect(screen.queryByTestId("tag-strip")).toBeNull();
+  });
+
+  it("floats on the top bar on wide screens; arrows page through overflow (E5, T7.6.9)", async () => {
+    setWidth(1280);
+    const many = Array.from({ length: 12 }, (_, i) => tag(`t${i}`, `Etiket ${i}`));
+    const server = fakeServer({
+      "GET /me": () => json(200, user),
+      "GET /tags": () => json(200, many),
+      "GET /routines": () => json(200, []),
+    });
+    await open(server, "/routines");
+    expect(await screen.findByTestId("tag-strip-box")).toBeTruthy();
+    // Everything fits: no arrows, no fades.
+    expect(screen.queryByRole("button", { name: "Sonraki etiketler" })).toBeNull();
+
+    // The tags are wider than the box: arrows appear, the start one off.
+    const scroller = screen.getByTestId("tag-strip-scroll");
+    await fireEvent(scroller, "layout", { nativeEvent: { layout: { width: 300, height: 40 } } });
+    await fireEvent(scroller, "contentSizeChange", 900, 40);
+    const previous = screen.getByRole("button", { name: "Önceki etiketler" });
+    const next = screen.getByRole("button", { name: "Sonraki etiketler" });
+    expect(previous).toBeDisabled();
+    expect(next).toBeEnabled();
+    expect(
+      screen.getByTestId("tag-strip-fade-right", { includeHiddenElements: true }),
+    ).toBeTruthy();
+    expect(screen.queryByTestId("tag-strip-fade-left", { includeHiddenElements: true })).toBeNull();
+
+    // Two pages reach the end (240 px each, 600 px of overflow): the end arrow turns off.
+    await fireEvent.press(next);
+    expect(screen.getByRole("button", { name: "Önceki etiketler" })).toBeEnabled();
+    expect(screen.getByTestId("tag-strip-fade-left", { includeHiddenElements: true })).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Sonraki etiketler" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Sonraki etiketler" }));
+    expect(screen.getByRole("button", { name: "Sonraki etiketler" })).toBeDisabled();
+    expect(
+      screen.queryByTestId("tag-strip-fade-right", { includeHiddenElements: true }),
+    ).toBeNull();
+
+    // Choosing still filters the app (E6).
+    await fireEvent.press(screen.getByRole("button", { name: "Etiket 3 etiketine göre süz" }));
+    await waitFor(() => {
+      expect(taggedCalls(server)).toEqual(["/tags/item-ids?tag_ids=t3"]);
+    });
   });
 });
