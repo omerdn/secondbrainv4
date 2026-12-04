@@ -1,4 +1,4 @@
-import { Button, EmptyState, Text } from "@secondbrain/ui";
+import { EmptyState, IconButton, Text } from "@secondbrain/ui";
 import { type Href, useRouter } from "expo-router";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -21,9 +21,9 @@ export function ModuleRoute({ moduleKey, children }: { moduleKey: string; childr
     <View className="gap-3">
       <EmptyState title={t("modules.off")} description={t("modules.offHint")} />
       <View className="self-center">
-        <Button
-          title={t("modules.openSettings")}
-          variant="secondary"
+        <IconButton
+          icon="settings"
+          label={t("modules.openSettings")}
           onPress={() => {
             router.push(settings);
           }}

@@ -1,7 +1,7 @@
 import { ApiError } from "@secondbrain/api-client";
 import { useApi, useIdempotentMutation } from "@secondbrain/api-client/react";
 import type { PomodoroConfig, TimerCommand, WorkSession } from "@secondbrain/api-types";
-import { Button, Card, EmptyState, Input, Sheet, Text } from "@secondbrain/ui";
+import { Button, Card, EmptyState, IconButton, Input, Sheet, Text } from "@secondbrain/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type Href, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
@@ -492,10 +492,9 @@ function ItemPicker({
       <View className="gap-3">
         <Input label={t("sessions.search")} value={query} onChangeText={setQuery} />
         {current !== null ? (
-          <Button
-            title={t("sessions.clearItem")}
-            variant="ghost"
-            size="sm"
+          <IconButton
+            icon="clear"
+            label={t("sessions.clearItem")}
             onPress={() => {
               onPick(null);
             }}
@@ -504,10 +503,9 @@ function ItemPicker({
         {items.isPending ? (
           <Text tone="muted">{t("common.loading")}</Text>
         ) : items.isError ? (
-          <Button
-            title={t("items.detail.retry")}
-            variant="ghost"
-            size="sm"
+          <IconButton
+            icon="retry"
+            label={t("items.detail.retry")}
             onPress={() => {
               void items.refetch();
             }}

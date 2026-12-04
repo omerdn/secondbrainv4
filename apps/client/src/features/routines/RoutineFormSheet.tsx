@@ -1,6 +1,6 @@
 import { useApi, useIdempotentMutation } from "@secondbrain/api-client/react";
 import type { CreateRoutineRequest, Routine } from "@secondbrain/api-types";
-import { Button, Input, Sheet, TagChip, Text } from "@secondbrain/ui";
+import { Button, IconButton, Input, Sheet, TagChip, Text } from "@secondbrain/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -284,7 +284,12 @@ export function RoutineFormSheet({
                   onChangeText={setDay}
                 />
               </View>
-              <Button title={t("routines.addDate")} variant="secondary" onPress={addDate} />
+              <IconButton
+                icon="add"
+                tone="primary"
+                label={t("routines.addDate")}
+                onPress={addDate}
+              />
             </View>
             <View className="flex-row flex-wrap gap-2">
               {form.yearlyDates.map((date) => {
@@ -343,7 +348,7 @@ export function RoutineFormSheet({
                 onSubmitEditing={addTime}
               />
             </View>
-            <Button title={t("routines.addTime")} variant="secondary" onPress={addTime} />
+            <IconButton icon="add" tone="primary" label={t("routines.addTime")} onPress={addTime} />
           </View>
           <View className="flex-row flex-wrap gap-2">
             {form.reminders.map((reminder) => (

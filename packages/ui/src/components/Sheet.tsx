@@ -11,7 +11,7 @@ import {
 
 import { cx } from "../cx";
 import { ThemeScope } from "../ThemeProvider";
-import { Button } from "./Button";
+import { IconButton } from "./IconButton";
 import { Text } from "./Text";
 
 /** Width from which the sheet becomes a centered dialog (tablets, desktop web). */
@@ -97,7 +97,7 @@ export function Sheet({
                 <Text variant="heading" className="flex-1">
                   {title}
                 </Text>
-                <Button title={closeLabel} variant="ghost" size="sm" onPress={onClose} />
+                <IconButton icon="close" label={closeLabel} tone="muted" onPress={onClose} />
               </View>
               <ScrollView
                 testID="sheet-body"

@@ -1,4 +1,4 @@
-import { Button, TagChip } from "@secondbrain/ui";
+import { IconButton, TagChip } from "@secondbrain/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { type Href, useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
@@ -43,7 +43,15 @@ export function TasksScreen() {
             router.setParams({ view: "board" });
           }}
         />
-        {showBoard ? <Button title={t("tasks.new")} size="sm" onPress={startCreating} /> : null}
+        {showBoard ? (
+          <IconButton
+            icon="add"
+            tone="primary"
+            variant="labeled"
+            label={t("tasks.new")}
+            onPress={startCreating}
+          />
+        ) : null}
       </View>
       {showBoard ? <KanbanBoard /> : <TaskList onOpen={openTask} onCreate={startCreating} />}
       <TaskFormSheet

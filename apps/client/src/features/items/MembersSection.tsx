@@ -1,6 +1,6 @@
 import { useApi, useIdempotentMutation } from "@secondbrain/api-client/react";
 import type { Friend, InvitationRole, Item } from "@secondbrain/api-types";
-import { Button, Sheet, Text } from "@secondbrain/ui";
+import { Button, IconButton, Sheet, Text } from "@secondbrain/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -110,10 +110,10 @@ export function MembersSection({ item, me }: { item: Item; me: string | null }) 
       {remove.isError ? <Text tone="danger">{t("members.failed")}</Text> : null}
       {canInvite ? (
         <View className="self-start">
-          <Button
-            title={t("members.add")}
-            variant="secondary"
-            size="sm"
+          <IconButton
+            icon="personAdd"
+            tone="primary"
+            label={t("members.add")}
             onPress={() => {
               setPicking(true);
             }}

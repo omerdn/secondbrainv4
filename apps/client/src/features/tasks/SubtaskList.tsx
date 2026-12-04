@@ -1,7 +1,7 @@
 import { ApiError } from "@secondbrain/api-client";
 import { useApi, useIdempotentMutation } from "@secondbrain/api-client/react";
 import type { Subtask } from "@secondbrain/api-types";
-import { Button, cx, Input, Text } from "@secondbrain/ui";
+import { Button, cx, IconButton, Input, Text } from "@secondbrain/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -96,10 +96,9 @@ export function SubtaskList({
                     change.mutate({ type: "rename", subtask, title });
                   }}
                 />
-                <Button
-                  title={t("tasks.cancel")}
-                  variant="ghost"
-                  size="sm"
+                <IconButton
+                  icon="close"
+                  label={t("tasks.cancel")}
                   onPress={() => {
                     setEditing(null);
                   }}
@@ -138,20 +137,19 @@ export function SubtaskList({
             </Pressable>
             {readOnly ? null : (
               <>
-                <Button
-                  title={t("tasks.edit")}
+                <IconButton
+                  icon="edit"
+                  label={t("tasks.edit")}
                   accessibilityLabel={`${t("tasks.edit")}: ${subtask.title}`}
-                  variant="ghost"
-                  size="sm"
                   onPress={() => {
                     setEditing({ id: subtask.id, title: subtask.title });
                   }}
                 />
-                <Button
-                  title={t("tasks.remove")}
+                <IconButton
+                  icon="delete"
+                  tone="danger"
+                  label={t("tasks.remove")}
                   accessibilityLabel={`${t("tasks.remove")}: ${subtask.title}`}
-                  variant="ghost"
-                  size="sm"
                   disabled={busy || onlyOne}
                   onPress={() => {
                     change.mutate({ type: "delete", subtask });
@@ -176,10 +174,10 @@ export function SubtaskList({
             onChangeText={setNewTitle}
           />
           <View className="self-start">
-            <Button
-              title={t("tasks.addSubtask")}
-              variant="secondary"
-              size="sm"
+            <IconButton
+              icon="add"
+              tone="primary"
+              label={t("tasks.addSubtask")}
               disabled={busy || newTitle.trim() === ""}
               onPress={() => {
                 change.mutate({ type: "add", title: newTitle.trim() });

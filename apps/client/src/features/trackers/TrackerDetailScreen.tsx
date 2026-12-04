@@ -6,7 +6,7 @@ import type {
   TrackerEntry,
   TrackerSummary,
 } from "@secondbrain/api-types";
-import { Button, Card, EmptyState, Input, Text } from "@secondbrain/ui";
+import { Button, Card, EmptyState, IconButton, Input, Text } from "@secondbrain/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type Href, useRouter } from "expo-router";
 import { useState } from "react";
@@ -268,10 +268,9 @@ export function TrackerDetailScreen({ id }: { id: string }) {
           {history.isSuccess && today !== undefined ? (
             <HistoryChart series={dailySeries(history.data, aggregation, today)} unit={unit} />
           ) : history.isError ? (
-            <Button
-              title={t("items.detail.retry")}
-              variant="ghost"
-              size="sm"
+            <IconButton
+              icon="retry"
+              label={t("items.detail.retry")}
               onPress={() => {
                 void history.refetch();
               }}

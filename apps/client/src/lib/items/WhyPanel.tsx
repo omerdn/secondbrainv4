@@ -1,5 +1,5 @@
 import type { AccessExplanation, AccessReason } from "@secondbrain/api-types";
-import { Button, Text } from "@secondbrain/ui";
+import { Button, IconButton, Text } from "@secondbrain/ui";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
@@ -79,10 +79,9 @@ export function WhyPanel({ explanation, titles, onOpenItem }: WhyPanelProps) {
           ) : explanation.status === "error" ? (
             <View className="flex-row items-center gap-2">
               <Text tone="danger">{t("items.detail.loadFailed")}</Text>
-              <Button
-                title={t("items.detail.retry")}
-                variant="ghost"
-                size="sm"
+              <IconButton
+                icon="retry"
+                label={t("items.detail.retry")}
                 onPress={explanation.retry}
               />
             </View>

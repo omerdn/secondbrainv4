@@ -1,6 +1,6 @@
 import { useApi, useIdempotentMutation } from "@secondbrain/api-client/react";
 import type { CreateTaskRequest, Task } from "@secondbrain/api-types";
-import { Button, Input, Sheet, Text } from "@secondbrain/ui";
+import { Button, IconButton, Input, Sheet, Text } from "@secondbrain/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -101,11 +101,11 @@ export function TaskFormSheet({
                 setSubtasks((rows) => rows.map((row, at) => (at === index ? value : row)));
               }}
             />
-            <Button
-              title={t("tasks.remove")}
+            <IconButton
+              icon="delete"
+              tone="danger"
+              label={t("tasks.remove")}
               accessibilityLabel={t("tasks.removeNumber", { number: index + 1 })}
-              variant="ghost"
-              size="sm"
               onPress={() => {
                 setSubtasks((rows) => rows.filter((_, at) => at !== index));
               }}
@@ -113,10 +113,10 @@ export function TaskFormSheet({
           </View>
         ))}
         <View className="self-start">
-          <Button
-            title={t("tasks.addSubtask")}
-            variant="secondary"
-            size="sm"
+          <IconButton
+            icon="add"
+            tone="primary"
+            label={t("tasks.addSubtask")}
             onPress={() => {
               setSubtasks((rows) => [...rows, ""]);
             }}

@@ -1,6 +1,6 @@
 import { useApi, useIdempotentMutation } from "@secondbrain/api-client/react";
 import type { Item, Notebook, NotebookPage, NotebookSummary } from "@secondbrain/api-types";
-import { Button, Card, EmptyState, Text } from "@secondbrain/ui";
+import { Button, Card, EmptyState, IconButton, Text } from "@secondbrain/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type Href, useRouter } from "expo-router";
 import { useState } from "react";
@@ -122,9 +122,11 @@ export function NotebooksScreen() {
       ) : (
         <View className="gap-3">
           <View className="self-start">
-            <Button
-              title={t("notebooks.newNotebook")}
-              size="sm"
+            <IconButton
+              icon="notebookAdd"
+              tone="primary"
+              variant="labeled"
+              label={t("notebooks.newNotebook")}
               onPress={() => {
                 startNaming({ kind: "notebook" });
               }}
@@ -264,24 +266,23 @@ function NotebookNode({
         </View>
       ) : null}
       <View className="flex-row flex-wrap gap-2">
-        <Button
-          title={t("notebooks.newPage")}
-          size="sm"
-          variant="ghost"
+        <IconButton
+          icon="pageAdd"
+          tone="primary"
+          variant="labeled"
+          label={t("notebooks.newPage")}
           accessibilityLabel={t("notebooks.newPageIn", { notebook: item.title })}
           onPress={onAddPage}
         />
-        <Button
-          title={t("notebooks.rename")}
-          size="sm"
-          variant="ghost"
+        <IconButton
+          icon="rename"
+          label={t("notebooks.rename")}
           accessibilityLabel={t("notebooks.renameOf", { title: item.title })}
           onPress={onRename}
         />
-        <Button
-          title={t("notebooks.share")}
-          size="sm"
-          variant="ghost"
+        <IconButton
+          icon="share"
+          label={t("notebooks.share")}
           accessibilityLabel={t("notebooks.shareOf", { title: item.title })}
           onPress={onShare}
         />
@@ -296,20 +297,19 @@ function NotebookNode({
                 remove.mutate(item.id);
               }}
             />
-            <Button
-              title={t("notebooks.cancel")}
-              size="sm"
-              variant="ghost"
+            <IconButton
+              icon="close"
+              label={t("notebooks.cancel")}
               onPress={() => {
                 setConfirming(false);
               }}
             />
           </>
         ) : (
-          <Button
-            title={t("notebooks.delete")}
-            size="sm"
-            variant="dangerOutline"
+          <IconButton
+            icon="delete"
+            tone="danger"
+            label={t("notebooks.delete")}
             accessibilityLabel={t("notebooks.deleteOf", { title: item.title })}
             onPress={() => {
               setConfirming(true);

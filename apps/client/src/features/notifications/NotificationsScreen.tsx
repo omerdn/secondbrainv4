@@ -1,6 +1,6 @@
 import { useApi, useIdempotentMutation } from "@secondbrain/api-client/react";
 import type { WeeklySummary, Notification } from "@secondbrain/api-types";
-import { Button, Card, EmptyState, Text } from "@secondbrain/ui";
+import { Button, Card, EmptyState, IconButton, Text } from "@secondbrain/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type Href, useRouter } from "expo-router";
 import type { TFunction } from "i18next";
@@ -41,19 +41,17 @@ export function NotificationsScreen() {
   return (
     <Screen title={t("nav.notifications")}>
       <View className="flex-row flex-wrap gap-2">
-        <Button
-          title={t("notifications.readAll")}
-          variant="secondary"
-          size="sm"
+        <IconButton
+          icon="readAll"
+          label={t("notifications.readAll")}
           disabled={readAll.isPending || (list.data?.unread ?? 0) === 0}
           onPress={() => {
             readAll.mutate(undefined);
           }}
         />
-        <Button
-          title={t("notifications.preferences")}
-          variant="ghost"
-          size="sm"
+        <IconButton
+          icon="settings"
+          label={t("notifications.preferences")}
           onPress={openPreferences}
         />
       </View>

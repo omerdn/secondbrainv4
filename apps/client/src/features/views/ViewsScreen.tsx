@@ -1,7 +1,7 @@
 import { ApiError } from "@secondbrain/api-client";
 import { useApi, useIdempotentMutation } from "@secondbrain/api-client/react";
 import type { ItemFilter, SavedView, UpdateSavedViewRequest } from "@secondbrain/api-types";
-import { Button, EmptyState, Input, Sheet, TagChip, Text } from "@secondbrain/ui";
+import { Button, EmptyState, IconButton, Input, Sheet, TagChip, Text } from "@secondbrain/ui";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type Href, useRouter } from "expo-router";
 import { useState } from "react";
@@ -206,20 +206,19 @@ function ViewActions({
                 remove.mutate(view.id);
               }}
             />
-            <Button
-              title={t("views.cancel")}
-              variant="ghost"
-              size="sm"
+            <IconButton
+              icon="close"
+              label={t("views.cancel")}
               onPress={() => {
                 setConfirming(false);
               }}
             />
           </>
         ) : (
-          <Button
-            title={t("views.delete")}
-            variant="dangerOutline"
-            size="sm"
+          <IconButton
+            icon="delete"
+            tone="danger"
+            label={t("views.delete")}
             onPress={() => {
               setConfirming(true);
             }}

@@ -1,6 +1,6 @@
 import { useApi } from "@secondbrain/api-client/react";
 import type { LegalDocumentKind } from "@secondbrain/api-types";
-import { Button, Text } from "@secondbrain/ui";
+import { IconButton, Text } from "@secondbrain/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
@@ -50,9 +50,9 @@ export function LegalScreen() {
         </Text>
       )}
       <View className="items-start">
-        <Button
-          title={t("auth.legal.close")}
-          variant="ghost"
+        <IconButton
+          icon="close"
+          label={t("auth.legal.close")}
           onPress={() => {
             if (router.canGoBack()) router.back();
             else router.replace("/");
