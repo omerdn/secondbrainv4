@@ -1,6 +1,14 @@
 import { useApi, useIdempotentMutation } from "@secondbrain/api-client/react";
 import type { CreateTaskRequest, Task } from "@secondbrain/api-types";
-import { Button, IconButton, Input, Sheet, Text } from "@secondbrain/ui";
+import {
+  Button,
+  IconButton,
+  InlineWarning,
+  Input,
+  Sheet,
+  Text,
+  useViolation,
+} from "@secondbrain/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -33,6 +41,7 @@ export function TaskFormSheet({
   const [subtasks, setSubtasks] = useState<string[]>([]);
   const [errors, setErrors] = useState<DraftErrors>({});
   const [tagIds, setTagIds] = useState<string[]>([]);
+  const autoSubtask = useViolation();
   const warnUntagged = useAttachWarning();
   const create = useIdempotentMutation<Task, { body: CreateTaskRequest; tagIds: string[] }>(
     async ({ body, tagIds: chosen }, idempotencyKey) => {
@@ -87,9 +96,6 @@ export function TaskFormSheet({
           }}
         />
         <Text variant="label">{t("tasks.subtasks")}</Text>
-        <Text variant="caption" tone="muted">
-          {t("tasks.subtasksHint")}
-        </Text>
         {subtasks.map((title, index) => (
           <View key={index} className="flex-row items-end gap-2">
             <Input
@@ -107,6 +113,8 @@ export function TaskFormSheet({
               label={t("tasks.remove")}
               accessibilityLabel={t("tasks.removeNumber", { number: index + 1 })}
               onPress={() => {
+                // UX2: removing the last row is when G2's automatic subtask matters.
+                if (subtasks.length === 1) autoSubtask.flag();
                 setSubtasks((rows) => rows.filter((_, at) => at !== index));
               }}
             />
@@ -118,10 +126,12 @@ export function TaskFormSheet({
             tone="primary"
             label={t("tasks.addSubtask")}
             onPress={() => {
+              autoSubtask.dismiss();
               setSubtasks((rows) => [...rows, ""]);
             }}
           />
         </View>
+        <InlineWarning visible={autoSubtask.shown} message={t("tasks.subtasksHint")} />
         <TagSelect value={tagIds} onChange={setTagIds} />
         {create.isError ? (
           <Text tone="danger" accessibilityRole="alert">

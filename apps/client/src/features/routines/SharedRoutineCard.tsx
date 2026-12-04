@@ -253,7 +253,7 @@ export function SharedRoutineCard({ routine }: { routine: Routine }) {
                   />
                 ))}
               </View>
-              {live ? (
+              {live && picked.length === 1 ? (
                 <Text variant="caption" tone="muted">
                   {t("routines.shared.swapHint")}
                 </Text>

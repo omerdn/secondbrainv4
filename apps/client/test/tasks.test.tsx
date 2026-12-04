@@ -147,6 +147,26 @@ describe("tasks screen", () => {
     });
   });
 
+  it("explains the automatic subtask only when the last row is removed (G2, UX2)", async () => {
+    await open(
+      fakeServer({
+        ...routes,
+        "GET /items/filter": () => json(200, { items: [], next_cursor: null }),
+      }),
+      "/tasks",
+    );
+    await fireEvent.press(await screen.findByRole("button", { name: "Yeni görev" }));
+    const hint = "Eklemezsen görevin başlığıyla bir alt kırılım oluşur.";
+    expect(screen.queryByText(hint)).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Alt kırılım ekle" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Alt kırılım 1 sil" }));
+    expect(await screen.findByText(hint)).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Alt kırılım ekle" }));
+    await waitFor(() => {
+      expect(screen.queryByText(hint)).toBeNull();
+    });
+  });
+
   it("keeps the form when creating fails", async () => {
     const server = fakeServer({
       ...routes,
@@ -312,16 +332,17 @@ describe("task detail (G1, G2)", () => {
     });
   });
 
-  it("does not offer to delete the last subtask (G2)", async () => {
-    await open(
-      fakeServer({
-        ...routes,
-        "GET /tasks/t1": () => json(200, { ...task, subtasks: [subtask("s1", "Tek")] }),
-      }),
-      "/tasks/t1",
-    );
-    expect(await screen.findByRole("button", { name: "Sil: Tek" })).toBeDisabled();
-    expect(screen.getByText("Görevde en az bir alt kırılım kalmalı.")).toBeTruthy();
+  it("keeps the last subtask and warns only when someone tries to delete it (G2, UX2)", async () => {
+    const server = fakeServer({
+      ...routes,
+      "GET /tasks/t1": () => json(200, { ...task, subtasks: [subtask("s1", "Tek")] }),
+    });
+    await open(server, "/tasks/t1");
+    const remove = await screen.findByRole("button", { name: "Sil: Tek" });
+    expect(screen.queryByText("Görevde en az bir alt kırılım kalmalı.")).toBeNull();
+    await fireEvent.press(remove);
+    expect(await screen.findByText("Görevde en az bir alt kırılım kalmalı.")).toBeTruthy();
+    expect(mutation(server).some((call) => call.method === "DELETE")).toBe(false);
   });
 
   it("saves only the changed fields and clears a date", async () => {

@@ -1,7 +1,7 @@
 import { ApiError } from "@secondbrain/api-client";
 import { useApi, useIdempotentMutation } from "@secondbrain/api-client/react";
 import type { Subtask } from "@secondbrain/api-types";
-import { Button, cx, IconButton, Input, Text } from "@secondbrain/ui";
+import { Button, cx, IconButton, InlineWarning, Input, Text, useViolation } from "@secondbrain/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -69,6 +69,8 @@ export function SubtaskList({
   );
   const busy = change.isPending;
   const onlyOne = subtasks.length === 1;
+  // UX2: the G2 rule is shown only when someone tries to remove the last subtask.
+  const lastOne = useViolation();
 
   return (
     <View className="gap-2">
@@ -150,8 +152,12 @@ export function SubtaskList({
                   tone="danger"
                   label={t("tasks.remove")}
                   accessibilityLabel={`${t("tasks.remove")}: ${subtask.title}`}
-                  disabled={busy || onlyOne}
+                  disabled={busy}
                   onPress={() => {
+                    if (onlyOne) {
+                      lastOne.flag();
+                      return;
+                    }
                     change.mutate({ type: "delete", subtask });
                   }}
                 />
@@ -160,11 +166,9 @@ export function SubtaskList({
           </View>
         );
       })}
-      {onlyOne && !readOnly ? (
-        <Text variant="caption" tone="muted">
-          {t("tasks.lastSubtask")}
-        </Text>
-      ) : null}
+      {readOnly ? null : (
+        <InlineWarning visible={lastOne.shown && onlyOne} message={t("tasks.lastSubtask")} />
+      )}
       {readOnly ? null : (
         <View className="gap-2">
           <Input
