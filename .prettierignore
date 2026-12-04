@@ -15,3 +15,8 @@ apps/client/expo-env.d.ts
 # Tauri generated (apps/desktop/.gitignore)
 apps/desktop/src-tauri/gen/
 apps/desktop/src-tauri/target/
+
+# Vendored design skills (ADR-0028); kept byte-identical to upstream
+.claude/skills/
+.claude/agents/
+skills-lock.json

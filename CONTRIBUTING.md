@@ -53,3 +53,11 @@ PR'lar **squash merge** edilir. Bu yüzden `main`'e giren commit mesajı **PR ba
 ## Issue
 
 Yeni issue'lar **Görev** veya **Hata** şablonuyla açılır. Görev başlıkları roadmap ID'siyle başlar: `[T0.1.5] PR ve issue şablonları`.
+
+## Tasarım skill'leri (ADR-0028)
+
+Arayüz işleri iki skill ile yapılır. İkisi de `.claude/skills/` altında repodadır; sürümleri `skills-lock.json`'da sabittir.
+
+- **Impeccable** (`.claude/skills/impeccable`): genel tasarım ilkeleri ve denetim. Her UI görevinde ilkelerle gözden geçirin; büyük bir yerleşim değişikliğinden sonra `/impeccable audit` (veya `critique`) çalıştırın. Motoru kapalı kaynaklıdır, ilk çalıştırmada `~/.impeccable/bin` altına iner ve `scripts/engine-checksums.txt`'teki özetle doğrulanır. Düzenleme sonrası kontrol hook'ları kişiseldir: `npx impeccable install --project --providers=claude -y` bunları git'e girmeyen `.claude/settings.local.json`'a yazar.
+- **transitions.dev** (`.claude/skills/transitions-dev`, `transitions-polish`): geçiş animasyonları. Tarifler web CSS'idir; React Native'de (ADR-0012) süre ve eğriyi `packages/ui`'deki hareket belirteçlerine çevirip Reanimated ile uygulayın. "Hareketi azalt" ayarında geçiş kapanır (PRD `UX7`).
+- Ağ çağrısı yapan transitions.dev skill'leri (`transitions-agent`, `refine-live`, `transitions-ui-generation`) kurulmaz. Skill güncellemesinden önce indirilen içeriği okuyun.

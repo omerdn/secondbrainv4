@@ -715,6 +715,37 @@ Her spike'ın sonucu bir ADR olarak yazılır.
 - **T7.5.5** · Üst etiket şeridi ve uygulama geneli etiket filtresi · client · L (#468)
   - E5, E6, E7
 
+### E7.6 · Arayüz sadeleştirme ve yeni yerleşim · sahip kararı (2026-12-04) (#474)
+- **T7.6.1** · PRD, ADR-0028 ve ROADMAP güncellemesi; tasarım skill'lerinin kurulumu · docs · S (#475)
+  - `UX1`–`UX7`, `E5a` eklendi; `E5`, `E6`, `G7` güncellendi; `Y6`, `W7`; ADR-0028
+- **T7.6.2** · İkon dili: ikon düğme bileşeni ve metin düğmelerinin ikonlaşması · client · L (#476)
+  - `UX1`
+- **T7.6.3** · Bağlamsal uyarılar: kritik olmayan kural uyarıları yalnız ihlal anında · client · M (#477)
+  - `UX2`, `G2`
+- **T7.6.4** · Görevlerde liste görünümünün ve kart "Taşı" düğmesinin kaldırılması · client · S (#478)
+  - `G7`
+- **T7.6.5** · Nesne detaylarının açılır pencerede (modal) açılması · client · L (#479)
+  - `UX3`
+- **T7.6.6** · Detay modallarında kişi ve çark ikonları · client · M (#480)
+  - `UX5`
+- **T7.6.7** · Modalların kompakt ve ekranı kullanan yerleşimi · client · L (#481)
+  - `UX4`
+- **T7.6.8** · Üst çubuk: bildirimler, arkadaşlar, arama, takvim, kullanıcı menüsü · client · L (#482)
+  - `UX6`
+- **T7.6.9** · Etiket şeridinin üst çubuk altına taşınması, solma ve kaydırma okları · client · M (#483)
+  - `E5`
+- **T7.6.10** · Arama kutusundan etiket filtresi · client · M (#484)
+  - `E6`
+- **T7.6.11** · Etiket sırası tercihi ve son kullanım (sunucu) · backend · S (#485)
+  - `E5a`
+- **T7.6.12** · Etiket sırası tercihi (istemci) · client · M (#486)
+  - `E5a`
+- **T7.6.13** · Defterler: iç sol menüde sayfalar, defter değiştirici · client · L (#487)
+  - `Y6`
+- **T7.6.14** · Work Session: oturum solda, geçmiş ve istatistik sağda widget · client · M (#488)
+  - `W7`
+- **T7.6.15** · Animasyon cilası ve Impeccable tasarım denetimi · client · M (#489)
+  - `UX7`
 
 ### Faz içi düzenlemeler (sonradan açılan)
 - **T7.0.1** · F7'nin sürüm işlerinin "release" sütununa alınması · docs · S (#405)

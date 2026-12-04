@@ -466,3 +466,27 @@
   - Her modül ucuna `tag_ids` parametresi: sunucuda süzme daha az veri taşır, ama yedi uç ve yedi test kümesi ister, her yeni modülde tekrarlanır; reddedildi.
   - Tamamen istemcide, her nesnenin etiketlerini ayrı ayrı çekmek: istek sayısı nesne sayısıyla büyür; reddedildi.
 
+
+## ADR-0028 · Arayüz sadeleştirme: kabukta detay modalı, tek ikon ailesi, geniş/dar kırılımı, tasarım skill'leri
+**Durum:** Kabul · 2026-12-04 (sahip kararı: PRD `UX1`–`UX7`, `E5`, `E5a`, `E6`, `G7`, `Y6`, `W7`; epic E7.6)
+
+- **Bağlam:**
+  - Sahip arayüzü çok metin ağırlıklı buldu: düğmeler metinli, kural uyarıları sürekli görünüyor, nesne detayları ayrı sayfada açılıyor ve yerleşim geniş ekranı verimli kullanmıyor.
+  - İstemci kabuğu (`app/(app)/_layout.tsx`) bir `Slot`; detaylar `/tasks/[id]`, `/routines/[id]`, `/goals/[id]`, `/trackers/[id]`, `/items/[id]` gibi kardeş rotalar. Detaya gidince arkadaki ekran kayboluyor.
+  - Detaylar bildirim, arama, Bugün ve takvim gibi farklı ekranlardan da açılıyor. Modal, açıldığı ekranın üstünde durmalı (`UX3`).
+  - İstemcide `@expo/vector-icons` içinden Ionicons zaten birkaç yerde kullanılıyor; `react-native-reanimated` kurulu.
+  - Sahip tasarım için iki skill verdi: Impeccable (genel tasarım ilkeleri ve denetim) ve transitions.dev (geçiş animasyonları).
+- **Karar:**
+  - **Detay modalı kabukta:** Kabukta tek bir detay modalı bulunur. Açık nesne adreste bir arama parametresiyle taşınır (ör. `?detail=task:<id>`); parametre değişince modal açılır, kaldırılınca kapanır. Böylece modal hangi ekrandan açıldıysa onun üstünde durur, adres paylaşılabilir, tarayıcının geri tuşu modalı kapatır. Eski `/tasks/[id]` gibi adresler modülün ekranına bu parametreyle yönlenir; mevcut bağlantılar (bildirimler, e-postalar, masaüstü bağlantıları) bozulmaz. Detay bileşenleri ekran değil, modal içeriği olarak yazılır. Geniş ekranda ortalanmış geniş panel, dar ekranda tam ekran pencere (`UX4`).
+  - **Tek ikon ailesi:** Ionicons. Anlam sözlüğü (`ekle → add`, `sil → trash-outline`, `ayarlar → settings-outline`, `üyeler → people-outline`…) `src/lib/icons.ts` içinde tek yerdedir; ekranlar ikon adını değil anlamı kullanır. `packages/ui`'deki `IconButton` erişilebilirlik etiketini zorunlu tutar (`UX1`, ADR-0012). Yeni ikon paketi eklenmez.
+  - **Kırılım:** Mevcut `useBreakpoint` kullanılır. Üst çubuk ve geniş detay paneli kenar çubuğunun göründüğü `md` (768 px) ve üzerindedir. Defterlerin iç sol menüsü (`Y6`) ve oturum widget'ları (`W7`) için üç sütun sığmalı; bunlar `lg` (1024 px) ve üzerindedir. Altında bugünkü dar ekran gezinmesi korunur.
+  - **Hareket:** transitions.dev tarifleri web CSS'idir; arayüz React Native'de yazıldığı için (ADR-0012) tariflerin süre ve eğrileri `packages/ui`'de hareket belirteçlerine çevrilir ve Reanimated ile uygulanır. Sistemin "hareketi azalt" ayarında geçişler kapanır (`UX7`).
+  - **Tasarım skill'leri:** Proje kapsamında `.claude/skills/` altında kuruludur: `impeccable` (sahibin onayıyla tam kurulum: kapalı kaynaklı, sha256 doğrulamalı motor `~/.impeccable/bin` altına iner; hook'ları git'e girmeyen `.claude/settings.local.json`'dadır) ve transitions.dev'den yalnız ağ çağrısı yapmayan `transitions-dev` ile `transitions-polish`. `transitions-agent`, `refine-live` ve `transitions-ui-generation` ağa çıktığı için kurulmadı. Sürümler `skills-lock.json`'da sabittir. Her UI görevi Impeccable ilkeleriyle gözden geçirilir; E7.6'nın son görevinde tam denetim yapılır.
+- **Sonuçlar:**
+  - Detay ekranları modal içeriğine dönüşür; detayın kendi rotası yalnız yönlendirme olarak kalır.
+  - Yeni bir modül nesnesi detayı, sözlüğe bir tür ekleyerek modala katılır.
+  - Impeccable motoru kapalı kaynaktır; okunamaz. Güncellemesi bilinçli yapılır (`npx impeccable install --force`) ve yeni motor yine manifestteki özetle doğrulanır.
+- **Alternatifler:**
+  - Modül başına expo-router yığını ve `transparentModal` detay rotası: adresle gelindiğinde liste arkada açılır, ama bildirim, arama veya Bugün'den açılan detay kullanıcıyı modülün ekranına taşır; modal açıldığı ekranın üstünde kalmaz. Ayrıca beş modülün dosya yapısını değiştirir; reddedildi.
+  - Adresi değiştirmeyen, yalnız durumda tutulan modal: paylaşılabilir bağlantı ve geri tuşu kaybolur (`UX3`); reddedildi.
+  - Lucide gibi ikinci bir ikon paketi: yeni paket ve mobilde yeni native sürüm demek; Ionicons gereken metaforları karşılıyor; reddedildi.
