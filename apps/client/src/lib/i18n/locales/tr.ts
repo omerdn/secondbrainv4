@@ -87,6 +87,8 @@ export const tr = {
   },
 
   tagFilter: {
+    previous: "Önceki etiketler",
+    next: "Sonraki etiketler",
     label: "Etiket filtresi",
     chip: "{{name}} etiketine göre süz",
     clear: "Temizle",

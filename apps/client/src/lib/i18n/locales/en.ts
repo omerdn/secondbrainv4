@@ -86,6 +86,8 @@ export const en: Catalog = {
   },
 
   tagFilter: {
+    previous: "Previous tags",
+    next: "Next tags",
     label: "Tag filter",
     chip: "Filter by tag {{name}}",
     clear: "Clear",
