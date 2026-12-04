@@ -10,3 +10,4 @@ export { SessionGate } from "./SessionGate";
 export { VerifyEmailBanner } from "./VerifyEmailBanner";
 export { VerifyEmailScreen } from "./VerifyEmailScreen";
 export { type Session, SessionProvider, type SessionState, useSession } from "./session";
+export { tokenStore } from "./token-store";

@@ -1095,6 +1095,15 @@ export const en: Catalog = {
       year: "My {{year}}",
     },
   },
+  glance: {
+    title: "Today",
+    routines: "Routines: {{done}}/{{total}}",
+    empty: "No tasks for today.",
+    more: "+{{n}} more tasks",
+    signedOut: "Sign in to the app to see it.",
+    open: "Open Routune",
+    quit: "Quit",
+  },
   templates: {
     intro:
       "Templates keep an object's structure: subtasks, a routine's plan, tracker settings, notebook pages. Entries, members and links are not kept.",

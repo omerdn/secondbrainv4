@@ -12,10 +12,11 @@ import type {
 import { Button, Card, EmptyState, Input, Sheet, Text } from "@secondbrain/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type Href, useRouter } from "expo-router";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, View } from "react-native";
 
+import { refreshWidgets } from "@/features/glance";
 import { SessionGlanceCard } from "@/features/sessions";
 import { Screen } from "@/features/shell";
 import { WrappedCards } from "@/features/wrapped";
@@ -35,6 +36,10 @@ export function TodayScreen() {
   const key = ["today", today] as const;
   const screen = useQuery({ queryKey: key, queryFn: () => api.today.get(today) });
   const [settings, setSettings] = useState(false);
+  // The Android widget shows the same day (T7.3.2): redraw it whenever Today changes.
+  useEffect(() => {
+    if (screen.data !== undefined) refreshWidgets();
+  }, [screen.data]);
 
   const open = (path: string) => {
     const href = path as Href;
