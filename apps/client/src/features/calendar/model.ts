@@ -90,6 +90,8 @@ export interface Entry {
   key: string;
   kind: EntryKind;
   item: Item;
+  /** A task whose subtasks are all done. */
+  done: boolean;
 }
 
 const ORDER: Record<EntryKind, number> = {
@@ -108,20 +110,20 @@ const ORDER: Record<EntryKind, number> = {
  */
 export function entriesByDay(calendar: Calendar, from: string, to: string): Map<string, Entry[]> {
   const days = new Map<string, Entry[]>(daysOf(from, to).map((day) => [day, []]));
-  const add = (day: string | null, kind: EntryKind, item: Item) => {
+  const add = (day: string | null, kind: EntryKind, item: Item, done = false) => {
     if (day === null) return;
-    days.get(day)?.push({ key: `${kind}:${item.id}:${day}`, kind, item });
+    days.get(day)?.push({ key: `${kind}:${item.id}:${day}`, kind, item, done });
   };
   for (const routine of calendar.routines) {
     for (const date of routine.dates) add(date, "routine", routine.item);
   }
   for (const task of calendar.tasks) {
-    const { start_date: start, due_date: due } = task;
+    const { start_date: start, due_date: due, done } = task;
     if (start !== null && due !== null && start !== due) {
-      add(start, "taskStart", task.item);
-      add(due, "taskDue", task.item);
+      add(start, "taskStart", task.item, done);
+      add(due, "taskDue", task.item, done);
     } else {
-      add(due ?? start, due !== null ? "taskDue" : "taskOn", task.item);
+      add(due ?? start, due !== null ? "taskDue" : "taskOn", task.item, done);
     }
   }
   for (const goal of calendar.goals) {
@@ -144,4 +146,45 @@ export function goalsOn(calendar: Calendar, day: string): Item[] {
   return calendar.goals
     .filter((goal) => goal.start_date <= day && day <= goal.end_date)
     .map((goal) => goal.item);
+}
+
+/** Something that runs through a day or a range without starting or ending in it. */
+export interface Running {
+  kind: "task" | "goal";
+  item: Item;
+  done: boolean;
+}
+
+const byTitle = (a: Running, b: Running) =>
+  a.kind.localeCompare(b.kind) ||
+  a.item.title.localeCompare(b.item.title) ||
+  a.item.id.localeCompare(b.item.id);
+
+/**
+ * Tasks and goals that start before `from` and end after `to`: no day of the range shows
+ * them, so the views list them apart (C1).
+ */
+export function runningThrough(calendar: Calendar, from: string, to: string): Running[] {
+  const tasks: Running[] = calendar.tasks
+    .filter((t) => t.start_date !== null && t.due_date !== null)
+    .filter((t) => (t.start_date ?? "") < from && (t.due_date ?? "") > to)
+    .map((t) => ({ kind: "task", item: t.item, done: t.done }));
+  const goals: Running[] = calendar.goals
+    .filter((g) => g.start_date < from && g.end_date > to)
+    .map((g) => ({ kind: "goal", item: g.item, done: false }));
+  return [...tasks, ...goals].sort(byTitle);
+}
+
+/** Tasks between their start and due day on `day`, and goals whose range holds `day`. */
+export function runningOn(calendar: Calendar, day: string): Running[] {
+  const tasks: Running[] = calendar.tasks
+    .filter((t) => t.start_date !== null && t.due_date !== null)
+    .filter((t) => (t.start_date ?? "") < day && day < (t.due_date ?? ""))
+    .map((t) => ({ kind: "task", item: t.item, done: t.done }));
+  const goals: Running[] = goalsOn(calendar, day).map((item) => ({
+    kind: "goal",
+    item,
+    done: false,
+  }));
+  return [...tasks, ...goals].sort(byTitle);
 }

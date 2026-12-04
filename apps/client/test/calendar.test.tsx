@@ -6,6 +6,8 @@ import {
   entriesByDay,
   goalsOn,
   rangeFor,
+  runningOn,
+  runningThrough,
   shift,
   startOfWeek,
   weekday,
@@ -37,9 +39,21 @@ const sample = (from: string, to: string): Calendar => ({
   from,
   to,
   tasks: [
-    { item: item("t1", "task", "Rapor"), start_date: "2026-11-23", due_date: "2026-11-26" },
-    { item: item("t2", "task", "Fatura"), start_date: null, due_date: "2026-11-26" },
-    { item: item("t3", "task", "Plan"), start_date: "2026-11-24", due_date: null },
+    {
+      item: item("t1", "task", "Rapor"),
+      start_date: "2026-11-23",
+      due_date: "2026-11-26",
+      done: false,
+    },
+    { item: item("t2", "task", "Fatura"), start_date: null, due_date: "2026-11-26", done: true },
+    { item: item("t3", "task", "Plan"), start_date: "2026-11-24", due_date: null, done: false },
+    {
+      item: item("t4", "task", "Uzun proje"),
+      // Runs through any week the screen test opens on.
+      start_date: "2000-01-01",
+      due_date: "2099-12-31",
+      done: false,
+    },
   ],
   routines: [
     {
@@ -85,6 +99,23 @@ describe("calendar arithmetic (C1)", () => {
       "Kasım",
     ]);
     expect(goalsOn(sample("2026-11-23", "2026-11-29"), "2026-12-01")).toEqual([]);
+    // A done task is marked on its day.
+    expect(byDay.get("2026-11-26")?.find((e) => e.item.title === "Fatura")?.done).toBe(true);
+  });
+
+  it("lists what runs through a range or a day without an entry in it", () => {
+    const week = sample("2026-11-23", "2026-11-29");
+    // The long task and the month goal cover the whole week; the others start or end in it.
+    expect(
+      runningThrough(week, "2026-11-23", "2026-11-29").map((r) => `${r.kind}:${r.item.title}`),
+    ).toEqual(["goal:Kasım", "task:Uzun proje"]);
+    expect(runningOn(week, "2026-11-24").map((r) => `${r.kind}:${r.item.title}`)).toEqual([
+      "goal:Kasım",
+      "task:Rapor",
+      "task:Uzun proje",
+    ]);
+    // On its last day a task has an entry, so it does not run through it.
+    expect(runningOn(week, "2026-11-26").map((r) => r.item.title)).not.toContain("Rapor");
   });
 });
 
@@ -175,11 +206,21 @@ describe("calendar screen (C1)", () => {
     await fireEvent.press(await screen.findByRole("button", { name: /^26 Kasım, \d+ kayıt$/ }));
     expect(await screen.findByRole("link", { name: "Görev bitiyor: Rapor" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Rutin: Koşu" })).toBeTruthy();
-    expect(screen.getByText("Süren hedefler")).toBeTruthy();
-    await fireEvent.press(screen.getByRole("link", { name: "Görev bitiyor: Fatura" }));
+    expect(screen.getByText("Süren görevler ve hedefler")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Görev: Uzun proje" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Hedef: Kasım" })).toBeTruthy();
+    await fireEvent.press(screen.getByRole("link", { name: "Görev bitiyor: Fatura · Tamamlandı" }));
     await waitFor(() => {
       expect(server.calls.some((c) => c.path.startsWith("/tasks/t2"))).toBe(true);
     });
+  });
+
+  it("lists tasks and goals running through the whole week", async () => {
+    const server = calendarServer();
+    await open(server);
+    await fireEvent.press(await screen.findByRole("radio", { name: "Hafta" }));
+    expect(await screen.findByText("Bu dönem boyunca sürenler")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Görev: Uzun proje" })).toBeTruthy();
   });
 
   it("shows +N when a month cell has more than three entries", async () => {
@@ -189,6 +230,7 @@ describe("calendar screen (C1)", () => {
         item: item(id, "task", `İş ${id}`),
         start_date: null,
         due_date: today,
+        done: false,
       })),
       routines: [],
       goals: [],

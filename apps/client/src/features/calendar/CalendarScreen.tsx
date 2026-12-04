@@ -15,8 +15,10 @@ import {
   type CalendarView,
   type Entry,
   entriesByDay,
-  goalsOn,
   rangeFor,
+  type Running,
+  runningOn,
+  runningThrough,
   shift,
   VIEWS,
   weeksOf,
@@ -140,13 +142,20 @@ export function CalendarScreen() {
           }}
         />
       ) : view === "month" ? (
-        <MonthGrid
-          calendar={calendar.data}
-          anchor={anchor}
-          today={today}
-          locale={locale}
-          onDay={openDay}
-        />
+        <View className="gap-3">
+          <MonthGrid
+            calendar={calendar.data}
+            anchor={anchor}
+            today={today}
+            locale={locale}
+            onDay={openDay}
+          />
+          <RunningCard
+            title={t("calendar.runningThrough")}
+            running={runningThrough(calendar.data, calendar.data.from, calendar.data.to)}
+            onItem={openItem}
+          />
+        </View>
       ) : view === "week" ? (
         <WeekList
           calendar={calendar.data}
@@ -165,10 +174,11 @@ export function CalendarScreen() {
 function EntryRow({ entry, onItem }: { entry: Entry; onItem: (item: Item) => void }) {
   const { t } = useTranslation();
   const label = t(`calendar.kinds.${entry.kind}`);
+  const done = entry.done ? ` · ${t("calendar.done")}` : "";
   return (
     <Pressable
       accessibilityRole="link"
-      accessibilityLabel={`${label}: ${entry.item.title}`}
+      accessibilityLabel={`${label}: ${entry.item.title}${done}`}
       onPress={() => {
         onItem(entry.item);
       }}
@@ -177,10 +187,61 @@ function EntryRow({ entry, onItem }: { entry: Entry; onItem: (item: Item) => voi
       <Text variant="caption" tone="muted" className="w-24">
         {label}
       </Text>
-      <Text className="flex-1" numberOfLines={2}>
+      <Text
+        className={`flex-1 ${entry.done ? "line-through" : ""}`}
+        tone={entry.done ? "muted" : "default"}
+        numberOfLines={2}
+      >
+        {entry.done ? "✓ " : ""}
         {entry.item.title}
       </Text>
     </Pressable>
+  );
+}
+
+/** Tasks and goals that run through the shown days without an entry on them (C1). */
+function RunningCard({
+  title,
+  running,
+  onItem,
+}: {
+  title: string;
+  running: Running[];
+  onItem: (item: Item) => void;
+}) {
+  const { t } = useTranslation();
+  if (running.length === 0) return null;
+  return (
+    <Card className="gap-1">
+      <Text variant="heading">{title}</Text>
+      {running.map((entry) => {
+        const label = t(`calendar.runningKinds.${entry.kind}`);
+        const done = entry.done ? ` · ${t("calendar.done")}` : "";
+        return (
+          <Pressable
+            key={entry.item.id}
+            accessibilityRole="link"
+            accessibilityLabel={`${label}: ${entry.item.title}${done}`}
+            onPress={() => {
+              onItem(entry.item);
+            }}
+            className="flex-row items-center gap-2 border-t border-border py-2"
+          >
+            <Text variant="caption" tone="muted" className="w-24">
+              {label}
+            </Text>
+            <Text
+              className={`flex-1 ${entry.done ? "line-through" : ""}`}
+              tone={entry.done ? "muted" : "default"}
+              numberOfLines={2}
+            >
+              {entry.done ? "✓ " : ""}
+              {entry.item.title}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </Card>
   );
 }
 
@@ -195,7 +256,7 @@ function DayList({
 }) {
   const { t } = useTranslation();
   const entries = entriesByDay(calendar, day, day).get(day) ?? [];
-  const goals = goalsOn(calendar, day);
+  const running = runningOn(calendar, day);
   return (
     <View className="gap-3">
       <Card className="gap-1">
@@ -205,24 +266,7 @@ function DayList({
           entries.map((entry) => <EntryRow key={entry.key} entry={entry} onItem={onItem} />)
         )}
       </Card>
-      {goals.length === 0 ? null : (
-        <Card className="gap-1">
-          <Text variant="heading">{t("calendar.runningGoals")}</Text>
-          {goals.map((goal) => (
-            <Pressable
-              key={goal.id}
-              accessibilityRole="link"
-              accessibilityLabel={goal.title}
-              onPress={() => {
-                onItem(goal);
-              }}
-              className="border-t border-border py-2"
-            >
-              <Text>{goal.title}</Text>
-            </Pressable>
-          ))}
-        </Card>
-      )}
+      <RunningCard title={t("calendar.running")} running={running} onItem={onItem} />
     </View>
   );
 }
@@ -268,6 +312,11 @@ function WeekList({
           )}
         </Card>
       ))}
+      <RunningCard
+        title={t("calendar.runningThrough")}
+        running={runningThrough(calendar, calendar.from, calendar.to)}
+        onItem={onItem}
+      />
     </View>
   );
 }
@@ -328,7 +377,14 @@ function MonthGrid({
                   {Number(day.slice(8))}
                 </Text>
                 {shown.map((entry) => (
-                  <Text key={entry.key} variant="caption" numberOfLines={1} tone="muted">
+                  <Text
+                    key={entry.key}
+                    variant="caption"
+                    numberOfLines={1}
+                    tone="muted"
+                    className={entry.done ? "line-through" : ""}
+                  >
+                    {entry.done ? "✓ " : ""}
                     {entry.item.title}
                   </Text>
                 ))}
