@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef } from "react";
+import type { ReactNode } from "react";
 import {
   Animated,
   KeyboardAvoidingView,
@@ -13,7 +13,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { cx } from "../cx";
-import { duration, easing, useReducedMotion } from "../motion";
+import { useEntrance } from "../motion";
 import { ThemeScope } from "../ThemeProvider";
 import { IconButton } from "./IconButton";
 import { sheetKeyboardBehavior } from "./Sheet";
@@ -52,25 +52,7 @@ export function DetailModal({
   const window = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const panel = window.width >= DETAIL_PANEL_MIN_WIDTH;
-  const reduced = useReducedMotion();
-  const progress = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    if (!visible) {
-      progress.setValue(0);
-      return;
-    }
-    if (reduced) {
-      progress.setValue(1);
-      return;
-    }
-    progress.setValue(0);
-    Animated.timing(progress, {
-      toValue: 1,
-      duration: duration.fast,
-      easing: easing.smoothOut,
-      useNativeDriver: Platform.OS !== "web",
-    }).start();
-  }, [visible, reduced, progress]);
+  const progress = useEntrance(visible);
   const enter = panel
     ? {
         transform: [

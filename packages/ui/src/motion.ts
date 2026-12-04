@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { AccessibilityInfo, Easing } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { AccessibilityInfo, Animated, Easing, type EasingFunction } from "react-native";
 
 /**
  * Motion tokens (PRD UX7, ADR-0028), translated from the transitions.dev root tokens: the same
@@ -39,4 +39,53 @@ export function useReducedMotion(): boolean {
     };
   }, []);
   return reduced;
+}
+
+/**
+ * Moves `value` to `toValue` with the motion tokens (default: `duration.fast`, `easing.smoothOut`)
+ * and calls `onEnd` when it gets there. With reduced motion it jumps there at once (UX7). Every
+ * animation of the app goes through here or {@link useEntrance}, so timing lives in one place.
+ */
+export function animateTo(
+  value: Animated.Value,
+  toValue: number,
+  {
+    reduced,
+    ms = duration.fast,
+    curve = easing.smoothOut,
+    onEnd,
+  }: { reduced: boolean; ms?: number; curve?: EasingFunction; onEnd?: () => void },
+): void {
+  if (reduced) {
+    value.setValue(toValue);
+    onEnd?.();
+    return;
+  }
+  Animated.timing(value, {
+    toValue,
+    duration: ms,
+    easing: curve,
+    // Web has no native driver; the same code runs on every platform.
+    useNativeDriver: false,
+  }).start(({ finished }) => {
+    if (finished) onEnd?.();
+  });
+}
+
+/**
+ * 0 → 1 each time `visible` turns on: the entrance of a modal, sheet, menu or panel
+ * (transitions.dev modal and dropdown). Off, it is 0 at once, as the surface unmounts.
+ */
+export function useEntrance(visible: boolean): Animated.Value {
+  const reduced = useReducedMotion();
+  const progress = useRef(new Animated.Value(visible && reduced ? 1 : 0)).current;
+  useEffect(() => {
+    if (!visible) {
+      progress.setValue(0);
+      return;
+    }
+    progress.setValue(reduced ? 1 : 0);
+    animateTo(progress, 1, { reduced });
+  }, [visible, reduced, progress]);
+  return progress;
 }

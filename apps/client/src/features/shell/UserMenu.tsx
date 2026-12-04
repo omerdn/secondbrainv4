@@ -2,16 +2,14 @@ import {
   Avatar,
   Button,
   cx,
-  duration,
-  easing,
   Icon,
   IconButton,
   Text,
   ThemeScope,
-  useReducedMotion,
+  useEntrance,
 } from "@secondbrain/ui";
 import { type Href, useRouter } from "expo-router";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Animated, Modal, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -150,20 +148,7 @@ export function UserMenu({
 
 /** The menu card under the top bar's right edge; fades and drops in (transitions.dev dropdown). */
 function MenuPanel({ top, children }: { top: number; children: ReactNode }) {
-  const reduced = useReducedMotion();
-  const progress = useRef(new Animated.Value(reduced ? 1 : 0)).current;
-  useEffect(() => {
-    if (reduced) {
-      progress.setValue(1);
-      return;
-    }
-    Animated.timing(progress, {
-      toValue: 1,
-      duration: duration.fast,
-      easing: easing.smoothOut,
-      useNativeDriver: false,
-    }).start();
-  }, [progress, reduced]);
+  const progress = useEntrance(true);
   return (
     <Animated.View
       style={{
