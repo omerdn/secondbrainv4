@@ -1,15 +1,18 @@
 import type { ReactNode } from "react";
 import {
+  Animated,
   KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
   ScrollView,
+  StyleSheet,
   useWindowDimensions,
   View,
 } from "react-native";
 
 import { cx } from "../cx";
+import { useEntrance } from "../motion";
 import { ThemeScope } from "../ThemeProvider";
 import { IconButton } from "./IconButton";
 import { Text } from "./Text";
@@ -51,7 +54,9 @@ export interface SheetProps {
 
 /**
  * Modal surface: slides up from the bottom on phones, appears as a dialog on wide screens.
- * Built on React Native's `Modal`, which react-native-web supports (no DOM-only library).
+ * Built on React Native's `Modal`, which react-native-web supports (no DOM-only library). It
+ * enters with the motion tokens (dialog: scale up; sheet: rise), not the platform's own slide, so
+ * it matches the other surfaces and stands still with reduced motion (UX7, T7.6.15).
  */
 export function Sheet({
   visible,
@@ -65,11 +70,15 @@ export function Sheet({
   const window = useWindowDimensions();
   const layout = sheetLayout(window.width);
   const dialog = layout === "dialog";
+  const progress = useEntrance(visible);
+  const enter = dialog
+    ? { scale: progress.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) }
+    : { translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [32, 0] }) };
   return (
     <Modal
       visible={visible}
       transparent
-      animationType={dialog ? "fade" : "slide"}
+      animationType="none"
       onRequestClose={onClose}
       statusBarTranslucent
     >
@@ -78,43 +87,58 @@ export function Sheet({
           <View
             className={cx("flex-1", dialog ? "items-center justify-center p-6" : "justify-end")}
           >
-            <Pressable
-              testID="sheet-backdrop"
-              accessibilityRole="button"
-              accessibilityLabel={closeLabel}
-              onPress={onClose}
-              className="absolute bottom-0 left-0 right-0 top-0 bg-foreground/40"
-            />
-            <View
+            {/* Animated views take no class names (NativeWind); they carry only the motion. */}
+            <Animated.View
+              pointerEvents="box-none"
+              style={[StyleSheet.absoluteFill, { opacity: progress }]}
+            >
+              <Pressable
+                testID="sheet-backdrop"
+                accessibilityRole="button"
+                accessibilityLabel={closeLabel}
+                onPress={onClose}
+                className="flex-1 bg-foreground/40"
+              />
+            </Animated.View>
+            <Animated.View
               accessibilityViewIsModal
               aria-modal
               role="dialog"
               aria-label={title}
-              className={cx(
-                "gap-4 bg-surface-raised p-6",
-                dialog
-                  ? cx("w-full rounded-xl", size === "wide" ? "max-w-3xl" : "max-w-lg")
-                  : "rounded-t-xl pb-10",
-              )}
-              style={{ maxHeight: window.height * SHEET_MAX_HEIGHT }}
+              style={{
+                width: "100%",
+                alignItems: dialog ? "center" : "stretch",
+                opacity: progress,
+                transform: [enter],
+              }}
             >
-              <View className="flex-row items-center justify-between gap-4">
-                <Text variant="heading" className="flex-1">
-                  {title}
-                </Text>
-                <IconButton icon="close" label={closeLabel} tone="muted" onPress={onClose} />
-              </View>
-              <ScrollView
-                testID="sheet-body"
-                style={{ flexShrink: 1 }}
-                keyboardShouldPersistTaps="handled"
+              <View
+                className={cx(
+                  "gap-4 bg-surface-raised p-6",
+                  dialog
+                    ? cx("w-full rounded-xl", size === "wide" ? "max-w-3xl" : "max-w-lg")
+                    : "rounded-t-xl pb-10",
+                )}
+                style={{ maxHeight: window.height * SHEET_MAX_HEIGHT }}
               >
-                {children}
-              </ScrollView>
-              {footer !== undefined ? (
-                <View className="flex-row justify-end gap-2">{footer}</View>
-              ) : null}
-            </View>
+                <View className="flex-row items-center justify-between gap-4">
+                  <Text variant="heading" className="flex-1">
+                    {title}
+                  </Text>
+                  <IconButton icon="close" label={closeLabel} tone="muted" onPress={onClose} />
+                </View>
+                <ScrollView
+                  testID="sheet-body"
+                  style={{ flexShrink: 1 }}
+                  keyboardShouldPersistTaps="handled"
+                >
+                  {children}
+                </ScrollView>
+                {footer !== undefined ? (
+                  <View className="flex-row justify-end gap-2">{footer}</View>
+                ) : null}
+              </View>
+            </Animated.View>
           </View>
         </KeyboardAvoidingView>
       </ThemeScope>

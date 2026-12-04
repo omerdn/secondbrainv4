@@ -1,4 +1,4 @@
-import { duration, easing, Icon, IconButton, useReducedMotion } from "@secondbrain/ui";
+import { animateTo, Icon, IconButton, useReducedMotion } from "@secondbrain/ui";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Animated, PanResponder, type PanResponderInstance, View } from "react-native";
@@ -55,17 +55,8 @@ export function SortableTags<T extends Row>({
         start = (before - index) * rowHeight(item.id);
       }
       if (start === null) return;
-      if (reduced) {
-        offset.setValue(0);
-        return;
-      }
       offset.setValue(start);
-      Animated.timing(offset, {
-        toValue: 0,
-        duration: duration.fast,
-        easing: easing.smoothOut,
-        useNativeDriver: false,
-      }).start();
+      animateTo(offset, 0, { reduced });
     });
     // Only a new order moves rows.
   }, [items, reduced]);
@@ -96,14 +87,7 @@ export function SortableTags<T extends Row>({
             const to = dropIndex(index, dy, height, items.length);
             const offset = offsetOf(item.id);
             if (to === index) {
-              if (reduced) offset.setValue(0);
-              else
-                Animated.timing(offset, {
-                  toValue: 0,
-                  duration: duration.fast,
-                  easing: easing.smoothOut,
-                  useNativeDriver: false,
-                }).start();
+              animateTo(offset, 0, { reduced });
               return;
             }
             dropped.current = { id: item.id, from: (index - to) * height + dy };

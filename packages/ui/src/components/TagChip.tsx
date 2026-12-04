@@ -23,6 +23,9 @@ export interface TagChipProps {
   accessibilityLabel?: string;
 }
 
+/** Smallest press target of a chip, in px (WCAG 2.5.8). */
+const MIN_TARGET = 24;
+
 /** Tag label; personal tags are outlined, team tags are filled with the team color. */
 export function TagChip({
   label,
@@ -38,14 +41,16 @@ export function TagChip({
   const chip = (
     <View
       className={cx(
-        "flex-row items-center gap-1 self-start rounded-full px-2 py-0.5",
+        "flex-row items-center self-start rounded-full",
         team ? "bg-team" : "border bg-surface",
         !team && (selected ? "border-primary" : "border-border"),
         team && selected && "border-2 border-foreground",
       )}
     >
       <Pressable
-        className="flex-row items-center gap-1"
+        // The whole chip is the target, at least 24 px tall (WCAG 2.5.8); web has no hitSlop.
+        className="flex-row items-center gap-1 px-2 py-0.5"
+        style={onPress !== undefined ? { minHeight: MIN_TARGET } : undefined}
         disabled={onPress === undefined}
         onPress={onPress}
         accessibilityRole={onPress !== undefined ? "button" : "text"}
@@ -74,6 +79,8 @@ export function TagChip({
           accessibilityLabel={removeLabel}
           hitSlop={8}
           onPress={onRemove}
+          className="-ml-1 justify-center pr-2"
+          style={{ minHeight: MIN_TARGET, minWidth: MIN_TARGET / 2 }}
         >
           <Text className={cx("text-xs", team ? "text-team-foreground" : "text-muted")}>✕</Text>
         </Pressable>

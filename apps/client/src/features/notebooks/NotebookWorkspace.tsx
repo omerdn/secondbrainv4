@@ -167,7 +167,7 @@ export function NotebookWorkspace({
         />
         {all.length > 0 && shown.length === 0 ? (
           <View className="px-3">
-            <TagFilterEmpty />
+            <TagFilterEmpty compact />
           </View>
         ) : null}
         <View className="flex-row flex-wrap items-center gap-1 border-b border-border px-2 pb-2">

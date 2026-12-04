@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Animated, View } from "react-native";
 
-import { duration, easing, useReducedMotion } from "../motion";
+import { animateTo, duration, useReducedMotion } from "../motion";
 import { Icon } from "./IconButton";
 import { Text } from "./Text";
 
@@ -51,25 +51,30 @@ export function InlineWarning({ visible, message }: { visible: boolean; message:
       if (!visible) setMounted(false);
       return;
     }
-    const enter = Animated.timing(progress, {
-      toValue: visible ? 1 : 0,
-      duration: visible ? duration.fast : duration.quick,
-      easing: easing.smoothOut,
-      useNativeDriver: false,
-    });
     if (visible) {
+      // A short shake draws the eye to a warning that appears beside the control (UX7).
       shake.setValue(0);
-      Animated.parallel([
-        enter,
-        Animated.sequence([
-          Animated.timing(shake, { toValue: 1, duration: duration.micro, useNativeDriver: false }),
-          Animated.timing(shake, { toValue: -1, duration: duration.micro, useNativeDriver: false }),
-          Animated.timing(shake, { toValue: 0, duration: duration.micro, useNativeDriver: false }),
-        ]),
-      ]).start();
+      animateTo(progress, 1, { reduced: false });
+      animateTo(shake, 1, {
+        reduced: false,
+        ms: duration.micro,
+        onEnd: () => {
+          animateTo(shake, -1, {
+            reduced: false,
+            ms: duration.micro,
+            onEnd: () => {
+              animateTo(shake, 0, { reduced: false, ms: duration.micro });
+            },
+          });
+        },
+      });
     } else {
-      enter.start(({ finished }) => {
-        if (finished) setMounted(false);
+      animateTo(progress, 0, {
+        reduced: false,
+        ms: duration.quick,
+        onEnd: () => {
+          setMounted(false);
+        },
       });
     }
   }, [visible, reduced, progress, shake]);
