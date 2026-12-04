@@ -21,7 +21,7 @@ Release sayfasında `desktop-v…` sürümünü açın ve platformunuzun dosyas�
 |---|---|---|
 | macOS (Apple Silicon ve Intel) | `.dmg` | `.dmg`'yi açın, Routune'u **Applications** klasörüne sürükleyin. İlk açılışta "geliştirici doğrulanamadı" uyarısı çıkarsa uygulamaya **sağ tıklayın → Aç → Aç**. "Aç" seçeneği yoksa **Sistem Ayarları → Gizlilik ve Güvenlik → Yine de Aç**. Bu yalnız bir kez gerekir. |
 | Windows | `.exe` | Dosyayı çalıştırın. "Windows bilgisayarınızı korudu" (SmartScreen) uyarısında **Ek bilgi → Yine de çalıştır**. |
-| Linux | `.AppImage` | `chmod +x Routune_*.AppImage` ile çalıştırma izni verin ve dosyayı açın. |
+| Linux | `.AppImage` (önerilen) veya `.deb` | `chmod +x Routune_*.AppImage` ile çalıştırma izni verin ve dosyayı açın. Debian/Ubuntu'da `sudo apt install ./Routune_*.deb` de kullanılabilir; ancak `.deb` kendini güncellemez, yeni sürümü elle kurmanız gerekir. |
 
 Masaüstü uygulaması yeni sürümleri kendisi bulur ve kurar; sonraki sürümler için bir şey yapmanız gerekmez.
 
