@@ -174,6 +174,11 @@ export const tr = {
     failed: "İşlem yapılamadı. Tekrar dene.",
   },
   items: {
+    actions: {
+      people: "Kişiler ve paylaşım",
+      peopleCount: "Kişiler ve paylaşım, {{count}} üye",
+      settings: "Ayarlar, etiketler ve bağlantılar",
+    },
     statusLine: {
       today: "bugün",
       yesterday: "dün",
@@ -552,7 +557,6 @@ export const tr = {
     doneOf: "{{value}} / {{target}}",
     remaining: "Kalan: {{value}}",
     overLimit: "Sınır {{value}} aşıldı",
-    itemDetails: "Etiketler, bağlantılar ve üyeler",
     fields: {
       title: "Ad",
       unit: "Birim",

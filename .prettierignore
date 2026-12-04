@@ -20,3 +20,6 @@ apps/desktop/src-tauri/target/
 .claude/skills/
 .claude/agents/
 skills-lock.json
+
+# Impeccable design hook cache
+**/.impeccable/

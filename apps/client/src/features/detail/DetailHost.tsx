@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { GoalDetailScreen } from "@/features/goals";
-import { ItemDetailScreen } from "@/features/items";
+import { ItemActions, ItemDetailScreen } from "@/features/items";
 import { RoutineDetailScreen } from "@/features/routines";
 import { type ScreenFrame, ScreenFrameContext } from "@/features/shell";
 import { TaskDetailScreen } from "@/features/tasks";
@@ -34,11 +34,13 @@ export function DetailHost() {
   const { t } = useTranslation();
   const { current, close } = useDetail();
   const [title, setTitle] = useState("");
-  const frame = useMemo<ScreenFrame>(() => ({ mode: "modal", setTitle }), []);
+  const [item, setItem] = useState<string | null>(null);
+  const frame = useMemo<ScreenFrame>(() => ({ mode: "modal", setTitle, setItem }), []);
   useEffect(() => {
     if (current === null) {
       resetDetailHistory();
       setTitle("");
+      setItem(null);
     }
   }, [current]);
   return (
@@ -47,6 +49,7 @@ export function DetailHost() {
       onClose={close}
       title={title}
       closeLabel={t("tags.close")}
+      actions={item === null ? undefined : <ItemActions key={item} id={item} />}
     >
       {current === null ? null : (
         <ScreenFrameContext.Provider value={frame}>

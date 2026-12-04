@@ -1,12 +1,11 @@
 import { ApiError } from "@secondbrain/api-client";
 import { useApi } from "@secondbrain/api-client/react";
-import { Button, Card, EmptyState, Text } from "@secondbrain/ui";
+import { Card, EmptyState, Text } from "@secondbrain/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
 import { Screen } from "@/features/shell";
-import { useOpenItem } from "@/lib/detail";
 import { ItemTagsCard } from "@/lib/tags";
 
 import { GoalLinks } from "./GoalLinks";
@@ -17,7 +16,6 @@ import { formatDate } from "./model";
 export function GoalDetailScreen({ id }: { id: string }) {
   const { t, i18n } = useTranslation();
   const api = useApi();
-  const openItem = useOpenItem();
   const goal = useQuery({
     queryKey: ["goal", id],
     queryFn: () => api.goals.get(id),
@@ -52,7 +50,7 @@ export function GoalDetailScreen({ id }: { id: string }) {
 
   const { item, start_date, end_date } = goal.data;
   return (
-    <Screen title={item.title}>
+    <Screen title={item.title} item={item.id}>
       <View className="gap-4">
         <Card className="gap-1">
           <Text tone="muted">
@@ -66,16 +64,6 @@ export function GoalDetailScreen({ id }: { id: string }) {
         <GoalProgressCard goalId={id} />
         <GoalLinks goal={goal.data} />
         <ItemTagsCard itemId={id} readOnly={item.deleted_at !== null} />
-        <View className="self-start">
-          <Button
-            title={t("trackers.itemDetails")}
-            variant="ghost"
-            size="sm"
-            onPress={() => {
-              openItem("item", id);
-            }}
-          />
-        </View>
       </View>
     </Screen>
   );

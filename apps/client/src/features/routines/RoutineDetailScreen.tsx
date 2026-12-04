@@ -1,12 +1,11 @@
 import { ApiError } from "@secondbrain/api-client";
 import { useApi } from "@secondbrain/api-client/react";
-import { Button, Card, EmptyState, Text } from "@secondbrain/ui";
+import { Card, EmptyState, Text } from "@secondbrain/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
 import { Screen } from "@/features/shell";
-import { useOpenItem } from "@/lib/detail";
 import { ItemTagsCard } from "@/lib/tags";
 import { todayIn } from "@/lib/dates";
 
@@ -19,7 +18,6 @@ import { SharedRoutineCard } from "./SharedRoutineCard";
 export function RoutineDetailScreen({ id }: { id: string }) {
   const { t, i18n } = useTranslation();
   const api = useApi();
-  const openItem = useOpenItem();
   const routine = useQuery({
     queryKey: ["routine", id],
     queryFn: () => api.routines.get(id),
@@ -70,7 +68,7 @@ export function RoutineDetailScreen({ id }: { id: string }) {
           current.valid_to ?? undefined,
         );
   return (
-    <Screen title={item.title}>
+    <Screen title={item.title} item={item.id}>
       <View className="gap-4">
         <CheckInCard routine={routine.data} />
         <SharedRoutineCard routine={routine.data} />
@@ -107,16 +105,6 @@ export function RoutineDetailScreen({ id }: { id: string }) {
           </Text>
         </Card>
         <ItemTagsCard itemId={id} readOnly={item.deleted_at !== null} />
-        <View className="self-start">
-          <Button
-            title={t("trackers.itemDetails")}
-            variant="ghost"
-            size="sm"
-            onPress={() => {
-              openItem("item", id);
-            }}
-          />
-        </View>
       </View>
     </Screen>
   );

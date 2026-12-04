@@ -32,3 +32,6 @@ apps/client/src/lib/editor/native/editorHtml.js
 # Playwright
 test-results/
 playwright-report/
+
+# Impeccable design hook cache
+.impeccable/

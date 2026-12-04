@@ -99,6 +99,11 @@ export interface IconButtonProps extends Omit<PressableProps, "children" | "styl
   variant?: "icon" | "labeled";
   /** Visible text of the `labeled` variant; defaults to `label`. */
   shortLabel?: string;
+  /**
+   * A small count on the glyph (e.g. members). Visual only: put the count in `label` as well so
+   * screen readers hear it.
+   */
+  badge?: number;
   className?: string;
 }
 
@@ -116,6 +121,7 @@ export function IconButton({
   loading = false,
   variant = "icon",
   shortLabel,
+  badge,
   disabled,
   className,
   onLongPress,
@@ -194,6 +200,19 @@ export function IconButton({
           </Text>
         ) : null}
       </Pressable>
+      {badge !== undefined && badge > 0 ? (
+        <View
+          pointerEvents="none"
+          testID="icon-button-badge"
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          className="absolute -right-1 -top-1 min-w-4 items-center rounded-full bg-primary px-1"
+        >
+          <Text className="text-[10px] font-semibold leading-4 text-primary-foreground">
+            {badge > 99 ? "99+" : String(badge)}
+          </Text>
+        </View>
+      ) : null}
       {(hint || focused) && variant === "icon" ? (
         <View
           pointerEvents="none"
