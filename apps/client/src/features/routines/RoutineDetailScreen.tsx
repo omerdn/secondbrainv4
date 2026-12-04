@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
 import { Screen } from "@/features/shell";
+import { ItemTagsCard } from "@/lib/tags";
 import { todayIn } from "@/lib/dates";
 
 import { CheckInCard } from "./CheckInCard";
@@ -105,6 +106,7 @@ export function RoutineDetailScreen({ id }: { id: string }) {
             {reminder_times.length === 0 ? t("routines.noReminders") : reminder_times.join(", ")}
           </Text>
         </Card>
+        <ItemTagsCard itemId={id} readOnly={item.deleted_at !== null} />
         <View className="self-start">
           <Button
             title={t("trackers.itemDetails")}

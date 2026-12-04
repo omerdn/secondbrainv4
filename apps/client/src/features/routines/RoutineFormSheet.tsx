@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
 import { useSession } from "@/features/auth";
+import { attachTags, TagSelect, useAttachWarning } from "@/lib/tags";
 import { type Placement, TeamPlacementFields, teamField } from "@/lib/teams";
 
 import { deviceTimeZone, todayIn } from "@/lib/dates";
@@ -111,14 +112,21 @@ export function RoutineFormSheet({
   const [month, setMonth] = useState(1);
   const [day, setDay] = useState("");
   const [dateError, setDateError] = useState(false);
-  const create = useIdempotentMutation<Routine, CreateRoutineRequest>(
-    (body, idempotencyKey) => api.routines.create(body, { idempotencyKey }),
+  const [tagIds, setTagIds] = useState<string[]>([]);
+  const warnUntagged = useAttachWarning();
+  const create = useIdempotentMutation<Routine, { body: CreateRoutineRequest; tagIds: string[] }>(
+    async ({ body, tagIds: chosen }, idempotencyKey) => {
+      const created = await api.routines.create(body, { idempotencyKey });
+      warnUntagged(await attachTags(api, created.item.id, chosen, idempotencyKey));
+      return created;
+    },
     {
       onSuccess: async (routine) => {
         setPlacement(null);
         await client.invalidateQueries({ queryKey: ["routines"] });
         setForm(initial());
         setErrors({});
+        setTagIds([]);
         onCreated(routine);
       },
     },
@@ -159,7 +167,7 @@ export function RoutineFormSheet({
       return;
     }
     setErrors({});
-    create.mutate({ ...result.request, ...teamField(placement) });
+    create.mutate({ body: { ...result.request, ...teamField(placement) }, tagIds });
   };
 
   return (
@@ -360,6 +368,7 @@ export function RoutineFormSheet({
           }}
         />
         <PlanPreview form={form} />
+        <TagSelect value={tagIds} onChange={setTagIds} />
         {create.isError ? (
           <Text tone="danger" accessibilityRole="alert">
             {t("routines.saveFailed")}

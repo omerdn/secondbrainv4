@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
 import { useSession } from "@/features/auth";
+import { attachTags, TagSelect, useAttachWarning } from "@/lib/tags";
 import { type Placement, TeamPlacementFields, teamField } from "@/lib/teams";
 
 import { createRequest, type DraftErrors, draftErrors, emptyDraft, type TaskDraft } from "./model";
@@ -31,14 +32,21 @@ export function TaskFormSheet({
   const me = session.status === "signedIn" ? session.user.id : null;
   const [subtasks, setSubtasks] = useState<string[]>([]);
   const [errors, setErrors] = useState<DraftErrors>({});
-  const create = useIdempotentMutation<Task, CreateTaskRequest>(
-    (body, idempotencyKey) => api.tasks.create(body, { idempotencyKey }),
+  const [tagIds, setTagIds] = useState<string[]>([]);
+  const warnUntagged = useAttachWarning();
+  const create = useIdempotentMutation<Task, { body: CreateTaskRequest; tagIds: string[] }>(
+    async ({ body, tagIds: chosen }, idempotencyKey) => {
+      const created = await api.tasks.create(body, { idempotencyKey });
+      warnUntagged(await attachTags(api, created.item.id, chosen, idempotencyKey));
+      return created;
+    },
     {
       onSuccess: async (task) => {
         setPlacement(null);
         await client.invalidateQueries({ queryKey: ["tasks"] });
         setDraft(emptyDraft);
         setSubtasks([]);
+        setTagIds([]);
         setErrors({});
         onCreated(task);
       },
@@ -48,7 +56,10 @@ export function TaskFormSheet({
     const found = draftErrors(draft);
     setErrors(found);
     if (Object.keys(found).length === 0) {
-      create.mutate({ ...createRequest(draft, subtasks), ...teamField(placement) });
+      create.mutate({
+        body: { ...createRequest(draft, subtasks), ...teamField(placement) },
+        tagIds,
+      });
     }
   };
   return (
@@ -111,6 +122,7 @@ export function TaskFormSheet({
             }}
           />
         </View>
+        <TagSelect value={tagIds} onChange={setTagIds} />
         {create.isError ? (
           <Text tone="danger" accessibilityRole="alert">
             {t("tasks.saveFailed")}

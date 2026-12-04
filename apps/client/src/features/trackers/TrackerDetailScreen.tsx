@@ -15,6 +15,7 @@ import { View } from "react-native";
 
 import { useSession } from "@/features/auth";
 import { Screen } from "@/features/shell";
+import { ItemTagsCard } from "@/lib/tags";
 
 import { HistoryChart } from "./HistoryChart";
 import {
@@ -292,6 +293,7 @@ export function TrackerDetailScreen({ id }: { id: string }) {
             </View>
           ))}
         </Card>
+        <ItemTagsCard itemId={id} readOnly={item.deleted_at !== null} />
         <View className="self-start">
           <Button
             title={t("trackers.itemDetails")}

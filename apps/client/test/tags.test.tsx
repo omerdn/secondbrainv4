@@ -2,6 +2,7 @@ import type { Item, Tag } from "@secondbrain/api-types";
 import { act, fireEvent, screen, waitFor } from "expo-router/testing-library";
 
 import { i18n } from "@/lib/i18n";
+import { attachTags, toggledTag } from "@/lib/tags";
 
 import {
   apiError,
@@ -240,5 +241,27 @@ describe("tag picker", () => {
     await open(server, "/items/i1");
     await screen.findByRole("header", { name: "Rapor yaz" });
     expect(screen.queryByRole("button", { name: "Etiketleri düzenle" })).toBeNull();
+  });
+});
+
+describe("attaching tags to a new item (E8)", () => {
+  it("derives a key per tag and reports the ones that failed", async () => {
+    const keys: string[] = [];
+    const api = {
+      items: {
+        attachTag: (_item: string, tagId: string, options?: { idempotencyKey?: string }) => {
+          keys.push(options?.idempotencyKey ?? "");
+          return tagId === "b" ? Promise.reject(new Error("no")) : Promise.resolve();
+        },
+      },
+    } as unknown as Parameters<typeof attachTags>[0];
+    await expect(attachTags(api, "i1", ["a", "b"], "k")).resolves.toEqual(["b"]);
+    expect(keys).toEqual(["k-tag-a", "k-tag-b"]);
+    await expect(attachTags(api, "i1", [], "k")).resolves.toEqual([]);
+  });
+
+  it("toggles a chosen tag", () => {
+    expect(toggledTag(["a"], "b")).toEqual(["a", "b"]);
+    expect(toggledTag(["a", "b"], "a")).toEqual(["b"]);
   });
 });

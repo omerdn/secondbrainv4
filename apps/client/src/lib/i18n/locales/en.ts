@@ -75,6 +75,10 @@ export const en: Catalog = {
     more: "More",
   },
   tags: {
+    noneOnItem: "No tags on this yet.",
+    noneYet: "No tags yet. Create one below.",
+    add: "Add",
+    attachFailed: "Saved, but some tags could not be attached.",
     pickerTitle: "Tags",
     edit: "Edit tags",
     close: "Close",
@@ -484,7 +488,6 @@ export const en: Catalog = {
     newSubtask: "New subtask",
     renameSubtask: "Subtask name",
     lastSubtask: "A task must keep at least one subtask.",
-    noTags: "No tags.",
     fields: {
       title: "Title",
       description: "Description",

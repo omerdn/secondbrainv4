@@ -2,6 +2,8 @@ import { Slot } from "expo-router";
 import { renderRouter } from "expo-router/testing-library";
 import type { ComponentType } from "react";
 
+import { ToastProvider } from "@secondbrain/ui";
+
 import type { TokenStore, Transport } from "@/features/auth/session";
 
 import AppLayout from "../../app/(app)/_layout";
@@ -63,7 +65,9 @@ export function renderApp(
   function Root() {
     return (
       <Providers api={api} transport={transport} tokenStore={tokenStore} devices={devices}>
-        <Slot />
+        <ToastProvider>
+          <Slot />
+        </ToastProvider>
       </Providers>
     );
   }

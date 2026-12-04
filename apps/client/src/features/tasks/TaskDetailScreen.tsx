@@ -1,7 +1,7 @@
 import { ApiError } from "@secondbrain/api-client";
 import { useApi, useIdempotentMutation } from "@secondbrain/api-client/react";
 import type { Task } from "@secondbrain/api-types";
-import { Button, Card, EmptyState, TagChip, Text } from "@secondbrain/ui";
+import { Button, Card, EmptyState, Text } from "@secondbrain/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type Href, useRouter } from "expo-router";
 import { useState } from "react";
@@ -9,8 +9,7 @@ import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
 import { Screen } from "@/features/shell";
-import { TagPicker } from "@/features/tags";
-import { useTagColors } from "@/lib/tags";
+import { ItemTagsCard } from "@/lib/tags";
 
 import {
   datesPatch,
@@ -30,14 +29,7 @@ function TaskEditor({ task }: { task: Task }) {
   const id = task.item.id;
   const [draft, setDraft] = useState<TaskDraft>(() => draftOf(task));
   const [errors, setErrors] = useState<DraftErrors>({});
-  const [picking, setPicking] = useState(false);
   const readOnly = task.item.deleted_at !== null;
-  const tags = useQuery({
-    queryKey: ["item", id, "tags"],
-    queryFn: () => api.items.tags(id),
-    initialData: task.tags,
-  });
-  const colorOf = useTagColors(tags.data);
   const save = useIdempotentMutation<void, TaskDraft>(
     async (next, idempotencyKey) => {
       const fields = itemPatch(task, next);
@@ -95,37 +87,7 @@ function TaskEditor({ task }: { task: Task }) {
         <Text variant="label">{t("tasks.subtasks")}</Text>
         <SubtaskList taskId={id} subtasks={task.subtasks} readOnly={readOnly} />
       </Card>
-      <Card className="gap-3">
-        <Text variant="label">{t("nav.tags")}</Text>
-        {tags.data.length === 0 ? (
-          <Text tone="muted">{t("tasks.noTags")}</Text>
-        ) : (
-          <View className="flex-row flex-wrap gap-2">
-            {tags.data.map((tag) => (
-              <TagChip key={tag.id} label={tag.name} teamColor={colorOf(tag)} />
-            ))}
-          </View>
-        )}
-        {readOnly ? null : (
-          <View className="self-start">
-            <Button
-              title={t("tags.edit")}
-              variant="secondary"
-              size="sm"
-              onPress={() => {
-                setPicking(true);
-              }}
-            />
-          </View>
-        )}
-      </Card>
-      <TagPicker
-        itemId={id}
-        visible={picking}
-        onClose={() => {
-          setPicking(false);
-        }}
-      />
+      <ItemTagsCard itemId={id} readOnly={readOnly} initial={task.tags} />
     </View>
   );
 }

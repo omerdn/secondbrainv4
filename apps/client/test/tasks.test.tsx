@@ -375,3 +375,46 @@ describe("task detail (G1, G2)", () => {
     expect(await screen.findByText(i18n.t("items.detail.notFound"))).toBeTruthy();
   });
 });
+
+describe("tags while creating (E8, T7.5.2)", () => {
+  const work = { id: "g1", name: "İş", team_id: null, color: null, created_at: at, updated_at: at };
+
+  it("attaches the chosen tags once the task exists", async () => {
+    const server = fakeServer({
+      ...routes,
+      "GET /items/filter": () => json(200, { items: [], next_cursor: null }),
+      "GET /tags": () => json(200, [work]),
+      "POST /tasks": () => json(201, task),
+      "PUT /items/t1/tags/g1": () => json(204, null),
+    });
+    await open(server, "/tasks");
+    await fireEvent.press(await screen.findByRole("button", { name: "Yeni görev" }));
+    await fireEvent.changeText(screen.getByLabelText("Başlık"), "Raporu yaz");
+    // The filter bar shows the tag too; the form's chip comes last.
+    await fireEvent.press((await screen.findAllByText("İş")).at(-1)!);
+    await fireEvent.press(screen.getByRole("button", { name: "Oluştur" }));
+    expect(await screen.findByRole("header", { name: "Raporu yaz" })).toBeTruthy();
+    expect(mutation(server).map((call) => `${call.method} ${call.path}`)).toEqual([
+      "POST /tasks",
+      "PUT /items/t1/tags/g1",
+    ]);
+  });
+
+  it("keeps the new task and warns when a tag cannot be attached", async () => {
+    const server = fakeServer({
+      ...routes,
+      "GET /items/filter": () => json(200, { items: [], next_cursor: null }),
+      "GET /tags": () => json(200, [work]),
+      "POST /tasks": () => json(201, task),
+      "PUT /items/t1/tags/g1": () => apiError(500, "internal"),
+    });
+    await open(server, "/tasks");
+    await fireEvent.press(await screen.findByRole("button", { name: "Yeni görev" }));
+    await fireEvent.changeText(screen.getByLabelText("Başlık"), "Raporu yaz");
+    // The filter bar shows the tag too; the form's chip comes last.
+    await fireEvent.press((await screen.findAllByText("İş")).at(-1)!);
+    await fireEvent.press(screen.getByRole("button", { name: "Oluştur" }));
+    expect(await screen.findByText("Kaydedildi, ama bazı etiketler takılamadı.")).toBeTruthy();
+    expect(await screen.findByRole("header", { name: "Raporu yaz" })).toBeTruthy();
+  });
+});

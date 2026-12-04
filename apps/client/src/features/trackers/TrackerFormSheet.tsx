@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
 import { useSession } from "@/features/auth";
+import { attachTags, TagSelect, useAttachWarning } from "@/lib/tags";
 import { type Placement, TeamPlacementFields, teamField } from "@/lib/teams";
 
 import {
@@ -70,14 +71,21 @@ export function TrackerFormSheet({
   const { state: session } = useSession();
   const me = session.status === "signedIn" ? session.user.id : null;
   const [errors, setErrors] = useState<FormErrors>({});
-  const create = useIdempotentMutation<Tracker, CreateTrackerRequest>(
-    (body, idempotencyKey) => api.trackers.create(body, { idempotencyKey }),
+  const [tagIds, setTagIds] = useState<string[]>([]);
+  const warnUntagged = useAttachWarning();
+  const create = useIdempotentMutation<Tracker, { body: CreateTrackerRequest; tagIds: string[] }>(
+    async ({ body, tagIds: chosen }, idempotencyKey) => {
+      const created = await api.trackers.create(body, { idempotencyKey });
+      warnUntagged(await attachTags(api, created.item.id, chosen, idempotencyKey));
+      return created;
+    },
     {
       onSuccess: async (tracker) => {
         setPlacement(null);
         await client.invalidateQueries({ queryKey: ["trackers"] });
         setForm(emptyForm);
         setErrors({});
+        setTagIds([]);
         onCreated(tracker);
       },
     },
@@ -96,7 +104,7 @@ export function TrackerFormSheet({
       return;
     }
     setErrors({});
-    create.mutate({ ...result.request, ...teamField(placement) });
+    create.mutate({ body: { ...result.request, ...teamField(placement) }, tagIds });
   };
 
   return (
@@ -192,6 +200,7 @@ export function TrackerFormSheet({
             update({ aggregation });
           }}
         />
+        <TagSelect value={tagIds} onChange={setTagIds} />
         {create.isError ? (
           <Text tone="danger" accessibilityRole="alert">
             {t("trackers.saveFailed")}

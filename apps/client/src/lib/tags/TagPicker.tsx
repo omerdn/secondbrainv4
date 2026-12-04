@@ -7,7 +7,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
-import { useTagColors } from "@/lib/tags";
+import { useTagColors } from "./colors";
 
 export interface TagPickerProps {
   itemId: string;
