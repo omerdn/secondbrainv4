@@ -3,12 +3,12 @@ import { useApi, useIdempotentMutation } from "@secondbrain/api-client/react";
 import type { Task } from "@secondbrain/api-types";
 import { Button, Card, EmptyState, Text } from "@secondbrain/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { type Href, useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
 import { Screen } from "@/features/shell";
+import { useOpenItem } from "@/lib/detail";
 import { ItemTagsCard } from "@/lib/tags";
 
 import {
@@ -96,7 +96,7 @@ function TaskEditor({ task }: { task: Task }) {
 export function TaskDetailScreen({ id }: { id: string }) {
   const { t } = useTranslation();
   const api = useApi();
-  const router = useRouter();
+  const openItem = useOpenItem();
   const task = useQuery({ queryKey: ["task", id], queryFn: () => api.tasks.get(id) });
   if (task.isPending) {
     return <Screen title={t("common.loading")}>{null}</Screen>;
@@ -133,8 +133,7 @@ export function TaskDetailScreen({ id }: { id: string }) {
           variant="ghost"
           size="sm"
           onPress={() => {
-            const href = `/items/${encodeURIComponent(task.data.item.id)}` as Href;
-            router.push(href);
+            openItem("item", task.data.item.id);
           }}
         />
       </View>

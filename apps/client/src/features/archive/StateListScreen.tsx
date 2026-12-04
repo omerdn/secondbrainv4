@@ -3,12 +3,12 @@ import { useApi, useIdempotentMutation } from "@secondbrain/api-client/react";
 import type { Item } from "@secondbrain/api-types";
 import { Button, EmptyState, Text } from "@secondbrain/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { type Href, useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
 import { Screen } from "@/features/shell";
+import { useOpenItem } from "@/lib/detail";
 import { ItemCard } from "@/lib/items";
 
 import { trashDaysLeft } from "./trashDays";
@@ -17,7 +17,7 @@ import { trashDaysLeft } from "./trashDays";
 function StateList({ state }: { state: "archived" | "trash" }) {
   const { t } = useTranslation();
   const api = useApi();
-  const router = useRouter();
+  const openItem = useOpenItem();
   const client = useQueryClient();
   const [failed, setFailed] = useState<{ id: string; message: string } | null>(null);
   const [now] = useState(() => new Date());
@@ -79,8 +79,7 @@ function StateList({ state }: { state: "archived" | "trash" }) {
           <ItemCard
             item={item}
             onPress={() => {
-              const href = `/items/${encodeURIComponent(item.id)}` as Href;
-              router.push(href);
+              openItem("item", item.id);
             }}
           />
           <View className="flex-row items-center justify-between gap-2">

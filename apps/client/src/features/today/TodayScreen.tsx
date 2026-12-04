@@ -21,7 +21,8 @@ import { SessionGlanceCard } from "@/features/sessions";
 import { Screen } from "@/features/shell";
 import { WrappedCards } from "@/features/wrapped";
 import { deviceTimeZone, todayIn } from "@/lib/dates";
-import { itemPath, kindLabel, StatusLineText } from "@/lib/items";
+import { useOpenItem } from "@/lib/detail";
+import { kindLabel, StatusLineText } from "@/lib/items";
 import { ModuleWidgets } from "@/lib/modules";
 import { useTagFilter } from "@/lib/tag-filter";
 
@@ -33,6 +34,7 @@ export function TodayScreen() {
   const api = useApi();
   const client = useQueryClient();
   const router = useRouter();
+  const openAny = useOpenItem();
   const today = todayIn(deviceTimeZone());
   const key = ["today", today] as const;
   const { ids } = useTagFilter();
@@ -50,7 +52,7 @@ export function TodayScreen() {
     router.push(href);
   };
   const openItem = (item: Item) => {
-    open(itemPath(item.kind, item.id));
+    openAny(item.kind, item.id);
   };
   // A marked routine: its day changes in place; the rest (resume, forgotten) refetches.
   const markedDay = (routineId: string, day: RoutineDay) => {

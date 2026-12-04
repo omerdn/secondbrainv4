@@ -3,7 +3,7 @@ import { ApiProvider } from "@secondbrain/api-client/react";
 import { ThemeProvider } from "@secondbrain/ui";
 import { QueryClient } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react-native";
-import { act } from "expo-router/testing-library";
+import { act, within } from "expo-router/testing-library";
 
 import { i18n } from "@/lib/i18n";
 import { ItemCard, ItemDetail, kindLabel, type Loadable, roleLabels } from "@/lib/items";
@@ -233,7 +233,9 @@ describe("item detail route", () => {
         fail ? apiError(403, "forbidden") : json(200, item({ title: "Back again" })),
     });
     await open(server, "/items/i1");
-    const retry = await screen.findByRole("button", { name: "Tekrar dene" });
+    // UX3: the detail opens as a modal over Today, which has its own retry.
+    const body = await screen.findByTestId("detail-body");
+    const retry = await within(body).findByRole("button", { name: "Tekrar dene" });
     fail = false;
     await fireEvent.press(retry);
     expect(await screen.findByRole("header", { name: "Back again" })).toBeTruthy();

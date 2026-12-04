@@ -85,7 +85,7 @@ async function setup(notifier: DesktopNotifier, channels: NotificationPreference
     {
       _layout: Root,
       index: () => <Text>home</Text>,
-      "tasks/[id]": () => <Text>task screen</Text>,
+      tasks: () => <Text>task screen</Text>,
     },
     { initialUrl: "/" },
   );
@@ -114,13 +114,14 @@ describe("DesktopNotifications", () => {
     expect(fake.shown[0]).toEqual({
       title: APP_NAME,
       body: expect.stringContaining("Koşu") as string,
-      path: "/tasks/t1",
+      path: "/tasks?detail=task%3At1",
     });
     await act(() => {
-      fake.click("/tasks/t1");
+      fake.click("/tasks?detail=task%3At1");
       return Promise.resolve();
     });
-    expect(screen).toHavePathname("/tasks/t1");
+    expect(screen).toHavePathname("/tasks");
+    expect(screen).toHaveSearchParams({ detail: "task:t1" });
   });
 
   it("respects a type without the push channel (BL3)", async () => {

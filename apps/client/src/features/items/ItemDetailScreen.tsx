@@ -2,13 +2,13 @@ import { ApiError } from "@secondbrain/api-client";
 import { useApi } from "@secondbrain/api-client/react";
 import { EmptyState } from "@secondbrain/ui";
 import { type UseQueryResult, useQuery } from "@tanstack/react-query";
-import { type Href, useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
 import { useSession } from "@/features/auth";
 import { Screen } from "@/features/shell";
+import { useOpenItem } from "@/lib/detail";
 import { TagPicker } from "@/lib/tags";
 import { SaveAsTemplate } from "@/features/templates";
 import { ItemDetail, type Loadable, roleLabels } from "@/lib/items";
@@ -35,7 +35,7 @@ function loadable<T, V>(query: UseQueryResult<T>, select: (data: T) => V): Loada
 export function ItemDetailScreen({ id }: { id: string }) {
   const { t } = useTranslation();
   const api = useApi();
-  const router = useRouter();
+  const openItem = useOpenItem();
   const { state } = useSession();
   const [picking, setPicking] = useState(false);
 
@@ -98,8 +98,7 @@ export function ItemDetailScreen({ id }: { id: string }) {
         tags={loadable(tags, (data) => data)}
         links={loadable(links, (data) => data)}
         onOpenItem={(target) => {
-          const href = `/items/${encodeURIComponent(target)}` as Href;
-          router.push(href);
+          openItem("item", target);
         }}
         onEditTags={
           item.data.deleted_at === null

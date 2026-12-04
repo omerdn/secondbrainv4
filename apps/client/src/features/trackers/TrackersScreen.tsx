@@ -1,12 +1,12 @@
 import { useApi } from "@secondbrain/api-client/react";
 import { EmptyState, IconButton, Text } from "@secondbrain/ui";
 import { useQuery } from "@tanstack/react-query";
-import { type Href, useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
 import { Screen } from "@/features/shell";
+import { useOpenItem } from "@/lib/detail";
 import { ItemCard } from "@/lib/items";
 import { TagFilterEmpty, useTagFiltered } from "@/lib/tag-filter";
 
@@ -16,7 +16,7 @@ import { TrackerFormSheet } from "./TrackerFormSheet";
 export function TrackersScreen() {
   const { t } = useTranslation();
   const api = useApi();
-  const router = useRouter();
+  const openItem = useOpenItem();
   const [creating, setCreating] = useState(false);
   const trackers = useQuery({
     queryKey: ["trackers"],
@@ -24,8 +24,7 @@ export function TrackersScreen() {
   });
   const shown = useTagFiltered(trackers.data?.items, (item) => item.id);
   const openTracker = (id: string) => {
-    const href = `/trackers/${encodeURIComponent(id)}` as Href;
-    router.push(href);
+    openItem("tracker", id);
   };
   const startCreating = () => {
     setCreating(true);

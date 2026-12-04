@@ -9,6 +9,7 @@ import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
 import { Screen } from "@/features/shell";
+import { useOpenItem } from "@/lib/detail";
 import { ItemCard } from "@/lib/items";
 
 import { FilterBar } from "./FilterBar";
@@ -17,7 +18,7 @@ import { cleanFilter, isEmptyFilter, sameFilter } from "./filterModel";
 function Results({ filter }: { filter: ItemFilter }) {
   const { t } = useTranslation();
   const api = useApi();
-  const router = useRouter();
+  const openItem = useOpenItem();
   const clean = cleanFilter(filter);
   const results = useInfiniteQuery({
     queryKey: ["items", "filter", clean],
@@ -53,8 +54,7 @@ function Results({ filter }: { filter: ItemFilter }) {
           key={item.id}
           item={item}
           onPress={() => {
-            const href = `/items/${encodeURIComponent(item.id)}` as Href;
-            router.push(href);
+            openItem("item", item.id);
           }}
         />
       ))}

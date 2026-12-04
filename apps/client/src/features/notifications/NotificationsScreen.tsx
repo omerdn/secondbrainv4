@@ -9,7 +9,7 @@ import { useTranslation } from "react-i18next";
 import { Pressable, View } from "react-native";
 
 import { Screen } from "@/features/shell";
-import { itemPath } from "@/lib/items";
+import { useOpenItem, useOpenPath } from "@/lib/detail";
 
 import { notificationPath, notificationText } from "./content";
 import { NOTIFICATIONS_KEY } from "./useUnreadCount";
@@ -100,7 +100,7 @@ function NotificationRow({
   onChanged: () => Promise<void>;
 }) {
   const { t, i18n } = useTranslation();
-  const router = useRouter();
+  const openPath = useOpenPath();
   const { payload } = notification;
   const unread = notification.read_at === null;
   const text = notificationText(payload, t, i18n.language);
@@ -111,11 +111,8 @@ function NotificationRow({
   const press = () => {
     onRead();
     const path = notificationPath(payload);
-    if (path !== null) {
-      // Assigned first: CI has no generated typed routes, where Href is plain string.
-      const href = path as Href;
-      router.push(href);
-    }
+    // UX3: an item's detail opens over the notification center.
+    if (path !== null) openPath(path);
   };
   return (
     <Card className={unread ? "gap-2 border-primary" : "gap-2"}>
@@ -286,7 +283,7 @@ function InvitationActions({
 }) {
   const { t } = useTranslation();
   const api = useApi();
-  const router = useRouter();
+  const openItem = useOpenItem();
   const answer = useIdempotentMutation<unknown, "accept" | "decline">(
     (choice, idempotencyKey) =>
       choice === "accept"
@@ -297,8 +294,7 @@ function InvitationActions({
         onRead();
         await onChanged();
         if (choice === "accept") {
-          const href = itemPath(payload.item_kind, payload.item_id) as Href;
-          router.push(href);
+          openItem(payload.item_kind, payload.item_id);
         }
       },
     },

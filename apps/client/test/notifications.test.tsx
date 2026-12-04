@@ -119,7 +119,9 @@ describe("notification center (BL1)", () => {
     const row = await screen.findByText('Ada seni "Taşınma" içinde "Kutuları al" adımına atadı');
     await fireEvent.press(row);
     await waitFor(() => {
-      expect(screen).toHavePathname("/tasks/task-1");
+      // UX3: the task opens as a modal over the notification center.
+      expect(screen).toHavePathname("/notifications");
+      expect(screen).toHaveSearchParams({ detail: "task:task-1" });
     });
   });
 

@@ -2,13 +2,12 @@ import { useApi } from "@secondbrain/api-client/react";
 import type { Template, TemplateKind } from "@secondbrain/api-types";
 import { EmptyState, Input, TagChip, Text } from "@secondbrain/ui";
 import { useQuery } from "@tanstack/react-query";
-import { type Href, useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
 import { Screen } from "@/features/shell";
-import { itemPath } from "@/lib/items";
+import { useOpenItem } from "@/lib/detail";
 
 import { bySource, templateKinds } from "./model";
 import { TemplateCard } from "./TemplateCard";
@@ -21,7 +20,7 @@ import { UseTemplateSheet } from "./UseTemplateSheet";
 export function TemplatesScreen() {
   const { t } = useTranslation();
   const api = useApi();
-  const router = useRouter();
+  const openItem = useOpenItem();
   const [kind, setKind] = useState<TemplateKind | null>(null);
   const [q, setQ] = useState("");
   const [using, setUsing] = useState<Template | null>(null);
@@ -94,8 +93,7 @@ export function TemplatesScreen() {
         }}
         onUsed={(used) => {
           setUsing(null);
-          const href = itemPath(used.kind, used.item_id) as Href;
-          router.push(href);
+          openItem(used.kind, used.item_id);
         }}
       />
     </Screen>

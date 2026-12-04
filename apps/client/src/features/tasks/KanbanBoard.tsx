@@ -8,7 +8,6 @@ import type {
 } from "@secondbrain/api-types";
 import { Button, EmptyState, IconButton, Input, Sheet, Text } from "@secondbrain/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { type Href, useRouter } from "expo-router";
 import { type ComponentRef, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { type HostInstance, Pressable, ScrollView, View } from "react-native";
@@ -26,6 +25,7 @@ import {
   virtualCardLayouts,
   visibleWindow,
 } from "@/lib/dnd/board";
+import { useOpenItem } from "@/lib/detail";
 import { useTagFilter } from "@/lib/tag-filter";
 
 import {
@@ -473,7 +473,7 @@ function BoardColumns({ board }: { board: Board }) {
   const { t } = useTranslation();
   const api = useApi();
   const client = useQueryClient();
-  const router = useRouter();
+  const openItem = useOpenItem();
   const [drag, setDrag] = useState<Drag | null>(null);
   const [target, setTarget] = useState<DropTarget | null>(null);
   const [menuCardId, setMenuCardId] = useState<string | null>(null);
@@ -774,8 +774,7 @@ function BoardColumns({ board }: { board: Board }) {
                         if (!pressOpensCard(dragging.current, lastDropAt.current, Date.now())) {
                           return;
                         }
-                        const href = `/tasks/${encodeURIComponent(card.task_id)}` as Href;
-                        router.push(href);
+                        openItem("task", card.task_id);
                       }}
                       onMenu={() => {
                         setMenuCardId(card.task_id);

@@ -1,10 +1,15 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { EmptyState, layout, Text, themes, useScheme } from "@secondbrain/ui";
-import type { ReactNode } from "react";
+import { createContext, type ReactNode, useContext, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { ScrollView, View } from "react-native";
 
 import { destinations, type Section, settings } from "./nav";
+
+/** Where a {@link Screen} is drawn: as a page in the shell, or as the body of a detail modal. */
+export type ScreenFrame = { mode: "page" } | { mode: "modal"; setTitle: (title: string) => void };
+
+export const ScreenFrameContext = createContext<ScreenFrame>({ mode: "page" });
 
 /**
  * Page frame inside the shell: title and scrollable content, width-limited on wide screens.
@@ -19,6 +24,14 @@ export function Screen({
   width?: "content" | "form";
   children: ReactNode;
 }) {
+  const frame = useContext(ScreenFrameContext);
+  const inModal = frame.mode === "modal";
+  const setTitle = inModal ? frame.setTitle : undefined;
+  useEffect(() => {
+    setTitle?.(title);
+  }, [setTitle, title]);
+  // In a detail modal (UX3) the modal draws the title and scrolls; the screen is just its body.
+  if (inModal) return <View className="gap-4">{children}</View>;
   const maxWidth = width === "form" ? layout.formMaxWidth : layout.contentMaxWidth;
   return (
     <ScrollView className="flex-1" contentContainerClassName="px-4 pb-8 md:px-8">

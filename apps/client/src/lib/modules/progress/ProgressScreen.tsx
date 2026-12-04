@@ -7,12 +7,12 @@ import type {
 } from "@secondbrain/api-types";
 import { Button, Card, EmptyState, Input, Text } from "@secondbrain/ui";
 import { type QueryKey, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type Href, useRouter } from "expo-router";
 import type { TFunction } from "i18next";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, View } from "react-native";
 
+import { useOpenItem } from "@/lib/detail";
 import { myPart, nextPart, parsePart, parseProgressItem, type ProgressError } from "./model";
 
 /** The i18n namespaces of the progress modules; each has the same keys. */
@@ -115,7 +115,7 @@ function EntryCard<K extends string>({ module, entry, me }: CardProps<K>) {
   const { t } = useTranslation();
   const api = useApi();
   const client = useQueryClient();
-  const router = useRouter();
+  const openItem = useOpenItem();
   const { ns } = module;
   const { item } = entry.tracker;
   const single = module.kinds.find((kind) => kind.key === entry.kind)?.single ?? false;
@@ -148,7 +148,6 @@ function EntryCard<K extends string>({ module, entry, me }: CardProps<K>) {
     setInvalid(false);
     save(value);
   };
-  const detail = `/trackers/${item.id}` as Href;
   return (
     <Card className="gap-2">
       <View className="flex-row flex-wrap items-center justify-between gap-2">
@@ -164,7 +163,7 @@ function EntryCard<K extends string>({ module, entry, me }: CardProps<K>) {
           size="sm"
           accessibilityLabel={t(`${ns}.detailsOf`, { name: item.title })}
           onPress={() => {
-            router.push(detail);
+            openItem("tracker", item.id);
           }}
         />
       </View>
