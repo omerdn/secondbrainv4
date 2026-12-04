@@ -50,6 +50,7 @@ export const icons = {
   search: ion("search-outline"),
   filter: ion("funnel-outline"),
   sort: ion("swap-vertical"),
+  drag: ion("reorder-three-outline"),
   // Objects and places
   settings: ion("settings-outline"),
   members: ion("people-outline"),

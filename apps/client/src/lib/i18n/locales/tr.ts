@@ -127,6 +127,12 @@ export const tr = {
     confirmDelete: "Silmeyi onayla",
     manageInTeam: "Takım ayarlarında yönet",
     manageInTeamOf: "{{name}} etiketini takım ayarlarında yönet",
+    customOrderHint: "Şerit bu sırayı izler. Tutamaçtan sürükle ya da oklarla taşı.",
+    recentOrderHint: "Şeritte son kullandıkların önde. Kendi sıranı Ayarlar'dan açabilirsin.",
+    dragOf: "{{name}} etiketini sürükle",
+    dragHint: "Sürükleyerek sırasını değiştir. Klavyede yukarı ve aşağı düğmelerini kullan.",
+    moveUpOf: "{{name}} etiketini yukarı taşı",
+    moveDownOf: "{{name}} etiketini aşağı taşı",
   },
   archive: {
     restore: "Geri yükle",
@@ -484,6 +490,13 @@ export const tr = {
     language: "Dil",
     languages: { tr: "Türkçe", en: "English" },
     languageFailed: "Dil değiştirilemedi. Tekrar dene.",
+    tagOrder: {
+      title: "Etiket şeridi sırası",
+      hint: "Kendi sıranı Etiketler ekranında dizersin. Seçimin tüm cihazlarında geçerli.",
+      recent: "Son kullanılanlar önde",
+      custom: "Kendi sıram",
+      failed: "Sıra tercihi kaydedilemedi. Tekrar dene.",
+    },
   },
   board: {
     inbox: "Gelen kutusu",
