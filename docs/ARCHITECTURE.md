@@ -142,6 +142,7 @@
   - `CHECK`: `owner_user_id` ve `owner_team_id` alanlarından tam olarak biri dolu olmalı.
   - `last_touched_at`: "Unutulanlar" (H4) bu alana göre hesaplanır. Düzenleme, tamamlama, daveti kabul ederek katılma, arşivden çıkarma ve çöpten geri alma dokunma sayılır. Okuma sayılmaz. Kişisel etiket, bağlantı ve yanıtlanmamış davet de sayılmaz, çünkü bu alan ortak satırdadır ve diğer üyelere gizli bir işlemi ele vermemelidir (E2, V9, G5).
 - `item_tags(item_id, tag_id, tagged_by)` · `tags(id, owner_user_id NULL, owner_team_id NULL, name, color)`
+  - Uygulama geneli etiket filtresi (E5–E7, ADR-0027): `GET /tags/item-ids` çağıranın görebildiği ve seçili etiketlerden birini taşıyan nesnelerin kimliklerini döner. İstemci bu kümeyi her ekranın listesine uygular; modül uçları etiket bilmez.
 - `item_links(id, source_item_id, target_item_id, created_by, created_at)`
   - Örnek yönler: sayfa → nesne, nesne → hedef.
 - `saved_views(id, user_id, name, filter jsonb, pinned, position)`

@@ -68,7 +68,11 @@ Hiçbiri birbirine bağlı değildir ve bu yüzden bağlam kopar.
 - `E1` Etiketin sahibi bir **kişi** (kişisel etiket) ya da bir **takım** (takım etiketi) olabilir.
 - `E2` Kişisel etiketleri sadece sahibi görür. Ortak bir nesneye kişisel etiket takılsa bile diğer üyeler o etiketi görmez.
 - `E3` Takım etiketlerini takım üyeleri görür. Takım etiketleri, takımın rengi ve ayırt edici bir stille gösterilir. Ayrım ayrı listelerle değil, UI ile yapılır.
-- `E4` Etiket ekranında kullanıcının görebildiği tüm etiketler listelenir. Bir etiket seçilince o etikete sahip nesneler gösterilir.
+- `E4` Kenar çubuğundaki **Etiketler** ekranı etiket yönetimi içindir: kullanıcının görebildiği tüm etiketler listelenir; kişisel etiketler burada oluşturulur, yeniden adlandırılır, rengi değiştirilir ve silinir. Takım etiketlerini yalnız yetkisi olanlar yönetir (TK3), diğer üyeler salt okunur görür. *(2026-12-04: etikete göre nesne listeleme E5–E6'daki üst şeride taşındı.)*
+- `E5` Uygulamanın tepesinde, ortada, yatay kaydırılabilen bir **etiket şeridi** bulunur ve kullanıcının görebildiği tüm etiketleri gösterir. Dar ekranda (kenar çubuğu yokken) arama çubuğunun hemen altında durur.
+- `E6` Şeritte etiket seçilince uygulama geneli bir filtre açılır: görevler (liste ve kanban), rutinler, hedefler, takipler, defterler, Bugün ve takvim yalnız seçili etiketlerden **en az birini** (VEYA) taşıyan nesneleri gösterir. Hiç etiket seçili değilse filtre yoktur. Filtre açıkken bu görünür ve tek dokunuşla temizlenebilir. Arama, bildirimler ve kayıtlı görünümler kendi filtreleriyle çalışır.
+- `E7` Şeritteki seçim cihazda hatırlanır. Silinen veya artık görünmeyen etiketler seçimden sessizce düşer.
+- `E8` Her nesne türü (görev, rutin, hedef, takip, defter) oluşturulurken ve düzenlenirken etiket eklenebilir.
 
 ### 5.3 Filtreler ve kayıtlı görünümler
 - `F1` Uygulama genelinde filtreleme yapılabilir: etiket, nesne türü, kişi ("seçtiğim arkadaşlarla ortak olanlar"), takım, tarih, durum.

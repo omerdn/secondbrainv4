@@ -447,3 +447,22 @@
   - Native değişiklikler (bildirim eklentisi, tray, Android widget) kurulu uygulamalara OTA ile gitmez; yeni paket gerekir.
 - **Alternatifler:**
   - Apple Developer Program ile TestFlight ve notarization: maliyet ve iOS'tan vazgeçilmesi nedeniyle reddedildi.
+
+## ADR-0027 · Uygulama geneli etiket filtresi istemcide, görünür nesne kimlikleriyle
+**Durum:** Kabul · 2026-12-04 (sahip kararı: PRD E5–E8)
+
+- **Bağlam:**
+  - Sahip, etiketlerin uygulamanın tepesinde bir şeritte durmasını ve seçilince görevler, rutinler, hedefler, takipler, defterler, Bugün ve takvimin birlikte süzülmesini istedi (E5, E6).
+  - Etiketler `items` crate'inde. Diğer modüller `item_tags` tablosuna SQL ile erişemez (ADR-0007). Her modülün liste ucuna etiket filtresi eklemek, her birine `ItemsService` üzerinden ayrı bir sorgu ve ayrı testler demekti.
+  - Modül yanıtlarının hepsi nesneyi (`item.id`) ya da kimliğini (`task_id`) taşıyor.
+- **Karar:**
+  - `items` crate'i tek bir uç sunar: `GET /tags/item-ids?tag_ids=…`. Çağıranın görebildiği, seçili etiketlerden en az birini taşıyan aktif nesnelerin kimliklerini döner. Etiketler de çağıranın görebildikleriyle sınırlıdır (E2, E3). Mevcut filtre sorgusu yeniden kullanılır.
+  - İstemcide seçim uygulama geneli bir durumda tutulur ve cihazda saklanır (E7). Her ekran kendi listesini bu kimlik kümesiyle süzer. Bu yalnız bir arayüz tercihidir; veri önbelleği değildir (ADR-0003'e aykırı değil).
+  - Kimlik kümesi `item.changed` olaylarında ve etiket takma/çıkarmada tazelenir.
+- **Sonuçlar:**
+  - Yeni bir modül ekranı etiket filtresine tek bir kancayla katılır; sunucuda modül uçları değişmez.
+  - Kimlik listesi büyüyebilir; uç bir üst sınır uygular. Sınır aşılırsa istemci filtreyi uygular ama kullanıcıyı uyarır.
+- **Alternatifler:**
+  - Her modül ucuna `tag_ids` parametresi: sunucuda süzme daha az veri taşır, ama yedi uç ve yedi test kümesi ister, her yeni modülde tekrarlanır; reddedildi.
+  - Tamamen istemcide, her nesnenin etiketlerini ayrı ayrı çekmek: istek sayısı nesne sayısıyla büyür; reddedildi.
+
