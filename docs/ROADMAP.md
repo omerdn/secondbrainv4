@@ -748,6 +748,10 @@ Her spike'ın sonucu bir ADR olarak yazılır.
   - `UX7`
 - **T7.6.16** · Ayarlar'da tema seçimi: sistem, açık, koyu (cihaza özel) · client · S (#505)
   - `UX8`
+- **T7.6.17** · Etiket şeridinde yalnız kendi sıra; "son kullanılanlar önde" kaldırıldı · client, backend · S (#507)
+  - `E5a`
+- **T7.6.18** · Kullanılmayan "son kullanılanlar" izlerinin kaldırılması (daraltma) · backend · S (#508)
+  - `E5a`
 
 ### Faz içi düzenlemeler (sonradan açılan)
 - **T7.0.1** · F7'nin sürüm işlerinin "release" sütununa alınması · docs · S (#405)

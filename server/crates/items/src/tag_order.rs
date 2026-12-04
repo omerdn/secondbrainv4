@@ -1,11 +1,12 @@
-//! The order of the tag strip (PRD E5a, T7.6.11).
+//! The order of the tag strip (PRD E5a, T7.6.11, T7.6.17).
 //!
-//! - Each person picks "recently used first" (the default) or "my own order".
-//! - A tag counts as used when the person attaches it to an item or picks it in the strip or in
-//!   search. The client reports a pick with an idempotent call.
-//! - In "my own order", a tag the person has not placed yet (a new one) comes last.
-//! - Both facts are per person: a team tag's use or place changes nothing for teammates. Only
-//!   tags the person can see are ever read or written (E2, E3).
+//! - The strip follows the person's own order; there is no other ordering (owner decision
+//!   2026-12-05). A tag the person has not placed yet (a new one) comes last, oldest first.
+//! - The order is per person: a team tag's place changes nothing for teammates. Only tags the
+//!   person can see are ever read or written (E2, E3).
+//! - "Recently used first" was dropped. Its traces stay for older clients until they are
+//!   contracted away: the `mode` field (always `custom` now, any value accepted) and
+//!   `POST /tags/{id}/used`, which still records a use that nothing reads.
 
 use chrono::{DateTime, Utc};
 use kernel::{AppError, FieldError, FieldErrorCode, ValidationErrors};
@@ -16,42 +17,21 @@ use uuid::Uuid;
 use crate::service::ItemsService;
 use crate::tags::{TAG_LIST_LIMIT, Tag, visible_tag_sql};
 
-/// How the strip orders tags.
+/// How the strip orders tags. Only the person's own order is left (T7.6.17); `recent` is still
+/// accepted from older clients and has no effect.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
 pub enum TagOrderMode {
-    /// Most recently used first; never used ones after them, by name.
-    #[default]
+    /// Dropped; read as [`Self::Custom`].
     Recent,
     /// The person's own order; tags not placed yet come last, oldest first.
+    #[default]
     Custom,
 }
 
-impl TagOrderMode {
-    const fn as_str(self) -> &'static str {
-        match self {
-            Self::Recent => "recent",
-            Self::Custom => "custom",
-        }
-    }
-
-    fn parse(raw: &str) -> Self {
-        if raw == "custom" {
-            Self::Custom
-        } else {
-            Self::Recent
-        }
-    }
-
-    /// The `ORDER BY` of the tag list; `u` is the caller's `tag_usage` row, `t` the tag.
-    const fn order_sql(self) -> &'static str {
-        match self {
-            Self::Recent => "u.last_used_at DESC NULLS LAST, lower(t.name), t.id",
-            Self::Custom => "u.position ASC NULLS LAST, t.created_at, t.id",
-        }
-    }
-}
+/// The `ORDER BY` of the tag list; `u` is the caller's `tag_usage` row, `t` the tag.
+const OWN_ORDER_SQL: &str = "u.position ASC NULLS LAST, t.created_at, t.id";
 
 /// `GET /tags/order` and the answer of `PUT /tags/order`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
@@ -100,24 +80,19 @@ fn internal(err: impl std::error::Error + Send + Sync + 'static) -> AppError {
 }
 
 impl ItemsService {
-    /// The strip order `actor` chose; "recent" until they choose.
+    /// The strip order: always the person's own (T7.6.17). Kept for older clients.
     ///
     /// # Errors
-    /// [`AppError::Internal`] on database errors.
-    pub async fn tag_order(&self, actor: Uuid) -> Result<TagOrder, AppError> {
-        let mode: Option<String> =
-            sqlx::query_scalar("SELECT mode FROM tag_order_prefs WHERE user_id = $1")
-                .bind(actor)
-                .fetch_optional(&self.pool)
-                .await
-                .map_err(internal)?;
+    /// None today; the signature stays as callers expect.
+    #[allow(clippy::unused_async)]
+    pub async fn tag_order(&self, _actor: Uuid) -> Result<TagOrder, AppError> {
         Ok(TagOrder {
-            mode: mode.as_deref().map(TagOrderMode::parse).unwrap_or_default(),
+            mode: TagOrderMode::Custom,
         })
     }
 
-    /// Saves `actor`'s strip order and, when given, their own order of tags. Setting the same
-    /// order twice changes nothing.
+    /// Saves, when given, `actor`'s own order of tags. The mode is ignored (T7.6.17). Setting the
+    /// same order twice changes nothing.
     ///
     /// # Errors
     /// [`AppError::Validation`] as [`SetTagOrderRequest::validate`], or [`AppError::Internal`].
@@ -127,18 +102,7 @@ impl ItemsService {
         request: SetTagOrderRequest,
     ) -> Result<TagOrder, AppError> {
         request.validate()?;
-        let now = self.clock.now();
         let mut tx = self.pool.begin().await.map_err(internal)?;
-        sqlx::query(
-            "INSERT INTO tag_order_prefs (user_id, mode, updated_at) VALUES ($1, $2, $3)
-             ON CONFLICT (user_id) DO UPDATE SET mode = EXCLUDED.mode, updated_at = EXCLUDED.updated_at",
-        )
-        .bind(actor)
-        .bind(request.mode.as_str())
-        .bind(now)
-        .execute(&mut *tx)
-        .await
-        .map_err(internal)?;
         if let Some(ids) = request.tag_ids {
             let teams = self.tag_teams(actor).await?;
             sqlx::query("UPDATE tag_usage SET position = NULL WHERE user_id = $1")
@@ -163,10 +127,13 @@ impl ItemsService {
             .map_err(internal)?;
         }
         tx.commit().await.map_err(internal)?;
-        Ok(TagOrder { mode: request.mode })
+        Ok(TagOrder {
+            mode: TagOrderMode::Custom,
+        })
     }
 
-    /// Records that `actor` used a tag they can see (E5a). Repeating it is harmless.
+    /// Records that `actor` used a tag they can see. Nothing reads it since T7.6.17; it stays for
+    /// older clients until it is contracted away. Repeating it is harmless.
     ///
     /// # Errors
     /// [`AppError::NotFound`] for a tag they cannot see (E2, E3), or [`AppError::Internal`].
@@ -193,12 +160,11 @@ impl ItemsService {
         Ok(())
     }
 
-    /// The tags `actor` can see, in the order they chose (E4, E5a).
+    /// The tags `actor` can see, in their own order (E4, E5a).
     pub(crate) async fn ordered_tags(&self, actor: Uuid) -> Result<Vec<Tag>, AppError> {
-        let mode = self.tag_order(actor).await?.mode;
         let teams = self.tag_teams(actor).await?;
         let visible = visible_tag_sql("$1", "$3");
-        let order = mode.order_sql();
+        let order = OWN_ORDER_SQL;
         sqlx::query_as::<_, Tag>(sqlx::AssertSqlSafe(format!(
             "SELECT t.id, t.owner_team_id AS team_id, t.name, t.color, t.created_at, t.updated_at
              FROM tags t
@@ -238,12 +204,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn modes_round_trip_and_default_to_recent() {
-        for mode in [TagOrderMode::Recent, TagOrderMode::Custom] {
-            assert_eq!(TagOrderMode::parse(mode.as_str()), mode);
-        }
-        assert_eq!(TagOrderMode::parse("other"), TagOrderMode::Recent);
-        assert_eq!(TagOrderMode::default(), TagOrderMode::Recent);
+    fn the_own_order_is_the_default() {
+        assert_eq!(TagOrderMode::default(), TagOrderMode::Custom);
     }
 
     #[test]

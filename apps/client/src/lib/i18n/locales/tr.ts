@@ -128,7 +128,6 @@ export const tr = {
     manageInTeam: "Takım ayarlarında yönet",
     manageInTeamOf: "{{name}} etiketini takım ayarlarında yönet",
     customOrderHint: "Şerit bu sırayı izler. Tutamaçtan sürükle ya da oklarla taşı.",
-    recentOrderHint: "Şeritte son kullandıkların önde. Kendi sıranı Ayarlar'dan açabilirsin.",
     dragOf: "{{name}} etiketini sürükle",
     dragHint: "Sürükleyerek sırasını değiştir. Klavyede yukarı ve aşağı düğmelerini kullan.",
     moveUpOf: "{{name}} etiketini yukarı taşı",
@@ -496,13 +495,6 @@ export const tr = {
       system: "Sistem",
       light: "Açık",
       dark: "Koyu",
-    },
-    tagOrder: {
-      title: "Etiket şeridi sırası",
-      hint: "Kendi sıranı Etiketler ekranında dizersin. Seçimin tüm cihazlarında geçerli.",
-      recent: "Son kullanılanlar önde",
-      custom: "Kendi sıram",
-      failed: "Sıra tercihi kaydedilemedi. Tekrar dene.",
     },
   },
   board: {

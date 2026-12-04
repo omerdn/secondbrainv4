@@ -12,7 +12,6 @@ import { Screen } from "@/features/shell";
 import { personalColor, TAG_COLORS, useTagColors } from "@/lib/tags";
 
 import { SortableTags } from "./SortableTags";
-import { TAG_ORDER_KEY, useTagOrderMode } from "./TagOrderSetting";
 
 /** The color swatches of a personal tag, plus "no color". */
 function ColorChoice({
@@ -256,8 +255,8 @@ export function TagsScreen() {
   const client = useQueryClient();
   const tags = useQuery({ queryKey: ["tags"], queryFn: api.tags.list });
   const colorOf = useTagColors(tags.data);
-  const custom = useTagOrderMode() === "custom";
-  // The new order shows at once; a failed save brings back the server's (E5a, T7.6.12).
+  // The strip follows this order (E5a, T7.6.17). The new order shows at once; a failed save
+  // brings back the server's.
   const reorder = useIdempotentMutation<unknown, string[]>(
     (ids, idempotencyKey) =>
       api.tags.setOrder({ mode: "custom", tag_ids: ids }, { idempotencyKey }),
@@ -268,9 +267,6 @@ export function TagsScreen() {
             ? current
             : ids.flatMap((id) => current.filter((tag) => tag.id === id)),
         );
-      },
-      onSuccess: (order) => {
-        client.setQueryData(TAG_ORDER_KEY, order);
       },
       onError: async () => {
         await client.invalidateQueries({ queryKey: ["tags"], exact: true });
@@ -321,19 +317,15 @@ export function TagsScreen() {
           // One list for both kinds; team tags stand apart by style, not by list (E3).
           <Card className="gap-3">
             <Text variant="caption" tone="muted">
-              {custom ? t("tags.customOrderHint") : t("tags.recentOrderHint")}
+              {t("tags.customOrderHint")}
             </Text>
-            {custom ? (
-              <SortableTags
-                items={tags.data}
-                onReorder={(ids) => {
-                  reorder.mutate(ids);
-                }}
-                renderRow={row}
-              />
-            ) : (
-              tags.data.map((tag) => <View key={tag.id}>{row(tag)}</View>)
-            )}
+            <SortableTags
+              items={tags.data}
+              onReorder={(ids) => {
+                reorder.mutate(ids);
+              }}
+              renderRow={row}
+            />
             {reorder.isError ? (
               <Text tone="danger" accessibilityRole="alert">
                 {t("tags.failed")}
