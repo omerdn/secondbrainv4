@@ -1100,6 +1100,15 @@ export const tr = {
       year: "{{year}} yılım",
     },
   },
+  glance: {
+    title: "Bugün",
+    routines: "Rutinler: {{done}}/{{total}}",
+    empty: "Bugün için görev yok.",
+    more: "+{{n}} görev daha",
+    signedOut: "Görmek için uygulamada giriş yap.",
+    open: "Routune'u aç",
+    quit: "Çık",
+  },
   templates: {
     intro:
       "Şablonlar bir nesnenin yapısını saklar: alt görevler, rutin planı, takip ayarları, defter sayfaları. Kayıtlar, üyeler ve bağlantılar şablona girmez.",

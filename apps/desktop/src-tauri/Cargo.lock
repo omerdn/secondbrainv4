@@ -3663,6 +3663,7 @@ name = "secondbrain-desktop"
 version = "0.0.0"
 dependencies = [
  "keyring",
+ "serde",
  "serde_json",
  "tauri",
  "tauri-build",

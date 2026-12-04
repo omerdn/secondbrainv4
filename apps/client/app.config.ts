@@ -39,6 +39,26 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       ...(config.plugins ?? []),
       ...(apple ? ["expo-apple-authentication"] : []),
       "./plugins/with-release-signing",
+      // T7.3.2: the Android home screen widget (no iOS widget, ADR-0026).
+      [
+        "react-native-android-widget",
+        {
+          widgets: [
+            {
+              name: "Today",
+              label: "Routune · Bugün",
+              description: "Bugünün rutinleri ve görevleri",
+              minWidth: "250dp",
+              minHeight: "110dp",
+              targetCellWidth: 4,
+              targetCellHeight: 2,
+              resizeMode: "horizontal|vertical",
+              // Android's minimum; the app also redraws it whenever Today loads.
+              updatePeriodMillis: 1800000,
+            },
+          ],
+        },
+      ],
     ],
   };
 };

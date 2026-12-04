@@ -3,12 +3,13 @@ import { useState } from "react";
 
 import { SessionGate, useSession, VerifyEmailBanner } from "@/features/auth";
 import { useIncomingCount } from "@/features/friends";
+import { DesktopTray } from "@/features/glance";
 import { useUnreadCount } from "@/features/notifications";
 import { SearchSheet, useSearchShortcut } from "@/features/search";
 import { AppShell } from "@/features/shell";
 import { PinnedViews } from "@/features/views";
 
-/** Every signed-in screen: session gate (T0.4.5) + app shell (T0.4.6) + global search (T2.7.6). */
+/** Every signed-in screen: session gate (T0.4.5) + app shell (T0.4.6) + global search (T2.7.6) + menu bar glance (T7.3.2). */
 export default function AppLayout() {
   return (
     <SessionGate require="signedIn">
@@ -35,6 +36,7 @@ function Shell() {
     >
       <VerifyEmailBanner />
       <Slot />
+      <DesktopTray />
       <SearchSheet
         visible={searching}
         onClose={() => {

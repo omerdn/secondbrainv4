@@ -4,9 +4,12 @@
 //! `session_token_*` commands (macOS Keychain, Windows Credential Manager, Linux Secret
 //! Service) and opens `/ws` through the WebSocket plugin, which can send the bearer header.
 //! On launch it checks GitHub Releases for a signed update and installs it (ADR-0023).
-//! `routune://` links open the running app and route inside it (T4.1.5).
+//! `routune://` links open the running app and route inside it (T4.1.5). The menu bar shows
+//! today at a glance (T7.3.2, [`tray`]).
 
 use tauri::Manager;
+
+mod tray;
 
 /// Keychain service and account of the session token.
 const SERVICE: &str = "app.secondbrain.desktop";
@@ -47,7 +50,7 @@ fn focus_main_window(app: tauri::AppHandle) {
     show_main_window(&app);
 }
 
-fn show_main_window(app: &tauri::AppHandle) {
+fn show_main_window<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.unminimize();
         let _ = window.show();
@@ -64,12 +67,14 @@ pub fn run() {
             show_main_window(app);
         }))
         .plugin(tauri_plugin_deep_link::init())
-        .setup(|_app| {
+        .setup(|app| {
+            // T7.3.2: today at a glance in the menu bar / system tray.
+            tray::create(app.handle())?;
             // macOS registers the scheme from the bundle; Windows and Linux at runtime.
             #[cfg(any(windows, target_os = "linux"))]
             {
                 use tauri_plugin_deep_link::DeepLinkExt;
-                _app.deep_link().register_all()?;
+                app.deep_link().register_all()?;
             }
             Ok(())
         })
@@ -82,7 +87,8 @@ pub fn run() {
             session_token_get,
             session_token_set,
             session_token_clear,
-            focus_main_window
+            focus_main_window,
+            tray::set_tray_glance
         ])
         .run(tauri::generate_context!())
         .expect("error while running the desktop app");
