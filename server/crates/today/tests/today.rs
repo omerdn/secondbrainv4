@@ -569,6 +569,32 @@ async fn c1_calendar_holds_tasks_whose_dates_touch_the_range() {
 }
 
 #[tokio::test]
+async fn c1_calendar_tasks_say_whether_they_are_done() {
+    let w = World::new().await;
+    let ada = w.user("ada@example.com").await;
+    let done = w
+        .task_between(ada, "Biten", Some(day(24)), Some(day(25)))
+        .await;
+    w.task_between(ada, "Süren", Some(day(24)), Some(day(25)))
+        .await;
+    let task = w.tasks.task(ada, done).await.unwrap();
+    for subtask in &task.subtasks {
+        w.tasks
+            .complete_subtask(ada, done, subtask.id)
+            .await
+            .unwrap();
+    }
+    let calendar = w.today.calendar(ada, day(23), day(29)).await.unwrap();
+    let mut states: Vec<(&str, bool)> = calendar
+        .tasks
+        .iter()
+        .map(|t| (t.item.title.as_str(), t.done))
+        .collect();
+    states.sort_unstable();
+    assert_eq!(states, [("Biten", true), ("Süren", false)]);
+}
+
+#[tokio::test]
 async fn c1_routine_occurrences_come_from_the_plan_in_each_zone() {
     let w = World::new().await;
     let ada = w.user("ada@example.com").await;

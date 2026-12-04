@@ -111,6 +111,8 @@ pub struct DatedTask {
     pub start_date: Option<NaiveDate>,
     #[ts(type = "string | null")]
     pub due_date: Option<NaiveDate>,
+    /// Every subtask is done (A1).
+    pub done: bool,
 }
 
 #[derive(FromRow)]
@@ -118,6 +120,7 @@ struct DatedRow {
     item_id: Uuid,
     start_date: Option<NaiveDate>,
     due_date: Option<NaiveDate>,
+    done: bool,
 }
 
 impl TasksService {
@@ -142,7 +145,10 @@ impl TasksService {
             return Ok(Vec::new());
         }
         let rows: Vec<DatedRow> = sqlx::query_as(
-            "SELECT item_id, start_date, due_date FROM tasks
+            "SELECT item_id, start_date, due_date,
+                    NOT EXISTS (SELECT 1 FROM subtasks s
+                                WHERE s.task_id = tasks.item_id AND s.done_at IS NULL) AS done
+             FROM tasks
              WHERE item_id = ANY($1)
                AND (start_date IS NOT NULL OR due_date IS NOT NULL)
                AND COALESCE(start_date, due_date) <= $3
@@ -173,6 +179,7 @@ impl TasksService {
                     item,
                     start_date: row.start_date,
                     due_date: row.due_date,
+                    done: row.done,
                 })
             })
             .take(usize::try_from(limit).unwrap_or(0))

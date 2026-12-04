@@ -4,4 +4,8 @@ import type { Item } from "./Item";
 /**
  * A task with a date in a calendar range (PRD C1): it starts, ends or runs through it.
  */
-export type DatedTask = { item: Item, start_date: string | null, due_date: string | null, };
+export type DatedTask = { item: Item, start_date: string | null, due_date: string | null, 
+/**
+ * Every subtask is done (A1).
+ */
+done: boolean, };
