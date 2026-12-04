@@ -20,13 +20,19 @@ use ts_rs::TS;
 use uuid::Uuid;
 
 use crate::model::{Item, ListState};
-use crate::service::ItemsService;
+use crate::service::{ItemsService, state_filter};
 use crate::team_items::TeamAction;
 
 pub const TAG_NAME_MAX_CHARS: usize = 50;
 
 /// Most tags one list returns.
 pub const TAG_LIST_LIMIT: i64 = 500;
+
+/// Most tags one `GET /tags/item-ids` names (E6).
+pub const TAGGED_IDS_MAX_TAGS: usize = 50;
+
+/// Most item ids one `GET /tags/item-ids` returns; past it the answer is `truncated` (ADR-0027).
+pub const TAGGED_IDS_LIMIT: usize = 5000;
 
 const TAG_COLUMNS: &str = "id, owner_team_id AS team_id, name, color, created_at, updated_at";
 
@@ -47,6 +53,16 @@ pub struct Tag {
     pub color: Option<String>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+}
+
+/// `GET /tags/item-ids`: the active items the caller can see that carry at least one of the chosen
+/// tags, for the app-wide tag filter (E6, ADR-0027).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+pub struct TaggedItemIds {
+    pub item_ids: Vec<Uuid>,
+    /// More items matched than [`TAGGED_IDS_LIMIT`]; only that many are listed.
+    pub truncated: bool,
 }
 
 /// `POST /tags` body.
@@ -391,6 +407,66 @@ impl ItemsService {
     ) -> Result<Vec<Item>, AppError> {
         self.visible_tag(actor, tag_id).await?;
         self.list_where(actor, state, Some(tag_id)).await
+    }
+
+    /// The active items `actor` can see that carry any of `tag_ids` (OR), for the app-wide tag
+    /// filter (E6, ADR-0027). Only tags `actor` can see count (E2, E3): an id of someone else's
+    /// tag matches nothing, exactly like an unknown id, so the answer reveals nothing about it.
+    ///
+    /// # Errors
+    /// [`AppError::Validation`] for no tag or more than [`TAGGED_IDS_MAX_TAGS`], or
+    /// [`AppError::Internal`].
+    pub async fn tagged_item_ids(
+        &self,
+        actor: Uuid,
+        tag_ids: &[Uuid],
+    ) -> Result<TaggedItemIds, AppError> {
+        if tag_ids.is_empty() || tag_ids.len() > TAGGED_IDS_MAX_TAGS {
+            return Err(ValidationErrors::from(FieldError::new(
+                "tag_ids",
+                FieldErrorCode::OutOfRange,
+                format!("1–{TAGGED_IDS_MAX_TAGS} tags"),
+            ))
+            .into());
+        }
+        let (required, state_sql) = state_filter(ListState::Active);
+        let accessible = self
+            .access
+            .permissions()
+            .list_accessible(&self.pool, actor, required)
+            .await
+            .map_err(internal)?;
+        if accessible.is_empty() {
+            return Ok(TaggedItemIds {
+                item_ids: Vec::new(),
+                truncated: false,
+            });
+        }
+        let teams = self.tag_teams(actor).await?;
+        let visible_tag = visible_tag_sql("$3", "$4");
+        let limit = i64::try_from(TAGGED_IDS_LIMIT).unwrap_or(i64::MAX);
+        let mut item_ids: Vec<Uuid> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+            "SELECT id FROM items
+             WHERE id = ANY($1) AND {state_sql}
+               AND id IN (SELECT it.item_id FROM item_tags it JOIN tags t ON t.id = it.tag_id
+                          WHERE it.tag_id = ANY($2) AND {visible_tag})
+             ORDER BY id
+             LIMIT $5"
+        )))
+        .bind(&accessible)
+        .bind(tag_ids)
+        .bind(actor)
+        .bind(&teams)
+        .bind(limit + 1)
+        .fetch_all(&self.pool)
+        .await
+        .map_err(internal)?;
+        let truncated = item_ids.len() > TAGGED_IDS_LIMIT;
+        item_ids.truncate(TAGGED_IDS_LIMIT);
+        Ok(TaggedItemIds {
+            item_ids,
+            truncated,
+        })
     }
 
     /// Who owns `tag_id`, if `actor` can see it; otherwise [`AppError::NotFound`].

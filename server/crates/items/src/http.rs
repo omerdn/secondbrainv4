@@ -66,7 +66,7 @@ use crate::links::ItemLink;
 use crate::model::{CreateItemRequest, Item, ListQuery, UpdateItemRequest};
 use crate::modules::{ModuleState, SetModuleRequest};
 use crate::service::ItemsService;
-use crate::tags::{CreateTagRequest, Tag, UpdateTagRequest};
+use crate::tags::{CreateTagRequest, Tag, TaggedItemIds, UpdateTagRequest};
 use crate::team_items::{AddTeamMemberRequest, CreateTeamItemRequest, SetTeamVisibilityRequest};
 use crate::views::{CreateSavedViewRequest, SavedView, UpdateSavedViewRequest};
 
@@ -109,6 +109,7 @@ pub fn router(state: ItemsHttpState) -> Router {
         .route("/tags", post(create_tag).get(list_tags))
         .route("/teams/{team_id}/tags", post(create_team_tag))
         .route("/tags/{id}", patch(update_tag).delete(delete_tag))
+        .route("/tags/item-ids", get(tagged_item_ids))
         .route("/tags/{id}/items", get(items_by_tag))
         .route("/items/{id}/links", get(item_links))
         .route(
@@ -532,6 +533,40 @@ async fn delete_tag(
 ) -> Result<StatusCode, AppError> {
     state.items.delete_tag(auth.user_id.as_uuid(), id).await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// `GET /tags/item-ids` query: comma-separated tag ids.
+#[derive(Debug, Default, Deserialize)]
+struct TaggedQuery {
+    tag_ids: Option<String>,
+}
+
+async fn tagged_item_ids(
+    State(state): State<ItemsHttpState>,
+    Authenticated(auth): Authenticated,
+    Query(query): Query<TaggedQuery>,
+) -> Result<Json<TaggedItemIds>, AppError> {
+    let tag_ids = query
+        .tag_ids
+        .as_deref()
+        .unwrap_or_default()
+        .split(',')
+        .map(str::trim)
+        .filter(|raw| !raw.is_empty())
+        .map(Uuid::parse_str)
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|_| {
+            AppError::from(ValidationErrors::from(FieldError::new(
+                "tag_ids",
+                FieldErrorCode::Invalid,
+                "comma-separated tag ids",
+            )))
+        })?;
+    state
+        .items
+        .tagged_item_ids(auth.user_id.as_uuid(), &tag_ids)
+        .await
+        .map(Json)
 }
 
 async fn items_by_tag(

@@ -44,7 +44,8 @@ pub use modules::{
 pub use reactions::{REACTIONS, ReactRequest, ReactionAdded, ReactionCount, tally};
 pub use service::{ItemsService, LIST_LIMIT, TRASH_RETENTION};
 pub use tags::{
-    CreateTagRequest, NewTag, TAG_LIST_LIMIT, TAG_NAME_MAX_CHARS, Tag, TagChanges, UpdateTagRequest,
+    CreateTagRequest, NewTag, TAG_LIST_LIMIT, TAG_NAME_MAX_CHARS, TAGGED_IDS_LIMIT,
+    TAGGED_IDS_MAX_TAGS, Tag, TagChanges, TaggedItemIds, UpdateTagRequest,
 };
 pub use team_items::{
     AddTeamMemberRequest, CreateTeamItemRequest, NewTeamItem, NoTeams, SetTeamVisibilityRequest,
