@@ -92,7 +92,8 @@ export function useDetail() {
   const open = useCallback(
     (itemKind: string, id: string) => {
       pushed += 1;
-      router.push(withDetail(pathname, params, { kind: detailKindOf(itemKind), id }) as Href);
+      const href = withDetail(pathname, params, { kind: detailKindOf(itemKind), id }) as Href;
+      router.push(href);
     },
     [router, pathname, params],
   );
@@ -103,7 +104,8 @@ export function useDetail() {
       return;
     }
     pushed = 0;
-    router.replace(withDetail(pathname, params, null) as Href);
+    const href = withDetail(pathname, params, null) as Href;
+    router.replace(href);
   }, [router, pathname, params]);
   return { current, open, close };
 }
@@ -142,7 +144,8 @@ export function useOpenPath() {
         open(target.kind, target.id);
         return;
       }
-      router.push(path as Href);
+      const href = path as Href;
+      router.push(href);
     },
     [router, open],
   );
