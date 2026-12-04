@@ -90,6 +90,7 @@
 │  │  ├─ today/          # "Bugün" ekranı ve takvim: modüllerin servislerinden derlenir (H1–H6, C1)
 │  │  ├─ social/         # arkadaşlık, engelleme, paylaşım ön koşulu (V1), dürtme, emoji tepkileri
 │  │  ├─ teams/          # takımlar, roller, yetki matrisi
+│  │  ├─ templates/      # şablon galerisi: nesne yapısının yeniden kullanımı (T7.3.3, ADR-0026)
 │  │  ├─ notifications/  # bildirim merkezi, push, e-posta, tercihler
 │  │  ├─ search/         # global arama
 │  │  ├─ realtime/       # WS hub, kanal abonelikleri, LISTEN/NOTIFY köprüsü

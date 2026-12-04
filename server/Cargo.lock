@@ -184,6 +184,7 @@ dependencies = [
  "sqlx",
  "tasks",
  "teams",
+ "templates",
  "today",
  "tokio",
  "tower",
@@ -5020,6 +5021,33 @@ dependencies = [
  "once_cell",
  "rustix",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "templates"
+version = "0.0.0"
+dependencies = [
+ "access",
+ "axum",
+ "chrono",
+ "chrono-tz",
+ "db",
+ "goals",
+ "identity",
+ "items",
+ "kernel",
+ "notebooks",
+ "proptest",
+ "routines",
+ "rust_decimal",
+ "serde",
+ "serde_json",
+ "social",
+ "sqlx",
+ "tasks",
+ "tracking",
+ "ts-rs",
+ "uuid",
 ]
 
 [[package]]

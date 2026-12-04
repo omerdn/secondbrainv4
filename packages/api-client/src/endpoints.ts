@@ -5,6 +5,14 @@
  */
 
 import type {
+  CreateTemplateRequest,
+  Template,
+  TemplateQuery,
+  UpdateTemplateRequest,
+  UseTemplateRequest,
+  UsedTemplate,
+} from "@secondbrain/api-types";
+import type {
   Belonging,
   Book,
   BudgetCategory,
@@ -583,6 +591,24 @@ export function endpoints(api: ApiClient) {
       /** One's own segment ends; the last one out closes the session. */
       leave: (id: string, options?: MutationOptions) =>
         api.post(`/sessions/${encodeURIComponent(id)}/leave`, undefined, options),
+    },
+    templates: {
+      /** The gallery: system templates, then one's own, then friends' shared ones (T7.3.3). */
+      list: (query: TemplateQuery = {}) =>
+        api.get<Template[]>("/templates", {
+          query: { kind: query.kind, q: query.q === "" ? undefined : query.q },
+        }),
+      get: (id: string) => api.get<Template>(`/templates/${encodeURIComponent(id)}`),
+      /** A template from an object the caller may edit; only its structure is kept. */
+      create: (body: CreateTemplateRequest, options?: MutationOptions) =>
+        api.post<Template>("/templates", body, options),
+      update: (id: string, body: UpdateTemplateRequest, options?: MutationOptions) =>
+        api.patch<Template>(`/templates/${encodeURIComponent(id)}`, body, options),
+      remove: (id: string, options?: MutationOptions) =>
+        api.delete(`/templates/${encodeURIComponent(id)}`, options),
+      /** Makes a new object of the caller's from the template. */
+      use: (id: string, body: UseTemplateRequest, options?: MutationOptions) =>
+        api.post<UsedTemplate>(`/templates/${encodeURIComponent(id)}/use`, body, options),
     },
     goals: {
       /** Both dates are required (PRD D1). */
