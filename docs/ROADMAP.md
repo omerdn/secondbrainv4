@@ -703,6 +703,18 @@ Her spike'ın sonucu bir ADR olarak yazılır.
 - **T7.4.3** · Masaüstü otomatik güncelleme · infra · M
   - Tauri updater; imzasız paketlerle uçtan uca deneme
 
+### E7.5 · Etiket şeridi ve etiketlerle düzenleme · sahip kararı (2026-12-04)
+- **T7.5.1** · PRD, ADR ve ROADMAP güncellemesi · docs · S (#464)
+  - E4 güncellendi, E5–E8 eklendi; ADR-0027
+- **T7.5.2** · Oluşturma formlarında ve tüm detaylarda etiket seçimi · client · M (#465)
+  - G1, E8; T2.1.4'te atlanan görev formu etiketleri dahil
+- **T7.5.3** · Etiket yönetimi ekranı · client · M (#466)
+  - E4, TK3
+- **T7.5.4** · Seçili etiketlere ait görünür nesne kimlikleri uç noktası · backend · S (#467)
+  - E2, E6, ADR-0027
+- **T7.5.5** · Üst etiket şeridi ve uygulama geneli etiket filtresi · client · L (#468)
+  - E5, E6, E7
+
 
 ### Faz içi düzenlemeler (sonradan açılan)
 - **T7.0.1** · F7'nin sürüm işlerinin "release" sütununa alınması · docs · S (#405)
