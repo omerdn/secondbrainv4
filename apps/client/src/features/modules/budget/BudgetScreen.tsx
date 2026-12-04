@@ -8,11 +8,11 @@ import type {
 } from "@secondbrain/api-types";
 import { Button, Card, EmptyState, Input, Text } from "@secondbrain/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { type Href, useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
+import { useOpenItem } from "@/lib/detail";
 import { formatAmount, normalizeMoney } from "@/lib/decimal";
 
 import { BudgetBar } from "./BudgetBar";
@@ -52,7 +52,7 @@ function Category({ category }: { category: BudgetCategory }) {
   const { t, i18n } = useTranslation();
   const api = useApi();
   const client = useQueryClient();
-  const router = useRouter();
+  const openItem = useOpenItem();
   const money = useMoney();
   const { item } = category.tracker;
   const month = category.month;
@@ -79,7 +79,6 @@ function Category({ category }: { category: BudgetCategory }) {
     setInvalid(false);
     spend.mutate({ value });
   };
-  const detail = `/trackers/${item.id}` as Href;
   return (
     <Card className="gap-2">
       <View className="flex-row flex-wrap items-center justify-between gap-2">
@@ -90,7 +89,7 @@ function Category({ category }: { category: BudgetCategory }) {
           size="sm"
           accessibilityLabel={t("budget.historyOf", { name: item.title })}
           onPress={() => {
-            router.push(detail);
+            openItem("tracker", item.id);
           }}
         />
       </View>

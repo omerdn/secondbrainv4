@@ -8,13 +8,13 @@ import type {
 } from "@secondbrain/api-types";
 import { Button, Card, EmptyState, IconButton, Input, Text } from "@secondbrain/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { type Href, useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
 import { useSession } from "@/features/auth";
 import { Screen } from "@/features/shell";
+import { useOpenItem } from "@/lib/detail";
 import { ItemTagsCard } from "@/lib/tags";
 
 import { HistoryChart } from "./HistoryChart";
@@ -181,7 +181,7 @@ function EntryForm({ id, unit }: { id: string; unit: string }) {
 export function TrackerDetailScreen({ id }: { id: string }) {
   const { t, i18n } = useTranslation();
   const api = useApi();
-  const router = useRouter();
+  const openItem = useOpenItem();
   const tracker = useQuery({
     queryKey: ["tracker", id, "definition"],
     queryFn: () => api.trackers.get(id),
@@ -299,8 +299,7 @@ export function TrackerDetailScreen({ id }: { id: string }) {
             variant="ghost"
             size="sm"
             onPress={() => {
-              const href = `/items/${encodeURIComponent(id)}` as Href;
-              router.push(href);
+              openItem("item", id);
             }}
           />
         </View>

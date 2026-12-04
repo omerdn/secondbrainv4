@@ -221,7 +221,12 @@ describe("goals screens (D1-D3)", () => {
       "GET /me": () => json(200, user),
       "GET /goals/g1": () => json(200, current),
       "GET /goals/g1/progress": () => json(200, noProgress),
-      "GET /items/filter": () => json(200, { items: [task, routine, page], next_cursor: null }),
+      // The goals list behind the detail modal asks for goals only; the picker asks for the rest.
+      "GET /items/filter": (call) =>
+        json(200, {
+          items: call.path.includes("goal") ? [] : [task, routine, page],
+          next_cursor: null,
+        }),
       "PUT /goals/g1/links/t1": (call) => {
         const weight = (call.body as { weight?: string }).weight ?? "1";
         current = goal([link(page), link(task, weight)]);

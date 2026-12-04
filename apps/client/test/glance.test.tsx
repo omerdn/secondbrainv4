@@ -67,8 +67,8 @@ describe("todayGlance (T7.3.2)", () => {
     const glance = todayGlance(sample());
     expect(glance.date).toBe(date);
     expect(glance.tasks).toEqual([
-      { id: "t1", title: "Rapor", path: "/tasks/t1", overdue: true },
-      { id: "t2", title: "Fatura", path: "/tasks/t2", overdue: false },
+      { id: "t1", title: "Rapor", path: "/tasks?detail=task%3At1", overdue: true },
+      { id: "t2", title: "Fatura", path: "/tasks?detail=task%3At2", overdue: false },
     ]);
     expect(glance.moreTasks).toBe(0);
   });
@@ -113,7 +113,7 @@ describe("trayGlance", () => {
     expect(tray.title).toBe("1/2");
     expect(tray.header).toBe("Bugün · Rutinler: 1/2");
     expect(tray.items).toEqual([
-      { label: "! Rapor", path: "/tasks/t1" },
+      { label: "! Rapor", path: "/tasks?detail=task%3At1" },
       { label: "+1 görev daha", path: "/" },
     ]);
     expect(tray.open_label).toBe("Routune'u aç");
@@ -165,7 +165,7 @@ describe("DesktopTray", () => {
       {
         _layout: Root,
         index: () => <Text>home</Text>,
-        "tasks/[id]": () => <Text>task screen</Text>,
+        tasks: () => <Text>task screen</Text>,
       },
       { initialUrl: "/" },
     );
@@ -176,10 +176,11 @@ describe("DesktopTray", () => {
     expect(fake.sets.at(-1)?.title).toBe("1/2");
 
     await act(() => {
-      fake.click("/tasks/t2");
+      fake.click("/tasks?detail=task%3At2");
       return Promise.resolve();
     });
-    expect(screen).toHavePathname("/tasks/t2");
+    expect(screen).toHavePathname("/tasks");
+    expect(screen).toHaveSearchParams({ detail: "task:t2" });
 
     await act(async () => {
       await view.unmount();

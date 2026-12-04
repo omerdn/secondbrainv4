@@ -7,11 +7,11 @@ import type {
 } from "@secondbrain/api-types";
 import { Button, Card, EmptyState, Input, Text } from "@secondbrain/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { type Href, useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
+import { useOpenItem } from "@/lib/detail";
 import { CALORIES_KEY, dayShare, MAX_DAILY_LIMIT, parseKcal } from "./model";
 
 /** The most kcal one meal can have. */
@@ -62,7 +62,7 @@ function LimitCard({ limit }: { limit: CalorieLimit }) {
   const { t } = useTranslation();
   const api = useApi();
   const client = useQueryClient();
-  const router = useRouter();
+  const openItem = useOpenItem();
   const { item } = limit.tracker;
   const { today } = limit;
   const [meal, setMeal] = useState("");
@@ -91,7 +91,6 @@ function LimitCard({ limit }: { limit: CalorieLimit }) {
     const note = meal.trim();
     add.mutate({ value: String(value), ...(note === "" ? {} : { note }) });
   };
-  const detail = `/trackers/${item.id}` as Href;
   return (
     <Card className="gap-2">
       <View className="flex-row flex-wrap items-center justify-between gap-2">
@@ -102,7 +101,7 @@ function LimitCard({ limit }: { limit: CalorieLimit }) {
           size="sm"
           accessibilityLabel={t("calories.historyOf", { name: item.title })}
           onPress={() => {
-            router.push(detail);
+            openItem("tracker", item.id);
           }}
         />
       </View>

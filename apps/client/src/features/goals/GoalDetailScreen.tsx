@@ -2,11 +2,11 @@ import { ApiError } from "@secondbrain/api-client";
 import { useApi } from "@secondbrain/api-client/react";
 import { Button, Card, EmptyState, Text } from "@secondbrain/ui";
 import { useQuery } from "@tanstack/react-query";
-import { type Href, useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
 import { Screen } from "@/features/shell";
+import { useOpenItem } from "@/lib/detail";
 import { ItemTagsCard } from "@/lib/tags";
 
 import { GoalLinks } from "./GoalLinks";
@@ -17,7 +17,7 @@ import { formatDate } from "./model";
 export function GoalDetailScreen({ id }: { id: string }) {
   const { t, i18n } = useTranslation();
   const api = useApi();
-  const router = useRouter();
+  const openItem = useOpenItem();
   const goal = useQuery({
     queryKey: ["goal", id],
     queryFn: () => api.goals.get(id),
@@ -72,8 +72,7 @@ export function GoalDetailScreen({ id }: { id: string }) {
             variant="ghost"
             size="sm"
             onPress={() => {
-              const href = `/items/${encodeURIComponent(id)}` as Href;
-              router.push(href);
+              openItem("item", id);
             }}
           />
         </View>

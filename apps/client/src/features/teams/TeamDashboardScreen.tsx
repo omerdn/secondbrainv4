@@ -9,7 +9,7 @@ import { Pressable, View } from "react-native";
 
 import { Screen } from "@/features/shell";
 import { deviceTimeZone, todayIn } from "@/lib/dates";
-import { itemPath } from "@/lib/items";
+import { useOpenItem } from "@/lib/detail";
 
 import { ActivityLine } from "./ActivityLine";
 import { TEAMS_KEY } from "./teamModel";
@@ -39,14 +39,13 @@ function Section({
 }
 
 function Row({ item, children }: { item: Item; children: ReactNode }) {
-  const router = useRouter();
+  const openItem = useOpenItem();
   return (
     <Pressable
       accessibilityRole="link"
       accessibilityLabel={item.title}
       onPress={() => {
-        const href = itemPath(item.kind, item.id) as Href;
-        router.push(href);
+        openItem(item.kind, item.id);
       }}
       className="gap-0.5 border-t border-border pt-2"
     >

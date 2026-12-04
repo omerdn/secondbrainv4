@@ -90,9 +90,9 @@ beforeEach(async () => {
 
 describe("today helpers", () => {
   it("routes items by kind and formats numbers", () => {
-    expect(itemPath("task", "a b")).toBe("/tasks/a%20b");
+    expect(itemPath("task", "a b")).toBe("/tasks?detail=task%3Aa%20b");
     expect(itemPath("page", "p")).toBe("/pages/p");
-    expect(itemPath("notebook", "n")).toBe("/items/n");
+    expect(itemPath("notebook", "n")).toBe("/?detail=item%3An");
     expect(percent(0.756)).toBe(76);
     expect(percent(Number.NaN)).toBe(0);
     expect(daysFrom("2026-11-26", "2026-11-24")).toBe(-2);

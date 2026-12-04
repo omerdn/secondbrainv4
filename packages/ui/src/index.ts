@@ -16,3 +16,4 @@ export * from "./icons";
 export * from "./components/IconButton";
 export * from "./motion";
 export * from "./components/InlineWarning";
+export * from "./components/DetailModal";

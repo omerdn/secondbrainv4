@@ -1,11 +1,11 @@
 import { IconButton } from "@secondbrain/ui";
 import { useQueryClient } from "@tanstack/react-query";
-import { type Href, useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
 import { Screen } from "@/features/shell";
+import { useOpenItem } from "@/lib/detail";
 
 import { KanbanBoard } from "./KanbanBoard";
 import { TaskFormSheet } from "./TaskFormSheet";
@@ -16,13 +16,9 @@ import { TaskFormSheet } from "./TaskFormSheet";
  */
 export function TasksScreen() {
   const { t } = useTranslation();
-  const router = useRouter();
+  const openItem = useOpenItem();
   const client = useQueryClient();
   const [creating, setCreating] = useState(false);
-  const openTask = (id: string) => {
-    const href = `/tasks/${encodeURIComponent(id)}` as Href;
-    router.push(href);
-  };
   return (
     <Screen title={t("nav.tasks")}>
       <View className="flex-row items-center gap-2">
@@ -45,7 +41,7 @@ export function TasksScreen() {
         onCreated={(task) => {
           setCreating(false);
           void client.invalidateQueries({ queryKey: ["board"] });
-          openTask(task.item.id);
+          openItem("task", task.item.id);
         }}
       />
     </Screen>

@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { Pressable, View } from "react-native";
 
 import { Screen } from "@/features/shell";
+import { useOpenItem } from "@/lib/detail";
 import { TagFilterEmpty, useTagFiltered } from "@/lib/tag-filter";
 import { attachTags, useAttachWarning } from "@/lib/tags";
 
@@ -23,6 +24,7 @@ export function NotebooksScreen() {
   const api = useApi();
   const client = useQueryClient();
   const router = useRouter();
+  const openItem = useOpenItem();
   const [naming, setNaming] = useState<Naming | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const notebooks = useQuery({ queryKey: ["notebooks"], queryFn: () => api.notebooks.list() });
@@ -151,8 +153,7 @@ export function NotebooksScreen() {
               onOpenPage={openPage}
               onShare={() => {
                 // The item details hold members, roles and the V7 preview (T3.2.5).
-                const href = `/items/${encodeURIComponent(notebook.item.id)}` as Href;
-                router.push(href);
+                openItem("item", notebook.item.id);
               }}
             />
           ))}

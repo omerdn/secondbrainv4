@@ -2,6 +2,7 @@ import { Slot } from "expo-router";
 import { useState } from "react";
 
 import { SessionGate, useSession, VerifyEmailBanner } from "@/features/auth";
+import { DetailHost } from "@/features/detail";
 import { useIncomingCount } from "@/features/friends";
 import { DesktopTray } from "@/features/glance";
 import { useUnreadCount } from "@/features/notifications";
@@ -41,6 +42,7 @@ function Shell() {
       >
         <VerifyEmailBanner />
         <Slot />
+        <DetailHost />
         <DesktopTray />
         <SearchSheet
           visible={searching}

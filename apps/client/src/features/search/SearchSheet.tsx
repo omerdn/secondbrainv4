@@ -2,12 +2,12 @@ import { useApi } from "@secondbrain/api-client/react";
 import type { SearchHit } from "@secondbrain/api-types";
 import { Input, Sheet, Text } from "@secondbrain/ui";
 import { useQuery } from "@tanstack/react-query";
-import { type Href, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, View } from "react-native";
 
-import { itemPath, kindLabel } from "@/lib/items";
+import { useOpenItem } from "@/lib/detail";
+import { kindLabel } from "@/lib/items";
 
 /** How long typing pauses before a search goes out. */
 export const SEARCH_DEBOUNCE_MS = 250;
@@ -16,7 +16,7 @@ export const SEARCH_DEBOUNCE_MS = 250;
 export function SearchSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const { t } = useTranslation();
   const api = useApi();
-  const router = useRouter();
+  const openItem = useOpenItem();
   const [text, setText] = useState("");
   const [query, setQuery] = useState("");
   useEffect(() => {
@@ -38,9 +38,8 @@ export function SearchSheet({ visible, onClose }: { visible: boolean; onClose: (
     onClose();
   };
   const open = (hit: SearchHit) => {
-    const href = itemPath(hit.item.kind, hit.item.id) as Href;
     close();
-    router.push(href);
+    openItem(hit.item.kind, hit.item.id);
   };
   return (
     <Sheet visible={visible} onClose={close} title={t("search.title")} closeLabel={t("tags.close")}>

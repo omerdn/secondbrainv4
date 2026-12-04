@@ -2,14 +2,13 @@ import { useApi } from "@secondbrain/api-client/react";
 import type { Calendar, Item } from "@secondbrain/api-types";
 import { Button, Card, EmptyState, Text } from "@secondbrain/ui";
 import { useQuery } from "@tanstack/react-query";
-import { type Href, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, View } from "react-native";
 
 import { Screen } from "@/features/shell";
 import { deviceTimeZone, todayIn } from "@/lib/dates";
-import { itemPath } from "@/lib/items";
+import { useOpenItem } from "@/lib/detail";
 import { useTagFilter } from "@/lib/tag-filter";
 
 import {
@@ -39,7 +38,7 @@ function formatDay(day: string, locale: string, options: Intl.DateTimeFormatOpti
 export function CalendarScreen() {
   const { t, i18n } = useTranslation();
   const api = useApi();
-  const router = useRouter();
+  const openAny = useOpenItem();
   const today = todayIn(deviceTimeZone());
   const [view, setView] = useState<CalendarView>("month");
   const [anchor, setAnchor] = useState(today);
@@ -72,8 +71,7 @@ export function CalendarScreen() {
             year: "numeric",
           });
   const openItem = (item: Item) => {
-    const href = itemPath(item.kind, item.id) as Href;
-    router.push(href);
+    openAny(item.kind, item.id);
   };
   const openDay = (day: string) => {
     setAnchor(day);

@@ -11,5 +11,5 @@ export {
   settings,
   tabs,
 } from "./nav";
-export { PlaceholderScreen, Screen } from "./Screen";
+export { PlaceholderScreen, Screen, type ScreenFrame, ScreenFrameContext } from "./Screen";
 export { type NavBadges, NavBadgesContext } from "./badges";

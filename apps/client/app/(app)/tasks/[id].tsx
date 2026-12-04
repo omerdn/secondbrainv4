@@ -1,8 +1,10 @@
-import { useLocalSearchParams } from "expo-router";
+import { type Href, Redirect, useLocalSearchParams } from "expo-router";
 
-import { TaskDetailScreen } from "@/features/tasks";
+import { detailHref } from "@/lib/detail";
 
+/** Old detail address: the task now opens as a modal over its screen (UX3, ADR-0028). */
 export default function Page() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  return <TaskDetailScreen key={id} id={id} />;
+  const href = detailHref({ kind: "task", id }) as Href;
+  return <Redirect href={href} />;
 }
