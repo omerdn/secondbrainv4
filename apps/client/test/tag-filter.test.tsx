@@ -177,28 +177,6 @@ describe("top tag strip (E5–E7, T7.5.5)", () => {
     expect(taggedCalls(server).at(-1)).toBe("/tags/item-ids?tag_ids=a");
   });
 
-  it("lets the server apply the strip's tags to the paged task list", async () => {
-    mockSaved.set("u1", JSON.stringify(["b", "a"]));
-    const server = fakeServer({
-      ...routes,
-      "GET /items/filter": () => json(200, { items: [], next_cursor: null }),
-      "GET /tags/item-ids": () => json(200, { item_ids: [], truncated: false }),
-      "GET /board": () => json(200, { columns: [] }),
-    });
-    await open(server, "/tasks");
-    await waitFor(() => {
-      const filters = server.calls
-        .filter((call) => call.path.startsWith("/items/filter"))
-        .map(
-          (call) =>
-            JSON.parse(
-              new URL(`http://x${call.path}`).searchParams.get("filter") ?? "{}",
-            ) as unknown,
-        );
-      expect(filters).toContainEqual({ kinds: ["task"], tag_ids: ["a", "b"] });
-    });
-  });
-
   it("is hidden while the user has no tags", async () => {
     const server = fakeServer({ ...routes, "GET /tags": () => json(200, []) });
     await open(server, "/routines");

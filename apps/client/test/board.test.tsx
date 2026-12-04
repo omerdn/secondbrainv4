@@ -50,7 +50,7 @@ const board: Board = {
 const titles = (next: Board, column: number) => next.columns[column]?.cards.map((c) => c.task_id);
 
 const open = (server: ReturnType<typeof fakeServer>) =>
-  renderApp(server.api, "/tasks?view=board", { tokenStore: memoryTokenStore("t") });
+  renderApp(server.api, "/tasks", { tokenStore: memoryTokenStore("t") });
 
 const routes = {
   "GET /me": () => json(200, user),
@@ -126,6 +126,12 @@ describe("board model (G6)", () => {
   });
 });
 
+/** G7 (T7.6.4): the column menu is a screen reader action on the card, not a visible button. */
+async function openMoveMenu(title: string) {
+  const card = await screen.findByRole("button", { name: `Görevi aç: ${title}` });
+  await fireEvent(card, "accessibilityAction", { nativeEvent: { actionName: "move" } });
+}
+
 describe("kanban screen (G6)", () => {
   it("shows the columns with the inbox first", async () => {
     await open(fakeServer(routes));
@@ -138,7 +144,7 @@ describe("kanban screen (G6)", () => {
     const moved = applyMove(board, "a", { columnId: "done", index: 0 });
     const server = fakeServer({ ...routes, "PUT /board/tasks/a": () => json(200, moved) });
     await open(server);
-    await fireEvent.press(await screen.findByRole("button", { name: "Taşı: a" }));
+    await openMoveMenu("a");
     await fireEvent.press(await screen.findByRole("button", { name: "Bitti" }));
     await waitFor(() => {
       expect(mutations(server)[0]?.body).toEqual({ column_id: "done" });
@@ -150,7 +156,7 @@ describe("kanban screen (G6)", () => {
     const moved = applyMove(board, "a", { columnId: "inbox", index: 1 });
     const server = fakeServer({ ...routes, "PUT /board/tasks/a": () => json(200, moved) });
     await open(server);
-    await fireEvent.press(await screen.findByRole("button", { name: "Taşı: a" }));
+    await openMoveMenu("a");
     await fireEvent.press(await screen.findByRole("button", { name: "Aşağı" }));
     await waitFor(() => {
       expect(mutations(server)[0]?.body).toEqual({ column_id: "inbox", after_task_id: "b" });
@@ -163,7 +169,7 @@ describe("kanban screen (G6)", () => {
       "PUT /board/tasks/a": () => apiError(500, "internal"),
     });
     await open(server);
-    await fireEvent.press(await screen.findByRole("button", { name: "Taşı: a" }));
+    await openMoveMenu("a");
     await fireEvent.press(await screen.findByRole("button", { name: "Bitti" }));
     expect(await screen.findByText("Değişiklik kaydedilemedi. Tekrar dene.")).toBeTruthy();
     expect(await screen.findByRole("header", { name: "Gelen kutusu (3)" })).toBeTruthy();
@@ -240,5 +246,20 @@ describe("kanban screen (G6)", () => {
     fail = false;
     await fireEvent.press(retry);
     expect(await screen.findByRole("header", { name: "Gelen kutusu (3)" })).toBeTruthy();
+  });
+  it("opens on the board even from an old list link, with no visible move button (G7)", async () => {
+    const server = fakeServer(routes);
+    await renderApp(server.api, "/tasks?view=list", { tokenStore: memoryTokenStore("t") });
+    expect(await screen.findByRole("button", { name: "Görevi aç: a" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Taşı: a" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Liste" })).toBeNull();
+  });
+
+  it("opens the column menu with the M key on a focused card (G7)", async () => {
+    const server = fakeServer(routes);
+    await renderApp(server.api, "/tasks", { tokenStore: memoryTokenStore("t") });
+    const card = await screen.findByTestId("card-a");
+    await fireEvent(card, "keyDown", { key: "m" });
+    expect(await screen.findByText("Sütuna taşı")).toBeTruthy();
   });
 });
