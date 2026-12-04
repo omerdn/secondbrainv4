@@ -41,16 +41,27 @@ fn session_token_clear() -> Result<(), String> {
     }
 }
 
+/// Brings the main window to the front, e.g. after a click on a notification (T4.1.2).
+#[tauri::command]
+fn focus_main_window(app: tauri::AppHandle) {
+    show_main_window(&app);
+}
+
+fn show_main_window(app: &tauri::AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+}
+
 /// Builds and runs the desktop app.
 pub fn run() {
     tauri::Builder::default()
         // First: a second launch (e.g. a clicked routune:// link on Windows/Linux) hands its
         // arguments to the running app instead of opening another window.
         .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.unminimize();
-                let _ = window.set_focus();
-            }
+            show_main_window(app);
         }))
         .plugin(tauri_plugin_deep_link::init())
         .setup(|_app| {
@@ -65,10 +76,13 @@ pub fn run() {
         .plugin(tauri_plugin_websocket::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
+        // OS notifications for the push channel (T4.1.2, BL3).
+        .plugin(tauri_plugin_notification::init())
         .invoke_handler(tauri::generate_handler![
             session_token_get,
             session_token_set,
-            session_token_clear
+            session_token_clear,
+            focus_main_window
         ])
         .run(tauri::generate_context!())
         .expect("error while running the desktop app");

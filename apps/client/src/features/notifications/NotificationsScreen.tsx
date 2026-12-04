@@ -9,9 +9,9 @@ import { useTranslation } from "react-i18next";
 import { Pressable, View } from "react-native";
 
 import { Screen } from "@/features/shell";
-import { formatAmount } from "@/lib/decimal";
-import { itemPath, kindLabel } from "@/lib/items";
+import { itemPath } from "@/lib/items";
 
+import { notificationPath, notificationText } from "./content";
 import { NOTIFICATIONS_KEY } from "./useUnreadCount";
 
 /** The in-app notification center (PRD BL1): newest first, live, read on press. */
@@ -105,88 +105,17 @@ function NotificationRow({
   const router = useRouter();
   const { payload } = notification;
   const unread = notification.read_at === null;
-  const text =
-    payload.type === "invitation"
-      ? t("notifications.invitation", {
-          from: payload.from_name,
-          title: payload.item_title,
-          kind: t(`items.kinds.${kindLabel(payload.item_kind)}`).toLocaleLowerCase(i18n.language),
-        })
-      : payload.type === "nudge"
-        ? t("notifications.nudge", { from: payload.from_name })
-        : payload.type === "reaction"
-          ? t(
-              payload.activity_kind === "recorded"
-                ? "notifications.reactionEntry"
-                : "notifications.reaction",
-              {
-                from: payload.from_name,
-                emoji: payload.emoji,
-                title: payload.item_title,
-              },
-            )
-          : payload.type === "assignment"
-            ? payload.subtask_title
-              ? t("notifications.assignmentSubtask", {
-                  from: payload.from_name,
-                  title: payload.item_title,
-                  subtask: payload.subtask_title,
-                })
-              : t("notifications.assignment", {
-                  from: payload.from_name,
-                  title: payload.item_title,
-                })
-            : payload.type === "sharing_change"
-              ? payload.change === "removed"
-                ? t("notifications.sharingRemoved", {
-                    from: payload.from_name,
-                    title: payload.item_title,
-                  })
-                : t("notifications.sharingOwner", { title: payload.item_title })
-              : payload.type === "forgotten_reminder"
-                ? t("notifications.forgotten", {
-                    count: payload.count,
-                    titles: payload.titles.join(", "),
-                  })
-                : payload.type === "team_invitation"
-                  ? t("notifications.teamInvitation", {
-                      from: payload.from_name,
-                      team: payload.team_name,
-                      role: t(`notifications.teamRoles.${payload.role}`),
-                    })
-                  : payload.type === "weekly_summary"
-                    ? t("notifications.weeklySummary", {
-                        from: shortDate(payload.week_start, i18n.language),
-                        to: shortDate(payload.week_end, i18n.language),
-                      })
-                    : payload.type === "subscription_reminder"
-                      ? t("notifications.subscriptionReminder", {
-                          title: payload.title,
-                          amount: `${formatAmount(payload.amount, i18n.language)} TL`,
-                          date: shortDate(payload.renewal_date, i18n.language),
-                        })
-                      : t("notifications.routineReminder", {
-                          title: payload.title,
-                          time: payload.time,
-                        });
+  const text = notificationText(payload, t, i18n.language);
   const when = new Date(notification.created_at).toLocaleString(i18n.language, {
     dateStyle: "medium",
     timeStyle: "short",
   });
   const press = () => {
     onRead();
-    if (payload.type === "routine_reminder") {
-      const href = itemPath("routine", payload.routine_id) as Href;
-      router.push(href);
-    } else if (payload.type === "reaction" || payload.type === "assignment") {
-      const href = itemPath(payload.item_kind, payload.item_id) as Href;
-      router.push(href);
-    } else if (payload.type === "forgotten_reminder") {
-      router.push("/");
-    } else if (payload.type === "subscription_reminder") {
-      router.push("/budget");
-    } else if (payload.type === "sharing_change" && payload.item_id !== null) {
-      const href = `/items/${payload.item_id}` as Href;
+    const path = notificationPath(payload);
+    if (path !== null) {
+      // Assigned first: CI has no generated typed routes, where Href is plain string.
+      const href = path as Href;
       router.push(href);
     }
   };
@@ -274,15 +203,6 @@ function TeamInvitationActions({
       {answer.isError ? <Text tone="danger">{t("notifications.answerFailed")}</Text> : null}
     </>
   );
-}
-
-/** A local `YYYY-MM-DD` date as "16 Kas". */
-export function shortDate(date: string, locale: string): string {
-  const [y, m, d] = date.split("-").map(Number);
-  return new Date(y ?? 1970, (m ?? 1) - 1, d ?? 1).toLocaleDateString(locale, {
-    day: "numeric",
-    month: "short",
-  });
 }
 
 /** Minutes as "1 sa 35 dk" / "1 h 35 min". */

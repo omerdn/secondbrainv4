@@ -856,6 +856,16 @@ export const tr = {
       disable: "Kapat",
       failed: "Değiştirilemedi. Tekrar dene.",
     },
+    desktop: {
+      title: "Masaüstü bildirimleri",
+      granted:
+        'Açık. Uygulama öndeyken değil, arka plandayken "Anlık bildirim" kanalını seçtiğin türler sistem bildirimi olarak gelir.',
+      default:
+        'Henüz izin verilmedi. İzin verirsen "Anlık bildirim" kanalını seçtiğin türler sistem bildirimi olarak gelir.',
+      denied:
+        "Sistem bu uygulamanın bildirimlerini engellemiş. Açmak için sistem ayarlarındaki bildirim izinlerini kullan.",
+      allow: "İzin ver",
+    },
     channelOf: "{{kind}}: {{channel}}",
     channels: { in_app: "Uygulama içi", push: "Anlık bildirim", email: "E-posta" },
     kinds: {

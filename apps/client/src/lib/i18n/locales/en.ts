@@ -851,6 +851,16 @@ export const en: Catalog = {
       disable: "Turn off",
       failed: "Could not change it. Try again.",
     },
+    desktop: {
+      title: "Desktop notifications",
+      granted:
+        'On. While the app is in the background, the types with the "Push" channel arrive as system notifications.',
+      default:
+        'Not allowed yet. If you allow them, the types with the "Push" channel arrive as system notifications.',
+      denied:
+        "The system blocked this app's notifications. Allow them in the system notification settings.",
+      allow: "Allow",
+    },
     channelOf: "{{kind}}: {{channel}}",
     channels: { in_app: "In the app", push: "Push", email: "E-mail" },
     kinds: {
