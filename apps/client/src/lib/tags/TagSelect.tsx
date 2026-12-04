@@ -1,7 +1,7 @@
 import type { Tag } from "@secondbrain/api-types";
 import { ApiError } from "@secondbrain/api-client";
 import { useApi, useIdempotentMutation } from "@secondbrain/api-client/react";
-import { Button, Input, TagChip, Text } from "@secondbrain/ui";
+import { IconButton, Input, TagChip, Text } from "@secondbrain/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -92,10 +92,10 @@ export function TagSelect({
           maxLength={50}
           autoCapitalize="none"
         />
-        <Button
-          title={t("tags.add")}
-          variant="secondary"
-          size="sm"
+        <IconButton
+          icon="add"
+          tone="primary"
+          label={t("tags.add")}
           disabled={trimmed === "" || create.isPending}
           loading={create.isPending}
           onPress={() => {

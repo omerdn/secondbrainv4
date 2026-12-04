@@ -1,6 +1,6 @@
 import { useApi, useIdempotentMutation } from "@secondbrain/api-client/react";
 import type { AccessPreviewRequest, Item, ItemLink } from "@secondbrain/api-types";
-import { Button, Card, Input, Sheet, Text } from "@secondbrain/ui";
+import { Card, IconButton, Input, Sheet, Text } from "@secondbrain/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -67,10 +67,10 @@ export function PageLinks({ pageId }: { pageId: string }) {
           <View key={l.item.id} className="flex-row items-center gap-2">
             <Text className="flex-1">{l.item.title}</Text>
             {canLink ? (
-              <Button
-                title={t("notebooks.links.remove")}
-                size="sm"
-                variant="ghost"
+              <IconButton
+                icon="unlink"
+                tone="danger"
+                label={t("notebooks.links.remove")}
                 accessibilityLabel={t("notebooks.links.removeOf", { title: l.item.title })}
                 onPress={() => {
                   unlink.mutate(l.item.id);
@@ -82,10 +82,10 @@ export function PageLinks({ pageId }: { pageId: string }) {
       )}
       {canLink ? (
         <View className="self-start">
-          <Button
-            title={t("notebooks.links.add")}
-            size="sm"
-            variant="secondary"
+          <IconButton
+            icon="link"
+            tone="primary"
+            label={t("notebooks.links.add")}
             onPress={() => {
               setPicking(true);
             }}

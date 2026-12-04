@@ -1,5 +1,5 @@
 import { useApi } from "@secondbrain/api-client/react";
-import { Button, EmptyState, Text } from "@secondbrain/ui";
+import { EmptyState, IconButton, Text } from "@secondbrain/ui";
 import { useQuery } from "@tanstack/react-query";
 import { type Href, useRouter } from "expo-router";
 import { useState } from "react";
@@ -54,7 +54,13 @@ export function GoalsScreen() {
       ) : (
         <View className="gap-3">
           <View className="self-start">
-            <Button title={t("goals.new")} size="sm" onPress={startCreating} />
+            <IconButton
+              icon="add"
+              tone="primary"
+              variant="labeled"
+              label={t("goals.new")}
+              onPress={startCreating}
+            />
           </View>
           {shown.length === 0 ? (
             <TagFilterEmpty />

@@ -1,6 +1,7 @@
 import Collaboration from "@tiptap/extension-collaboration";
 import CollaborationCaret from "@tiptap/extension-collaboration-caret";
 import { useApi } from "@secondbrain/api-client/react";
+import { Icon, type IconMeaning } from "@secondbrain/ui";
 import { type Editor, EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -38,8 +39,10 @@ const EDITOR_CSS = `
 .collab-editor .ProseMirror td, .collab-editor .ProseMirror th { border: 1px solid rgba(127,127,127,0.45); padding: 4px 8px; vertical-align: top; min-width: 60px; }
 .collab-editor .ProseMirror th { font-weight: 600; background: rgba(127,127,127,0.12); }
 .collab-editor[data-readonly="true"] .ProseMirror { opacity: 0.6; }
-.collab-toolbar button { border: 1px solid rgba(127,127,127,0.4); border-radius: 6px; padding: 2px 8px; font-size: 13px; color: rgb(var(--color-foreground)); background: transparent; cursor: pointer; }
-.collab-toolbar button[aria-pressed="true"] { background: rgba(127,127,127,0.25); }
+.collab-toolbar button { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; border: 1px solid transparent; border-radius: 6px; padding: 2px 6px; font-size: 13px; color: rgb(var(--color-foreground)); background: transparent; cursor: pointer; }
+.collab-toolbar button[aria-pressed="true"] { background: rgba(var(--color-primary), 0.14); }
+.collab-toolbar button:focus-visible { outline: 2px solid rgb(var(--color-primary)); outline-offset: 1px; }
+.collab-toolbar .collab-toolbar-sep { width: 1px; align-self: stretch; margin: 4px 2px; background: rgba(127,127,127,0.3); }
 .collab-toolbar button:disabled { opacity: 0.4; cursor: default; }
 .collab-editor .page-embed { margin: 8px 0; }
 .collab-editor .page-embed iframe { width: 100%; min-height: 200px; aspect-ratio: 16 / 9; border: 0; border-radius: 8px; }
@@ -89,12 +92,13 @@ function LinkForm({ editor, editable }: { editor: Editor; editable: boolean }) {
     return (
       <button
         type="button"
+        aria-label={t("editor.actions.link")}
         disabled={!editable}
         onClick={() => {
           setOpen(true);
         }}
       >
-        {t("editor.actions.link")}
+        <Icon icon="link" size={18} />
       </button>
     );
   }
@@ -115,17 +119,18 @@ function LinkForm({ editor, editable }: { editor: Editor; editable: boolean }) {
           setUrl(event.target.value);
         }}
       />
-      <button type="submit" disabled={busy || !editable}>
-        {t("editor.link.add")}
+      <button type="submit" aria-label={t("editor.link.add")} disabled={busy || !editable}>
+        <Icon icon="confirm" size={18} />
       </button>
       <button
         type="button"
+        aria-label={t("editor.link.cancel")}
         onClick={() => {
           setOpen(false);
           setFailed(false);
         }}
       >
-        {t("editor.link.cancel")}
+        <Icon icon="close" size={18} />
       </button>
       {failed ? <span role="alert">{t("editor.link.failed")}</span> : null}
     </form>
@@ -212,6 +217,23 @@ const ACTIONS: Action[] = [
 
 const TABLE_ONLY = new Set<ActionKey>(["addRow", "addColumn", "deleteTable"]);
 
+/** UX1: each action is drawn from the shared icon dictionary; its name stays in aria-label. */
+const ACTION_ICON: Record<ActionKey, IconMeaning> = {
+  h1: "heading1",
+  h2: "heading2",
+  bold: "bold",
+  italic: "italic",
+  bulletList: "bulletList",
+  orderedList: "orderedList",
+  taskList: "taskList",
+  codeBlock: "codeBlock",
+  blockquote: "quote",
+  table: "table",
+  addRow: "addRow",
+  addColumn: "addColumn",
+  deleteTable: "deleteTable",
+};
+
 function Toolbar({ editor, editable }: { editor: Editor; editable: boolean }) {
   const { t } = useTranslation();
   const state = useEditorState({
@@ -232,6 +254,7 @@ function Toolbar({ editor, editable }: { editor: Editor; editable: boolean }) {
         <button
           key={action.key}
           type="button"
+          aria-label={t(`editor.actions.${action.key}`)}
           aria-pressed={action.active === undefined ? undefined : state.active[action.key]}
           disabled={!editable}
           onMouseDown={(event) => {
@@ -242,7 +265,7 @@ function Toolbar({ editor, editable }: { editor: Editor; editable: boolean }) {
             action.run(editor);
           }}
         >
-          {t(`editor.actions.${action.key}`)}
+          <Icon icon={ACTION_ICON[action.key]} size={18} />
         </button>
       ))}
       <LinkForm editor={editor} editable={editable} />

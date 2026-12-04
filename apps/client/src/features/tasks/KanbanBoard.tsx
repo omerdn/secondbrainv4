@@ -6,7 +6,7 @@ import type {
   MoveBoardTaskRequest,
   UpdateBoardColumnRequest,
 } from "@secondbrain/api-types";
-import { Button, EmptyState, Input, Sheet, Text } from "@secondbrain/ui";
+import { Button, EmptyState, IconButton, Input, Sheet, Text } from "@secondbrain/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type Href, useRouter } from "expo-router";
 import { type ComponentRef, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
@@ -411,8 +411,9 @@ function ColumnSheet({
     <Sheet visible onClose={onClose} title={column.name} closeLabel={t("tags.close")}>
       <View className="gap-3">
         <Input label={t("board.columnName")} value={name} maxLength={60} onChangeText={setName} />
-        <Button
-          title={t("board.rename")}
+        <IconButton
+          icon="rename"
+          label={t("board.rename")}
           disabled={busy || trimmed === "" || trimmed === column.name}
           onPress={() => {
             onChange({ type: "update", id: column.id, body: { name: trimmed } });

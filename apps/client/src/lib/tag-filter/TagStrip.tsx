@@ -1,5 +1,5 @@
 import { useApi } from "@secondbrain/api-client/react";
-import { Button, TagChip, Text } from "@secondbrain/ui";
+import { IconButton, TagChip, Text } from "@secondbrain/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { ScrollView, View } from "react-native";
@@ -43,7 +43,7 @@ export function TagStrip() {
           />
         ))}
         {active ? (
-          <Button title={t("tagFilter.clear")} size="sm" variant="ghost" onPress={filter.clear} />
+          <IconButton icon="clear" label={t("tagFilter.clear")} onPress={filter.clear} />
         ) : null}
       </ScrollView>
       {filter.failed ? (

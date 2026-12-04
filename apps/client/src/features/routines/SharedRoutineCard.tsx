@@ -7,7 +7,7 @@ import type {
   RoutineSwapRequest,
   UpdateRoutineRequest,
 } from "@secondbrain/api-types";
-import { Button, Card, TagChip, Text } from "@secondbrain/ui";
+import { Card, IconButton, TagChip, Text } from "@secondbrain/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -92,10 +92,9 @@ export function SharedRoutineCard({ routine }: { routine: Routine }) {
         {people.isPending ? (
           <Text tone="muted">{t("common.loading")}</Text>
         ) : people.isError ? (
-          <Button
-            title={t("items.detail.retry")}
-            variant="ghost"
-            size="sm"
+          <IconButton
+            icon="retry"
+            label={t("items.detail.retry")}
             onPress={() => {
               void people.refetch();
             }}
@@ -198,10 +197,9 @@ export function SharedRoutineCard({ routine }: { routine: Routine }) {
           {rotation.isPending ? (
             <Text tone="muted">{t("common.loading")}</Text>
           ) : rotation.isError ? (
-            <Button
-              title={t("items.detail.retry")}
-              variant="ghost"
-              size="sm"
+            <IconButton
+              icon="retry"
+              label={t("items.detail.retry")}
               onPress={() => {
                 void rotation.refetch();
               }}
@@ -214,13 +212,12 @@ export function SharedRoutineCard({ routine }: { routine: Routine }) {
                     <View key={userId} className="flex-row items-center gap-2">
                       <Text>{`${String(index + 1)}. ${nameOf(userId)}`}</Text>
                       {index > 0 ? (
-                        <Button
-                          title={t("routines.shared.moveUp")}
+                        <IconButton
+                          icon="moveUp"
+                          label={t("routines.shared.moveUp")}
                           accessibilityLabel={t("routines.shared.moveUpLabel", {
                             name: nameOf(userId),
                           })}
-                          variant="ghost"
-                          size="sm"
                           loading={update.isPending}
                           onPress={() => {
                             update.mutate({
@@ -263,9 +260,9 @@ export function SharedRoutineCard({ routine }: { routine: Routine }) {
               ) : null}
               {picked.length === 2 ? (
                 <View className="self-start">
-                  <Button
-                    title={t("routines.shared.swap")}
-                    size="sm"
+                  <IconButton
+                    icon="move"
+                    label={t("routines.shared.swap")}
                     loading={swap.isPending}
                     onPress={() => {
                       const [first, second] = picked;

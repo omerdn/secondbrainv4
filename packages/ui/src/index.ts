@@ -12,3 +12,5 @@ export * from "./components/Sheet";
 export * from "./components/TagChip";
 export * from "./components/Text";
 export * from "./components/Toast";
+export * from "./icons";
+export * from "./components/IconButton";

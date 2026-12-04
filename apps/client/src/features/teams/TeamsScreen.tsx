@@ -1,7 +1,7 @@
 import { ApiError } from "@secondbrain/api-client";
 import { useApi, useIdempotentMutation } from "@secondbrain/api-client/react";
 import type { Team } from "@secondbrain/api-types";
-import { Button, Card, EmptyState, Input, TagChip, Text } from "@secondbrain/ui";
+import { Button, Card, EmptyState, IconButton, Input, TagChip, Text } from "@secondbrain/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type Href, useRouter } from "expo-router";
 import { useState } from "react";
@@ -65,10 +65,9 @@ function TeamRow({ team, onLeft }: { team: Team; onLeft: () => Promise<void> }) 
             }}
           />
           {canManage(team.role) ? (
-            <Button
-              title={t("teams.settings")}
-              variant="secondary"
-              size="sm"
+            <IconButton
+              icon="settings"
+              label={t("teams.settings")}
               accessibilityLabel={t("teams.settingsOf", { name: team.name })}
               onPress={() => {
                 const href = `/teams/${encodeURIComponent(team.id)}` as Href;

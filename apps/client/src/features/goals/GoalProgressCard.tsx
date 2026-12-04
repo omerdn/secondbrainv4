@@ -1,6 +1,6 @@
 import { useApi } from "@secondbrain/api-client/react";
 import type { GoalItemProgress } from "@secondbrain/api-types";
-import { Button, Card, Text } from "@secondbrain/ui";
+import { Card, IconButton, Text } from "@secondbrain/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
@@ -101,10 +101,9 @@ export function GoalProgressCard({ goalId }: { goalId: string }) {
       <Card className="gap-2">
         <Text tone="danger">{t("goals.progressFailed")}</Text>
         <View className="self-start">
-          <Button
-            title={t("items.detail.retry")}
-            variant="ghost"
-            size="sm"
+          <IconButton
+            icon="retry"
+            label={t("items.detail.retry")}
             onPress={() => {
               void progress.refetch();
             }}

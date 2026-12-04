@@ -1,7 +1,7 @@
 import { ApiError } from "@secondbrain/api-client";
 import { useApi, useIdempotentMutation } from "@secondbrain/api-client/react";
 import type { Item } from "@secondbrain/api-types";
-import { Button, EmptyState, Text } from "@secondbrain/ui";
+import { Button, EmptyState, IconButton, Text } from "@secondbrain/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type Href, useRouter } from "expo-router";
 import { useState } from "react";
@@ -82,10 +82,9 @@ export function PageScreen({ id }: { id: string }) {
     <Screen title={item.title}>
       <View className="gap-4">
         <View className="flex-row flex-wrap gap-2">
-          <Button
-            title={t("notebooks.rename")}
-            size="sm"
-            variant="ghost"
+          <IconButton
+            icon="rename"
+            label={t("notebooks.rename")}
             onPress={() => {
               rename.reset();
               setRenaming(true);
@@ -102,20 +101,19 @@ export function PageScreen({ id }: { id: string }) {
                   remove.mutate(item.id);
                 }}
               />
-              <Button
-                title={t("notebooks.cancel")}
-                size="sm"
-                variant="ghost"
+              <IconButton
+                icon="close"
+                label={t("notebooks.cancel")}
                 onPress={() => {
                   setConfirming(false);
                 }}
               />
             </>
           ) : (
-            <Button
-              title={t("notebooks.delete")}
-              size="sm"
-              variant="dangerOutline"
+            <IconButton
+              icon="delete"
+              tone="danger"
+              label={t("notebooks.delete")}
               onPress={() => {
                 setConfirming(true);
               }}

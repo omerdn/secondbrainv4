@@ -1,7 +1,7 @@
 import type { Tag } from "@secondbrain/api-types";
 import { ApiError } from "@secondbrain/api-client";
 import { useApi, useIdempotentMutation } from "@secondbrain/api-client/react";
-import { Button, Card, EmptyState, Input, TagChip, Text } from "@secondbrain/ui";
+import { Button, Card, EmptyState, IconButton, Input, TagChip, Text } from "@secondbrain/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type Href, useRouter } from "expo-router";
 import { useState } from "react";
@@ -168,10 +168,9 @@ function PersonalTagRow({ tag }: { tag: Tag }) {
               save.mutate({ name: trimmed, color });
             }}
           />
-          <Button
-            title={t("tags.cancel")}
-            size="sm"
-            variant="ghost"
+          <IconButton
+            icon="close"
+            label={t("tags.cancel")}
             onPress={() => {
               setName(tag.name);
               setColor(tag.color);
@@ -193,10 +192,9 @@ function PersonalTagRow({ tag }: { tag: Tag }) {
       <View className="flex-1">
         <TagChip label={tag.name} color={personalColor(tag)} />
       </View>
-      <Button
-        title={t("tags.editTag")}
-        size="sm"
-        variant="ghost"
+      <IconButton
+        icon="edit"
+        label={t("tags.editTag")}
         accessibilityLabel={t("tags.editOf", { name: tag.name })}
         onPress={() => {
           setName(tag.name);
@@ -215,20 +213,19 @@ function PersonalTagRow({ tag }: { tag: Tag }) {
               remove.mutate();
             }}
           />
-          <Button
-            title={t("tags.cancel")}
-            size="sm"
-            variant="ghost"
+          <IconButton
+            icon="close"
+            label={t("tags.cancel")}
             onPress={() => {
               setConfirming(false);
             }}
           />
         </>
       ) : (
-        <Button
-          title={t("tags.delete")}
-          size="sm"
-          variant="dangerOutline"
+        <IconButton
+          icon="delete"
+          tone="danger"
+          label={t("tags.delete")}
           accessibilityLabel={t("tags.deleteOf", { name: tag.name })}
           onPress={() => {
             setConfirming(true);

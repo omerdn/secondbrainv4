@@ -9,7 +9,7 @@ import type {
   RoutineToday,
   Today,
 } from "@secondbrain/api-types";
-import { Button, Card, EmptyState, Input, Sheet, Text } from "@secondbrain/ui";
+import { Button, Card, EmptyState, IconButton, Input, Sheet, Text } from "@secondbrain/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type Href, useRouter } from "expo-router";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
@@ -232,11 +232,10 @@ function RoutineRow({
           </Text>
         </View>
         {day.done > 0 ? (
-          <Button
-            title={t("today.undo")}
+          <IconButton
+            icon="undo"
+            label={t("today.undo")}
             accessibilityLabel={t("today.undoOf", { title: routine.item.title })}
-            variant="ghost"
-            size="sm"
             disabled={busy}
             onPress={() => {
               undo.mutate(undefined);

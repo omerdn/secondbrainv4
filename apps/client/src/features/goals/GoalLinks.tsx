@@ -1,6 +1,6 @@
 import { useApi, useIdempotentMutation } from "@secondbrain/api-client/react";
 import type { Goal, GoalLink } from "@secondbrain/api-types";
-import { Button, Card, Input, Sheet, Text } from "@secondbrain/ui";
+import { Button, Card, IconButton, Input, Sheet, Text } from "@secondbrain/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -88,11 +88,11 @@ function LinkRow({
           )}
         </View>
         {editable ? (
-          <Button
-            title={t("goals.remove")}
+          <IconButton
+            icon="remove"
+            tone="danger"
+            label={t("goals.remove")}
             accessibilityLabel={t("goals.removeOf", { title: link.item.title })}
-            variant="ghost"
-            size="sm"
             disabled={busy}
             onPress={onRemove}
           />
@@ -163,10 +163,9 @@ function LinkPicker({
         {items.isPending ? (
           <Text tone="muted">{t("common.loading")}</Text>
         ) : items.isError ? (
-          <Button
-            title={t("items.detail.retry")}
-            variant="ghost"
-            size="sm"
+          <IconButton
+            icon="retry"
+            label={t("items.detail.retry")}
             onPress={() => {
               void items.refetch();
             }}

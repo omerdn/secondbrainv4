@@ -1,6 +1,6 @@
 import { useApi, useIdempotentMutation } from "@secondbrain/api-client/react";
 import type { Routine, RoutineDay } from "@secondbrain/api-types";
-import { Button, Card, cx, Text } from "@secondbrain/ui";
+import { Button, Card, cx, IconButton, Text } from "@secondbrain/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -113,10 +113,9 @@ export function CheckInCard({ routine }: { routine: Routine }) {
         {days.isPending ? (
           <Text tone="muted">{t("common.loading")}</Text>
         ) : days.isError ? (
-          <Button
-            title={t("items.detail.retry")}
-            variant="ghost"
-            size="sm"
+          <IconButton
+            icon="retry"
+            label={t("items.detail.retry")}
             onPress={() => {
               void days.refetch();
             }}
@@ -155,9 +154,9 @@ export function CheckInCard({ routine }: { routine: Routine }) {
               add.mutate({ date: selected });
             }}
           />
-          <Button
-            title={t("routines.undo")}
-            variant="secondary"
+          <IconButton
+            icon="undo"
+            label={t("routines.undo")}
             disabled={!markable || busy || (day?.done ?? 0) === 0}
             loading={undo.isPending}
             onPress={() => {

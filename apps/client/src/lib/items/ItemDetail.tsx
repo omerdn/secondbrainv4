@@ -1,5 +1,5 @@
 import type { AccessExplanation, Item, ItemLink, Tag } from "@secondbrain/api-types";
-import { Button, TagChip, Text } from "@secondbrain/ui";
+import { Button, IconButton, TagChip, Text } from "@secondbrain/ui";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
@@ -59,7 +59,7 @@ function SectionBody<T>({
     return (
       <View className="flex-row items-center gap-2">
         <Text tone="danger">{t("items.detail.loadFailed")}</Text>
-        <Button title={t("items.detail.retry")} variant="ghost" size="sm" onPress={data.retry} />
+        <IconButton icon="retry" label={t("items.detail.retry")} onPress={data.retry} />
       </View>
     );
   }

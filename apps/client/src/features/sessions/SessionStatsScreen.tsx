@@ -1,6 +1,6 @@
 import { useApi } from "@secondbrain/api-client/react";
 import type { SessionDayStats, SessionSummary } from "@secondbrain/api-types";
-import { Button, Card, EmptyState, Text } from "@secondbrain/ui";
+import { Button, Card, EmptyState, IconButton, Text } from "@secondbrain/ui";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -140,10 +140,9 @@ export function SessionStatsScreen() {
         {history.isPending ? (
           <Text tone="muted">{t("common.loading")}</Text>
         ) : history.isError ? (
-          <Button
-            title={t("items.detail.retry")}
-            variant="ghost"
-            size="sm"
+          <IconButton
+            icon="retry"
+            label={t("items.detail.retry")}
             onPress={() => {
               void history.refetch();
             }}
