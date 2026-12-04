@@ -7,7 +7,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
-import { useTagColors } from "./colors";
+import { personalColor, useTagColors } from "./colors";
 
 /** `ids` with `id` added, or removed if it was there. */
 export function toggledTag(ids: readonly string[], id: string): string[] {
@@ -73,6 +73,7 @@ export function TagSelect({
                 key={tag.id}
                 label={tag.name}
                 teamColor={colorOf(tag)}
+                color={personalColor(tag)}
                 selected={selected}
                 onPress={() => {
                   onChange(toggledTag(value, tag.id));

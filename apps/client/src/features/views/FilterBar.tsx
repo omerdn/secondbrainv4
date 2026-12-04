@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
-import { useTagColors } from "@/lib/tags";
+import { personalColor, useTagColors } from "@/lib/tags";
 
 import {
   FILTER_DATE_FIELDS,
@@ -124,6 +124,7 @@ export function FilterBar({ filter, tags, onChange, showKinds = true }: FilterBa
               key={tag.id}
               label={tag.name}
               teamColor={colorOf(tag)}
+              color={personalColor(tag)}
               selected={filter.tag_ids?.includes(tag.id) ?? false}
               onPress={() => {
                 onChange({ ...filter, tag_ids: toggled(filter.tag_ids, tag.id) });

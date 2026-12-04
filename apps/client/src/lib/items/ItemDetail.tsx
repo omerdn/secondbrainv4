@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
 import { ItemCard } from "./ItemCard";
-import { useTagColors } from "../tags";
+import { personalColor, useTagColors } from "../tags/colors";
 import { TeamBadge } from "../teams";
 import { useStatusLine } from "./statusLines";
 import { StatusLineText } from "./StatusLineText";
@@ -137,7 +137,12 @@ export function ItemDetail({
           {(value) => (
             <View className="flex-row flex-wrap gap-1">
               {value.map((tag) => (
-                <TagChip key={tag.id} label={tag.name} teamColor={colorOf(tag)} />
+                <TagChip
+                  key={tag.id}
+                  label={tag.name}
+                  teamColor={colorOf(tag)}
+                  color={personalColor(tag)}
+                />
               ))}
             </View>
           )}

@@ -250,6 +250,16 @@ describe("TagChip", () => {
     expect(screen.getByText("# sprint")).toBeOnTheScreen();
   });
 
+  it("draws a personal tag's color as a dot, never on a team tag", async () => {
+    await render(
+      <>
+        <TagChip label="health" color="#ef4444" />
+        <TagChip label="sprint" teamColor="#1e3a8a" color="#ef4444" />
+      </>,
+    );
+    expect(screen.getAllByTestId("tag-dot")).toHaveLength(1);
+  });
+
   it("supports press, selection and removal", async () => {
     const onPress = jest.fn();
     const onRemove = jest.fn();
