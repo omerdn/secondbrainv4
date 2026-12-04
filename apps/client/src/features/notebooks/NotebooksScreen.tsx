@@ -1,8 +1,8 @@
 import { useApi, useIdempotentMutation } from "@secondbrain/api-client/react";
-import type { Item, Notebook, NotebookPage, NotebookSummary } from "@secondbrain/api-types";
-import { Button, Card, EmptyState, IconButton, Text } from "@secondbrain/ui";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { type Href, useRouter } from "expo-router";
+import type { NotebookSummary } from "@secondbrain/api-types";
+import { Button, Card, EmptyState, IconButton, Text, useBreakpoint } from "@secondbrain/ui";
+import { useQuery } from "@tanstack/react-query";
+import { type Href, useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, View } from "react-native";
@@ -10,23 +10,30 @@ import { Pressable, View } from "react-native";
 import { Screen } from "@/features/shell";
 import { useOpenItem } from "@/lib/detail";
 import { TagFilterEmpty, useTagFiltered } from "@/lib/tag-filter";
-import { attachTags, useAttachWarning } from "@/lib/tags";
 
-import { NameSheet } from "./NameSheet";
+import { useNotebookNaming } from "./naming";
+import { NotebookWorkspace } from "./NotebookWorkspace";
 
-/** What the name sheet is open for. */
-type Naming =
-  { kind: "notebook" } | { kind: "page"; notebook: Item } | { kind: "rename"; item: Item };
-
-/** The user's notebooks as a tree of their pages (PRD Y1): create, rename, delete, navigate. */
+/**
+ * Notebooks (PRD Y1, §6.6). Wide screens: the notebook workspace with its own page menu
+ * (T7.6.13). Phones: the notebooks as a tree of their pages, each page its own screen.
+ */
 export function NotebooksScreen() {
+  const compact = useBreakpoint() === "compact";
+  const { nb, page } = useLocalSearchParams<{ nb?: string; page?: string }>();
+  if (!compact) return <NotebookWorkspace notebookId={nb} pageId={page} />;
+  return <NotebookTree initiallyOpen={nb} />;
+}
+
+/** Phones: the user's notebooks as a tree of their pages: create, rename, delete, navigate. */
+function NotebookTree({ initiallyOpen }: { initiallyOpen?: string | undefined }) {
   const { t } = useTranslation();
   const api = useApi();
-  const client = useQueryClient();
   const router = useRouter();
   const openItem = useOpenItem();
-  const [naming, setNaming] = useState<Naming | null>(null);
-  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [expanded, setExpanded] = useState<Set<string>>(
+    new Set(initiallyOpen === undefined ? [] : [initiallyOpen]),
+  );
   const notebooks = useQuery({ queryKey: ["notebooks"], queryFn: () => api.notebooks.list() });
   const shown = useTagFiltered(notebooks.data, (notebook) => notebook.item.id);
 
@@ -42,70 +49,14 @@ export function NotebooksScreen() {
       return next;
     });
   };
-  const refresh = async (notebook?: string) => {
-    await client.invalidateQueries({ queryKey: ["notebooks"] });
-    if (notebook !== undefined) {
-      await client.invalidateQueries({ queryKey: ["notebook", notebook] });
-    }
-  };
-
-  const warnUntagged = useAttachWarning();
-  const createNotebook = useIdempotentMutation<Notebook, { title: string; tagIds: string[] }>(
-    async ({ title, tagIds }, idempotencyKey) => {
-      const notebook = await api.notebooks.create({ title }, { idempotencyKey });
-      warnUntagged(await attachTags(api, notebook.item.id, tagIds, idempotencyKey));
-      return notebook;
+  const naming = useNotebookNaming({
+    onNotebookCreated: (notebook) => {
+      setExpanded((current) => new Set(current).add(notebook.item.id));
     },
-    {
-      onSuccess: async (notebook) => {
-        await refresh();
-        setNaming(null);
-        setExpanded((current) => new Set(current).add(notebook.item.id));
-      },
+    onPageCreated: (page) => {
+      openPage(page.item.id);
     },
-  );
-  const createPage = useIdempotentMutation<
-    NotebookPage,
-    { notebook: string; title: string; tagIds: string[] }
-  >(
-    async ({ notebook, title, tagIds }, idempotencyKey) => {
-      const page = await api.notebooks.createPage(notebook, { title }, { idempotencyKey });
-      warnUntagged(await attachTags(api, page.item.id, tagIds, idempotencyKey));
-      return page;
-    },
-    {
-      onSuccess: async (page) => {
-        await refresh(page.notebook_id);
-        setNaming(null);
-        openPage(page.item.id);
-      },
-    },
-  );
-  const rename = useIdempotentMutation<Item, { id: string; title: string }>(
-    ({ id, title }, idempotencyKey) => api.items.update(id, { title }, { idempotencyKey }),
-    {
-      onSuccess: async (item) => {
-        await refresh(item.id);
-        setNaming(null);
-      },
-    },
-  );
-  const saving = createNotebook.isPending || createPage.isPending || rename.isPending;
-  const failed = createNotebook.isError || createPage.isError || rename.isError;
-
-  const submitName = (title: string, tagIds: string[]) => {
-    if (naming === null) return;
-    if (naming.kind === "notebook") createNotebook.mutate({ title, tagIds });
-    else if (naming.kind === "page")
-      createPage.mutate({ notebook: naming.notebook.id, title, tagIds });
-    else rename.mutate({ id: naming.item.id, title });
-  };
-  const startNaming = (next: Naming) => {
-    createNotebook.reset();
-    createPage.reset();
-    rename.reset();
-    setNaming(next);
-  };
+  });
 
   return (
     <Screen title={t("nav.notebooks")}>
@@ -130,7 +81,7 @@ export function NotebooksScreen() {
               variant="labeled"
               label={t("notebooks.newNotebook")}
               onPress={() => {
-                startNaming({ kind: "notebook" });
+                naming.start({ kind: "notebook" });
               }}
             />
           </View>
@@ -144,12 +95,12 @@ export function NotebooksScreen() {
                 toggle(notebook.item.id);
               }}
               onAddPage={() => {
-                startNaming({ kind: "page", notebook: notebook.item });
+                naming.start({ kind: "page", notebook: notebook.item });
               }}
               onRename={() => {
-                startNaming({ kind: "rename", item: notebook.item });
+                naming.start({ kind: "rename", item: notebook.item });
               }}
-              onDeleted={() => refresh()}
+              onDeleted={() => naming.refresh()}
               onOpenPage={openPage}
               onShare={() => {
                 // The item details hold members, roles and the V7 preview (T3.2.5).
@@ -159,25 +110,7 @@ export function NotebooksScreen() {
           ))}
         </View>
       )}
-      <NameSheet
-        visible={naming !== null}
-        title={
-          naming?.kind === "notebook"
-            ? t("notebooks.newNotebook")
-            : naming?.kind === "page"
-              ? t("notebooks.newPageIn", { notebook: naming.notebook.title })
-              : t("notebooks.rename")
-        }
-        submitLabel={naming?.kind === "rename" ? t("notebooks.save") : t("notebooks.create")}
-        initial={naming?.kind === "rename" ? naming.item.title : ""}
-        saving={saving}
-        failed={failed}
-        withTags={naming?.kind === "notebook" || naming?.kind === "page"}
-        onClose={() => {
-          setNaming(null);
-        }}
-        onSubmit={submitName}
-      />
+      {naming.sheet}
     </Screen>
   );
 }

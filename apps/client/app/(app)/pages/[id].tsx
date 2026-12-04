@@ -1,8 +1,8 @@
 import { useLocalSearchParams } from "expo-router";
 
-import { PageScreen } from "@/features/notebooks";
+import { PageRoute } from "@/features/notebooks";
 
 export default function Page() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  return <PageScreen key={id} id={id} />;
+  return <PageRoute key={id} id={id} />;
 }
