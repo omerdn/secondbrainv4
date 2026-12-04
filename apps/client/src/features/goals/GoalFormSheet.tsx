@@ -1,6 +1,6 @@
 import { useApi, useIdempotentMutation } from "@secondbrain/api-client/react";
 import type { CreateGoalRequest, Goal } from "@secondbrain/api-types";
-import { Button, Input, Sheet, Text } from "@secondbrain/ui";
+import { Button, FieldRow, Input, Sheet, SplitLayout, Text } from "@secondbrain/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -79,6 +79,7 @@ export function GoalFormSheet({
       onClose={onClose}
       title={t("goals.new")}
       closeLabel={t("tags.close")}
+      size="wide"
       footer={
         <Button
           title={t("goals.create")}
@@ -89,42 +90,54 @@ export function GoalFormSheet({
       }
     >
       <View className="gap-3">
-        <TeamPlacementFields value={placement} me={me} onChange={setPlacement} />
-        <Input
-          label={t("goals.fields.title")}
-          value={form.title}
-          error={errorOf("title")}
-          onChangeText={(title) => {
-            update({ title });
-          }}
+        <SplitLayout
+          main={
+            <>
+              <Input
+                label={t("goals.fields.title")}
+                value={form.title}
+                error={errorOf("title")}
+                onChangeText={(title) => {
+                  update({ title });
+                }}
+              />
+              <Input
+                label={t("goals.fields.description")}
+                value={form.description}
+                multiline
+                onChangeText={(description) => {
+                  update({ description });
+                }}
+              />
+            </>
+          }
+          aside={
+            <>
+              <TeamPlacementFields value={placement} me={me} onChange={setPlacement} />
+              <FieldRow>
+                <Input
+                  label={t("goals.fields.startDate")}
+                  placeholder="2026-12-01"
+                  value={form.startDate}
+                  error={errorOf("startDate")}
+                  onChangeText={(startDate) => {
+                    update({ startDate });
+                  }}
+                />
+                <Input
+                  label={t("goals.fields.endDate")}
+                  placeholder="2026-12-31"
+                  value={form.endDate}
+                  error={errorOf("endDate")}
+                  onChangeText={(endDate) => {
+                    update({ endDate });
+                  }}
+                />
+              </FieldRow>
+              <TagSelect value={tagIds} onChange={setTagIds} />
+            </>
+          }
         />
-        <Input
-          label={t("goals.fields.description")}
-          value={form.description}
-          multiline
-          onChangeText={(description) => {
-            update({ description });
-          }}
-        />
-        <Input
-          label={t("goals.fields.startDate")}
-          placeholder="2026-12-01"
-          value={form.startDate}
-          error={errorOf("startDate")}
-          onChangeText={(startDate) => {
-            update({ startDate });
-          }}
-        />
-        <Input
-          label={t("goals.fields.endDate")}
-          placeholder="2026-12-31"
-          value={form.endDate}
-          error={errorOf("endDate")}
-          onChangeText={(endDate) => {
-            update({ endDate });
-          }}
-        />
-        <TagSelect value={tagIds} onChange={setTagIds} />
         {create.isError ? (
           <Text tone="danger" accessibilityRole="alert">
             {t("goals.saveFailed")}

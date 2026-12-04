@@ -1,4 +1,4 @@
-import { Button, Input, Sheet, Text } from "@secondbrain/ui";
+import { Button, Input, Sheet, SplitLayout, Text } from "@secondbrain/ui";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
@@ -54,17 +54,22 @@ export function NameSheet({
       onClose={onClose}
       title={title}
       closeLabel={t("tags.close")}
+      size={withTags ? "wide" : "default"}
       footer={<Button title={submitLabel} loading={saving} disabled={saving} onPress={submit} />}
     >
       <View className="gap-3">
-        <Input
-          label={t("notebooks.name")}
-          value={name}
-          error={error === null ? undefined : t(`notebooks.errors.${error}`)}
-          onChangeText={setName}
-          onSubmitEditing={submit}
+        <SplitLayout
+          main={
+            <Input
+              label={t("notebooks.name")}
+              value={name}
+              error={error === null ? undefined : t(`notebooks.errors.${error}`)}
+              onChangeText={setName}
+              onSubmitEditing={submit}
+            />
+          }
+          aside={withTags ? <TagSelect value={tagIds} onChange={setTagIds} /> : null}
         />
-        {withTags ? <TagSelect value={tagIds} onChange={setTagIds} /> : null}
         {failed ? (
           <Text tone="danger" accessibilityRole="alert">
             {t("notebooks.saveFailed")}

@@ -1,11 +1,10 @@
 import { ApiError } from "@secondbrain/api-client";
 import { useApi, useIdempotentMutation } from "@secondbrain/api-client/react";
 import type { Task } from "@secondbrain/api-types";
-import { Button, Card, EmptyState, Text } from "@secondbrain/ui";
+import { Button, Card, EmptyState, SplitLayout, Text } from "@secondbrain/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { View } from "react-native";
 
 import { Screen } from "@/features/shell";
 import { ItemTagsCard } from "@/lib/tags";
@@ -53,41 +52,49 @@ function TaskEditor({ task }: { task: Task }) {
   const dirty = itemPatch(task, draft) !== null || datesPatch(task, draft) !== null;
 
   return (
-    <View className="gap-4">
-      <Card className="gap-3">
-        <TaskFields
-          draft={draft}
-          errors={errors}
-          onChange={(changes) => {
-            setDraft((current) => ({ ...current, ...changes }));
-          }}
-        />
-        {save.isError ? (
-          <Text tone="danger" accessibilityRole="alert">
-            {t("tasks.saveFailed")}
-          </Text>
-        ) : null}
-        {readOnly ? null : (
-          <Button
-            title={t("tasks.save")}
-            loading={save.isPending}
-            disabled={save.isPending || !dirty}
-            onPress={() => {
-              const found = draftErrors(draft);
-              setErrors(found);
-              if (Object.keys(found).length === 0) {
-                save.mutate(draft);
-              }
-            }}
-          />
-        )}
-      </Card>
-      <Card className="gap-3">
-        <Text variant="label">{t("tasks.subtasks")}</Text>
-        <SubtaskList taskId={id} subtasks={task.subtasks} readOnly={readOnly} />
-      </Card>
-      <ItemTagsCard itemId={id} readOnly={readOnly} initial={task.tags} />
-    </View>
+    <SplitLayout
+      main={
+        <>
+          <Card className="gap-3">
+            <TaskFields
+              draft={draft}
+              errors={errors}
+              onChange={(changes) => {
+                setDraft((current) => ({ ...current, ...changes }));
+              }}
+            />
+            {save.isError ? (
+              <Text tone="danger" accessibilityRole="alert">
+                {t("tasks.saveFailed")}
+              </Text>
+            ) : null}
+            {readOnly ? null : (
+              <Button
+                title={t("tasks.save")}
+                loading={save.isPending}
+                disabled={save.isPending || !dirty}
+                onPress={() => {
+                  const found = draftErrors(draft);
+                  setErrors(found);
+                  if (Object.keys(found).length === 0) {
+                    save.mutate(draft);
+                  }
+                }}
+              />
+            )}
+          </Card>
+          <Card className="gap-3">
+            <Text variant="label">{t("tasks.subtasks")}</Text>
+            <SubtaskList taskId={id} subtasks={task.subtasks} readOnly={readOnly} />
+          </Card>
+        </>
+      }
+      aside={
+        <>
+          <ItemTagsCard itemId={id} readOnly={readOnly} initial={task.tags} />
+        </>
+      }
+    />
   );
 }
 

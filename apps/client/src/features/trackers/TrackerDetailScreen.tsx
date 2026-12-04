@@ -6,7 +6,7 @@ import type {
   TrackerEntry,
   TrackerSummary,
 } from "@secondbrain/api-types";
-import { Button, Card, EmptyState, IconButton, Input, Text } from "@secondbrain/ui";
+import { Button, Card, EmptyState, IconButton, Input, Text, SplitLayout } from "@secondbrain/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -244,54 +244,62 @@ export function TrackerDetailScreen({ id }: { id: string }) {
   const { unit, aggregation, item } = tracker.data;
   return (
     <Screen title={item.title} item={item.id}>
-      <View className="gap-4">
-        {summary.isSuccess ? (
-          <SummaryCard tracker={tracker.data} summary={summary.data} />
-        ) : summary.isError ? (
-          <EmptyState
-            title={t("trackers.loadFailed")}
-            action={{
-              title: t("items.detail.retry"),
-              onPress: () => {
-                void summary.refetch();
-              },
-            }}
-          />
-        ) : (
-          <Text tone="muted">{t("common.loading")}</Text>
-        )}
-        {item.deleted_at === null ? <EntryForm id={id} unit={unit} /> : null}
-        <Card className="gap-3">
-          <Text variant="label">{t("trackers.history")}</Text>
-          {history.isSuccess && today !== undefined ? (
-            <HistoryChart series={dailySeries(history.data, aggregation, today)} unit={unit} />
-          ) : history.isError ? (
-            <IconButton
-              icon="retry"
-              label={t("items.detail.retry")}
-              onPress={() => {
-                void history.refetch();
-              }}
-            />
-          ) : (
-            <Text tone="muted">{t("common.loading")}</Text>
-          )}
-          {history.data?.slice(0, RECENT_ENTRIES).map((entry) => (
-            <View key={entry.id} className="flex-row justify-between gap-3">
-              <Text variant="caption" tone="muted">
-                {entry.local_date}
-              </Text>
-              <Text variant="caption" className="flex-1">
-                {entry.note ?? ""}
-              </Text>
-              <Text variant="label">
-                {formatAmount(entry.value, i18n.language)} {unit}
-              </Text>
-            </View>
-          ))}
-        </Card>
-        <ItemTagsCard itemId={id} readOnly={item.deleted_at !== null} />
-      </View>
+      <SplitLayout
+        main={
+          <>
+            {item.deleted_at === null ? <EntryForm id={id} unit={unit} /> : null}
+            <Card className="gap-3">
+              <Text variant="label">{t("trackers.history")}</Text>
+              {history.isSuccess && today !== undefined ? (
+                <HistoryChart series={dailySeries(history.data, aggregation, today)} unit={unit} />
+              ) : history.isError ? (
+                <IconButton
+                  icon="retry"
+                  label={t("items.detail.retry")}
+                  onPress={() => {
+                    void history.refetch();
+                  }}
+                />
+              ) : (
+                <Text tone="muted">{t("common.loading")}</Text>
+              )}
+              {history.data?.slice(0, RECENT_ENTRIES).map((entry) => (
+                <View key={entry.id} className="flex-row justify-between gap-3">
+                  <Text variant="caption" tone="muted">
+                    {entry.local_date}
+                  </Text>
+                  <Text variant="caption" className="flex-1">
+                    {entry.note ?? ""}
+                  </Text>
+                  <Text variant="label">
+                    {formatAmount(entry.value, i18n.language)} {unit}
+                  </Text>
+                </View>
+              ))}
+            </Card>
+          </>
+        }
+        aside={
+          <>
+            {summary.isSuccess ? (
+              <SummaryCard tracker={tracker.data} summary={summary.data} />
+            ) : summary.isError ? (
+              <EmptyState
+                title={t("trackers.loadFailed")}
+                action={{
+                  title: t("items.detail.retry"),
+                  onPress: () => {
+                    void summary.refetch();
+                  },
+                }}
+              />
+            ) : (
+              <Text tone="muted">{t("common.loading")}</Text>
+            )}
+            <ItemTagsCard itemId={id} readOnly={item.deleted_at !== null} />
+          </>
+        }
+      />
     </Screen>
   );
 }

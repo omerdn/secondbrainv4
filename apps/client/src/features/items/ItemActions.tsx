@@ -1,5 +1,5 @@
 import { useApi } from "@secondbrain/api-client/react";
-import { IconButton, Sheet } from "@secondbrain/ui";
+import { IconButton, Sheet, SplitLayout } from "@secondbrain/ui";
 import { type UseQueryResult, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -142,27 +142,33 @@ export function ItemSettings({ id, me }: { id: string; me: string | null }) {
   const ownedByMe = item.data.owner.type === "user" && item.data.owner.user_id === me;
   return (
     <View className="gap-6">
-      <ItemDetail
-        item={item.data}
-        ownedByMe={ownedByMe}
-        roles={loadable(access, (data) => roleLabels(data.reasons))}
-        explanation={loadable(access, (data) => data)}
-        tags={loadable(tags, (data) => data)}
-        links={loadable(links, (data) => data)}
-        onOpenItem={(target) => {
-          openItem("item", target);
-        }}
-        onEditTags={
-          item.data.deleted_at === null
-            ? () => {
-                setPicking(true);
-              }
-            : undefined
+      <SplitLayout
+        main={
+          <ItemDetail
+            item={item.data}
+            ownedByMe={ownedByMe}
+            roles={loadable(access, (data) => roleLabels(data.reasons))}
+            explanation={loadable(access, (data) => data)}
+            tags={loadable(tags, (data) => data)}
+            links={loadable(links, (data) => data)}
+            onOpenItem={(target) => {
+              openItem("item", target);
+            }}
+            onEditTags={
+              item.data.deleted_at === null
+                ? () => {
+                    setPicking(true);
+                  }
+                : undefined
+            }
+          />
         }
-      />
-      <SaveAsTemplate
-        item={item.data}
-        canEdit={access.data?.permissions.includes("edit") ?? false}
+        aside={
+          <SaveAsTemplate
+            item={item.data}
+            canEdit={access.data?.permissions.includes("edit") ?? false}
+          />
+        }
       />
       <TagPicker
         itemId={id}

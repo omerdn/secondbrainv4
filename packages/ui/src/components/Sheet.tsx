@@ -45,6 +45,8 @@ export interface SheetProps {
   footer?: ReactNode;
   /** Label of the close button (localised by the caller, T0.4.7). */
   closeLabel?: string;
+  /** `wide`: a form with two regions (main and meta fields) gets a wider dialog (PRD UX3). */
+  size?: "default" | "wide";
 }
 
 /**
@@ -58,6 +60,7 @@ export function Sheet({
   children,
   footer,
   closeLabel = "Close",
+  size = "default",
 }: SheetProps) {
   const window = useWindowDimensions();
   const layout = sheetLayout(window.width);
@@ -89,7 +92,9 @@ export function Sheet({
               aria-label={title}
               className={cx(
                 "gap-4 bg-surface-raised p-6",
-                dialog ? "w-full max-w-lg rounded-xl" : "rounded-t-xl pb-10",
+                dialog
+                  ? cx("w-full rounded-xl", size === "wide" ? "max-w-3xl" : "max-w-lg")
+                  : "rounded-t-xl pb-10",
               )}
               style={{ maxHeight: window.height * SHEET_MAX_HEIGHT }}
             >
