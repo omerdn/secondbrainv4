@@ -1,7 +1,7 @@
 import "../global.css";
 
 import { ApiProvider } from "@secondbrain/api-client/react";
-import { ThemeProvider, ToastProvider, useScheme } from "@secondbrain/ui";
+import { ToastProvider, useScheme } from "@secondbrain/ui";
 import { Stack } from "expo-router";
 import type { ReactNode } from "react";
 import { StatusBar } from "expo-status-bar";
@@ -10,6 +10,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { ConnectivityGate, ConnectivityProvider, useOnConnected } from "@/connectivity";
+import { AppTheme } from "@/features/appearance";
 import { LanguageSync, SessionProvider, useSession } from "@/features/auth";
 // Registers the add-on modules with the core (M1, T6.1.2).
 import "@/features/modules";
@@ -51,7 +52,7 @@ function ThemedStatusBar() {
   return <StatusBar style={useScheme() === "dark" ? "light" : "dark"} />;
 }
 
-/** Root layout: API + query client, session (T0.4.5), connectivity (T0.5.3) and its screens (T0.5.4), i18n (T0.4.7), theme (ADR-0017), desktop self-update (T4.1.4) and deep links (T4.1.5) and notifications (T4.1.2), minimum version (T4.2.7), one stack for every platform (ADR-0012). */
+/** Root layout: API + query client, session (T0.4.5), connectivity (T0.5.3) and its screens (T0.5.4), i18n (T0.4.7), theme (ADR-0017) chosen in Settings (T7.6.16), desktop self-update (T4.1.4) and deep links (T4.1.5) and notifications (T4.1.2), minimum version (T4.2.7), one stack for every platform (ADR-0012). */
 export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
@@ -61,7 +62,7 @@ export default function RootLayout() {
             <SessionProvider>
               <LanguageSync />
               <Connectivity>
-                <ThemeProvider>
+                <AppTheme>
                   <ToastProvider>
                     <ThemedStatusBar />
                     <ConnectivityGate>
@@ -72,7 +73,7 @@ export default function RootLayout() {
                     <DesktopNotifications />
                     <UpdateRequired />
                   </ToastProvider>
-                </ThemeProvider>
+                </AppTheme>
               </Connectivity>
             </SessionProvider>
           </ApiProvider>

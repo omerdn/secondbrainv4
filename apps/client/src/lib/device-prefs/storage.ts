@@ -3,6 +3,14 @@
  * `localStorage`. They are UI preferences, not cached data (ADR-0003).
  */
 export const prefStorage = {
+  /** Reads synchronously where the platform can (the web), so the first paint already uses it. */
+  peek: (key: string): string | null => {
+    try {
+      return globalThis.localStorage?.getItem(`pref.${key}`) ?? null;
+    } catch {
+      return null;
+    }
+  },
   load: (key: string): Promise<string | null> => {
     try {
       return Promise.resolve(globalThis.localStorage?.getItem(`pref.${key}`) ?? null);

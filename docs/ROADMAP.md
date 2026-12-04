@@ -746,6 +746,8 @@ Her spike'ın sonucu bir ADR olarak yazılır.
   - `W7`
 - **T7.6.15** · Animasyon cilası ve Impeccable tasarım denetimi · client · M (#489)
   - `UX7`
+- **T7.6.16** · Ayarlar'da tema seçimi: sistem, açık, koyu (cihaza özel) · client · S (#505)
+  - `UX8`
 
 ### Faz içi düzenlemeler (sonradan açılan)
 - **T7.0.1** · F7'nin sürüm işlerinin "release" sütununa alınması · docs · S (#405)

@@ -487,6 +487,13 @@ export const en: Catalog = {
     language: "Language",
     languages: { tr: "Türkçe", en: "English" },
     languageFailed: "Could not change the language. Try again.",
+    theme: {
+      title: "Theme",
+      hint: "Your choice applies to this device only.",
+      system: "System",
+      light: "Light",
+      dark: "Dark",
+    },
     tagOrder: {
       title: "Tag strip order",
       hint: "You arrange your own order on the Tags screen. Your choice applies on all your devices.",

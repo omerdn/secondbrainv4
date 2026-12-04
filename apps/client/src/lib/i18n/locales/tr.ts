@@ -490,6 +490,13 @@ export const tr = {
     language: "Dil",
     languages: { tr: "Türkçe", en: "English" },
     languageFailed: "Dil değiştirilemedi. Tekrar dene.",
+    theme: {
+      title: "Tema",
+      hint: "Seçimin yalnız bu cihazda geçerli.",
+      system: "Sistem",
+      light: "Açık",
+      dark: "Koyu",
+    },
     tagOrder: {
       title: "Etiket şeridi sırası",
       hint: "Kendi sıranı Etiketler ekranında dizersin. Seçimin tüm cihazlarında geçerli.",

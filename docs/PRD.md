@@ -35,6 +35,7 @@ Hiçbiri birbirine bağlı değildir ve bu yüzden bağlam kopar.
 - `UX5` Detayda üyeler bir **kişi** ikonundan; etiketler, bağlantılar ve nesne ayarları bir **çark** ikonundan açılır.
 - `UX6` Geniş ekranda uygulamanın tepesinde bir **üst çubuk** bulunur: arama, takvim, arkadaşlar, bildirimler (okunmamış rozetiyle) ve kullanıcı menüsü (ayarlar, bildirim tercihleri, hesap, çıkış). Kenar çubuğu yalnız modüller arası gezinmeye kalır. Dar ekranda alt sekmeler ve "Daha fazla" korunur; üst satırda arama, bildirimler ve kullanıcı menüsü ikonları durur.
 - `UX7` Geçişler kısa ve anlamlıdır (açılma, kapanma, sıra değişimi, uyarının girişi); sistemin "hareketi azalt" ayarında kapanır.
+- `UX8` *(2026-12-04, sahip kararı)* Ayarlar'da tema seçilir: **Sistem** (varsayılan, işletim sisteminin temasını izler), **Açık**, **Koyu**. Seçim cihaza özeldir; sunucuda tutulmaz ve uygulama yeniden açılınca korunur. Modallar dahil tüm arayüz seçilen temayı kullanır.
 
 ## 3. Hedef kitle ve sıralama
 
