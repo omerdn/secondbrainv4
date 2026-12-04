@@ -130,7 +130,7 @@ export function DetailModal({
                 <ScrollView
                   testID="detail-body"
                   className="flex-1"
-                  contentContainerClassName="gap-4 px-4 pb-8 pt-4 md:px-6"
+                  contentContainerClassName="gap-3 px-3 pb-8 pt-3 md:gap-4 md:px-6 md:pt-4"
                   contentContainerStyle={panel ? undefined : { paddingBottom: insets.bottom + 32 }}
                   keyboardShouldPersistTaps="handled"
                 >

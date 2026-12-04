@@ -1,9 +1,8 @@
 import { ApiError } from "@secondbrain/api-client";
 import { useApi } from "@secondbrain/api-client/react";
-import { Card, EmptyState, Text } from "@secondbrain/ui";
+import { Card, EmptyState, Text, SplitLayout } from "@secondbrain/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { View } from "react-native";
 
 import { Screen } from "@/features/shell";
 import { ItemTagsCard } from "@/lib/tags";
@@ -51,20 +50,28 @@ export function GoalDetailScreen({ id }: { id: string }) {
   const { item, start_date, end_date } = goal.data;
   return (
     <Screen title={item.title} item={item.id}>
-      <View className="gap-4">
-        <Card className="gap-1">
-          <Text tone="muted">
-            {t("goals.dates", {
-              start: formatDate(start_date, i18n.language),
-              end: formatDate(end_date, i18n.language),
-            })}
-          </Text>
-          {item.description !== null ? <Text>{item.description}</Text> : null}
-        </Card>
-        <GoalProgressCard goalId={id} />
-        <GoalLinks goal={goal.data} />
-        <ItemTagsCard itemId={id} readOnly={item.deleted_at !== null} />
-      </View>
+      <SplitLayout
+        main={
+          <>
+            <GoalLinks goal={goal.data} />
+          </>
+        }
+        aside={
+          <>
+            <Card className="gap-1">
+              <Text tone="muted">
+                {t("goals.dates", {
+                  start: formatDate(start_date, i18n.language),
+                  end: formatDate(end_date, i18n.language),
+                })}
+              </Text>
+              {item.description !== null ? <Text>{item.description}</Text> : null}
+            </Card>
+            <GoalProgressCard goalId={id} />
+            <ItemTagsCard itemId={id} readOnly={item.deleted_at !== null} />
+          </>
+        }
+      />
     </Screen>
   );
 }

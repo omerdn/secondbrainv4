@@ -1,9 +1,8 @@
 import { ApiError } from "@secondbrain/api-client";
 import { useApi } from "@secondbrain/api-client/react";
-import { Card, EmptyState, Text } from "@secondbrain/ui";
+import { Card, EmptyState, Text, SplitLayout } from "@secondbrain/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { View } from "react-native";
 
 import { Screen } from "@/features/shell";
 import { ItemTagsCard } from "@/lib/tags";
@@ -69,43 +68,53 @@ export function RoutineDetailScreen({ id }: { id: string }) {
         );
   return (
     <Screen title={item.title} item={item.id}>
-      <View className="gap-4">
-        <CheckInCard routine={routine.data} />
-        <SharedRoutineCard routine={routine.data} />
-        <Card className="gap-2">
-          <Text variant="label">{t("routines.plan")}</Text>
-          <Text>{describePlan(rrule, t, i18n.language)}</Text>
-          <Text tone="muted">{t("routines.targetPerDay", { count: daily_target })}</Text>
-          <Text tone="muted">
-            {end_date === null
-              ? t("routines.dates", { start: formatDay(start_date, i18n.language) })
-              : t("routines.datesWithEnd", {
-                  start: formatDay(start_date, i18n.language),
-                  end: formatDay(end_date, i18n.language),
-                })}
-          </Text>
-          <Text tone="muted">{t("routines.timezone", { zone: timezone })}</Text>
-        </Card>
-        <Card className="gap-2">
-          <Text variant="label">{t("routines.preview")}</Text>
-          {upcoming.length === 0 ? (
-            <Text tone="muted">{t("routines.noPreview")}</Text>
-          ) : (
-            upcoming.map((day) => (
-              <Text key={day} tone="muted">
-                {formatDay(day, i18n.language)}
+      <SplitLayout
+        main={
+          <>
+            <CheckInCard routine={routine.data} />
+            <SharedRoutineCard routine={routine.data} />
+            <Card className="gap-2">
+              <Text variant="label">{t("routines.preview")}</Text>
+              {upcoming.length === 0 ? (
+                <Text tone="muted">{t("routines.noPreview")}</Text>
+              ) : (
+                upcoming.map((day) => (
+                  <Text key={day} tone="muted">
+                    {formatDay(day, i18n.language)}
+                  </Text>
+                ))
+              )}
+            </Card>
+          </>
+        }
+        aside={
+          <>
+            <Card className="gap-2">
+              <Text variant="label">{t("routines.plan")}</Text>
+              <Text>{describePlan(rrule, t, i18n.language)}</Text>
+              <Text tone="muted">{t("routines.targetPerDay", { count: daily_target })}</Text>
+              <Text tone="muted">
+                {end_date === null
+                  ? t("routines.dates", { start: formatDay(start_date, i18n.language) })
+                  : t("routines.datesWithEnd", {
+                      start: formatDay(start_date, i18n.language),
+                      end: formatDay(end_date, i18n.language),
+                    })}
               </Text>
-            ))
-          )}
-        </Card>
-        <Card className="gap-2">
-          <Text variant="label">{t("routines.reminders")}</Text>
-          <Text tone="muted">
-            {reminder_times.length === 0 ? t("routines.noReminders") : reminder_times.join(", ")}
-          </Text>
-        </Card>
-        <ItemTagsCard itemId={id} readOnly={item.deleted_at !== null} />
-      </View>
+              <Text tone="muted">{t("routines.timezone", { zone: timezone })}</Text>
+            </Card>
+            <Card className="gap-2">
+              <Text variant="label">{t("routines.reminders")}</Text>
+              <Text tone="muted">
+                {reminder_times.length === 0
+                  ? t("routines.noReminders")
+                  : reminder_times.join(", ")}
+              </Text>
+            </Card>
+            <ItemTagsCard itemId={id} readOnly={item.deleted_at !== null} />
+          </>
+        }
+      />
     </Screen>
   );
 }

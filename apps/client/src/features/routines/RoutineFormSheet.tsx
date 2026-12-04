@@ -1,6 +1,6 @@
 import { useApi, useIdempotentMutation } from "@secondbrain/api-client/react";
 import type { CreateRoutineRequest, Routine } from "@secondbrain/api-types";
-import { Button, IconButton, Input, Sheet, TagChip, Text } from "@secondbrain/ui";
+import { Button, IconButton, Input, Sheet, SplitLayout, TagChip, Text } from "@secondbrain/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -176,6 +176,7 @@ export function RoutineFormSheet({
       onClose={onClose}
       title={t("routines.new")}
       closeLabel={t("tags.close")}
+      size="wide"
       footer={
         <Button
           title={t("routines.create")}
@@ -186,194 +187,209 @@ export function RoutineFormSheet({
       }
     >
       <View className="gap-3">
-        <TeamPlacementFields value={placement} me={me} onChange={setPlacement} />
-        <Input
-          label={t("routines.fields.title")}
-          value={form.title}
-          error={errorOf("title")}
-          onChangeText={(title) => {
-            update({ title });
-          }}
-        />
-        <View className="gap-1.5">
-          <Label>{t("routines.fields.frequency")}</Label>
-          <View className="flex-row flex-wrap gap-2">
-            {FREQUENCIES.map((frequency) => (
-              <TagChip
-                key={frequency}
-                label={t(`routines.frequency.${frequency}`)}
-                selected={form.frequency === frequency}
-                onPress={() => {
-                  update({ frequency });
-                }}
-              />
-            ))}
-          </View>
-        </View>
-        <Input
-          label={t("routines.fields.interval", {
-            unit: t(`routines.intervalUnit.${form.frequency}`),
-          })}
-          value={form.interval}
-          keyboardType="number-pad"
-          maxLength={2}
-          error={errorOf("interval")}
-          onChangeText={(interval) => {
-            update({ interval });
-          }}
-        />
-        {form.frequency === "weekly" ? (
-          <View className="gap-1.5">
-            <Label>{t("routines.fields.weekdays")}</Label>
-            <View className="flex-row flex-wrap gap-2">
-              {WEEKDAYS.map((code) => (
-                <TagChip
-                  key={code}
-                  label={t(`routines.weekday.${code}`)}
-                  selected={form.weekdays.includes(code)}
-                  onPress={() => {
-                    update({ weekdays: toggle(form.weekdays, code) });
-                  }}
-                />
-              ))}
-            </View>
-            <FieldError message={errorOf("weekdays")} />
-          </View>
-        ) : null}
-        {form.frequency === "monthly" ? (
-          <View className="gap-1.5">
-            <Label>{t("routines.fields.monthDays")}</Label>
-            <View className="flex-row flex-wrap gap-2">
-              {[...MONTH_DAYS, LAST_DAY].map((value) => (
-                <TagChip
-                  key={value}
-                  label={value === LAST_DAY ? t("routines.lastDay") : String(value)}
-                  selected={form.monthDays.includes(value)}
-                  onPress={() => {
-                    update({ monthDays: toggle(form.monthDays, value) });
-                  }}
-                />
-              ))}
-            </View>
-            <FieldError message={errorOf("monthDays")} />
-          </View>
-        ) : null}
-        {form.frequency === "yearly" ? (
-          <View className="gap-1.5">
-            <Label>{t("routines.fields.month")}</Label>
-            <View className="flex-row flex-wrap gap-2">
-              {MONTHS.map((value) => (
-                <TagChip
-                  key={value}
-                  label={monthName(value, i18n.language)}
-                  selected={month === value}
-                  onPress={() => {
-                    setMonth(value);
-                  }}
-                />
-              ))}
-            </View>
-            <View className="flex-row items-end gap-2">
-              <View className="flex-1">
-                <Input
-                  label={t("routines.fields.day")}
-                  value={day}
-                  keyboardType="number-pad"
-                  maxLength={2}
-                  error={dateError ? t("routines.errors.invalidDate") : undefined}
-                  onChangeText={setDay}
-                />
-              </View>
-              <IconButton
-                icon="add"
-                tone="primary"
-                label={t("routines.addDate")}
-                onPress={addDate}
-              />
-            </View>
-            <View className="flex-row flex-wrap gap-2">
-              {form.yearlyDates.map((date) => {
-                const label = formatMonthDay(date.month, date.day, i18n.language);
-                return (
-                  <TagChip
-                    key={`${String(date.month)}-${String(date.day)}`}
-                    label={label}
-                    removeLabel={t("routines.removeDate", { date: label })}
-                    onRemove={() => {
-                      update({ yearlyDates: form.yearlyDates.filter((d) => d !== date) });
-                    }}
-                  />
-                );
-              })}
-            </View>
-            <FieldError message={errorOf("yearlyDates")} />
-          </View>
-        ) : null}
-        <Input
-          label={t("routines.fields.dailyTarget")}
-          value={form.dailyTarget}
-          keyboardType="number-pad"
-          maxLength={3}
-          error={errorOf("dailyTarget")}
-          onChangeText={(dailyTarget) => {
-            update({ dailyTarget });
-          }}
-        />
-        <Input
-          label={t("routines.fields.startDate")}
-          value={form.startDate}
-          error={errorOf("startDate")}
-          onChangeText={(startDate) => {
-            update({ startDate });
-          }}
-        />
-        <Input
-          label={t("routines.fields.endDate")}
-          value={form.endDate}
-          error={errorOf("endDate")}
-          onChangeText={(endDate) => {
-            update({ endDate });
-          }}
-        />
-        <View className="gap-1.5">
-          <View className="flex-row items-end gap-2">
-            <View className="flex-1">
+        <SplitLayout
+          main={
+            <>
               <Input
-                label={t("routines.fields.reminder")}
-                placeholder="08:00"
-                value={time}
-                maxLength={5}
-                error={timeError ? t("routines.errors.invalidTime") : undefined}
-                onChangeText={setTime}
-                onSubmitEditing={addTime}
-              />
-            </View>
-            <IconButton icon="add" tone="primary" label={t("routines.addTime")} onPress={addTime} />
-          </View>
-          <View className="flex-row flex-wrap gap-2">
-            {form.reminders.map((reminder) => (
-              <TagChip
-                key={reminder}
-                label={reminder}
-                removeLabel={t("routines.removeTime", { time: reminder })}
-                onRemove={() => {
-                  update({ reminders: form.reminders.filter((r) => r !== reminder) });
+                label={t("routines.fields.title")}
+                value={form.title}
+                error={errorOf("title")}
+                onChangeText={(title) => {
+                  update({ title });
                 }}
               />
-            ))}
-          </View>
-          <FieldError message={errorOf("reminders")} />
-        </View>
-        <Input
-          label={t("routines.fields.timezone")}
-          value={form.timezone}
-          autoCapitalize="none"
-          onChangeText={(timezone) => {
-            update({ timezone });
-          }}
+              <View className="gap-1.5">
+                <Label>{t("routines.fields.frequency")}</Label>
+                <View className="flex-row flex-wrap gap-2">
+                  {FREQUENCIES.map((frequency) => (
+                    <TagChip
+                      key={frequency}
+                      label={t(`routines.frequency.${frequency}`)}
+                      selected={form.frequency === frequency}
+                      onPress={() => {
+                        update({ frequency });
+                      }}
+                    />
+                  ))}
+                </View>
+              </View>
+              <Input
+                label={t("routines.fields.interval", {
+                  unit: t(`routines.intervalUnit.${form.frequency}`),
+                })}
+                value={form.interval}
+                keyboardType="number-pad"
+                maxLength={2}
+                error={errorOf("interval")}
+                onChangeText={(interval) => {
+                  update({ interval });
+                }}
+              />
+              {form.frequency === "weekly" ? (
+                <View className="gap-1.5">
+                  <Label>{t("routines.fields.weekdays")}</Label>
+                  <View className="flex-row flex-wrap gap-2">
+                    {WEEKDAYS.map((code) => (
+                      <TagChip
+                        key={code}
+                        label={t(`routines.weekday.${code}`)}
+                        selected={form.weekdays.includes(code)}
+                        onPress={() => {
+                          update({ weekdays: toggle(form.weekdays, code) });
+                        }}
+                      />
+                    ))}
+                  </View>
+                  <FieldError message={errorOf("weekdays")} />
+                </View>
+              ) : null}
+              {form.frequency === "monthly" ? (
+                <View className="gap-1.5">
+                  <Label>{t("routines.fields.monthDays")}</Label>
+                  <View className="flex-row flex-wrap gap-2">
+                    {[...MONTH_DAYS, LAST_DAY].map((value) => (
+                      <TagChip
+                        key={value}
+                        label={value === LAST_DAY ? t("routines.lastDay") : String(value)}
+                        selected={form.monthDays.includes(value)}
+                        onPress={() => {
+                          update({ monthDays: toggle(form.monthDays, value) });
+                        }}
+                      />
+                    ))}
+                  </View>
+                  <FieldError message={errorOf("monthDays")} />
+                </View>
+              ) : null}
+              {form.frequency === "yearly" ? (
+                <View className="gap-1.5">
+                  <Label>{t("routines.fields.month")}</Label>
+                  <View className="flex-row flex-wrap gap-2">
+                    {MONTHS.map((value) => (
+                      <TagChip
+                        key={value}
+                        label={monthName(value, i18n.language)}
+                        selected={month === value}
+                        onPress={() => {
+                          setMonth(value);
+                        }}
+                      />
+                    ))}
+                  </View>
+                  <View className="flex-row items-end gap-2">
+                    <View className="flex-1">
+                      <Input
+                        label={t("routines.fields.day")}
+                        value={day}
+                        keyboardType="number-pad"
+                        maxLength={2}
+                        error={dateError ? t("routines.errors.invalidDate") : undefined}
+                        onChangeText={setDay}
+                      />
+                    </View>
+                    <IconButton
+                      icon="add"
+                      tone="primary"
+                      label={t("routines.addDate")}
+                      onPress={addDate}
+                    />
+                  </View>
+                  <View className="flex-row flex-wrap gap-2">
+                    {form.yearlyDates.map((date) => {
+                      const label = formatMonthDay(date.month, date.day, i18n.language);
+                      return (
+                        <TagChip
+                          key={`${String(date.month)}-${String(date.day)}`}
+                          label={label}
+                          removeLabel={t("routines.removeDate", { date: label })}
+                          onRemove={() => {
+                            update({ yearlyDates: form.yearlyDates.filter((d) => d !== date) });
+                          }}
+                        />
+                      );
+                    })}
+                  </View>
+                  <FieldError message={errorOf("yearlyDates")} />
+                </View>
+              ) : null}
+              <Input
+                label={t("routines.fields.dailyTarget")}
+                value={form.dailyTarget}
+                keyboardType="number-pad"
+                maxLength={3}
+                error={errorOf("dailyTarget")}
+                onChangeText={(dailyTarget) => {
+                  update({ dailyTarget });
+                }}
+              />
+              <Input
+                label={t("routines.fields.startDate")}
+                value={form.startDate}
+                error={errorOf("startDate")}
+                onChangeText={(startDate) => {
+                  update({ startDate });
+                }}
+              />
+              <Input
+                label={t("routines.fields.endDate")}
+                value={form.endDate}
+                error={errorOf("endDate")}
+                onChangeText={(endDate) => {
+                  update({ endDate });
+                }}
+              />
+              <View className="gap-1.5">
+                <View className="flex-row items-end gap-2">
+                  <View className="flex-1">
+                    <Input
+                      label={t("routines.fields.reminder")}
+                      placeholder="08:00"
+                      value={time}
+                      maxLength={5}
+                      error={timeError ? t("routines.errors.invalidTime") : undefined}
+                      onChangeText={setTime}
+                      onSubmitEditing={addTime}
+                    />
+                  </View>
+                  <IconButton
+                    icon="add"
+                    tone="primary"
+                    label={t("routines.addTime")}
+                    onPress={addTime}
+                  />
+                </View>
+                <View className="flex-row flex-wrap gap-2">
+                  {form.reminders.map((reminder) => (
+                    <TagChip
+                      key={reminder}
+                      label={reminder}
+                      removeLabel={t("routines.removeTime", { time: reminder })}
+                      onRemove={() => {
+                        update({ reminders: form.reminders.filter((r) => r !== reminder) });
+                      }}
+                    />
+                  ))}
+                </View>
+                <FieldError message={errorOf("reminders")} />
+              </View>
+              <Input
+                label={t("routines.fields.timezone")}
+                value={form.timezone}
+                autoCapitalize="none"
+                onChangeText={(timezone) => {
+                  update({ timezone });
+                }}
+              />
+            </>
+          }
+          aside={
+            <>
+              <TeamPlacementFields value={placement} me={me} onChange={setPlacement} />
+              <PlanPreview form={form} />
+              <TagSelect value={tagIds} onChange={setTagIds} />
+            </>
+          }
         />
-        <PlanPreview form={form} />
-        <TagSelect value={tagIds} onChange={setTagIds} />
         {create.isError ? (
           <Text tone="danger" accessibilityRole="alert">
             {t("routines.saveFailed")}

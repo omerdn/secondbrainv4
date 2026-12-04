@@ -1,4 +1,4 @@
-import { Input } from "@secondbrain/ui";
+import { FieldRow, Input } from "@secondbrain/ui";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
@@ -38,24 +38,26 @@ export function TaskFields({
           onChange({ description });
         }}
       />
-      <Input
-        label={t("tasks.fields.startDate")}
-        placeholder="2026-12-01"
-        value={draft.startDate}
-        error={errorOf("startDate")}
-        onChangeText={(startDate) => {
-          onChange({ startDate });
-        }}
-      />
-      <Input
-        label={t("tasks.fields.dueDate")}
-        placeholder="2026-12-31"
-        value={draft.dueDate}
-        error={errorOf("dueDate")}
-        onChangeText={(dueDate) => {
-          onChange({ dueDate });
-        }}
-      />
+      <FieldRow>
+        <Input
+          label={t("tasks.fields.startDate")}
+          placeholder="2026-12-01"
+          value={draft.startDate}
+          error={errorOf("startDate")}
+          onChangeText={(startDate) => {
+            onChange({ startDate });
+          }}
+        />
+        <Input
+          label={t("tasks.fields.dueDate")}
+          placeholder="2026-12-31"
+          value={draft.dueDate}
+          error={errorOf("dueDate")}
+          onChangeText={(dueDate) => {
+            onChange({ dueDate });
+          }}
+        />
+      </FieldRow>
     </View>
   );
 }

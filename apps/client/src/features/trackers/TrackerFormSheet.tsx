@@ -1,6 +1,6 @@
 import { useApi, useIdempotentMutation } from "@secondbrain/api-client/react";
 import type { CreateTrackerRequest, Tracker } from "@secondbrain/api-types";
-import { Button, Input, Sheet, TagChip, Text } from "@secondbrain/ui";
+import { Button, Input, FieldRow, Sheet, SplitLayout, TagChip, Text } from "@secondbrain/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -113,6 +113,7 @@ export function TrackerFormSheet({
       onClose={onClose}
       title={t("trackers.new")}
       closeLabel={t("tags.close")}
+      size="wide"
       footer={
         <Button
           title={t("trackers.create")}
@@ -123,84 +124,98 @@ export function TrackerFormSheet({
       }
     >
       <View className="gap-3">
-        <TeamPlacementFields value={placement} me={me} onChange={setPlacement} />
-        <Input
-          label={t("trackers.fields.title")}
-          value={form.title}
-          error={errorOf("title")}
-          onChangeText={(title) => {
-            update({ title });
-          }}
+        <SplitLayout
+          main={
+            <>
+              <Input
+                label={t("trackers.fields.title")}
+                value={form.title}
+                error={errorOf("title")}
+                onChangeText={(title) => {
+                  update({ title });
+                }}
+              />
+              <FieldRow>
+                <Input
+                  label={t("trackers.fields.unit")}
+                  hint={t("trackers.fields.unitHint")}
+                  value={form.unit}
+                  maxLength={30}
+                  error={errorOf("unit")}
+                  onChangeText={(unit) => {
+                    update({ unit });
+                  }}
+                />
+                <Input
+                  label={t("trackers.fields.target")}
+                  value={form.target}
+                  keyboardType="decimal-pad"
+                  error={errorOf("target")}
+                  onChangeText={(target) => {
+                    update({ target });
+                  }}
+                />
+              </FieldRow>
+              <Choice
+                label={t("trackers.fields.direction")}
+                options={DIRECTIONS}
+                value={form.direction}
+                optionLabel={(option) => t(`trackers.direction.${option}`)}
+                onChange={(direction) => {
+                  update({ direction });
+                }}
+              />
+              <Choice
+                label={t("trackers.fields.period")}
+                options={PERIODS}
+                value={form.period}
+                optionLabel={(option) => t(`trackers.period.${option}`)}
+                onChange={(period) => {
+                  update({ period });
+                }}
+              />
+              {form.period === "range" ? (
+                <View className="gap-3">
+                  <FieldRow>
+                    <Input
+                      label={t("trackers.fields.rangeStart")}
+                      placeholder="2026-01-31"
+                      value={form.rangeStart}
+                      error={errorOf("rangeStart")}
+                      onChangeText={(rangeStart) => {
+                        update({ rangeStart });
+                      }}
+                    />
+                    <Input
+                      label={t("trackers.fields.rangeEnd")}
+                      placeholder="2026-12-31"
+                      value={form.rangeEnd}
+                      error={errorOf("rangeEnd")}
+                      onChangeText={(rangeEnd) => {
+                        update({ rangeEnd });
+                      }}
+                    />
+                  </FieldRow>
+                </View>
+              ) : null}
+              <Choice
+                label={t("trackers.fields.aggregation")}
+                options={AGGREGATIONS}
+                value={form.aggregation}
+                optionLabel={(option) => t(`trackers.aggregation.${option}`)}
+                onChange={(aggregation) => {
+                  update({ aggregation });
+                }}
+              />
+            </>
+          }
+          aside={
+            <>
+              <TeamPlacementFields value={placement} me={me} onChange={setPlacement} />
+              <TagSelect value={tagIds} onChange={setTagIds} />
+            </>
+          }
         />
-        <Input
-          label={t("trackers.fields.unit")}
-          hint={t("trackers.fields.unitHint")}
-          value={form.unit}
-          maxLength={30}
-          error={errorOf("unit")}
-          onChangeText={(unit) => {
-            update({ unit });
-          }}
-        />
-        <Input
-          label={t("trackers.fields.target")}
-          value={form.target}
-          keyboardType="decimal-pad"
-          error={errorOf("target")}
-          onChangeText={(target) => {
-            update({ target });
-          }}
-        />
-        <Choice
-          label={t("trackers.fields.direction")}
-          options={DIRECTIONS}
-          value={form.direction}
-          optionLabel={(option) => t(`trackers.direction.${option}`)}
-          onChange={(direction) => {
-            update({ direction });
-          }}
-        />
-        <Choice
-          label={t("trackers.fields.period")}
-          options={PERIODS}
-          value={form.period}
-          optionLabel={(option) => t(`trackers.period.${option}`)}
-          onChange={(period) => {
-            update({ period });
-          }}
-        />
-        {form.period === "range" ? (
-          <View className="gap-3">
-            <Input
-              label={t("trackers.fields.rangeStart")}
-              placeholder="2026-01-31"
-              value={form.rangeStart}
-              error={errorOf("rangeStart")}
-              onChangeText={(rangeStart) => {
-                update({ rangeStart });
-              }}
-            />
-            <Input
-              label={t("trackers.fields.rangeEnd")}
-              placeholder="2026-12-31"
-              value={form.rangeEnd}
-              error={errorOf("rangeEnd")}
-              onChangeText={(rangeEnd) => {
-                update({ rangeEnd });
-              }}
-            />
-          </View>
-        ) : null}
-        <Choice
-          label={t("trackers.fields.aggregation")}
-          options={AGGREGATIONS}
-          value={form.aggregation}
-          optionLabel={(option) => t(`trackers.aggregation.${option}`)}
-          onChange={(aggregation) => {
-            update({ aggregation });
-          }}
-        />
-        <TagSelect value={tagIds} onChange={setTagIds} />
         {create.isError ? (
           <Text tone="danger" accessibilityRole="alert">
             {t("trackers.saveFailed")}

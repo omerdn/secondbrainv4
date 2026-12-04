@@ -6,6 +6,7 @@ import {
   InlineWarning,
   Input,
   Sheet,
+  SplitLayout,
   Text,
   useViolation,
 } from "@secondbrain/ui";
@@ -77,6 +78,7 @@ export function TaskFormSheet({
       onClose={onClose}
       title={t("tasks.new")}
       closeLabel={t("tags.close")}
+      size="wide"
       footer={
         <Button
           title={t("tasks.create")}
@@ -87,52 +89,62 @@ export function TaskFormSheet({
       }
     >
       <View className="gap-3">
-        <TeamPlacementFields value={placement} me={me} onChange={setPlacement} />
-        <TaskFields
-          draft={draft}
-          errors={errors}
-          onChange={(changes) => {
-            setDraft((current) => ({ ...current, ...changes }));
-          }}
+        <SplitLayout
+          main={
+            <>
+              <TaskFields
+                draft={draft}
+                errors={errors}
+                onChange={(changes) => {
+                  setDraft((current) => ({ ...current, ...changes }));
+                }}
+              />
+              <Text variant="label">{t("tasks.subtasks")}</Text>
+              {subtasks.map((title, index) => (
+                <View key={index} className="flex-row items-end gap-2">
+                  <Input
+                    className="flex-1"
+                    label={t("tasks.subtaskNumber", { number: index + 1 })}
+                    value={title}
+                    maxLength={500}
+                    onChangeText={(value) => {
+                      setSubtasks((rows) => rows.map((row, at) => (at === index ? value : row)));
+                    }}
+                  />
+                  <IconButton
+                    icon="delete"
+                    tone="danger"
+                    label={t("tasks.remove")}
+                    accessibilityLabel={t("tasks.removeNumber", { number: index + 1 })}
+                    onPress={() => {
+                      // UX2: removing the last row is when G2's automatic subtask matters.
+                      if (subtasks.length === 1) autoSubtask.flag();
+                      setSubtasks((rows) => rows.filter((_, at) => at !== index));
+                    }}
+                  />
+                </View>
+              ))}
+              <View className="self-start">
+                <IconButton
+                  icon="add"
+                  tone="primary"
+                  label={t("tasks.addSubtask")}
+                  onPress={() => {
+                    autoSubtask.dismiss();
+                    setSubtasks((rows) => [...rows, ""]);
+                  }}
+                />
+              </View>
+              <InlineWarning visible={autoSubtask.shown} message={t("tasks.subtasksHint")} />
+            </>
+          }
+          aside={
+            <>
+              <TeamPlacementFields value={placement} me={me} onChange={setPlacement} />
+              <TagSelect value={tagIds} onChange={setTagIds} />
+            </>
+          }
         />
-        <Text variant="label">{t("tasks.subtasks")}</Text>
-        {subtasks.map((title, index) => (
-          <View key={index} className="flex-row items-end gap-2">
-            <Input
-              className="flex-1"
-              label={t("tasks.subtaskNumber", { number: index + 1 })}
-              value={title}
-              maxLength={500}
-              onChangeText={(value) => {
-                setSubtasks((rows) => rows.map((row, at) => (at === index ? value : row)));
-              }}
-            />
-            <IconButton
-              icon="delete"
-              tone="danger"
-              label={t("tasks.remove")}
-              accessibilityLabel={t("tasks.removeNumber", { number: index + 1 })}
-              onPress={() => {
-                // UX2: removing the last row is when G2's automatic subtask matters.
-                if (subtasks.length === 1) autoSubtask.flag();
-                setSubtasks((rows) => rows.filter((_, at) => at !== index));
-              }}
-            />
-          </View>
-        ))}
-        <View className="self-start">
-          <IconButton
-            icon="add"
-            tone="primary"
-            label={t("tasks.addSubtask")}
-            onPress={() => {
-              autoSubtask.dismiss();
-              setSubtasks((rows) => [...rows, ""]);
-            }}
-          />
-        </View>
-        <InlineWarning visible={autoSubtask.shown} message={t("tasks.subtasksHint")} />
-        <TagSelect value={tagIds} onChange={setTagIds} />
         {create.isError ? (
           <Text tone="danger" accessibilityRole="alert">
             {t("tasks.saveFailed")}
