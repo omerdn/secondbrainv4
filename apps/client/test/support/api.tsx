@@ -1,9 +1,9 @@
 import { ApiClient, endpoints } from "@secondbrain/api-client";
 import { ApiProvider } from "@secondbrain/api-client/react";
-import { ThemeProvider } from "@secondbrain/ui";
 import { QueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
+import { AppTheme } from "@/features/appearance";
 import { LanguageSync, SessionProvider } from "@/features/auth";
 import type { TokenStore, Transport } from "@/features/auth/session";
 import { credentials } from "@/lib/api";
@@ -109,7 +109,7 @@ export function Providers({
     <ApiProvider api={api} queryClient={queryClient} idempotencyKey={() => "key"}>
       <SessionProvider transport={transport} tokenStore={tokenStore}>
         <LanguageSync devices={devices} />
-        <ThemeProvider>{children}</ThemeProvider>
+        <AppTheme>{children}</AppTheme>
       </SessionProvider>
     </ApiProvider>
   );

@@ -5,6 +5,8 @@ import * as SecureStore from "expo-secure-store";
  * the session token; this adds no native package (ADR-0026).
  */
 export const prefStorage = {
+  /** Secure store reads are asynchronous; devices wait for {@link prefStorage.load}. */
+  peek: (): string | null => null,
   load: async (key: string): Promise<string | null> => {
     try {
       return await SecureStore.getItemAsync(`pref.${key}`);

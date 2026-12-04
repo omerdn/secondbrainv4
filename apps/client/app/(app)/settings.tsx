@@ -5,13 +5,15 @@ import { type Href, useRouter } from "expo-router";
 import { View } from "react-native";
 
 import { AccountDeletionCard, DataExportCard } from "@/features/account";
+import { ThemeSetting } from "@/features/appearance";
 import { useSession } from "@/features/auth";
 import { Screen } from "@/features/shell";
 import { TagOrderSetting } from "@/features/tags";
 import { LANGUAGES, type Language, resolveLanguage } from "@/lib/i18n";
 import { ModuleSwitches } from "@/lib/modules";
 
-/** Settings (more arrive with profile editing): account, language (T0.4.7), add-on modules
+/** Settings (more arrive with profile editing): account, language (T0.4.7), theme
+ * (T7.6.16), add-on modules
  * (M1), sign-out. */
 export default function Settings() {
   const { t } = useTranslation();
@@ -60,6 +62,7 @@ export default function Settings() {
         </View>
         {setLocale.isError ? <Text tone="danger">{t("settings.languageFailed")}</Text> : null}
       </Card>
+      <ThemeSetting />
       <Card className="gap-2">
         <Text variant="label">{t("settings.legal")}</Text>
         <View className="flex-row flex-wrap gap-2">
