@@ -270,7 +270,7 @@ Bu bölüm ürünün en kritik bölümüdür. Her kural, sunucu tarafında otoma
 - `AK3` **Dürtme:** Bir kişi aynı kişiyi günde en fazla **1 kez** dürtebilir.
 - `AK4` **Emoji tepkisi:** Arkadaşların tamamladığı rutinlere, görevlere ve kayıtlara emoji ile tepki verilebilir.
 - `AK5` Arkadaşla ortak takip edilen nesnelerde (ör. dizi) iki tarafın ilerlemesi yan yana görünür.
-- `AK6` *(2026-12-06, sahip kararı, E7.7)* **Kullanıcı adı:** Kayıtta ad yerine kullanıcı adı alınır; ayrı bir görünen ad yoktur. Boşluk içermez; harf (Türkçe dahil), rakam, `.` ve `_` içerebilir. Büyük/küçük harfe duyarsız benzersizdir (`Ali`, `ALİ`, `ali` aynı ad sayılır). Ayarlar'dan değiştirilebilir; bırakılan ad 30 gün başkasına verilmez. Arkadaş ekleme ve kişi arama yalnız kullanıcı adıyla yapılır; e-posta gizlidir ve hiçbir yerde başka kullanıcıya gösterilmez.
+- `AK6` *(2026-12-06, sahip kararı, E7.7)* **Kullanıcı adı:** Kayıtta ad yerine kullanıcı adı alınır; ayrı bir görünen ad yoktur. Boşluk içermez; harf (Türkçe dahil), rakam, `.` ve `_` içerebilir. Büyük/küçük harfe ve Türkçe karakterlere duyarsız benzersizdir: `ı/i`, `ö/o`, `ü/u`, `ç/c`, `ş/s`, `ğ/g` aynı harf sayılır (`Ali`, `ALİ`, `alı`, `Çağrı`, `cagri` gibi adlar çakışır). Kullanıcı adı yazıldığı gibi gösterilir. Ayarlar'dan değiştirilebilir; bırakılan ad 30 gün başkasına verilmez. Arkadaş ekleme ve kişi arama yalnız kullanıcı adıyla yapılır; e-posta gizlidir ve hiçbir yerde başka kullanıcıya gösterilmez.
 
 ## 9. Takımlar
 
