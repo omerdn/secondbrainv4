@@ -753,6 +753,101 @@ Her spike'ın sonucu bir ADR olarak yazılır.
 - **T7.6.18** · Kullanılmayan "son kullanılanlar" izlerinin kaldırılması (daraltma) · backend · S (#508)
   - `E5a`
 
+### E7.7 · Beta geri bildirimleri · sahip kararı (2026-12-06) (#510)
+> Sahibin beta denemesinden gelen geri bildirim turu (ADR-0029, ADR-0030). Bu epic ertelenmiş F7 işlerine bağımlı değildir; "F7'yi yap" dendiğinde bu epic ve ertelenmemiş işler alınır.
+- **T7.7.1** · 2026-12-06 geri bildirim kararlarının PRD, ADR ve ROADMAP'e işlenmesi · docs · M (#511)
+  - PRD §2.1, §5–§13 · ADR-0029, ADR-0030
+- **T7.7.2** · Yanıtlanan davetlerin temizlenmesi ve redde davet edene bildirim · backend, client · S (#512)
+  - `BL2`, `BL4`, `G5`
+- **T7.7.3** · Okunan bildirimlerin "Okundu" sekmesine taşınması · client · S (#513)
+  - `BL4`
+- **T7.7.4** · Üye ekleme uyarısında bağlı nesnelerin adları · backend, client · S (#514)
+  - `V7`
+- **T7.7.5** · Notta eklenen kişinin sahibi görmesi ve silme mesajı · backend, client · S (#515)
+  - `V6`, `Y5`
+- **T7.7.6** · Oturum davetinin bildirimlere düşmesi ve "herkes için kapat" ekranı · backend, client · S (#516)
+  - `W6`, `BL2`
+- **T7.7.7** · Rutin tamamlanma modunun sürümlenmesi ve "herkes ayrı" sayım hatası · backend, client · L (#517)
+  - `R5`, `R5a`, `R9`–`R11`, ARCHITECTURE §7.2, §7.4
+- **T7.7.8** · Ortak rutinler için iki hesaplı test matrisi · backend · M (#518)
+  - `R5`, `R5a`, `R6`, `R7`, `R9`, `R10`
+- **T7.7.9** · İnce, temaya uygun kaydırma çubukları · client · S (#519)
+  - `UX10`
+- **T7.7.10** · Hesap tercihi tarih biçimi; maskeli ve takvimli tarih alanı · backend, client · L (#520)
+  - `UX9`
+- **T7.7.11** · Rutin saat seçicisinde ayrı saat ve dakika · client · S (#521)
+  - `R13`, `UX9`
+- **T7.7.12** · Benzersiz kullanıcı adı: kayıt, kurallar ve migration (genişlet) · backend, client · M (#522)
+  - `AK6`, §13
+- **T7.7.13** · Arkadaşı yalnız kullanıcı adıyla bulma ve ekleme · backend, client · M (#523)
+  - `AK1`, `AK6`, `V1`
+- **T7.7.14** · Modal Ayarlar; kullanıcı adı ve şifre değiştirme · backend, client · M (#524)
+  - `UX6`, §13
+- **T7.7.15** · Alt kırılımsız görev oluşturmanın engellenmesi · backend, client · S (#525)
+  - `G2`, `UX2`
+- **T7.7.16** · Kanban sütun başlığı: renk, taşıma okları, yerinde ad değiştirme, silme · backend, client · M (#526)
+  - `G6`, `G6a`
+- **T7.7.17** · Detaylarda etiketlerin altında bağlı nesneler kutusu · client · M (#527)
+  - `UX12`, `UX5`
+- **T7.7.18** · Aramalı ve çoklu seçimli kişi seçici · client · S (#528)
+  - `UX13`
+- **T7.7.19** · Görev ve rutinin adım adım oluşturulması, düzenlenebilir özet · client · L (#529)
+  - `UX11`, `G1`, `R1`
+- **T7.7.20** · Hedef ilerlemesinde eşit ağırlık · backend, client · S (#530)
+  - `D3`, `D6`, ARCHITECTURE §7.3
+- **T7.7.21** · Hedef tarihlerinin sonradan düzenlenmesi · backend, client · S (#531)
+  - `D1`, `D5`, `D7`
+- **T7.7.22** · Görev, rutin, hedef, takip ve defterde sahiplik devri · backend, client · L (#532)
+  - `N1`, `N5`, `V5`, `V6`, ADR-0029
+- **T7.7.23** · Hedefe bağlama kuralları ve hedef yoluyla üyelik · backend, client · L (#533)
+  - `D2`, `D8`, `D9`, `V5`, `V7`, `V8`, ADR-0029
+- **T7.7.24** · Bekleyen erişim istekleri ve hedefteki sarı uyarı · backend, client · M (#534)
+  - `D10`, ADR-0029
+- **T7.7.25** · Hedefin adım adım oluşturulması ve isteğe bağlı bağlama adımları · client · M (#535)
+  - `UX11`, `D8`
+- **T7.7.26** · Takip kaydını ve takibi silme · backend, client · M (#536)
+  - `K4`, `N4`, `V6`
+- **T7.7.27** · Kayıt notunun yalnız kayıtlar listesinde kalması · backend, client · S (#537)
+  - `T2`, `T3`, `S1`
+- **T7.7.28** · Takip oluşturmanın hazır kalıplar ve sade dille yenilenmesi · backend, client · L (#538)
+  - `T1`, `K1`, `K5`
+- **T7.7.29** · Rutin–takip bağı ve üye eşitleme · backend, client · L (#539)
+  - `R14`, `T4`, ADR-0007
+- **T7.7.30** · Ortak rutin modları için cümle etiketleri · client · S (#540)
+  - `R5`
+- **T7.7.31** · Bağlama seçicisinde nesne türü; uyarı yalnız yeni erişimde · client · S (#541)
+  - `V7`, `UX2`
+- **T7.7.32** · Editör üst çubuğu: bağlı nesneler, üyeler, varlık · client · M (#542)
+  - `Y3`, `Y9`
+- **T7.7.33** · Editör araç çubuğunda seçili durum ve tutarlı kutucuk · client · S (#543)
+  - `Y4`, `UX1`
+- **T7.7.34** · Editör tabloları: satır/sütun ekle-çıkar, iç içe yok, satır kaydırma · client · M (#544)
+  - `Y4`
+- **T7.7.35** · Sayfa düzeyinde paylaşım, silinemeyen varsayılan defter, sayfa taşıma (sunucu) · backend · L (#545)
+  - `Y2`, `Y5`, `Y7`, `Y8`, `V2`, `V7`, ADR-0029
+- **T7.7.36** · Sayfa paylaşımı ve taşıma (istemci) · client · M (#546)
+  - `Y2`, `Y7`, `Y8`
+- **T7.7.37** · Miras sayfa yetkisinin bağlı nesnedeki rolü izlemesi · backend · M (#547)
+  - `V3`, ADR-0029
+- **T7.7.38** · Sayfa bağlamanın etkisini anlatma; bağlama yalnız sahipte · client · S (#548)
+  - `V4`, `V7`, `B2`
+- **T7.7.39** · Work Session giriş ekranında açık oturumlar listesi · client · M (#549)
+  - `W10`, `W1`, `W6`
+- **T7.7.40** · Düzenlenebilir pomodoro süreleri ve oturuma ait bitiş davranışı · backend, client · M (#550)
+  - `W2`, `W8`
+- **T7.7.41** · Dilimlerde duraklat/devam/durdur saatlerinin loglanması · backend, client · M (#551)
+  - `W4`
+- **T7.7.42** · Pomodoro bitince bildirim ve isteğe bağlı zil · client · S (#552)
+  - `W9`, `BL1`
+- **T7.7.43** · Nesne bazında oturum istatistiği: toplam, sayı, ortalama · backend, client · M (#553)
+  - `W5`, `W7`
+- **T7.7.44** · Bağlı nesneleri taşıyan hedef şablonları · backend, client · L (#554)
+  - `ŞB1`, `ŞB2`
+- **T7.7.45** · Şablonu seçili veya tüm arkadaşlarla paylaşma · backend, client · M (#555)
+  - `ŞB3`, `V1`
+- **T7.7.46** · Kullanılmayan kolonların kaldırılması: görünen ad, hedef ağırlıkları (daraltma) · backend · S (#556)
+  - `AK6`, `D3`
+
 ### Faz içi düzenlemeler (sonradan açılan)
 - **T7.0.1** · F7'nin sürüm işlerinin "release" sütununa alınması · docs · S (#405)
 - **T7.0.2** · 2026-12-04 sahip kararlarının kaydı (ADR-0026) · docs · S (#453)

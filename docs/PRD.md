@@ -32,10 +32,15 @@ Hiçbiri birbirine bağlı değildir ve bu yüzden bağlam kopar.
 - `UX2` **Kritik olmayan** kural uyarıları yalnız kullanıcı kuralı çiğnemeye kalktığında, ilgili alanın yanında görünür ve ihlal kalkınca kaybolur (ör. `G2`: son alt kırılımı silmeye kalkınca). **Kritik** uyarılar her zaman ve eylemden önce görünür: veri kaybı, geri alınamaz silme ve görünürlüğün genişlemesi (ilke 3).
 - `UX3` Nesne detayları (görev, rutin, hedef, takip, modül nesneleri) ayrı sayfa yerine, açıldığı ekranın üstünde **açılır pencerede (modal)** açılır. Detayın adresi (URL) değişir ve paylaşılabilir; adresle gelindiğinde nesnenin modül ekranı arkada, modal üstte açılır. Geri, Esc ve dışarı dokunma modalı kapatır. Defter sayfaları bu kuralın dışındadır (`Y6`).
 - `UX4` Modallar ve form pencereleri kompakttır ve geniş ekranı kullanır: alanlar uzun tek bir sütun yerine gruplar halinde yan yana dizilir. Dar ekranda tam ekran pencere olarak açılır.
-- `UX5` Detayda üyeler bir **kişi** ikonundan; etiketler, bağlantılar ve nesne ayarları bir **çark** ikonundan açılır.
-- `UX6` Geniş ekranda uygulamanın tepesinde bir **üst çubuk** bulunur: arama, takvim, arkadaşlar, bildirimler (okunmamış rozetiyle) ve kullanıcı menüsü (ayarlar, bildirim tercihleri, hesap, çıkış). Kenar çubuğu yalnız modüller arası gezinmeye kalır. Dar ekranda alt sekmeler ve "Daha fazla" korunur; üst satırda arama, bildirimler ve kullanıcı menüsü ikonları durur.
+- `UX5` Detayda üyeler bir **kişi** ikonundan, nesne ayarları bir **çark** ikonundan açılır. *(2026-12-06, sahip kararı, E7.7)* Bağlantılar ve etiketler detayın ana ekranındadır (`UX12`); çarkta ana ekrana taşınmayan ayarlar kalır, kalmadıysa çark gösterilmez.
+- `UX6` Geniş ekranda uygulamanın tepesinde bir **üst çubuk** bulunur: arama, takvim, arkadaşlar, bildirimler (okunmamış rozetiyle) ve kullanıcı menüsü (ayarlar, bildirim tercihleri, hesap, çıkış). *(2026-12-06, sahip kararı, E7.7)* Ayarlar ayrı bir sayfa değil, ortada açılan bir modaldır; dar ekranda tam ekran açılır. Kenar çubuğu yalnız modüller arası gezinmeye kalır. Dar ekranda alt sekmeler ve "Daha fazla" korunur; üst satırda arama, bildirimler ve kullanıcı menüsü ikonları durur.
 - `UX7` Geçişler kısa ve anlamlıdır (açılma, kapanma, sıra değişimi, uyarının girişi); sistemin "hareketi azalt" ayarında kapanır.
 - `UX8` *(2026-12-04, sahip kararı)* Ayarlar'da tema seçilir: **Sistem** (varsayılan, işletim sisteminin temasını izler), **Açık**, **Koyu**. Seçim cihaza özeldir; sunucuda tutulmaz ve uygulama yeniden açılınca korunur. Modallar dahil tüm arayüz seçilen temayı kullanır.
+- `UX9` *(2026-12-06, sahip kararı, E7.7)* **Tarih biçimi** bir hesap tercihidir: `GG.AA.YYYY` (varsayılan), `YYYY.AA.GG`, `AA/GG/YYYY`, `YYYY-AA-GG`. Tarih gösterilen ve girilen her yer bu biçimi kullanır. Tarih alanına rakam yazılır, ayraçlar kendiliğinden gelir; yanında takvimden seçmek için bir düğme bulunur. Saat alanlarında saat ve dakika ayrı alanlardır.
+- `UX10` *(2026-12-06, sahip kararı, E7.7)* Kaydırma çubukları ince ve temaya uygundur.
+- `UX11` *(2026-12-06, sahip kararı, E7.7)* Görev, rutin ve hedef **adım adım** oluşturulur; son adımda tüm alanlar tek ekranda görünür ve düzenlenebilir. Hedefte görev, rutin ve takip arayıp bağlama isteğe bağlı adımlardır. Takip oluşturma tek ekrandır (`K5`).
+- `UX12` *(2026-12-06, sahip kararı, E7.7)* Görev, rutin, hedef ve takip detayında **bağlı nesneler**, sağdaki etiketler kutusunun altında tür ikonu ve adıyla, tıklanabilir bir liste olarak görünür.
+- `UX13` *(2026-12-06, sahip kararı, E7.7)* Kişi ekleme yerlerinde arkadaş listesi aranabilir ve kutucuklarla birden çok kişi tek seferde seçilir.
 
 ## 3. Hedef kitle ve sıralama
 
@@ -57,7 +62,7 @@ Hiçbiri birbirine bağlı değildir ve bu yüzden bağlam kopar.
 | **Kayıt** | Bir takibe girilen tek veri noktası (+1 bardak, +25 dk, −450 TL). |
 | **Defter** | Sayfaları gruplayan not defteri. Sahibi bir kişi veya bir takımdır. |
 | **Sayfa** | Defterdeki tek bir not. Birden fazla kişi gerçek zamanlı düzenleyebilir. |
-| **Süreç sayfası** | Bir nesnenin varsayılan sayfası. Kayıt notları buraya tarihli satır olarak eklenir. |
+| **Süreç sayfası** | Bir nesnenin varsayılan sayfası. |
 | **Bağlantı** | Bir sayfanın veya nesnenin başka bir nesneye bağlanması (link). Ek bir işlevi yoktur, ancak görünürlüğü etkiler (bkz. §7). |
 | **Work Session** | Pomodoro ve kronometre dilimlerinden oluşan çalışma oturumu. |
 | **Etiket** | Filtreleme için nesnelere takılan işaret. Sahibi bir kişi veya bir takımdır. |
@@ -73,6 +78,7 @@ Hiçbiri birbirine bağlı değildir ve bu yüzden bağlam kopar.
   - **izleyici:** görür ama işin sorumlusu değildir.
 - `N3` Bir nesneyi oluşturan kişi, otomatik olarak onun sorumlusu olmak zorunda değildir. Bu özellikle takımlarda önemli: yönetici bir rutin oluşturup başkalarını sorumlu yapabilir.
 - `N4` Silme işlemi önce çöp kutusuna gider (30 gün). Arşivleme ayrı bir durumdur.
+- `N5` *(2026-12-06, sahip kararı, E7.7)* **Sahiplik devri:** Sahip; görev, rutin, hedef, takip ve defterini o nesnenin mevcut bir üyesine doğrudan devredebilir. Devri alanın onayı istenmez, bildirim gider. Eski sahip sorumlu olarak kalır. Mahremiyetin dayanağı sahipliktir: bir nesneyi başkalarına yalnız sahibi açabilir (ADR-0029).
 
 ### 5.2 Etiketler
 - `E1` Etiketin sahibi bir **kişi** (kişisel etiket) ya da bir **takım** (takım etiketi) olabilir.
@@ -91,24 +97,24 @@ Hiçbiri birbirine bağlı değildir ve bu yüzden bağlam kopar.
 - `F3` Arkadaş filtresinde sadece arkadaş olunan kişiler seçilebilir.
 
 ### 5.4 Bağlantılar
-- `B1` Sayfalar görevlere, rutinlere, hedeflere ve takiplere bağlanabilir. Görevler, rutinler ve takipler hedeflere bağlanabilir.
+- `B1` Sayfalar görevlere, rutinlere, hedeflere ve takiplere bağlanabilir. Görevler, rutinler ve takipler hedeflere bağlanabilir (`D8`). Rutinler takiplere bağlanabilir (`R14`).
 - `B2` Bağlantının kendisi bir işlev taşımaz. Görünürlüğe etkisi §7'de tanımlıdır.
 - `B3` Bir sayfanın metni içinde bir nesneye atıf yapmak (`@görev`) bağlantı **değildir** ve kimseye erişim vermez.
 
 ### 5.5 Takip ve kayıt (çekirdek motor)
-- `T1` **Takip**, şu alanlardan oluşan bir tanımdır:
+- `T1` **Takip**, şu alanlardan oluşan bir tanımdır (ad ve isteğe bağlı açıklamayla birlikte):
   - **birim:** adet, dakika, sayfa, bölüm, kalori, TL…
   - **hedef değer**
   - **dönem:** günlük, haftalık, aylık, toplam veya hedef aralığı
   - **toplama yöntemi:** toplam, sayım, son değer, en yüksek değer
   - **yön:** artmalı (kitap sayfası) ya da sınırın altında kalmalı (bütçe, kalori)
 - `T2` **Kayıt**, bir takibe girilen değerdir. İsteğe bağlı olarak kısa bir not taşıyabilir.
-- `T3` Kayıt notu, nesnenin **süreç sayfasına** tarihli bir satır olarak eklenir. Notun tek kaynağı o satırdır: sayfada düzeltilen not, kayıtta da düzelmiş görünür.
+- `T3` ~~Kayıt notu, nesnenin süreç sayfasına tarihli bir satır olarak eklenir.~~ *(2026-12-06, sahip kararı, E7.7)* Kayıt notu kayıtla birlikte saklanır ve yalnız takibin kayıtlar listesinde görünür; sayfa oluşturmaz.
 - `T4` Rutinler, görevler ve hedefler ilerleme hesabını bu motor üzerinden yapar. Ek modüller (kalori, dizi, bütçe…) da bu motorun özelleşmiş halleridir.
 - `T5` Kullanıcı genel amaçlı bir "Takip" nesnesi oluşturabilir. Ürün pazarlamada ise "kitap takibi", "kurs takibi", "kalori takibi" gibi modüller olarak sunulur.
 
 ### 5.6 Süreç sayfası
-- `S1` Her nesnenin isteğe bağlı bir süreç sayfası olabilir. İlk not yazıldığında veya ilk kayıt notu girildiğinde otomatik oluşur.
+- `S1` Her nesnenin isteğe bağlı bir süreç sayfası olabilir. İlk not yazıldığında otomatik oluşur. *(2026-12-06: kayıt notu artık süreç sayfası oluşturmaz, `T3`.)*
 - `S2` Süreç sayfası bir defterin içinde durur:
   - kişisel nesnelerde kullanıcının varsayılan defterinde,
   - takım nesnelerinde takımın varsayılan defterinde.
@@ -130,7 +136,7 @@ Hiçbiri birbirine bağlı değildir ve bu yüzden bağlam kopar.
 
 ### 6.2 Görevler
 - `G1` Bir görevde şunlar bulunur: başlık, açıklama, başlangıç ve bitiş tarihi (opsiyonel), etiketler, bağlı sayfalar, üyeler.
-- `G2` Her görevin **en az 1 alt kırılımı** vardır. Kullanıcı alt kırılım eklemeden bir görev oluşturursa, görevin başlığıyla otomatik bir alt kırılım oluşturulur.
+- `G2` Her görevin **en az 1 alt kırılımı** vardır. *(2026-12-06, sahip kararı, E7.7)* Alt kırılım eklenmeden görev oluşturulamaz; kullanıcı denerse alanın yanında uyarı çıkar (`UX2`). Başlıktan otomatik alt kırılım oluşturulmaz.
 - `G3` Görevin tamamlanma yüzdesi = tamamlanan alt kırılım / toplam alt kırılım.
 - `G4` Alt kırılımlara ayrıca bir veya birden fazla kişi atanabilir. Atanan kişilerden **biri** işaretlediğinde alt kırılım tamamlanmış olur.
 - `G5` Göreve ortak eklendiğinde ortağa bir davet bildirimi gider. Ortak kabul ederse eklenir, reddederse hiçbir şey olmaz.
@@ -138,6 +144,7 @@ Hiçbiri birbirine bağlı değildir ve bu yüzden bağlam kopar.
   - Her kullanıcının kendi sütunları vardır ve özelleştirilebilir.
   - Bir görevin kullanıcının hangi sütununda durduğu sadece o kullanıcıyı ilgilendirir. Görevin gerçek ilerlemesini etkilemez (`G3`).
   - Kullanıcıya yeni bir ortak görev geldiğinde, görev o kullanıcının ilk sütununa düşer.
+- `G6a` *(2026-12-06, sahip kararı, E7.7)* Kanban sütununun başlığında: sütunu renklendiren renk paleti, sütunu sola/sağa taşıyan oklar, ada dokununca açılan yeniden adlandırma alanı ve soluk ama hep görünen silme ikonu (ADR-0012). Silme onay ister; sütundaki görevler **Gelen kutusu**na taşınır. Gelen kutusu ilk sütundur; silinemez ve taşınamaz. Sütun için ayrı bir "seçenekler" menüsü yoktur.
 - `G7` Görünümler: kanban ve takvim. *(2026-12-04, E7.6: liste görünümü kaldırıldı.)* Kartlarda görünür bir "Taşı" düğmesi yoktur; kart sürükle-bırakla taşınır, ekran okuyucu ve klavye ile "sütuna taşı" menüsü açılabilir (ADR-0012).
 
 ### 6.3 Rutinler
@@ -151,8 +158,10 @@ Hiçbiri birbirine bağlı değildir ve bu yüzden bağlam kopar.
 - `R3` **Günlük hedef sayısı:** bir rutin günde birden fazla kez yapılabilir (ör. su iç 8/gün). Varsayılan 1.
 - `R4` **Kısmi tamamlama sayılır:** 8 hedefli bir günde 5 yapıldıysa, o gün 5 olarak sayılır (haftada 13/25 gibi).
 - `R5` Ortak rutinlerde tamamlanma modu seçilir:
-  - **Ortak havuz:** Kim yaparsa yapsın, ortak sayaca eklenir. Hedef 1 ise "tek kişi yeterli" anlamına gelir.
-  - **Herkes ayrı:** Her sorumlu kendi hedefini tamamlamak zorundadır.
+  - **Ortak sayaç** (`pool`): Kim yaparsa yapsın, ortak sayaca eklenir.
+  - **Herkes ayrı** (`individual`): Her sorumlu kendi hedefini tamamlamak zorundadır.
+  - *(2026-12-06, sahip kararı, E7.7)* Arayüzde modlar günlük hedefe göre cümleyle anlatılır. Hedef 1: "Biri yapsa yeter" / "Herkes yapmalı" / "Sırayla". Hedef N>1: "Toplam N kez (kim yaparsa)" / "Herkes N'er kez" / "Sırayla".
+- `R5a` *(2026-12-06, sahip kararı, E7.7)* Tamamlanma modu plan gibi **sürümlüdür** (`R11`). Mod değişikliği bugünden itibaren geçerlidir; geçmiş günler kendi zamanındaki modla hesaplanır, ısı haritası ve streak bozulmaz. Bugün yapılmış kayıtlar kişiye ait olarak yeni moda taşınır.
 - `R6` **Nöbet/rotasyon modu:** Her tekrarın sorumlusu, sıralı üye listesinden döner şekilde belirlenir (her tekrarda veya her hafta). Kişiler aralarında takas yapabilir.
 - `R7` **Geçmişe dönük işaretleme** en fazla **3 gün** geriye yapılabilir. Bu kural sunucu tarafında, rutinin saat diliminde uygulanır.
 - `R8` **Isı haritası:** GitHub katkı karelerine benzer bir görünüm. Kare rengi o günün tamamlanma oranına göre koyulaşır.
@@ -161,45 +170,62 @@ Hiçbiri birbirine bağlı değildir ve bu yüzden bağlam kopar.
 - `R11` Rutinin planı değiştirildiğinde geçmiş tekrarlar ve geçmiş ısı haritası korunur.
 - `R12` Bir rutine sayfa bağlanabilir ve kişiler (sorumlu, izleyici) eklenebilir. Rutinlerin alt kırılımı yoktur.
 - `R13` Rutinler için hatırlatma saatleri tanımlanabilir (bildirim gönderilir).
+- `R14` *(2026-12-06, sahip kararı, E7.7)* **Rutin–takip bağı:** Rutin oluşturulurken veya düzenlenirken "Takibe işle" seçilip bir veya birden çok takip bağlanabilir. Bağ yalnız rutinin ve takibin **sahibi aynı kişiyse** ve **üyeleri aynıysa** kurulur; karışık bağ yoktur (ortak rutin–kişisel takip gibi). Bağlıyken birine eklenen veya çıkarılan kişi diğerine de eklenir veya çıkarılır; işlemi yapan önceden uyarılır. Her tamamlamada tamamlayan kişiye miktar sorulur (son değer önceden dolu, "Kaydetme" seçilebilir) ve kayıt bağlı takiplere yazılır. Tamamlama geri alınınca kayıt silinir; kayıt silinince tamamlama kalır. Takibe kayıt girmek rutini tamamlamaz.
 
 ### 6.4 Hedefler
 - `D1` Başlangıç ve bitiş tarihi **zorunludur**.
 - `D2` Hedefe görevler, rutinler, takipler ve (modüller aracılığıyla) modül nesneleri bağlanabilir. Sayfa da bağlanabilir, ancak sayfalar ilerlemeye etki etmez.
-- `D3` İlerleme, bağlı nesnelerin **ağırlıklı ortalamasıdır**. Varsayılan olarak tüm ağırlıklar eşittir, kullanıcı değiştirebilir. Formüller [ARCHITECTURE.md §7](ARCHITECTURE.md)'de.
+- `D3` İlerleme, bağlı nesnelerin oranlarının **ortalamasıdır**; her nesne eşit ağırlıktadır. *(2026-12-06, sahip kararı, E7.7)* Elle ağırlık verilmez; büyük bir görev, alt kırılımlarıyla büyüklüğünü anlatır. Formüller [ARCHITECTURE.md §7](ARCHITECTURE.md)'de.
 - `D4` İki gösterge birlikte gösterilir:
   - **Gerçekleşen:** tüm dönem üzerinden, ör. "%30".
   - **Tempo:** bugüne kadar beklenen ilerlemeye göre, ör. "Planın %95'indesin".
 - `D5` Rutinler hedefe, sadece **hedef ve rutin tarih aralıklarının kesişimi** içindeki tekrarlarla katkı verir.
 - `D6` Hedef ekranında her bağlı nesnenin katkısı ayrı ayrı görünür. Hesap açıklanabilir olmalıdır.
+- `D7` *(2026-12-06, sahip kararı, E7.7)* Hedefin başlangıç ve bitiş tarihleri oluşturulduktan sonra da, tarihin yanındaki kalem ikonundan değiştirilebilir. İlerleme ve tempo yeniden hesaplanır.
+- `D8` *(2026-12-06, sahip kararı, E7.7)* **Hedefe nesne bağlama:** Yalnız hedefin sahibi ve sorumluları bağlayabilir. Şu koşullardan biri sağlanmalıdır:
+  - **K1:** Bağlayan hedefin sahibidir ve nesnenin de sahibidir.
+  - **K2:** Nesnenin üyeleri hedefin üyeleriyle aynıdır. Bağlayanın nesnenin sahibi olması gerekmez.
+  - **K3:** Bağlayan hedefin sahibi veya sorumlusudur; nesne kendisinindir ve kimseyle paylaşılmamıştır.
+  - Hedefte olmayan birini içeren nesne bağlanamaz. Koşul sağlanmazsa sebebi alanın yanında söylenir (`UX2`).
+- `D9` *(2026-12-06, sahip kararı, E7.7)* **Hedef yoluyla üyelik:** K1 ve K3 ile bağlanan nesneye hedefin üyeleri **izleyici** olarak, "hedef yoluyla" eklenir; bağlayan önceden uyarılır (`V7`). Hedefe yeni üye eklenince bu nesnelere de eklenir. Hedef yoluyla eklenen kişi hedefte kaldıkça nesneden çıkarılamaz. Hedeften çıkınca veya bağ kalkınca yalnız hedef yoluyla gelen üyelikleri düşer; doğrudan üyelikleri kalır.
+- `D10` *(2026-12-06, sahip kararı, E7.7)* **Bekleyen erişim:** Hedefe sonradan eklenen kişi, sahibi başkası olan (K2 ile bağlanmış) bir nesneyi göremiyorsa nesnenin sahibine "Bu kişiyi de ekle" isteği gider. Kabul edilene kadar kişi o nesneyi hedefte görmez (`V9`), hedefin toplam yüzdesini görür. Hedef ekranında kişinin avatarında sarı bir uyarı üçgeni görünür; dokununca veya üstüne gelince "X'i göremiyor, sahibinin onayını bekliyor" yazar.
 
 ### 6.5 Takipler
 - `K1` Kullanıcı genel bir takip oluşturabilir (`T1`). Kayıt girerken değeri ve isteğe bağlı bir notu yazar.
 - `K2` "Sınırın altında kalmalı" yönündeki takiplerde (bütçe, kalori) dönem içi kullanım ve kalan miktar gösterilir.
 - `K3` Takip geçmişi grafikle gösterilir.
+- `K4` *(2026-12-06, sahip kararı, E7.7)* Kayıt (kaydı giren veya takibin sahibi) ve takip (sahibi) silinebilir. Silinen takip çöp kutusuna gider (`N4`).
+- `K5` *(2026-12-06, sahip kararı, E7.7)* Takip tek ekranda oluşturulur. Önce hazır kalıplar sunulur: **Biriktir**, **Sınırda kal**, **Kaç kez yaptım**, **Son değeri izle**, **En iyi değerim**. Form "Her hafta en az 3 kez" gibi cümle şeklinde doldurulur, dönemler günlük dille anlatılır. Toplama yöntemi gibi teknik seçenekler kapalı bir "Gelişmiş" bölümündedir.
 
 ### 6.6 Defterler ve sayfalar
 - `Y1` Not modülünün yapısı **Defter → Sayfa** şeklindedir. Bir kullanıcının birden fazla defteri olabilir.
 - `Y2` İki sahiplik türü vardır:
-  - **Kişisel defter:** Sahibi kişidir. Varsayılan olarak sadece sahibi görür. Sahibi, arkadaşlarını deftere ekleyebilir; bu durumda defter UI'da "ortak" rozetiyle görünür.
+  - **Kişisel defter:** Sahibi kişidir. Varsayılan olarak sadece sahibi görür. Sahibi, arkadaşlarını deftere ekleyebilir; bu durumda defter UI'da "ortak" rozetiyle görünür. *(2026-12-06, sahip kararı, E7.7)* Sahip, deftere eklemeden **tek bir sayfaya** da kişi ekleyebilir (`Y7`).
   - **Takım defteri:** Sahibi takımdır. Görünürlük defter bazında seçilir: tüm takım veya seçili kişiler.
 - `Y3` Sayfalar gerçek zamanlı olarak birden fazla kişi tarafından düzenlenebilir. **Hiçbir koşulda veri kaybı olmaz.** Canlı imleçler gösterilir ve sürüm geçmişinden eski bir sürüme dönülebilir.
-- `Y4` Zengin metin desteklenir: başlıklar, listeler, yapılacaklar listesi, kod, alıntı, tablo. Dış kaynak embed'leri de desteklenir: YouTube, Google Drive, Spotify, SoundCloud ve link önizlemesi. **Dosya yükleme yoktur** (bkz. §17).
+- `Y4` Zengin metin desteklenir: başlıklar, listeler, yapılacaklar listesi, kod, alıntı, tablo. *(2026-12-06, sahip kararı, E7.7)* Tabloda satır ve sütun eklenir ve silinir; tablo içinde tablo oluşturulamaz; hücredeki metin satır kaydırır, içerik alanından taşmaz. Araç çubuğunda imlecin bulunduğu biçim seçili görünür. Dış kaynak embed'leri de desteklenir: YouTube, Google Drive, Spotify, SoundCloud ve link önizlemesi. **Dosya yükleme yoktur** (bkz. §17).
 - `Y5` Sayfa sahipliği: Sayfanın sahibi, bağlı olduğu defterin sahibidir. **Düzenleme yetkisi sahiplik değildir** (bkz. §7).
 - `Y6` *(2026-12-04, E7.6)* Yerleşim: geniş ekranda **defter → sayfa listesi → açık sayfa**. Ana kenar çubuğunun yanında bir iç sol menü bulunur: en üstte açık defterin adı ve defterler arası açılır geçiş (yeni defter ve defter ayarları dahil), altında o defterin sayfaları; açık sayfa sağda durur. Son açılan defter ve sayfa hatırlanır, adres (URL) defteri ve sayfayı taşır. Dar ekranda defter → sayfalar → sayfa sırasıyla ilerlenir.
+- `Y7` *(2026-12-06, sahip kararı, E7.7)* **Varsayılan defter ve paylaşılan sayfa:** Her kullanıcının silinemeyen (yeniden adlandırılabilir) bir varsayılan defteri vardır. Bir kişiyle paylaşılan sayfa, o kişinin varsayılan defterinde görünür. Sahip olmayan kişi için sayfanın defterdeki yeri yalnız kendisine ait bir **yerleşimdir**; kimseye erişim vermez ve sahipliği değiştirmez (`Y5`).
+- `Y8` *(2026-12-06, sahip kararı, E7.7)* **Sayfa taşıma:** Sahip, sayfasını kendi defterleri arasında taşıyabilir. Ortak bir deftere taşıyınca o defterin üyeleri sayfaya erişim kazanır (önce `V7` uyarısı); ortak defterden çıkarınca erişimi kalkacak kişiler önceden gösterilir. Sahip olmayan kişi, yerleşimini yalnız kendi özel defterleri arasında taşıyabilir.
+- `Y9` *(2026-12-06, sahip kararı, E7.7)* Sayfanın üstünde sabit bir çubuk bulunur: bağlı nesneler küçük çipler halinde, eklenen kişiler avatarlarıyla, o an sayfayı açık tutanlar soldan sağa yeşil bir noktayla. Bağlama seçicisinde her sonucun türü (görev, rutin, hedef, takip) görünür.
 
 ### 6.7 Work Session
 - `W1` Bir oturum, kullanıcı **"Oturumu kapat"** diyene kadar açık kalır. Oturum, ardışık **dilimlerden** oluşur.
 - `W2` Dilim modları:
-  - **pomodoro** (geri sayım; çalışma, kısa mola ve uzun mola süreleri ayarlanabilir),
+  - **pomodoro** (geri sayım; çalışma, kısa mola ve uzun mola süreleri ayarlanabilir ve *(2026-12-06)* oturum içinde sonradan da değiştirilebilir),
   - **kronometre** (ileri sayım),
   - **mola**.
 - `W3` Bir dilim oluşturulurken isteğe bağlı olarak bir nesne seçilir (görev, rutin, takip…). Duraklatıldığında veya durdurulduğunda bağlı nesne değiştirilebilir; bu değişiklik **yeni bir dilim** başlatır.
-- `W4` Oturumun altında dilimlerin log'u görünür ("45 dk · Gitar kursu → 5 dk mola → 25 dk · Rapor").
-- `W5` Work Session **hiçbir şeyi kendiliğinden tamamlamaz**. Süreler istatistik olarak kaydedilir: günlük toplam, nesne bazında toplam, geçmiş oturumlar.
+- `W4` Oturumun altında dilimlerin log'u görünür ("45 dk · Gitar kursu → 5 dk mola → 25 dk · Rapor"). *(2026-12-06, sahip kararı, E7.7)* Duraklatma, devam ve durdurma saatleriyle birlikte loglanır; her dilimin çalışma ve mola süresi görünür.
+- `W5` Work Session **hiçbir şeyi kendiliğinden tamamlamaz**. Süreler istatistik olarak kaydedilir: günlük toplam, nesne bazında toplam, geçmiş oturumlar. *(2026-12-06)* Nesne bazında: toplam süre, oturum sayısı ve ortalama oturum süresi; bugün, bu hafta ve tümü.
 - `W6` **Ortak oturum:**
   - Arkadaşlar veya aynı nesnenin üyeleri aynı timer'ı görür. Herkes duraklatabilir ve durdurabilir.
   - Bağlı nesneyi her katılımcı **kendisi** seçer, herkesin log'u kendine aittir.
 - `W7` *(2026-12-04, E7.6)* Yerleşim: geniş ekranda oturum (zamanlayıcı, kontroller, dilim log'u) solda; bugünün toplamı, nesne bazında toplam ve geçmiş oturumlar (`W5`) sağda dar, daraltılabilir widget'lardadır. İstatistik için ayrı bir sayfa yoktur. Dar ekranda widget'lar oturumun altında katlanabilir bölümlerdir.
+- `W8` *(2026-12-06, sahip kararı, E7.7)* Pomodoro süresi bitince ne olacağı **oturumun** bir ayarıdır: "Durdur ve kaydet" (varsayılan) veya "Saymaya devam et" (aşan süre ayrıca gösterilir).
+- `W9` *(2026-12-06, sahip kararı, E7.7)* Pomodoro bitince bildirim gönderilir; isteğe bağlı olarak zil sesi çalar.
+- `W10` *(2026-12-06, sahip kararı, E7.7)* Work Session'a girince önce açık oturumların listesi görünür (kişisel ve ortak); oturum açma ve katılma buradan yapılır. Ortak oturum daveti bildirim merkezine düşer. Biri oturumu herkes için kapatınca diğerlerine "Oturum kapandı" ve "Oturumlara dön" gösterilir.
 
 ### 6.8 Takvim
 - `C1` Uygulamanın kendi takvim görünümü vardır: görevlerin başlangıç/bitiş tarihleri, rutin tekrarları ve hedef aralıkları (gün, hafta ve ay görünümleri).
@@ -209,19 +235,25 @@ Hiçbiri birbirine bağlı değildir ve bu yüzden bağlam kopar.
 - `AR1` Tüm nesne başlıkları, açıklamalar, sayfa içerikleri ve etiketler aranabilir. Türkçe dil desteği vardır.
 - `AR2` Sonuçlar **sadece kullanıcının görebildiği** nesnelerden gelir.
 
+### 6.10 Şablonlar *(2026-12-06, sahip kararı, E7.7)*
+- `ŞB1` Şablonlar yalnız **hedef şablonudur**. Görev, rutin, takip ve defter için ayrı şablon yoktur.
+- `ŞB2` Hedef şablonu, hedefi ve bağlı görevlerini (alt kırılımlarıyla), rutinlerini, takiplerini ve sayfa iskeletlerini, hedefin başlangıcına göre göreli tarihlerle taşır. "Bu hedefi şablon olarak kaydet" ile oluşturulur. Şablondan oluşturulan her şey kullanıcının sahipliğindedir ve birbirine bağlıdır.
+- `ŞB3` Şablon seçili arkadaşlarla veya tüm arkadaşlarla paylaşılır (`V1`). Şablon ekranında "Paylaştıklarım" ve "Benimle paylaşılanlar" bölümleri vardır. Herkese açık galeri sürüm işidir.
+
 ## 7. Paylaşım ve görünürlük kuralları
 
 Bu bölüm ürünün en kritik bölümüdür. Her kural, sunucu tarafında otomatik testlerle güvence altına alınmalıdır.
 
 - `V1` **Paylaşım ön koşulu:** Bir kişiyle nesne paylaşmak için o kişiyle **arkadaş** olmak veya **aynı takımda** olmak gerekir.
-- `V2` **Sayfayı görebilenler** = defterin üyeleri ∪ sayfanın bağlı olduğu **her** nesneyi görebilenler.
-- `V3` Bağlantı yoluyla (miras) gelen erişim **görüntüleme + düzenleme** yetkisidir. Paylaşma, bağlama, üye yönetimi ve silme yetkisi **vermez**.
+- `V2` **Sayfayı görebilenler** = defterin üyeleri ∪ sayfanın üyeleri *(2026-12-06, `Y7`)* ∪ sayfanın bağlı olduğu **her** nesneyi görebilenler.
+- `V3` Bağlantı yoluyla (miras) gelen erişim, kişinin bağlı nesnedeki rolünü izler: *(2026-12-06, sahip kararı, E7.7)* nesnenin sahibi ve sorumlusu sayfayı **görüntüler ve düzenler**, izleyicisi yalnız **görüntüler**. Miras erişim paylaşma, bağlama, üye yönetimi ve silme yetkisi **vermez**. Sayfaya bağlanan nesne, sayfayı gören diğer kişilere açılmaz; bağlarken bu bilgi gösterilir.
 - `V4` **Sayfayı bir nesneye bağlama** yetkisi sadece sayfanın sahibinde vardır. Takım sayfalarında bu yetki, yetkilendirilmiş rollere de verilebilir. Bağlayan kişinin hedef nesneyi de görebiliyor olması gerekir.
 - `V5` **Ortak bir nesneye üye ekleme** yetkisi sadece nesnenin sahibinde vardır. Takımlarda bu yetki rol matrisinden ayarlanır.
 - `V6` Bir sayfayı veya nesneyi **silme** yetkisi sadece sahipte vardır.
 - `V7` **Önceden uyarı:**
   - Görünürlüğü genişletecek her eylemden önce, kimlerin yeni erişim kazanacağı açıkça gösterilir ve onay istenir. Örnek: *"Bu sayfayı bağlarsan Ayşe ve Mehmet de görebilecek."*
   - Bu durum, bağlı sayfaları olan bir nesneye üye eklerken de geçerlidir. Örnek: *"Bu göreve bağlı 2 sayfa da bu kişiyle paylaşılacak."*
+  - *(2026-12-06)* Uyarı yeni erişim kazanılacak nesneleri adları ve türleriyle listeler; üye eklenen nesnenin kendisi sayılmaz. Kimse yeni erişim kazanmıyorsa uyarı gösterilmez.
 - `V8` **Otomatik yeniden hesaplama:** Şu durumlardan herhangi birinde erişim yeniden hesaplanır: bağlama ya da bağlantı kaldırma, üye ekleme ya da çıkarma, defter üyeliği değişikliği, takım rolü değişikliği, takım nesnesinin görünürlük modunun değişmesi. Kaldırılan bir bağlantıyla gelen erişim **otomatik olarak düşer**.
 - `V9` **Gizli bağlantılar görünmez:** Bir sayfayı görebilen ama bağlı olduğu nesneyi göremeyen kişi, o bağlantının **varlığından bile haberdar olmaz**. Başlık, sayı veya "erişiminiz olmayan bağlantı" gibi bir ibare gösterilmez.
 - `V10` **Erişim kaybı:** Erişimi kalkan bir kullanıcının açık oturumları anında kesilir. Örneğin açık bir sayfa düzenleme bağlantısı varsa sonlandırılır.
@@ -238,6 +270,7 @@ Bu bölüm ürünün en kritik bölümüdür. Her kural, sunucu tarafında otoma
 - `AK3` **Dürtme:** Bir kişi aynı kişiyi günde en fazla **1 kez** dürtebilir.
 - `AK4` **Emoji tepkisi:** Arkadaşların tamamladığı rutinlere, görevlere ve kayıtlara emoji ile tepki verilebilir.
 - `AK5` Arkadaşla ortak takip edilen nesnelerde (ör. dizi) iki tarafın ilerlemesi yan yana görünür.
+- `AK6` *(2026-12-06, sahip kararı, E7.7)* **Kullanıcı adı:** Kayıtta ad yerine kullanıcı adı alınır; ayrı bir görünen ad yoktur. Boşluk içermez; harf (Türkçe dahil), rakam, `.` ve `_` içerebilir. Büyük/küçük harfe duyarsız benzersizdir (`Ali`, `ALİ`, `ali` aynı ad sayılır). Ayarlar'dan değiştirilebilir; bırakılan ad 30 gün başkasına verilmez. Arkadaş ekleme ve kişi arama yalnız kullanıcı adıyla yapılır; e-posta gizlidir ve hiçbir yerde başka kullanıcıya gösterilmez.
 
 ## 9. Takımlar
 
@@ -255,8 +288,9 @@ Bu bölüm ürünün en kritik bölümüdür. Her kural, sunucu tarafında otoma
   - uygulama içi bildirim merkezi,
   - push (masaüstü ve mobil),
   - e-posta (kritik bildirimler ve özetler için).
-- `BL2` Bildirim türleri: davetler (görev ve rutin ortaklığı, takım katılımı), atamalar, rutin hatırlatmaları, dürtme, emoji tepkisi, paylaşım değişiklikleri, "unutulanlar" hatırlatması, haftalık özet.
+- `BL2` Bildirim türleri: davetler (görev, rutin, hedef, defter, sayfa ve oturum ortaklığı, takım katılımı), daveti reddedilen kişiye red bildirimi (arkadaşlık istekleri hariç; *2026-12-06*), atamalar, rutin hatırlatmaları, dürtme, emoji tepkisi, paylaşım değişiklikleri, "unutulanlar" hatırlatması, haftalık özet.
 - `BL3` Kullanıcı her bildirim türü için kanal tercihini ayarlayabilir.
+- `BL4` *(2026-12-06, sahip kararı, E7.7)* Okunan bildirimler ana listeden çıkar ve "Okundu" sekmesinde görünür. Yanıtlanmış bir davetin bildiriminde Kabul/Reddet düğmeleri kalmaz, sonuç yazar.
 
 ## 11. Özetler
 
@@ -284,6 +318,7 @@ Bu bölüm ürünün en kritik bölümüdür. Her kural, sunucu tarafında otoma
 - `HS3` Kullanıcı verilerini dışa aktarabilir (JSON ve Markdown).
 - `HS4` Ürün tıbbi kayıt sistemi değildir ve o şekilde konumlandırılmaz.
 - `HS5` Gizlilik politikası ve KVKK aydınlatma metni, kapalı betadan önce hazır olmalıdır.
+- `HS6` *(2026-12-06, sahip kararı, E7.7)* Ayarlar'da kullanıcı adı (`AK6`) ve şifre değiştirilebilir. Şifre değişince diğer oturumlar kapanır.
 
 ## 14. Bağlantı politikası (sadece çevrimiçi)
 
