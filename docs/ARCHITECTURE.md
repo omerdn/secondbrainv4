@@ -286,10 +286,11 @@ struct Progress { done: f64, total: f64, expected_to_date: f64 }
 ```
 r_i = clamp(done_i / total_i, 0, 1)            # nesnenin gerçekleşen oranı
 e_i = clamp(expected_to_date_i / total_i, 0, 1) # nesnenin beklenen oranı
-R   = Σ w_i·r_i / Σ w_i                        # Gerçekleşen (D4)
-E   = Σ w_i·e_i / Σ w_i
+R   = Σ r_i / n                                # Gerçekleşen (D4); eşit ağırlık (D3, 2026-12-06)
+E   = Σ e_i / n
 Tempo = E > 0 ? R / E : 1                       # 1.0 = planda
 ```
+- `n`, hesaba katılan nesne sayısıdır. Elle ağırlık yoktur (D3).
 - `total_i = 0` olan nesneler hesaba katılmaz ve arayüzde "henüz başlamadı" etiketiyle gösterilir.
 - Hesap sonucunun yanında her nesnenin katkı dökümü de döner (D6).
 

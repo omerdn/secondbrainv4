@@ -490,3 +490,32 @@
   - Modül başına expo-router yığını ve `transparentModal` detay rotası: adresle gelindiğinde liste arkada açılır, ama bildirim, arama veya Bugün'den açılan detay kullanıcıyı modülün ekranına taşır; modal açıldığı ekranın üstünde kalmaz. Ayrıca beş modülün dosya yapısını değiştirir; reddedildi.
   - Adresi değiştirmeyen, yalnız durumda tutulan modal: paylaşılabilir bağlantı ve geri tuşu kaybolur (`UX3`); reddedildi.
   - Lucide gibi ikinci bir ikon paketi: yeni paket ve mobilde yeni native sürüm demek; Ionicons gereken metaforları karşılıyor; reddedildi.
+
+## ADR-0029 · Sahiplik merkezli paylaşım: hedef yoluyla üyelik, sayfa üyeliği, sahiplik devri, role göre miras erişim
+**Durum:** Kabul · 2026-12-06 (sahip kararı: PRD `N5`, `D8`–`D10`, `R14`, `Y7`, `Y8`, `V2`, `V3`; epic E7.7)
+
+- **Bağlam:**
+  - Beta denemesinde paylaşılan bir görevi kendi hedefine bağlamak "kaydedilemedi" ile bitti; hedefe eklenen kişi bağlı nesneleri göremedi; nota eklenen kişi sayfayı ancak bütün defterle görebildi.
+  - Hedef üyelerini bağlı nesnelere yaymak ile başkasının nesnesini hedefe bağlamak birlikte, üçüncü bir kişinin nesnesini sahibinin rızası olmadan başkalarına açabiliyordu.
+- **Karar:**
+  - **İlke:** Bir nesneyi başkalarına yalnız sahibi açabilir. Bağlama ve taşıma, sahip olmayan için hiçbir zaman yeni erişim açmaz.
+  - **Hedefe bağlama (`D8`):** K1 (hedef ve nesne aynı sahibin), K2 (nesnenin üyeleri = hedefin üyeleri, yeni erişim yok), K3 (sahip veya sorumlunun paylaşılmamış kendi nesnesi). Kontrol `PermissionService`'tedir.
+  - **Üyeliğin kaynağı:** Üyelik satırı kaynağını taşır: doğrudan veya `via_goal(goal_id)`. Aynı kişi iki kaynaktan da üye olabilir; erişim kaynaklardan biri varken sürer. Hedeften çıkma veya bağın kalkması yalnız o hedefin kaynağını siler (`D9`). Hedef yoluyla gelen üyelik hedefte kalındıkça elle silinemez.
+  - **Bekleyen erişim (`D10`):** K2 ile bağlı, sahibi başkası olan nesneye hedefin yeni üyesi eklenemiyorsa nesnenin sahibine istek gider; istek bekleyen kişiye nesne V9 gereği gösterilmez, hedefin yalnız toplam yüzdesi gösterilir.
+  - **Sayfa üyeliği ve yerleşim (`Y7`, `Y8`):** Sayfanın kendi üyeleri olur (V2'ye eklenir). Sahip olmayanın defterindeki yeri kişisel bir yerleşimdir (kullanıcı, sayfa, defter); erişim hesabına girmez. Sahibin taşıması erişimi değiştirir ve V7/V8 akışından geçer.
+  - **Role göre miras (`V3`):** Bağlantı yoluyla gelen sayfa yetkisi nesnedeki rolü izler: sahip ve sorumlu düzenler, izleyici görüntüler. Gerçek zamanlı kanal da salt okunur bağlanır.
+  - **Rutin–takip bağı (`R14`):** Yalnız aynı sahip ve aynı üyelerle kurulur; üye değişiklikleri iki yana yansıtılır. Kayıt, rutin modülünün outbox olayıyla takip modülünde idempotent yazılır (ADR-0007).
+  - **Sahiplik devri (`N5`):** Doğrudan, onaysız; yalnız mevcut üyeye. Eski sahip sorumlu olur. Erişim yeniden hesaplanır (V8).
+- **Sonuçlar:**
+  - `access` crate'inde üyelik kaynağı ve yeni koşullar proptest ile güvenceye alınır; V1–V13 testleri genişler.
+  - Migration'lar geriye uyumlu: mevcut üyelikler "doğrudan" kaynaklı sayılır.
+- **Alternatifler:**
+  - Başkasının nesnesini bağlayan kişinin hedefine nesne sahibini otomatik izleyici eklemek: ters yönde (hedef üyelerinin nesneye yayılması) sahibin rızası olmadan erişim açıyordu; reddedildi.
+  - Paylaşılan sayfaları ayrı bir "Benimle paylaşılanlar" bölümünde göstermek: sahip, notun kullanıcının kendi defter yapısında durmasını istedi; reddedildi.
+
+## ADR-0030 · İstemci Expo/React Native'de kalır; GPUI'ye geçiş rafa kalktı
+**Durum:** Kabul · 2026-12-06 (sahip kararı)
+
+- **Bağlam:** Sahip, istemcinin tamamen Rust'a (GPUI) taşınmasını ve tek dille web, mobil ve masaüstüne çıkılmasını sordu. Araştırma (2026-12): GPUI yalnız masaüstünde olgun (crates.io 0.2.x); web desteği deneysel, mobil desteği yok, ekran okuyucu desteği yayımlanmış sürümde yok. Discord masaüstünü GPUI ile yeniden yazıyor, mobilde native arayüz kullanıyor. Ortak zengin metin editörü Rust'ta hazır değil.
+- **Karar:** İstemci tek Expo/React Native kod tabanında kalır (web, mobil; masaüstünde Tauri). Ürün bittikten sonra masaüstü için kısa bir GPUI denemesi değerlendirilebilir; web ve mobil kararı en erken 2027 ortasında yeniden açılır.
+- **Sonuçlar:** Geri bildirim işleri (E7.7) tek kod tabanında yapılır, web'de doğrulanır ve OTA ile kurulu uygulamalara gider.
