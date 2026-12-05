@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
 import {
+  PushUnavailableError,
   subscribe,
   unsubscribe,
   webPushState,
@@ -88,7 +89,13 @@ export function WebPushCard() {
           }}
         />
       )}
-      {toggle.isError ? <Text tone="danger">{t("notifications.webPush.failed")}</Text> : null}
+      {toggle.isError ? (
+        <Text tone="danger">
+          {toggle.error instanceof PushUnavailableError
+            ? t("notifications.webPush.unavailable")
+            : t("notifications.webPush.failed")}
+        </Text>
+      ) : null}
     </Card>
   );
 }
