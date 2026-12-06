@@ -6,10 +6,6 @@ import type { Item } from "./Item";
  */
 export type GoalItemProgress = { item: Item, 
 /**
- * Decimal string (D3).
- */
-weight: string, 
-/**
  * The item's own figures over the goal's range (ARCHITECTURE §7.2).
  */
 done: number, total: number, expected_to_date: number, 
@@ -18,7 +14,7 @@ done: number, total: number, expected_to_date: number,
  */
 actual: number, expected: number, 
 /**
- * Its weight over the weights that count, 0 to 1.
+ * `1 / n` over the `n` items that count, 0 to 1 (D3).
  */
 share: number, 
 /**

@@ -8,8 +8,6 @@ use std::sync::Arc;
 use chrono::{Days, NaiveDate};
 use items::Item;
 use kernel::{AppError, FieldErrorCode};
-use rust_decimal::Decimal;
-use rust_decimal::prelude::ToPrimitive;
 use serde::{Deserialize, Serialize};
 use tracking::{DateRange, Progress, ProgressProvider};
 use ts_rs::TS;
@@ -35,10 +33,6 @@ pub struct GoalProgressQuery {
 #[ts(export)]
 pub struct GoalItemProgress {
     pub item: Item,
-    /// Decimal string (D3).
-    #[serde(with = "rust_decimal::serde::str")]
-    #[ts(type = "string")]
-    pub weight: Decimal,
     /// The item's own figures over the goal's range (ARCHITECTURE §7.2).
     pub done: f64,
     pub total: f64,
@@ -46,7 +40,7 @@ pub struct GoalItemProgress {
     /// `done / total` and `expected_to_date / total`, 0 to 1.
     pub actual: f64,
     pub expected: f64,
-    /// Its weight over the weights that count, 0 to 1.
+    /// `1 / n` over the `n` items that count, 0 to 1 (D3).
     pub share: f64,
     /// What it adds to the goal's actual: `share × actual`.
     pub contribution: f64,
@@ -61,9 +55,9 @@ pub struct GoalItemProgress {
 pub struct GoalProgress {
     #[ts(type = "string")]
     pub today: NaiveDate,
-    /// Weighted actual over the whole range, 0 to 1 ("%30").
+    /// Average actual over the whole range, 0 to 1 ("%30").
     pub actual: f64,
-    /// Weighted share expected by today, 0 to 1.
+    /// Average share expected by today, 0 to 1.
     pub expected: f64,
     /// `actual / expected`; 1 is on plan ("Planın %95'indesin").
     pub pace: f64,
@@ -130,19 +124,15 @@ impl GoalsService {
                 },
                 None => NOT_STARTED,
             };
-            parts.push(Part {
-                weight: link.weight.to_f64().unwrap_or(1.0),
-                progress,
-            });
-            linked.push((link.item, link.weight, progress));
+            parts.push(Part { progress });
+            linked.push((link.item, progress));
         }
         let result = goal_progress(&parts);
         let items = linked
             .into_iter()
             .zip(result.parts)
-            .map(|((item, weight, progress), part)| GoalItemProgress {
+            .map(|((item, progress), part)| GoalItemProgress {
                 item,
-                weight,
                 done: progress.done,
                 total: progress.total,
                 expected_to_date: progress.expected_to_date,

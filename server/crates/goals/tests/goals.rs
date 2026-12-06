@@ -10,12 +10,9 @@ use std::sync::{Arc, Mutex};
 use access::{AccessConfig, AccessEngine, Relation, RelationTuple};
 use chrono::{DateTime, NaiveDate, TimeZone, Utc};
 use db::testing::TestDb;
-use goals::{
-    CreateGoalRequest, Goal, GoalProgressQuery, GoalsService, LinkGoalRequest, UpdateGoalRequest,
-};
+use goals::{CreateGoalRequest, Goal, GoalProgressQuery, GoalsService, UpdateGoalRequest};
 use items::{ItemsAccessContext, ItemsService, NewItem};
 use kernel::{AppError, FixedClock};
-use rust_decimal::Decimal;
 use tracking::{DateRange, Progress, ProgressFuture, ProgressProvider};
 use uuid::Uuid;
 
@@ -34,12 +31,6 @@ fn request(start: Option<NaiveDate>, end: Option<NaiveDate>) -> CreateGoalReques
         description: None,
         start_date: start,
         end_date: end,
-    }
-}
-
-fn weight(w: &str) -> LinkGoalRequest {
-    LinkGoalRequest {
-        weight: Some(w.parse().unwrap()),
     }
 }
 
@@ -136,10 +127,10 @@ impl World {
     }
 }
 
-fn kinds(goal: &Goal) -> Vec<(&str, bool, String)> {
+fn kinds(goal: &Goal) -> Vec<(&str, bool)> {
     goal.links
         .iter()
-        .map(|l| (l.item.kind.as_str(), l.contributes, l.weight.to_string()))
+        .map(|l| (l.item.kind.as_str(), l.contributes))
         .collect()
 }
 
@@ -203,10 +194,7 @@ async fn d2_tasks_routines_trackers_and_pages_link_and_pages_do_not_count() {
     let goal = w.goal().await.item.id;
     for kind in ["task", "routine", "tracker", "page"] {
         let item = w.item(w.ali, kind).await;
-        w.goals
-            .link(w.ali, goal, item, LinkGoalRequest::default())
-            .await
-            .unwrap();
+        w.goals.link(w.ali, goal, item).await.unwrap();
     }
     let read = w.goals.goal(w.ali, goal).await.unwrap();
     let mut linked = kinds(&read);
@@ -214,65 +202,52 @@ async fn d2_tasks_routines_trackers_and_pages_link_and_pages_do_not_count() {
     assert_eq!(
         linked,
         vec![
-            ("page", false, "1".into()),
-            ("routine", true, "1".into()),
-            ("task", true, "1".into()),
-            ("tracker", true, "1".into()),
+            ("page", false),
+            ("routine", true),
+            ("task", true),
+            ("tracker", true),
         ]
     );
     // Neither a goal nor a notebook can be linked.
     for kind in ["goal", "notebook"] {
         let other = w.item(w.ali, kind).await;
         assert!(matches!(
-            w.goals
-                .link(w.ali, goal, other, LinkGoalRequest::default())
-                .await,
+            w.goals.link(w.ali, goal, other).await,
             Err(AppError::Validation(_))
         ));
     }
 }
 
 #[tokio::test]
-async fn d3_weights_are_set_kept_and_reset_with_the_link() {
+async fn d3_links_carry_no_weight_and_old_weights_are_not_read() {
     let w = World::new().await;
     let goal = w.goal().await.item.id;
     let task = w.item(w.ali, "task").await;
-    let page = w.item(w.ali, "page").await;
-    let linked = w
-        .goals
-        .link(w.ali, goal, task, weight("2.50"))
-        .await
-        .unwrap();
-    assert_eq!(linked.links[0].weight, Decimal::new(25, 1));
-    // Linking again without a weight keeps it; the link is not duplicated.
-    let again = w
-        .goals
-        .link(w.ali, goal, task, LinkGoalRequest::default())
-        .await
-        .unwrap();
+    let routine = w.item(w.ali, "routine").await;
+    w.goals.link(w.ali, goal, task).await.unwrap();
+    // Linking again does not duplicate the link.
+    let again = w.goals.link(w.ali, goal, task).await.unwrap();
     assert_eq!(again.links.len(), 1);
-    assert_eq!(again.links[0].weight, Decimal::new(25, 1));
-    for bad in ["0", "-1", "100.01", "1.005"] {
-        assert!(matches!(
-            w.goals.link(w.ali, goal, task, weight(bad)).await,
-            Err(AppError::Validation(_))
-        ));
-    }
-    // A page takes no weight (D2).
-    assert!(matches!(
-        w.goals.link(w.ali, goal, page, weight("2")).await,
-        Err(AppError::Validation(_))
-    ));
+    w.goals.link(w.ali, goal, routine).await.unwrap();
+    // A weight stored before D3 changed is ignored: both items count the same.
+    sqlx::query(
+        "INSERT INTO goal_links (goal_id, item_id, weight, updated_at) VALUES ($1, $2, 9, now())",
+    )
+    .bind(goal)
+    .bind(routine)
+    .execute(w.db.pool())
+    .await
+    .unwrap();
+    w.fixed.set(task, 1.0, 1.0, 1.0);
+    w.fixed.set(routine, 0.0, 10.0, 10.0);
+    let today = NaiveDate::from_ymd_opt(2026, 11, 26).unwrap();
+    let p = w.goals.progress(w.ali, goal, on(today)).await.unwrap();
+    assert!(close(p.actual, 0.5));
+    assert!(p.items.iter().all(|i| close(i.share, 0.5)));
     let removed = w.goals.unlink(w.ali, goal, task).await.unwrap();
-    assert!(removed.links.is_empty());
-    // Removing twice is harmless, and a new link starts from 1.
+    assert_eq!(kinds(&removed), vec![("routine", true)]);
+    // Removing twice is harmless.
     w.goals.unlink(w.ali, goal, task).await.unwrap();
-    let relinked = w
-        .goals
-        .link(w.ali, goal, task, LinkGoalRequest::default())
-        .await
-        .unwrap();
-    assert_eq!(relinked.links[0].weight, Decimal::ONE);
 }
 
 #[tokio::test]
@@ -280,19 +255,16 @@ async fn v9_links_to_items_the_viewer_cannot_see_are_not_shown_or_counted() {
     let w = World::new().await;
     let goal = w.goal().await.item.id;
     let private = w.item(w.ali, "task").await;
-    w.goals
-        .link(w.ali, goal, private, weight("3"))
-        .await
-        .unwrap();
+    w.goals.link(w.ali, goal, private).await.unwrap();
     w.grant(RelationTuple::new(goal, Relation::Watcher, w.ayse))
         .await;
     let seen = w.goals.goal(w.ayse, goal).await.unwrap();
     assert!(seen.links.is_empty());
-    // Once Ayşe can see the task, the link and its weight appear.
+    // Once Ayşe can see the task, the link appears.
     w.grant(RelationTuple::new(private, Relation::Watcher, w.ayse))
         .await;
     let seen = w.goals.goal(w.ayse, goal).await.unwrap();
-    assert_eq!(kinds(&seen), vec![("task", true, "3".into())]);
+    assert_eq!(kinds(&seen), vec![("task", true)]);
 }
 
 #[tokio::test]
@@ -302,18 +274,14 @@ async fn linking_needs_edit_on_the_goal_and_sight_of_the_item() {
     let hers = w.item(w.ayse, "task").await;
     // Ali cannot see Ayşe's task: it is not found, not forbidden (V9).
     assert!(matches!(
-        w.goals
-            .link(w.ali, goal, hers, LinkGoalRequest::default())
-            .await,
+        w.goals.link(w.ali, goal, hers).await,
         Err(AppError::NotFound)
     ));
     // Seeing the goal is not enough to add to it.
     w.grant(RelationTuple::new(goal, Relation::Watcher, w.ayse))
         .await;
     assert!(matches!(
-        w.goals
-            .link(w.ayse, goal, hers, LinkGoalRequest::default())
-            .await,
+        w.goals.link(w.ayse, goal, hers).await,
         Err(AppError::Forbidden)
     ));
     assert!(matches!(
@@ -336,9 +304,7 @@ async fn linking_needs_edit_on_the_goal_and_sight_of_the_item() {
         Err(AppError::NotFound)
     ));
     assert!(matches!(
-        w.goals
-            .link(stranger, goal, hers, LinkGoalRequest::default())
-            .await,
+        w.goals.link(stranger, goal, hers).await,
         Err(AppError::NotFound)
     ));
     assert!(matches!(
@@ -358,9 +324,7 @@ async fn an_item_of_another_kind_is_not_a_goal_and_a_trashed_goal_is_frozen() {
     let goal = w.goal().await.item.id;
     w.items.set_trashed(w.ali, goal, true).await.unwrap();
     assert!(matches!(
-        w.goals
-            .link(w.ali, goal, task, LinkGoalRequest::default())
-            .await,
+        w.goals.link(w.ali, goal, task).await,
         Err(AppError::Conflict(_))
     ));
 }
@@ -374,26 +338,17 @@ fn on(today: NaiveDate) -> GoalProgressQuery {
 }
 
 #[tokio::test]
-async fn d3_d4_d6_progress_is_the_weighted_mean_with_its_breakdown() {
+async fn d3_d4_d6_progress_is_the_plain_mean_with_its_breakdown() {
     let w = World::new().await;
     let goal = w.goal().await.item.id;
     let task = w.item(w.ali, "task").await;
     let routine = w.item(w.ali, "routine").await;
     let page = w.item(w.ali, "page").await;
     let tracker = w.item(w.ali, "tracker").await;
-    w.goals.link(w.ali, goal, task, weight("1")).await.unwrap();
-    w.goals
-        .link(w.ali, goal, routine, weight("3"))
-        .await
-        .unwrap();
-    w.goals
-        .link(w.ali, goal, page, LinkGoalRequest::default())
-        .await
-        .unwrap();
-    w.goals
-        .link(w.ali, goal, tracker, LinkGoalRequest::default())
-        .await
-        .unwrap();
+    w.goals.link(w.ali, goal, task).await.unwrap();
+    w.goals.link(w.ali, goal, routine).await.unwrap();
+    w.goals.link(w.ali, goal, page).await.unwrap();
+    w.goals.link(w.ali, goal, tracker).await.unwrap();
     // The task is half done and on plan; the routine is a quarter done but should be at half.
     w.fixed.set(task, 1.0, 2.0, 1.0);
     w.fixed.set(routine, 5.0, 20.0, 10.0);
@@ -401,7 +356,8 @@ async fn d3_d4_d6_progress_is_the_weighted_mean_with_its_breakdown() {
     // only near the server's.
     let today = NaiveDate::from_ymd_opt(2026, 11, 26).unwrap();
     let p = w.goals.progress(w.ali, goal, on(today)).await.unwrap();
-    assert!(close(p.actual, (0.5 + 3.0 * 0.25) / 4.0));
+    // D3: the routine, though larger, weighs as much as the task.
+    assert!(close(p.actual, (0.5 + 0.25) / 2.0));
     assert!(close(p.expected, 0.5));
     assert!(close(p.pace, p.actual / 0.5));
     // D6: each item is explained; the page is left out (D2) and the tracker, which has no
@@ -411,10 +367,11 @@ async fn d3_d4_d6_progress_is_the_weighted_mean_with_its_breakdown() {
     assert_eq!(p.items.len(), 3);
     assert!(!by_kind.contains_key("page"));
     assert!(by_kind["tracker"].not_started);
-    assert!(close(by_kind["routine"].share, 0.75));
-    assert!(close(by_kind["routine"].contribution, 0.75 * 0.25));
+    assert!(close(by_kind["routine"].share, 0.5));
+    assert!(close(by_kind["task"].share, 0.5));
+    assert_eq!(by_kind["tracker"].share, 0.0);
+    assert!(close(by_kind["routine"].contribution, 0.5 * 0.25));
     assert!(close(by_kind["task"].actual, 0.5));
-    assert_eq!(by_kind["routine"].weight, Decimal::from(3));
     let sum: f64 = p.items.iter().map(|i| i.contribution).sum();
     assert!(close(sum, p.actual));
     // D5: every provider is asked about the goal's whole range, and about the caller's day.
@@ -430,11 +387,8 @@ async fn v9_hidden_items_do_not_move_the_progress() {
     let goal = w.goal().await.item.id;
     let shown = w.item(w.ali, "task").await;
     let hidden = w.item(w.ali, "task").await;
-    w.goals.link(w.ali, goal, shown, weight("1")).await.unwrap();
-    w.goals
-        .link(w.ali, goal, hidden, weight("9"))
-        .await
-        .unwrap();
+    w.goals.link(w.ali, goal, shown).await.unwrap();
+    w.goals.link(w.ali, goal, hidden).await.unwrap();
     w.fixed.set(shown, 1.0, 1.0, 1.0);
     w.fixed.set(hidden, 0.0, 1.0, 1.0);
     w.grant(RelationTuple::new(goal, Relation::Watcher, w.ayse))
@@ -446,7 +400,7 @@ async fn v9_hidden_items_do_not_move_the_progress() {
     assert_eq!(hers.items.len(), 1);
     assert!(close(hers.actual, 1.0));
     let his = w.goals.progress(w.ali, goal, on(today)).await.unwrap();
-    assert!(close(his.actual, 0.1));
+    assert!(close(his.actual, 0.5));
     assert!(matches!(
         w.goals
             .progress(Uuid::now_v7(), goal, GoalProgressQuery::default())
@@ -471,4 +425,82 @@ async fn progress_takes_the_callers_day_within_a_day_of_the_server() {
         w.goals.progress(w.ali, goal, on(far)).await,
         Err(AppError::Validation(_))
     ));
+}
+
+#[tokio::test]
+async fn h3_c1_active_and_overlapping_goals_are_the_callers_live_ones_in_range() {
+    let w = World::new().await;
+    let nov = |d: u32| NaiveDate::from_ymd_opt(2026, 11, d).unwrap();
+    let make = |start: NaiveDate, end: NaiveDate| {
+        let goals = w.goals.clone();
+        let ali = w.ali;
+        async move {
+            goals
+                .create(ali, request(Some(start), Some(end)))
+                .await
+                .unwrap()
+                .item
+                .id
+        }
+    };
+    // NOW is 26 November.
+    let long = make(nov(1), day(31)).await;
+    let short = make(nov(20), nov(30)).await;
+    let future = make(day(1), day(31)).await;
+    let past = make(nov(1), nov(10)).await;
+    let archived = make(nov(1), nov(30)).await;
+    let trashed = make(nov(1), nov(30)).await;
+    w.items.set_archived(w.ali, archived, true).await.unwrap();
+    w.items.set_trashed(w.ali, trashed, true).await.unwrap();
+    let task = w.item(w.ali, "task").await;
+    w.goals.link(w.ali, short, task).await.unwrap();
+    w.fixed.set(task, 1.0, 2.0, 2.0);
+
+    // H3: running today, ending soonest first, with progress; at most `limit`.
+    let active = w.goals.active(w.ali, nov(26), 10).await.unwrap();
+    let ids: Vec<Uuid> = active.iter().map(|g| g.item.id).collect();
+    assert_eq!(ids, vec![short, long]);
+    assert!(close(active[0].actual, 0.5));
+    assert!(close(active[0].pace, 0.5));
+    assert_eq!(active[1].pace, 1.0);
+    assert_eq!(w.goals.active(w.ali, nov(26), 1).await.unwrap().len(), 1);
+    assert!(matches!(
+        w.goals.active(w.ali, nov(29), 10).await,
+        Err(AppError::Validation(_))
+    ));
+
+    // C1: touching the range, starting first; past, archived and trashed goals are left out.
+    let spans = w
+        .goals
+        .overlapping(w.ali, nov(25), day(2), 10)
+        .await
+        .unwrap();
+    let ids: Vec<Uuid> = spans.iter().map(|g| g.item.id).collect();
+    assert_eq!(ids, vec![long, short, future]);
+    assert!(!ids.contains(&past));
+    assert_eq!(spans[1].start_date, nov(20));
+    assert_eq!(
+        w.goals
+            .overlapping(w.ali, nov(25), day(2), 2)
+            .await
+            .unwrap()
+            .len(),
+        2
+    );
+
+    // Someone who can see nothing gets nothing (V9).
+    assert!(
+        w.goals
+            .active(w.ayse, nov(26), 10)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert!(
+        w.goals
+            .overlapping(w.ayse, nov(1), day(31), 10)
+            .await
+            .unwrap()
+            .is_empty()
+    );
 }

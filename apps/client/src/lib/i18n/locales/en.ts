@@ -1330,9 +1330,6 @@ export const en: Catalog = {
     pickerTitle: "Link to the goal",
     search: "Search",
     noCandidates: "No task, routine, tracker or page to link.",
-    weight: "Weight",
-    weightOf: "Weight of {{title}}",
-    saveWeight: "Save",
     remove: "Remove",
     removeOf: "Remove the link to {{title}}",
     share: "Share: {{percent}}%",
@@ -1348,7 +1345,6 @@ export const en: Catalog = {
       required: "This field is required.",
       invalidDay: "Enter a valid date.",
       endBeforeStart: "The end can't be before the start.",
-      weight: "Must be more than 0, at most 100, with at most 2 decimals.",
     },
   },
   routines: {

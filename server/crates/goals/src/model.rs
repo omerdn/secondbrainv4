@@ -1,9 +1,9 @@
-//! Goal DTOs and validation (PRD D1-D3).
+//! Goal DTOs and validation (PRD D1-D3). Every linked item weighs the same (D3), so links
+//! carry no weight.
 
 use chrono::NaiveDate;
 use items::Item;
 use kernel::{AppError, FieldError, FieldErrorCode, ValidationErrors};
-use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -11,10 +11,6 @@ use ts_rs::TS;
 pub const CONTRIBUTING_KINDS: [&str; 3] = ["task", "routine", "tracker"];
 /// Item kinds that can be linked to a goal (D2).
 pub const LINKABLE_KINDS: [&str; 4] = ["task", "routine", "tracker", "page"];
-/// Highest weight of one link (D3).
-pub const WEIGHT_MAX: Decimal = Decimal::from_parts(100, 0, 0, false, 0);
-/// Decimal places a weight may have; the column is `numeric(6, 2)`.
-const WEIGHT_SCALE: u32 = 2;
 
 /// `POST /goals` body. Both dates are required (D1); they are optional here only so a missing
 /// one is reported as a field error rather than a malformed body.
@@ -51,27 +47,12 @@ pub struct UpdateGoalRequest {
     pub end_date: Option<NaiveDate>,
 }
 
-/// `PUT /goals/{id}/links/{item_id}` body.
-#[derive(Debug, Clone, Default, Deserialize, TS)]
-#[ts(export)]
-pub struct LinkGoalRequest {
-    /// Decimal string, more than 0 and at most 100, two decimals at most; 1 when absent (D3).
-    /// Pages take no weight (D2).
-    #[serde(default, with = "rust_decimal::serde::str_option")]
-    #[ts(optional, type = "string")]
-    pub weight: Option<Decimal>,
-}
-
 /// An item linked to a goal as the API returns it. Items the caller cannot see are never
 /// listed (V9).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[ts(export)]
 pub struct GoalLink {
     pub item: Item,
-    /// Decimal string (D3).
-    #[serde(with = "rust_decimal::serde::str")]
-    #[ts(type = "string")]
-    pub weight: Decimal,
     /// Whether the item's progress counts towards the goal: false for pages (D2).
     pub contributes: bool,
 }
@@ -140,28 +121,6 @@ pub fn check_dates(
     }
 }
 
-/// A weight in range with at most two decimals (D3).
-///
-/// # Errors
-/// [`AppError::Validation`] otherwise.
-pub fn check_weight(weight: Decimal) -> Result<Decimal, AppError> {
-    if weight <= Decimal::ZERO || weight > WEIGHT_MAX {
-        return Err(invalid(
-            "weight",
-            FieldErrorCode::OutOfRange,
-            "must be more than 0 and at most 100",
-        ));
-    }
-    if weight.normalize().scale() > WEIGHT_SCALE {
-        return Err(invalid(
-            "weight",
-            FieldErrorCode::Invalid,
-            "at most two decimals",
-        ));
-    }
-    Ok(weight.normalize())
-}
-
 /// Whether an item of `kind` feeds the goal's progress (D2).
 #[must_use]
 pub fn contributes(kind: &str) -> bool {
@@ -218,37 +177,12 @@ mod tests {
         assert!(!LINKABLE_KINDS.contains(&"goal"));
     }
 
-    #[test]
-    fn d3_weights_are_bounded() {
-        assert_eq!(
-            check_weight(Decimal::new(250, 2)).unwrap(),
-            Decimal::new(25, 1)
-        );
-        assert!(check_weight(Decimal::ZERO).is_err());
-        assert!(check_weight(Decimal::new(-1, 0)).is_err());
-        assert!(check_weight(Decimal::new(10_001, 2)).is_err());
-        assert!(check_weight(Decimal::new(1_005, 3)).is_err());
-        assert!(check_weight(Decimal::new(1_000, 3)).is_ok());
-        assert_eq!(check_weight(WEIGHT_MAX).unwrap(), WEIGHT_MAX);
-    }
-
     proptest! {
         #[test]
         fn d1_any_ordered_pair_is_accepted(a in 0_u64..2_000, b in 0_u64..2_000) {
             let base = NaiveDate::from_ymd_opt(2026, 1, 1).unwrap();
             let (x, y) = (base + chrono::Days::new(a), base + chrono::Days::new(b));
             prop_assert_eq!(check_dates(Some(x), Some(y)).is_ok(), x <= y);
-        }
-
-        #[test]
-        fn d3_accepted_weights_fit_the_column(cents in -1_000_i64..20_000) {
-            let weight = Decimal::new(cents, 2);
-            if let Ok(w) = check_weight(weight) {
-                prop_assert!(w > Decimal::ZERO && w <= WEIGHT_MAX);
-                prop_assert!(w.scale() <= 2);
-            } else {
-                prop_assert!(weight <= Decimal::ZERO || weight > WEIGHT_MAX);
-            }
         }
     }
 }

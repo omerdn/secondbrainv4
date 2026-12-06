@@ -7,10 +7,6 @@ import type { Item } from "./Item";
  */
 export type GoalLink = { item: Item, 
 /**
- * Decimal string (D3).
- */
-weight: string, 
-/**
  * Whether the item's progress counts towards the goal: false for pages (D2).
  */
 contributes: boolean, };

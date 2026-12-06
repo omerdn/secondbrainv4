@@ -110,7 +110,6 @@ export type * from "./generated/LegalDocument";
 export type * from "./generated/LegalDocumentKind";
 export type * from "./generated/LegalDocumentSummary";
 export type * from "./generated/LinkDirection";
-export type * from "./generated/LinkGoalRequest";
 export type * from "./generated/LinkPreview";
 export type * from "./generated/ListItemsQuery";
 export type * from "./generated/LoginRequest";

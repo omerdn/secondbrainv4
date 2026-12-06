@@ -10,7 +10,7 @@ use std::sync::Arc;
 use access::{AccessConfig, AccessEngine};
 use chrono::{Duration, NaiveDate, TimeZone, Utc};
 use db::testing::TestDb;
-use goals::{CreateGoalRequest, GoalProgressQuery, GoalsService, LinkGoalRequest};
+use goals::{CreateGoalRequest, GoalProgressQuery, GoalsService};
 use items::{ItemsAccessContext, ItemsService};
 use kernel::FixedClock;
 use routines::{CompleteRoutineRequest, CreateRoutineRequest, RoutinesService};
@@ -130,14 +130,8 @@ async fn d5_a_routine_counts_only_inside_the_goal_and_tasks_weigh_in() {
         .unwrap()
         .item
         .id;
-    goals
-        .link(me, goal, routine, LinkGoalRequest::default())
-        .await
-        .unwrap();
-    goals
-        .link(me, goal, task.item.id, LinkGoalRequest::default())
-        .await
-        .unwrap();
+    goals.link(me, goal, routine).await.unwrap();
+    goals.link(me, goal, task.item.id).await.unwrap();
     clock.advance(Duration::hours(1));
     let p = goals
         .progress(

@@ -1,13 +1,13 @@
-//! Goal progress (PRD D3-D6, ARCHITECTURE §7.3, T2.3.2): the weighted actual (R), the weighted
-//! expected (E), the pace and each item's share of it. Pure functions; the items' own progress
-//! comes from their modules through `ProgressProvider` (ADR-0006).
+//! Goal progress (PRD D3-D6, ARCHITECTURE §7.3, T2.3.2): the actual (R) and the expected (E) as
+//! the average of the items that count, each weighing the same (D3), the pace and each item's
+//! share of it. Pure functions; the items' own progress comes from their modules through
+//! `ProgressProvider` (ADR-0006).
 
 use tracking::Progress;
 
-/// One linked item's input: its weight (D3) and its progress over the goal's range.
+/// One linked item's input: its progress over the goal's range. Every item weighs the same (D3).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Part {
-    pub weight: f64,
     pub progress: Progress,
 }
 
@@ -18,7 +18,7 @@ pub struct PartResult {
     pub actual: f64,
     /// `expected_to_date / total`, from 0 to 1.
     pub expected: f64,
-    /// The item's weight over the weights that count, from 0 to 1.
+    /// `1 / n` over the `n` items that count, from 0 to 1.
     pub share: f64,
     /// What the item adds to the goal's actual: `share × actual`.
     pub contribution: f64,
@@ -29,9 +29,9 @@ pub struct PartResult {
 /// The goal's two indicators (D4) and the breakdown (D6), in the order of the parts.
 #[derive(Debug, Clone, PartialEq)]
 pub struct GoalResult {
-    /// Weighted actual over the whole range, from 0 to 1.
+    /// Average actual over the whole range, from 0 to 1.
     pub actual: f64,
-    /// Weighted expected share by today, from 0 to 1.
+    /// Average expected share by today, from 0 to 1.
     pub expected: f64,
     /// `actual / expected`; 1 means on plan, and 1 when nothing is expected yet.
     pub pace: f64,
@@ -49,14 +49,14 @@ pub fn ratio(numerator: f64, total: f64) -> f64 {
 }
 
 fn counts(part: &Part) -> bool {
-    part.progress.total > 0.0 && part.weight > 0.0
+    part.progress.total > 0.0
 }
 
-/// The goal's progress from its parts (§7.3): `R = Σ wᵢ·rᵢ / Σ wᵢ`, `E = Σ wᵢ·eᵢ / Σ wᵢ`,
-/// `pace = E > 0 ? R / E : 1`. Parts with `total = 0` are left out (§7.3).
+/// The goal's progress from its parts (§7.3): `R = Σ rᵢ / n`, `E = Σ eᵢ / n` over the `n` parts
+/// that count, `pace = E > 0 ? R / E : 1`. Parts with `total = 0` are left out (§7.3).
 #[must_use]
 pub fn goal_progress(parts: &[Part]) -> GoalResult {
-    let weights: f64 = parts.iter().filter(|p| counts(p)).map(|p| p.weight).sum();
+    let counted = parts.iter().filter(|p| counts(p)).count();
     let mut actual = 0.0;
     let mut expected = 0.0;
     let results = parts
@@ -64,7 +64,7 @@ pub fn goal_progress(parts: &[Part]) -> GoalResult {
         .map(|part| {
             let r = ratio(part.progress.done, part.progress.total);
             let e = ratio(part.progress.expected_to_date, part.progress.total);
-            if !counts(part) || weights <= 0.0 {
+            if !counts(part) {
                 return PartResult {
                     actual: r,
                     expected: e,
@@ -73,7 +73,8 @@ pub fn goal_progress(parts: &[Part]) -> GoalResult {
                     not_started: part.progress.total <= 0.0,
                 };
             }
-            let share = part.weight / weights;
+            #[allow(clippy::cast_precision_loss)]
+            let share = 1.0 / counted as f64;
             actual += share * r;
             expected += share * e;
             PartResult {
@@ -106,9 +107,8 @@ mod tests {
 
     use super::*;
 
-    fn part(weight: f64, done: f64, total: f64, expected: f64) -> Part {
+    fn part(done: f64, total: f64, expected: f64) -> Part {
         Part {
-            weight,
             progress: Progress {
                 done,
                 total,
@@ -123,7 +123,7 @@ mod tests {
 
     #[test]
     fn d3_equal_weights_average_the_items() {
-        let result = goal_progress(&[part(1.0, 5.0, 10.0, 5.0), part(1.0, 1.0, 4.0, 2.0)]);
+        let result = goal_progress(&[part(5.0, 10.0, 5.0), part(1.0, 4.0, 2.0)]);
         assert!(close(result.actual, (0.5 + 0.25) / 2.0));
         assert!(close(result.expected, 0.5));
         assert!(close(result.pace, 0.75));
@@ -134,44 +134,46 @@ mod tests {
     }
 
     #[test]
-    fn d3_weights_shift_the_average() {
-        // A routine at 100 % weighing 3 and a task at 0 % weighing 1.
-        let result = goal_progress(&[part(3.0, 8.0, 8.0, 8.0), part(1.0, 0.0, 2.0, 2.0)]);
-        assert!(close(result.actual, 0.75));
-        assert!(close(result.parts[0].share, 0.75));
-        assert!(close(result.parts[1].share, 0.25));
+    fn d3_a_large_item_weighs_as_much_as_a_small_one() {
+        // A routine of 80 sessions at 100 % and a task of 2 subtasks at 0 %.
+        let result = goal_progress(&[part(80.0, 80.0, 80.0), part(0.0, 2.0, 2.0)]);
+        assert!(close(result.actual, 0.5));
+        assert!(close(result.parts[0].share, 0.5));
+        assert!(close(result.parts[1].share, 0.5));
+        assert!(close(result.parts[0].contribution, 0.5));
+        assert!(close(result.parts[1].contribution, 0.0));
         assert!(close(result.expected, 1.0));
-        assert!(close(result.pace, 0.75));
+        assert!(close(result.pace, 0.5));
     }
 
     #[test]
     fn d4_pace_is_one_before_anything_is_expected() {
-        let result = goal_progress(&[part(1.0, 0.0, 10.0, 0.0)]);
+        let result = goal_progress(&[part(0.0, 10.0, 0.0)]);
         assert_eq!(
             (result.actual, result.expected, result.pace),
             (0.0, 0.0, 1.0)
         );
         // Ahead of plan.
-        let ahead = goal_progress(&[part(1.0, 6.0, 10.0, 3.0)]);
+        let ahead = goal_progress(&[part(6.0, 10.0, 3.0)]);
         assert!(close(ahead.pace, 2.0));
     }
 
     #[test]
     fn not_started_items_are_left_out() {
-        let result = goal_progress(&[part(5.0, 0.0, 0.0, 0.0), part(1.0, 2.0, 4.0, 4.0)]);
+        let result = goal_progress(&[part(0.0, 0.0, 0.0), part(2.0, 4.0, 4.0)]);
         assert!(result.parts[0].not_started);
         assert_eq!(result.parts[0].share, 0.0);
         assert!(close(result.actual, 0.5));
         assert!(close(result.parts[1].share, 1.0));
         let empty = goal_progress(&[]);
         assert_eq!((empty.actual, empty.expected, empty.pace), (0.0, 0.0, 1.0));
-        let only_new = goal_progress(&[part(1.0, 0.0, 0.0, 0.0)]);
+        let only_new = goal_progress(&[part(0.0, 0.0, 0.0)]);
         assert_eq!(only_new.actual, 0.0);
     }
 
     #[test]
     fn overshoot_is_capped() {
-        let result = goal_progress(&[part(1.0, 15.0, 10.0, 20.0)]);
+        let result = goal_progress(&[part(15.0, 10.0, 20.0)]);
         assert_eq!((result.actual, result.expected), (1.0, 1.0));
         assert_eq!(ratio(f64::NAN, 1.0), 0.0);
         assert_eq!(ratio(1.0, -1.0), 0.0);
@@ -179,41 +181,50 @@ mod tests {
 
     fn parts() -> impl Strategy<Value = Vec<Part>> {
         prop::collection::vec(
-            (0.01_f64..100.0, 0.0_f64..50.0, 0.0_f64..40.0, 0.0_f64..50.0)
-                .prop_map(|(w, d, t, e)| part(w, d, t, e)),
+            (0.0_f64..50.0, 0.0_f64..40.0, 0.0_f64..50.0).prop_map(|(d, t, e)| part(d, t, e)),
             0..12,
         )
     }
 
     proptest! {
         #[test]
-        fn d3_actual_is_the_weighted_mean_and_stays_in_range(input in parts()) {
+        fn d3_actual_is_the_plain_mean_and_stays_in_range(input in parts()) {
             let result = goal_progress(&input);
             prop_assert!((0.0..=1.0).contains(&result.actual));
             prop_assert!((0.0..=1.0).contains(&result.expected));
             prop_assert!(result.pace >= 0.0);
             let counted: Vec<&Part> = input.iter().filter(|p| p.progress.total > 0.0).collect();
-            let weights: f64 = counted.iter().map(|p| p.weight).sum();
-            let mean = if weights > 0.0 {
-                counted.iter().map(|p| p.weight * ratio(p.progress.done, p.progress.total)).sum::<f64>() / weights
-            } else {
+            #[allow(clippy::cast_precision_loss)]
+            let n = counted.len() as f64;
+            let mean = if counted.is_empty() {
                 0.0
+            } else {
+                counted.iter().map(|p| ratio(p.progress.done, p.progress.total)).sum::<f64>() / n
             };
             prop_assert!(close(result.actual, mean));
             // D6: the contributions add up to the actual; shares add up to 1 when anything counts.
             let sum: f64 = result.parts.iter().map(|p| p.contribution).sum();
             prop_assert!(close(sum, result.actual));
             let shares: f64 = result.parts.iter().map(|p| p.share).sum();
-            let expected_shares = if weights > 0.0 { 1.0 } else { 0.0 };
+            let expected_shares = if counted.is_empty() { 0.0 } else { 1.0 };
             prop_assert!(close(shares, expected_shares));
+            // D3: every item that counts has the same share.
+            for (part, result) in input.iter().zip(&result.parts) {
+                if part.progress.total > 0.0 {
+                    prop_assert!(close(result.share, 1.0 / n));
+                } else {
+                    prop_assert_eq!(result.share, 0.0);
+                }
+            }
             prop_assert_eq!(result.parts.len(), input.len());
         }
 
         #[test]
-        fn d3_scaling_every_weight_changes_nothing(input in parts(), factor in 0.1_f64..50.0) {
-            let scaled: Vec<Part> = input.iter().map(|p| Part { weight: p.weight * factor, ..*p }).collect();
+        fn d3_the_order_of_the_items_changes_nothing(input in parts()) {
+            let mut reversed = input.clone();
+            reversed.reverse();
             let a = goal_progress(&input);
-            let b = goal_progress(&scaled);
+            let b = goal_progress(&reversed);
             prop_assert!(close(a.actual, b.actual));
             prop_assert!(close(a.expected, b.expected));
         }

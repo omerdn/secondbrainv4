@@ -8,14 +8,9 @@ import { Pressable, View } from "react-native";
 
 import { kindLabel } from "@/lib/items";
 
-import { LINKABLE_KINDS, linkCandidates, normalizeWeight, weightShares } from "./model";
+import { equalShares, LINKABLE_KINDS, linkCandidates } from "./model";
 
-interface LinkVars {
-  itemId: string;
-  weight?: string;
-}
-
-/** Link, reweigh and unlink mutations; each answer is the goal as it now is. */
+/** Link and unlink mutations; each answer is the goal as it now is. */
 function useGoalLinks(goal: Goal) {
   const api = useApi();
   const client = useQueryClient();
@@ -28,9 +23,8 @@ function useGoalLinks(goal: Goal) {
       client.invalidateQueries({ queryKey: ["item", id, "links"] }),
     ]);
   };
-  const link = useIdempotentMutation<Goal, LinkVars>(
-    ({ itemId, weight }, idempotencyKey) =>
-      api.goals.link(id, itemId, weight === undefined ? {} : { weight }, { idempotencyKey }),
+  const link = useIdempotentMutation<Goal, { itemId: string }>(
+    ({ itemId }, idempotencyKey) => api.goals.link(id, itemId, { idempotencyKey }),
     { onSuccess: settle },
   );
   const unlink = useIdempotentMutation<Goal, { itemId: string }>(
@@ -44,31 +38,16 @@ function LinkRow({
   link,
   share,
   editable,
-  onSave,
   onRemove,
   busy,
 }: {
   link: GoalLink;
   share: number | undefined;
   editable: boolean;
-  onSave: (weight: string) => void;
   onRemove: () => void;
   busy: boolean;
 }) {
   const { t } = useTranslation();
-  const [draft, setDraft] = useState(link.weight);
-  const [invalid, setInvalid] = useState(false);
-  const changed = draft.trim() !== link.weight;
-  const save = () => {
-    const weight = normalizeWeight(draft);
-    if (weight === null) {
-      setInvalid(true);
-      return;
-    }
-    setInvalid(false);
-    setDraft(weight);
-    onSave(weight);
-  };
   return (
     <View className="gap-2 border-t border-border pt-3">
       <View className="flex-row items-center justify-between gap-2">
@@ -102,29 +81,6 @@ function LinkRow({
           />
         ) : null}
       </View>
-      {editable && link.contributes ? (
-        <View className="flex-row items-end gap-2">
-          <View className="flex-1">
-            <Input
-              label={t("goals.weightOf", { title: link.item.title })}
-              value={draft}
-              keyboardType="decimal-pad"
-              maxLength={6}
-              error={invalid ? t("goals.errors.weight") : undefined}
-              onChangeText={setDraft}
-              onSubmitEditing={save}
-            />
-          </View>
-          {changed ? (
-            <Button
-              title={t("goals.saveWeight")}
-              variant="secondary"
-              disabled={busy}
-              onPress={save}
-            />
-          ) : null}
-        </View>
-      ) : null}
     </View>
   );
 }
@@ -202,13 +158,13 @@ function LinkPicker({
   );
 }
 
-/** The goal's linked items with their weights (PRD D2, D3). */
+/** The goal's linked items with their equal shares (PRD D2, D3). */
 export function GoalLinks({ goal }: { goal: Goal }) {
   const { t } = useTranslation();
   const { link, unlink } = useGoalLinks(goal);
   const [picking, setPicking] = useState(false);
   const editable = goal.item.deleted_at === null && goal.item.archived_at === null;
-  const shares = weightShares(goal.links);
+  const shares = equalShares(goal.links);
   const busy = link.isPending || unlink.isPending;
   return (
     <Card className="gap-3">
@@ -227,14 +183,11 @@ export function GoalLinks({ goal }: { goal: Goal }) {
       {goal.links.length === 0 ? <Text tone="muted">{t("goals.noLinks")}</Text> : null}
       {goal.links.map((item) => (
         <LinkRow
-          key={`${item.item.id}-${item.weight}`}
+          key={item.item.id}
           link={item}
           share={shares.get(item.item.id)}
           editable={editable}
           busy={busy}
-          onSave={(weight) => {
-            link.mutate({ itemId: item.item.id, weight });
-          }}
           onRemove={() => {
             unlink.mutate({ itemId: item.item.id });
           }}

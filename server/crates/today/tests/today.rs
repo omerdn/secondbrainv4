@@ -357,10 +357,7 @@ async fn h3_shows_running_goals_with_progress_and_pace() {
     )
     .await;
     let task = w.task(ada, "Oku", Some(day(30))).await;
-    w.goals
-        .link(ada, running, task, goals::LinkGoalRequest::default())
-        .await
-        .unwrap();
+    w.goals.link(ada, running, task).await.unwrap();
     let screen = w.screen(ada).await;
     assert_eq!(screen.goals.len(), 1);
     let goal = &screen.goals[0];
