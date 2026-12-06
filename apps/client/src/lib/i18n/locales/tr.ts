@@ -552,7 +552,7 @@ export const tr = {
     saveFailed: "Kaydedilemedi. Tekrar dene.",
     notAllowed: "Bunu yapma yetkin yok.",
     subtasks: "Alt kırılımlar",
-    subtasksHint: "Eklemezsen görevin başlığıyla bir alt kırılım oluşur.",
+    subtasksRequired: "Görevi oluşturmak için en az bir alt kırılım ekle.",
     subtaskNumber: "Alt kırılım {{number}}",
     addSubtask: "Alt kırılım ekle",
     newSubtask: "Yeni alt kırılım",

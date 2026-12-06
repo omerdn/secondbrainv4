@@ -76,7 +76,7 @@ impl TasksService {
         request: CreateTaskRequest,
     ) -> Result<TaskView, AppError> {
         request.check()?;
-        let titles = subtask_titles(&request.title, request.subtasks.as_deref());
+        let titles = subtask_titles(request.subtasks.as_deref());
         let new_item = CreateItemRequest {
             kind: "task".into(),
             title: request.title,

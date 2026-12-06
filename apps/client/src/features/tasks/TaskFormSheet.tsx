@@ -8,7 +8,6 @@ import {
   Sheet,
   SplitLayout,
   Text,
-  useViolation,
 } from "@secondbrain/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -19,7 +18,14 @@ import { useSession } from "@/features/auth";
 import { attachTags, TagSelect, useAttachWarning } from "@/lib/tags";
 import { type Placement, TeamPlacementFields, teamField } from "@/lib/teams";
 
-import { createRequest, type DraftErrors, draftErrors, emptyDraft, type TaskDraft } from "./model";
+import {
+  createRequest,
+  subtaskTitles,
+  type DraftErrors,
+  draftErrors,
+  emptyDraft,
+  type TaskDraft,
+} from "./model";
 import { TaskFields } from "./TaskFields";
 
 /** Creates a task. What was typed stays in the form if saving fails. */
@@ -39,10 +45,11 @@ export function TaskFormSheet({
   const [placement, setPlacement] = useState<Placement>(null);
   const { state: session } = useSession();
   const me = session.status === "signedIn" ? session.user.id : null;
-  const [subtasks, setSubtasks] = useState<string[]>([]);
+  const [subtasks, setSubtasks] = useState<string[]>([""]);
+  // G2, UX2: shown when creating without a subtask, until one is written.
+  const [subtaskMissing, setSubtaskMissing] = useState(false);
   const [errors, setErrors] = useState<DraftErrors>({});
   const [tagIds, setTagIds] = useState<string[]>([]);
-  const autoSubtask = useViolation();
   const warnUntagged = useAttachWarning();
   const create = useIdempotentMutation<Task, { body: CreateTaskRequest; tagIds: string[] }>(
     async ({ body, tagIds: chosen }, idempotencyKey) => {
@@ -55,7 +62,8 @@ export function TaskFormSheet({
         setPlacement(null);
         await client.invalidateQueries({ queryKey: ["tasks"] });
         setDraft(emptyDraft);
-        setSubtasks([]);
+        setSubtasks([""]);
+        setSubtaskMissing(false);
         setTagIds([]);
         setErrors({});
         onCreated(task);
@@ -65,7 +73,9 @@ export function TaskFormSheet({
   const submit = () => {
     const found = draftErrors(draft);
     setErrors(found);
-    if (Object.keys(found).length === 0) {
+    const missing = subtaskTitles(subtasks).length === 0;
+    setSubtaskMissing(missing);
+    if (Object.keys(found).length === 0 && !missing) {
       create.mutate({
         body: { ...createRequest(draft, subtasks), ...teamField(placement) },
         tagIds,
@@ -108,6 +118,7 @@ export function TaskFormSheet({
                     value={title}
                     maxLength={500}
                     onChangeText={(value) => {
+                      if (value.trim() !== "") setSubtaskMissing(false);
                       setSubtasks((rows) => rows.map((row, at) => (at === index ? value : row)));
                     }}
                   />
@@ -117,8 +128,6 @@ export function TaskFormSheet({
                     label={t("tasks.remove")}
                     accessibilityLabel={t("tasks.removeNumber", { number: index + 1 })}
                     onPress={() => {
-                      // UX2: removing the last row is when G2's automatic subtask matters.
-                      if (subtasks.length === 1) autoSubtask.flag();
                       setSubtasks((rows) => rows.filter((_, at) => at !== index));
                     }}
                   />
@@ -130,12 +139,11 @@ export function TaskFormSheet({
                   tone="primary"
                   label={t("tasks.addSubtask")}
                   onPress={() => {
-                    autoSubtask.dismiss();
                     setSubtasks((rows) => [...rows, ""]);
                   }}
                 />
               </View>
-              <InlineWarning visible={autoSubtask.shown} message={t("tasks.subtasksHint")} />
+              <InlineWarning visible={subtaskMissing} message={t("tasks.subtasksRequired")} />
             </>
           }
           aside={

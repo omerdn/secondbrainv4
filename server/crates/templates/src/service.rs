@@ -409,12 +409,12 @@ impl TemplatesService {
                 subtasks,
                 duration_days,
             } => {
-                let subtasks = (!subtasks.is_empty()).then(|| {
+                let subtasks = Some(
                     subtasks
                         .into_iter()
                         .map(|title| CreateSubtaskRequest { title })
-                        .collect()
-                });
+                        .collect(),
+                );
                 let (start_date, due_date) = match duration_days {
                     Some(days) => (Some(start), Some(after(start, days))),
                     None => (None, None),

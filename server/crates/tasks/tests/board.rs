@@ -28,7 +28,9 @@ fn new_task(title: &str) -> CreateTaskRequest {
         description: None,
         start_date: None,
         due_date: None,
-        subtasks: None,
+        subtasks: Some(vec![tasks::CreateSubtaskRequest {
+            title: "Step".into(),
+        }]),
     }
 }
 

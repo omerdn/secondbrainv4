@@ -34,9 +34,14 @@ export function draftErrors(draft: TaskDraft): DraftErrors {
   return errors;
 }
 
-/** The request for a new task. Blank subtask rows are dropped; none left means G2 applies. */
+/** The subtask titles a new task is created with: blank rows dropped (G2 needs at least one). */
+export function subtaskTitles(subtasks: readonly string[]): string[] {
+  return subtasks.map((title) => title.trim()).filter((title) => title !== "");
+}
+
+/** The request for a new task; blank subtask rows are dropped (G2: at least one must be left). */
 export function createRequest(draft: TaskDraft, subtasks: readonly string[]): CreateTaskRequest {
-  const titles = subtasks.map((title) => title.trim()).filter((title) => title !== "");
+  const titles = subtaskTitles(subtasks);
   const description = draft.description.trim();
   const start = draft.startDate.trim();
   const due = draft.dueDate.trim();
@@ -45,7 +50,7 @@ export function createRequest(draft: TaskDraft, subtasks: readonly string[]): Cr
     ...(description === "" ? {} : { description }),
     ...(start === "" ? {} : { start_date: start }),
     ...(due === "" ? {} : { due_date: due }),
-    ...(titles.length === 0 ? {} : { subtasks: titles.map((title) => ({ title })) }),
+    subtasks: titles.map((title) => ({ title })),
   };
 }
 

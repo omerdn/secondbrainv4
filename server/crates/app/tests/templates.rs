@@ -420,7 +420,9 @@ async fn v9_a_template_is_seen_only_by_its_owner_and_friends_it_is_shared_with()
                 description: None,
                 start_date: None,
                 due_date: None,
-                subtasks: None,
+                subtasks: Some(vec![tasks::CreateSubtaskRequest {
+                    title: "Step".into(),
+                }]),
                 team: None,
             },
         )
@@ -541,7 +543,9 @@ async fn the_public_catalog_is_only_system_templates() {
                 description: None,
                 start_date: None,
                 due_date: None,
-                subtasks: None,
+                subtasks: Some(vec![tasks::CreateSubtaskRequest {
+                    title: "Step".into(),
+                }]),
                 team: None,
             },
         )
@@ -624,7 +628,9 @@ async fn templates_go_with_the_account() {
                 description: None,
                 start_date: None,
                 due_date: None,
-                subtasks: None,
+                subtasks: Some(vec![tasks::CreateSubtaskRequest {
+                    title: "Step".into(),
+                }]),
                 team: None,
             },
         )

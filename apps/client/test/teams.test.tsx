@@ -491,6 +491,7 @@ describe("team items (V7, V12, TK4, T5.2.5)", () => {
     await open(s, "/tasks");
     await fireEvent.press(await screen.findByRole("button", { name: "Yeni görev" }));
     await fireEvent.changeText(screen.getByLabelText("Başlık"), "Rapor");
+    await fireEvent.changeText(screen.getByLabelText("Alt kırılım 1"), "Taslak");
     // Personal by default; the team brings its mode and people.
     expect(await screen.findByRole("button", { name: "Ben" })).toBeTruthy();
     // The list's filter bar has a team chip too; the form's comes last.
@@ -508,6 +509,7 @@ describe("team items (V7, V12, TK4, T5.2.5)", () => {
     await waitFor(() => {
       expect(s.calls.find((call) => call.method === "POST")?.body).toEqual({
         title: "Rapor",
+        subtasks: [{ title: "Taslak" }],
         team: { team_id: "t1", visibility: "assignees", watchers: ["u3", "u2"] },
       });
     });
