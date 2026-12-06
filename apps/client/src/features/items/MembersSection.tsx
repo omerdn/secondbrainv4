@@ -9,7 +9,7 @@ import { Pressable, View } from "react-native";
 import { FriendPicker } from "@/lib/people";
 import { ShareConfirmDialog } from "@/lib/share";
 
-import { invitable, rolesFor } from "./members";
+import { canTransfer, invitable, rolesFor } from "./members";
 
 interface Choice {
   friends: Friend[];
@@ -39,8 +39,8 @@ async function inviteAll(
 
 /**
  * An item's members (PRD N2, V5): roles, the owner's pending invitations, inviting friends after
- * the access preview (V7, G5), removing a member, and leaving. Several friends are picked at once
- * and get one warning and one approval (UX13).
+ * the access preview (V7, G5), removing a member, leaving, and handing the item to a member
+ * (N5). Several friends are picked at once and get one warning and one approval (UX13).
  */
 export function MembersSection({ item, me }: { item: Item; me: string | null }) {
   const { t } = useTranslation();
@@ -61,6 +61,9 @@ export function MembersSection({ item, me }: { item: Item; me: string | null }) 
   const [choice, setChoice] = useState<Choice | null>(null);
   // A fresh picker (empty search and choice) each time the sheet opens.
   const [pickerKey, setPickerKey] = useState(0);
+  // The member the owner is about to hand the item to (N5).
+  const [heir, setHeir] = useState<{ userId: string; name: string } | null>(null);
+  const transferable = canTransfer(item, me);
   const refresh = () =>
     Promise.all([
       client.invalidateQueries({ queryKey: key }),
@@ -79,6 +82,20 @@ export function MembersSection({ item, me }: { item: Item; me: string | null }) 
       onError: async () => {
         setChoice(null);
         await refresh();
+      },
+    },
+  );
+  const transfer = useIdempotentMutation<void, string>(
+    (userId, idempotencyKey) =>
+      api.items.transferOwnership(item.id, { user_id: userId }, { idempotencyKey }),
+    {
+      onSuccess: async () => {
+        setHeir(null);
+        // The owner, the roles and what the caller may do have all changed.
+        await Promise.all([
+          client.invalidateQueries({ queryKey: ["item", item.id] }),
+          client.invalidateQueries({ queryKey: ["items"] }),
+        ]);
       },
     },
   );
@@ -128,6 +145,19 @@ export function MembersSection({ item, me }: { item: Item; me: string | null }) 
                 {label}
               </Text>
             </View>
+            {!isOwner && transferable && !isMe ? (
+              <Button
+                title={t("members.makeOwner")}
+                accessibilityLabel={t("members.makeOwnerOf", { name: member.display_name })}
+                variant="ghost"
+                size="sm"
+                disabled={transfer.isPending}
+                onPress={() => {
+                  transfer.reset();
+                  setHeir({ userId: member.user_id, name: member.display_name });
+                }}
+              />
+            ) : null}
             {!isOwner && (members.data.can_manage || isMe) ? (
               <Button
                 title={isMe ? t("members.leave") : t("members.remove")}
@@ -224,6 +254,37 @@ export function MembersSection({ item, me }: { item: Item; me: string | null }) 
         }}
       />
       {invite.isError ? <Text tone="danger">{t("members.failed")}</Text> : null}
+
+      <Sheet
+        visible={heir !== null}
+        onClose={() => {
+          setHeir(null);
+        }}
+        title={t("members.transferTitle")}
+        closeLabel={t("tags.close")}
+        footer={
+          <Button
+            title={t("members.transferConfirm")}
+            loading={transfer.isPending}
+            disabled={transfer.isPending}
+            onPress={() => {
+              if (heir !== null) transfer.mutate(heir.userId);
+            }}
+          />
+        }
+      >
+        <View className="gap-2">
+          <Text>{t("members.transferBody", { name: heir?.name ?? "", title: item.title })}</Text>
+          <Text variant="caption" tone="muted">
+            {t("members.transferHint")}
+          </Text>
+          {transfer.isError ? (
+            <Text tone="danger" accessibilityRole="alert">
+              {t("members.failed")}
+            </Text>
+          ) : null}
+        </View>
+      </Sheet>
     </View>
   );
 }

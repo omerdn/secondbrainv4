@@ -20,7 +20,8 @@ item_kind: string, item_title: string, kind: ActivityKind,
  */
 related_item_id: string | null, 
 /**
- * Who joined, for [`ActivityKind::Assigned`] and [`ActivityKind::Shared`].
+ * Who joined, for [`ActivityKind::Assigned`] and [`ActivityKind::Shared`]; the new owner
+ * for [`ActivityKind::OwnerChanged`].
  */
 member_user_id: string | null, member_role: InvitationRole | null, created_at: string, 
 /**

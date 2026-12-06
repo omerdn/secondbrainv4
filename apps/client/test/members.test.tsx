@@ -1,7 +1,7 @@
 import type { Friend, Item, ItemMembers } from "@secondbrain/api-types";
 import { act, fireEvent, screen, waitFor } from "expo-router/testing-library";
 
-import { invitable, rolesFor } from "@/features/items/members";
+import { canTransfer, invitable, rolesFor } from "@/features/items/members";
 import { i18n } from "@/lib/i18n";
 
 import {
@@ -36,11 +36,30 @@ const friends: Friend[] = [
 ];
 
 /** A fake item backend whose members follow the screen. */
-const backend = (owner: string, initial: ItemMembers, emptyPreview = false) => {
+const backend = (initialOwner: string, initial: ItemMembers, emptyPreview = false) => {
   let members = initial;
+  let owner = initialOwner;
   const server = fakeServer({
     "GET /me": () => json(200, user),
     "GET /items/t1": () => json(200, task(owner)),
+    // N5: the member becomes the owner and the old owner its assignee.
+    "PUT /items/t1/owner": (call) => {
+      const to = (call.body as { user_id: string }).user_id;
+      const from = owner;
+      owner = to;
+      members = {
+        ...members,
+        can_manage: false,
+        members: members.members.map((m) =>
+          m.user_id === to
+            ? { ...m, roles: ["owner"] }
+            : m.user_id === from
+              ? { ...m, roles: ["assignee"] }
+              : m,
+        ),
+      };
+      return json(204);
+    },
     "GET /access/items/t1/explanation": () =>
       json(200, { permissions: ["view"], reasons: [{ kind: "owner" }] }),
     "GET /items/t1/tags": () => json(200, []),
@@ -104,6 +123,23 @@ describe("member rules", () => {
     expect(rolesFor("notebook")).toEqual(["editor", "viewer"]);
     expect(rolesFor("page")).toEqual([]);
     expect(invitable(friends, owned).map((f) => f.user_id)).toEqual(["u3", "u4"]);
+  });
+});
+
+describe("ownership transfer rules (N5)", () => {
+  it("lets only the owner hand over their own personal item of a listed kind", () => {
+    expect(canTransfer(task("u1"), "u1")).toBe(true);
+    expect(canTransfer(task("u1"), "u2")).toBe(false);
+    expect(canTransfer(task("u1"), null)).toBe(false);
+    for (const kind of ["routine", "goal", "tracker", "notebook"]) {
+      expect(canTransfer({ ...task("u1"), kind }, "u1")).toBe(true);
+    }
+    expect(canTransfer({ ...task("u1"), kind: "page" }, "u1")).toBe(false);
+    expect(canTransfer({ ...task("u1"), kind: "module:budget" }, "u1")).toBe(false);
+    expect(canTransfer({ ...task("u1"), deleted_at: at }, "u1")).toBe(false);
+    expect(canTransfer({ ...task("u1"), owner: { type: "team", team_id: "tm1" } }, "u1")).toBe(
+      false,
+    );
   });
 });
 
@@ -230,6 +266,33 @@ describe("member management (N2, V5, V7)", () => {
     });
   });
 
+  it("hands the item to a member after one confirmation (N5)", async () => {
+    const server = backend("u1", owned);
+    await renderApp(server.api, "/?detail=item%3At1&panel=people", {
+      tokenStore: memoryTokenStore("t"),
+    });
+    await fireEvent.press(await screen.findByRole("button", { name: "Ayşe kişisini sahibi yap" }));
+    expect(await screen.findByText("Sahipliği devret")).toBeTruthy();
+    expect(
+      screen.getByText(
+        '"Ortak liste" nesnesinin sahibi Ayşe olacak. Onayı beklenmez; kendisine bildirim gider.',
+      ),
+    ).toBeTruthy();
+    // Nothing is sent before the confirmation.
+    expect(server.calls.some((c) => c.method === "PUT")).toBe(false);
+    await fireEvent.press(screen.getByRole("button", { name: "Devret" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("button", { name: "Ayşe kişisini sahibi yap" })).toBeNull();
+    });
+    const put = server.calls.find((c) => c.method === "PUT");
+    expect(put?.path).toBe("/items/t1/owner");
+    expect(put?.body).toEqual({ user_id: "u2" });
+    expect(put?.headers["Idempotency-Key"] ?? put?.headers["idempotency-key"]).toBeTruthy();
+    // The old owner now sees themself as the assignee and can only leave.
+    expect(await screen.findByRole("button", { name: "Ayrıl" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Üye ekle" })).toBeNull();
+  });
+
   it("shows a member only how to leave", async () => {
     const asMember: ItemMembers = {
       members: [
@@ -246,6 +309,8 @@ describe("member management (N2, V5, V7)", () => {
     expect(await screen.findByText("Ali (sen)")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Üye ekle" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Ayşe kişisini çıkar" })).toBeNull();
+    // N5: only the owner hands an item over.
+    expect(screen.queryByRole("button", { name: /sahibi yap$/ })).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: "Ayrıl" }));
     await waitFor(() => {
       expect(

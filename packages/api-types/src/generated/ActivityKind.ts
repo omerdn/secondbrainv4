@@ -3,4 +3,4 @@
 /**
  * What happened.
  */
-export type ActivityKind = "created" | "completed" | "assigned" | "shared" | "linked" | "unlinked" | "recorded";
+export type ActivityKind = "created" | "completed" | "assigned" | "shared" | "linked" | "unlinked" | "recorded" | "owner_changed";

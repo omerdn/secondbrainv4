@@ -345,8 +345,8 @@ async fn hs2_the_owner_hands_an_item_to_a_member_only() {
     assert_eq!(w.owner(task).await, Some(bob));
     assert!(w.can_view(bob, task).await);
     assert!(
-        !w.can_view(ada, task).await,
-        "the former owner keeps no role"
+        w.can_view(ada, task).await,
+        "the former owner stays on as the one responsible (N5)"
     );
     // Ada no longer owns it: she cannot hand it again.
     assert!(matches!(
