@@ -210,6 +210,11 @@ describe("notebooks screen (Y1)", () => {
         list = summaries();
         return json(204);
       },
+      "GET /access/items/n2/explanation": () =>
+        json(200, {
+          permissions: ["view", "edit", "share", "link", "manage", "delete"],
+          reasons: [{ kind: "owner" }],
+        }),
     });
     await open(server, "/notebooks");
     expect(await screen.findByText("İş")).toBeTruthy();
@@ -247,6 +252,11 @@ describe("page screen", () => {
       },
       "DELETE /items/p1": () => json(204),
       "GET /notebooks": () => json(200, summaries()),
+      "GET /access/items/p1/explanation": () =>
+        json(200, {
+          permissions: ["view", "edit", "share", "link", "manage", "delete"],
+          reasons: [{ kind: "owner" }],
+        }),
     });
     await open(server, "/pages/p1");
     expect(await screen.findByRole("header", { name: "Okuma notları" })).toBeTruthy();
@@ -261,6 +271,22 @@ describe("page screen", () => {
     expect(server.calls.some((call) => call.method === "DELETE" && call.path === "/items/p1")).toBe(
       true,
     );
+  });
+
+  it("hides delete from an editor and explains a refused delete (V6, T7.7.5)", async () => {
+    const server = fakeServer({
+      "GET /me": () => json(200, user),
+      "GET /pages/p1": () => json(200, pageOf("p1", "Ortak not")),
+      "GET /access/items/p1/explanation": () =>
+        json(200, { permissions: ["view", "edit"], reasons: [{ kind: "editor" }] }),
+    });
+    await open(server, "/pages/p1");
+    expect(await screen.findByRole("header", { name: "Ortak not" })).toBeTruthy();
+    await waitFor(() => {
+      expect(server.calls.some((c) => c.path === "/access/items/p1/explanation")).toBe(true);
+    });
+    expect(screen.queryByRole("button", { name: "Sil" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Yeniden adlandır" })).toBeTruthy();
   });
 
   it("says when a page is not there", async () => {

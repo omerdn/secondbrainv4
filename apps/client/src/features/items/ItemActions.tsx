@@ -138,8 +138,15 @@ export function ItemSettings({ id, me }: { id: string; me: string | null }) {
     queryFn: () => api.items.links(id),
     enabled,
   });
+  // The owner's name comes with the members, which anyone who sees the item may list (T7.7.5).
+  const members = useQuery({
+    queryKey: ["item", id, "members"],
+    queryFn: () => api.items.members(id),
+    enabled,
+  });
   if (!item.isSuccess) return null;
   const ownedByMe = item.data.owner.type === "user" && item.data.owner.user_id === me;
+  const ownerName = members.data?.members.find((m) => m.roles.includes("owner"))?.display_name;
   return (
     <View className="gap-6">
       <SplitLayout
@@ -147,6 +154,7 @@ export function ItemSettings({ id, me }: { id: string; me: string | null }) {
           <ItemDetail
             item={item.data}
             ownedByMe={ownedByMe}
+            {...(ownerName !== undefined ? { ownerName } : {})}
             roles={loadable(access, (data) => roleLabels(data.reasons))}
             explanation={loadable(access, (data) => data)}
             tags={loadable(tags, (data) => data)}

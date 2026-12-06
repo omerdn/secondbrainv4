@@ -20,6 +20,8 @@ export interface ItemDetailProps {
   item: Item;
   /** Whether the signed-in user owns the item personally. */
   ownedByMe: boolean;
+  /** The owner's name when someone else owns it personally (T7.7.5). */
+  ownerName?: string;
   roles: Loadable<readonly RoleLabel[]>;
   /** Why the viewer has access (V11); omit to hide the panel. */
   explanation?: Loadable<AccessExplanation>;
@@ -73,6 +75,7 @@ function SectionBody<T>({
 export function ItemDetail({
   item,
   ownedByMe,
+  ownerName,
   roles,
   explanation,
   tags,
@@ -88,7 +91,7 @@ export function ItemDetail({
       ? t("items.owner.team")
       : ownedByMe
         ? t("items.owner.you")
-        : t("items.owner.someone");
+        : (ownerName ?? t("items.owner.someone"));
   return (
     <View className="gap-6">
       <View className="flex-row flex-wrap items-center gap-2">
