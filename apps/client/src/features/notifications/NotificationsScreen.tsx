@@ -1,5 +1,5 @@
 import { useApi, useIdempotentMutation } from "@secondbrain/api-client/react";
-import type { WeeklySummary, Notification } from "@secondbrain/api-types";
+import type { InvitationAnswer, Notification, WeeklySummary } from "@secondbrain/api-types";
 import { Button, Card, EmptyState, IconButton, Text } from "@secondbrain/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type Href, useRouter } from "expo-router";
@@ -14,15 +14,21 @@ import { useOpenItem, useOpenPath } from "@/lib/detail";
 import { notificationPath, notificationText } from "./content";
 import { NOTIFICATIONS_KEY } from "./useUnreadCount";
 
-/** The in-app notification center (PRD BL1): newest first, live, read on press. */
+type Tab = "unread" | "read";
+
+/**
+ * The in-app notification center (PRD BL1): newest first, live, read on press. Unread ones are
+ * the main list; read ones move to the Read tab (BL4, T7.7.3).
+ */
 export function NotificationsScreen() {
   const { t } = useTranslation();
   const api = useApi();
   const client = useQueryClient();
   const router = useRouter();
+  const [tab, setTab] = useState<Tab>("unread");
   const list = useQuery({
-    queryKey: [...NOTIFICATIONS_KEY, "list"],
-    queryFn: () => api.notifications.list(),
+    queryKey: [...NOTIFICATIONS_KEY, "list", tab],
+    queryFn: () => api.notifications.list({ read: tab === "read" }),
   });
   const refresh = () => client.invalidateQueries({ queryKey: NOTIFICATIONS_KEY });
   const read = useIdempotentMutation<Notification, string>(
@@ -55,6 +61,21 @@ export function NotificationsScreen() {
           onPress={openPreferences}
         />
       </View>
+      <View className="flex-row gap-2" accessibilityRole="tablist">
+        {(["unread", "read"] as const).map((option) => (
+          <Button
+            key={option}
+            size="sm"
+            title={t(`notifications.tabs.${option}`)}
+            variant={tab === option ? "primary" : "secondary"}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: tab === option }}
+            onPress={() => {
+              setTab(option);
+            }}
+          />
+        ))}
+      </View>
       {list.isPending ? (
         <Text tone="muted">{t("common.loading")}</Text>
       ) : list.isError ? (
@@ -68,7 +89,11 @@ export function NotificationsScreen() {
           }}
         />
       ) : list.data.notifications.length === 0 ? (
-        <EmptyState title={t("notifications.empty")} description={t("notifications.emptyHint")} />
+        tab === "unread" ? (
+          <EmptyState title={t("notifications.empty")} description={t("notifications.emptyHint")} />
+        ) : (
+          <EmptyState title={t("notifications.readEmpty")} />
+        )
       ) : (
         <View className="gap-2">
           {list.data.notifications.map((notification) => (
@@ -135,7 +160,12 @@ function NotificationRow({
       ) : null}
       {payload.type === "weekly_summary" ? <WeeklySummaryLines summary={payload} /> : null}
       {payload.type === "team_invitation" ? (
-        <TeamInvitationActions teamId={payload.team_id} onRead={onRead} onChanged={onChanged} />
+        <TeamInvitationActions
+          teamId={payload.team_id}
+          answered={payload.answer}
+          onRead={onRead}
+          onChanged={onChanged}
+        />
       ) : null}
     </Card>
   );
@@ -144,16 +174,18 @@ function NotificationRow({
 /** Join or decline a team from its invitation (TK2). */
 function TeamInvitationActions({
   teamId,
+  answered: stored,
   onRead,
   onChanged,
 }: {
   teamId: string;
+  answered: InvitationAnswer | undefined;
   onRead: () => void;
   onChanged: () => Promise<void>;
 }) {
   const { t } = useTranslation();
   const api = useApi();
-  const [answered, setAnswered] = useState<"join" | "decline" | null>(null);
+  const [local, setLocal] = useState<InvitationAnswer | null>(null);
   const answer = useIdempotentMutation<unknown, "join" | "decline">(
     (choice, idempotencyKey) =>
       choice === "join"
@@ -161,16 +193,19 @@ function TeamInvitationActions({
         : api.teams.decline(teamId, { idempotencyKey }),
     {
       onSuccess: async (_, choice) => {
-        setAnswered(choice);
+        setLocal(choice === "join" ? "accepted" : "declined");
         onRead();
         await onChanged();
       },
     },
   );
-  if (answered !== null) {
+  const answered = local ?? stored;
+  if (answered !== undefined) {
     return (
       <Text tone="muted">
-        {answered === "join" ? t("notifications.teamJoined") : t("notifications.teamDeclined")}
+        {answered === "accepted"
+          ? t("notifications.teamJoined")
+          : t("notifications.answered.declined")}
       </Text>
     );
   }
@@ -284,6 +319,7 @@ function InvitationActions({
   const { t } = useTranslation();
   const api = useApi();
   const openItem = useOpenItem();
+  const [local, setLocal] = useState<InvitationAnswer | null>(null);
   const answer = useIdempotentMutation<unknown, "accept" | "decline">(
     (choice, idempotencyKey) =>
       choice === "accept"
@@ -291,6 +327,7 @@ function InvitationActions({
         : api.invitations.decline(payload.invitation_id, { idempotencyKey }),
     {
       onSuccess: async (_, choice) => {
+        setLocal(choice === "accept" ? "accepted" : "declined");
         onRead();
         await onChanged();
         if (choice === "accept") {
@@ -299,6 +336,11 @@ function InvitationActions({
       },
     },
   );
+  // BL4: an answered invitation shows its answer instead of the buttons.
+  const answered = local ?? payload.answer;
+  if (answered !== undefined) {
+    return <Text tone="muted">{t(`notifications.answered.${answered}`)}</Text>;
+  }
   return (
     <>
       <View className="flex-row gap-2">

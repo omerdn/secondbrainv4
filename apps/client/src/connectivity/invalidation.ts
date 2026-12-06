@@ -34,6 +34,7 @@ export const defaultRules: InvalidationRules = {
       ? [[data.kind], ["item", data.id], ["items"]]
       : [],
   "notification.new": () => [["notifications"]],
+  "notification.updated": () => [["notifications"]],
 };
 
 /** The query keys to invalidate for `event` under `rules`; unknown events change nothing. */

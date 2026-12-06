@@ -44,7 +44,12 @@ const center = (initial: Notification[]) => {
   const server = fakeServer({
     "GET /me": () => json(200, user),
     "GET /today": () => json(404, { error: { code: "not_found", message: "not_found" } }),
-    "GET /notifications": () => json(200, { notifications: items, unread: unread() }),
+    "GET /notifications": (call) => {
+      const read = new URL(`http://x${call.path}`).searchParams.get("read");
+      const shown =
+        read === null ? items : items.filter((n) => (n.read_at !== null) === (read === "true"));
+      return json(200, { notifications: shown, unread: unread() });
+    },
     "POST /notifications/read-all": () => {
       items = items.map((n) => ({ ...n, read_at: n.read_at ?? "2026-11-27T11:00:00Z" }));
       return json(204);
@@ -62,6 +67,7 @@ const center = (initial: Notification[]) => {
       ]),
     ),
     "POST /invitations/inv-n1/accept": () => json(200, {}),
+    "POST /invitations/inv-n1/decline": () => json(200, {}),
     "GET /tasks/item-n1": () => json(404, { error: { code: "not_found", message: "not_found" } }),
   });
   return { server };
@@ -95,8 +101,9 @@ describe("notification center (BL1)", () => {
         name: 'Okunmadı: Ada seni bir görev için davet etti: "Ortak liste"',
       }),
     ).toBeTruthy();
-    expect(screen.getByText('Ada seni bir görev için davet etti: "Eski"')).toBeTruthy();
     expect(screen.getByRole("button", { name: "Bildirimler, 1 okunmamış" })).toBeTruthy();
+    await fireEvent.press(screen.getByRole("tab", { name: "Okundu" }));
+    expect(await screen.findByText('Ada seni bir görev için davet etti: "Eski"')).toBeTruthy();
   });
 
   it("shows an assignment and opens its task (BL2)", async () => {
@@ -240,12 +247,86 @@ describe("notification center (BL1)", () => {
     expect(screen.queryAllByTestId("unread-dot")).toHaveLength(0);
   });
 
+  it("moves a read notification to the Read tab (BL4, T7.7.3)", async () => {
+    const { server } = center([notification("n1", "Bir"), notification("n2", "İki", true)]);
+    await renderApp(server.api, "/notifications", { tokenStore: memoryTokenStore("t") });
+    const unreadRow = await screen.findByRole("button", {
+      name: 'Okunmadı: Ada seni bir görev için davet etti: "Bir"',
+    });
+    expect(screen.queryByText('Ada seni bir görev için davet etti: "İki"')).toBeNull();
+    await fireEvent.press(unreadRow);
+    await waitFor(() => {
+      expect(screen.queryByText('Ada seni bir görev için davet etti: "Bir"')).toBeNull();
+    });
+    expect(screen.getByText("Bildirim yok")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("tab", { name: "Okundu" }));
+    expect(await screen.findByText('Ada seni bir görev için davet etti: "Bir"')).toBeTruthy();
+    expect(screen.getByText('Ada seni bir görev için davet etti: "İki"')).toBeTruthy();
+    expect(server.calls.some((c) => c.path === "/notifications?read=true")).toBe(true);
+  });
+
   it("refreshes live on notification.new", () => {
     // The `/ws` event invalidates the center's key; every center query starts with it.
     const keys = invalidationsFor({ name: "notification.new", data: { id: "n9" } }, defaultRules);
     expect(keys).toEqual([NOTIFICATIONS_KEY]);
     expect([...NOTIFICATIONS_KEY, "list"].slice(0, NOTIFICATIONS_KEY.length)).toEqual([
       ...NOTIFICATIONS_KEY,
+    ]);
+  });
+
+  it("shows an answered invitation without its buttons (BL4, T7.7.2)", async () => {
+    const answered: Notification = {
+      ...notification("n1", "Ortak liste", true),
+      payload: {
+        type: "invitation",
+        invitation_id: "inv-n1",
+        item_id: "item-n1",
+        item_kind: "task",
+        item_title: "Ortak liste",
+        from_user: "u2",
+        from_name: "Ada",
+        role: "watcher",
+        answer: "declined",
+      },
+    };
+    const { server } = center([answered]);
+    await renderApp(server.api, "/notifications", { tokenStore: memoryTokenStore("t") });
+    await fireEvent.press(await screen.findByRole("tab", { name: "Okundu" }));
+    expect(await screen.findByText("Daveti reddettin.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Kabul et" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Reddet" })).toBeNull();
+  });
+
+  it("removes the buttons right after declining (BL4)", async () => {
+    const { server } = center([notification("n1", "Ortak liste")]);
+    await renderApp(server.api, "/notifications", { tokenStore: memoryTokenStore("t") });
+    await fireEvent.press(await screen.findByRole("button", { name: "Reddet" }));
+    expect(await screen.findByText("Daveti reddettin.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Kabul et" })).toBeNull();
+  });
+
+  it("tells the inviter who declined and opens the item (BL2, T7.7.2)", async () => {
+    const declined: Notification = {
+      id: "d1",
+      payload: {
+        type: "invitation_declined",
+        item_id: "item-d1",
+        item_kind: "task",
+        item_title: "Ortak liste",
+        from_user: "u3",
+        from_name: "Bora",
+      },
+      read_at: null,
+      created_at: "2026-12-06T09:00:00Z",
+    };
+    const { server } = center([declined]);
+    await renderApp(server.api, "/notifications", { tokenStore: memoryTokenStore("t") });
+    expect(await screen.findByText('Bora "Ortak liste" davetini reddetti.')).toBeTruthy();
+  });
+
+  it("refreshes live on notification.updated", () => {
+    expect(invalidationsFor({ name: "notification.updated", data: {} }, defaultRules)).toEqual([
+      NOTIFICATIONS_KEY,
     ]);
   });
 

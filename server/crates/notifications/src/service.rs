@@ -7,7 +7,7 @@ use sqlx::PgPool;
 use uuid::Uuid;
 
 use crate::model::{
-    Channel, NOTIFICATION_PAGE, Notification, NotificationKind, NotificationList,
+    Channel, InvitationAnswer, NOTIFICATION_PAGE, Notification, NotificationKind, NotificationList,
     NotificationPayload, NotificationPreference,
 };
 use crate::push::{PushPublicKey, PushSubscriptionRequest, PushTarget, SendPush};
@@ -15,6 +15,17 @@ use crate::repo::{self, NotificationRow};
 
 /// The realtime event that announces a new notification; it carries only its id.
 pub const NEW_EVENT: &str = "notification.new";
+/// Which invitation notification [`Notifications::mark_answered`] changes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AnsweredInvitation {
+    /// An item invitation, by invitation id.
+    Item(Uuid),
+    /// A team invitation, by team id.
+    Team(Uuid),
+}
+
+/// Announced on the user's channel when one of their notifications changed (T7.7.2).
+pub const UPDATED_EVENT: &str = "notification.updated";
 
 fn internal(err: impl std::error::Error + Send + Sync + 'static) -> AppError {
     AppError::Internal(Box::new(err))
@@ -247,6 +258,48 @@ impl Notifications {
         to_notification(row).map(Some)
     }
 
+    /// Writes the answer into `user`'s invitation notifications that `target` picks and marks
+    /// them read (BL4, T7.7.2); announced on the user's channel when any changed.
+    ///
+    /// # Errors
+    /// [`AppError::Internal`] on database errors.
+    pub async fn mark_answered(
+        &self,
+        user: Uuid,
+        target: AnsweredInvitation,
+        answer: InvitationAnswer,
+    ) -> Result<u64, AppError> {
+        let (payload_type, key, id) = match target {
+            AnsweredInvitation::Item(id) => ("invitation", "invitation_id", id),
+            AnsweredInvitation::Team(id) => ("team_invitation", "team_id", id),
+        };
+        let mut tx = self.pool.begin().await.map_err(internal)?;
+        let changed = repo::mark_answered(
+            &mut *tx,
+            user,
+            (payload_type, key, id),
+            answer.as_str(),
+            self.clock.now(),
+        )
+        .await
+        .map_err(internal)?;
+        if changed > 0 {
+            self.notifier
+                .publish(
+                    &mut *tx,
+                    &RealtimeChannel::User(UserId::from_uuid(user)),
+                    &Event {
+                        name: UPDATED_EVENT.into(),
+                        data: serde_json::json!({}),
+                    },
+                )
+                .await
+                .map_err(internal)?;
+        }
+        tx.commit().await.map_err(internal)?;
+        Ok(changed)
+    }
+
     /// The caller's notifications, newest first, and how many are unread.
     ///
     /// # Errors
@@ -256,7 +309,21 @@ impl Notifications {
         actor: Uuid,
         before: Option<chrono::DateTime<chrono::Utc>>,
     ) -> Result<NotificationList, AppError> {
-        let rows = repo::page(&self.pool, actor, before, NOTIFICATION_PAGE)
+        self.list_where(actor, before, None).await
+    }
+
+    /// Like [`Self::list`], only unread (`Some(false)`) or read (`Some(true)`) ones (BL4,
+    /// T7.7.3). The unread count is always of all.
+    ///
+    /// # Errors
+    /// [`AppError::Internal`] on database errors.
+    pub async fn list_where(
+        &self,
+        actor: Uuid,
+        before: Option<chrono::DateTime<chrono::Utc>>,
+        read: Option<bool>,
+    ) -> Result<NotificationList, AppError> {
+        let rows = repo::page(&self.pool, actor, before, read, NOTIFICATION_PAGE)
             .await
             .map_err(internal)?;
         let unread = repo::unread(&self.pool, actor).await.map_err(internal)?;

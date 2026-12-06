@@ -204,6 +204,20 @@ impl DomainEvent for TeamInvitationCreated {
     const EVENT_TYPE: &'static str = "team.invitation_created";
 }
 
+/// Someone answered a team invitation (TK2, BL4, T7.7.2); published in the answer's
+/// transaction. The invitee's notification shows the answer; a decline tells the inviter.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TeamInvitationAnswered {
+    pub team_id: Uuid,
+    pub user_id: Uuid,
+    pub invited_by: Option<Uuid>,
+    pub joined: bool,
+}
+
+impl DomainEvent for TeamInvitationAnswered {
+    const EVENT_TYPE: &'static str = "team.invitation_answered";
+}
+
 #[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used)]
