@@ -1,4 +1,5 @@
 /** Public surface of the auth feature (T0.4.5); other features import only from here. */
+export { AccountCard } from "./AccountCard";
 export { ConsentScreen } from "./ConsentScreen";
 export { ForgotPasswordScreen } from "./ForgotPasswordScreen";
 export { LanguageSync } from "./LanguageSync";

@@ -124,6 +124,37 @@ impl ForgotPasswordRequest {
     }
 }
 
+/// `POST /auth/password/change` (HS6): a new password for the signed-in user, proved with the
+/// current one.
+#[derive(Debug, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct ChangePasswordRequest {
+    pub current_password: String,
+    /// New password (same rules as at registration).
+    pub new_password: String,
+}
+
+impl ChangePasswordRequest {
+    /// Checks both fields; the current password is only checked for presence and length.
+    pub fn validate(self) -> Result<(String, String), ValidationErrors> {
+        let mut errors = ValidationErrors::new();
+        errors
+            .check(non_blank("current_password", &self.current_password))
+            .check(max_chars(
+                "current_password",
+                &self.current_password,
+                MAX_PASSWORD_CHARS,
+            ))
+            .check(check_password("new_password", &self.new_password));
+        if errors.is_empty() {
+            Ok((self.current_password, self.new_password))
+        } else {
+            Err(errors)
+        }
+    }
+}
+
 impl ResetPasswordRequest {
     /// Checks the new password.
     pub fn validate(self) -> Result<(String, String), ValidationErrors> {

@@ -305,9 +305,92 @@ describe("settings", () => {
       "POST /auth/logout": () => new Response(null, { status: 204 }),
     });
     await renderApp(api, "/settings", { tokenStore: memoryTokenStore("t") });
-    await screen.findByText("Ali");
+    // Settings open as a modal over the app (UX6).
+    expect(await screen.findByRole("header", { name: tr("nav.settings") })).toBeOnTheScreen();
+    await screen.findByText("@Ali");
     expect(screen.getByText("ali@example.com")).toBeOnTheScreen();
-    await press(tr("auth.session.signOut"));
+    const signOut = screen.getAllByRole("button", { name: tr("auth.session.signOut") });
+    await fireEvent.press(signOut[signOut.length - 1]!);
     expect(await screen.findByRole("header", { name: tr("auth.login.title") })).toBeOnTheScreen();
+  });
+
+  it("changes the username and explains a taken one (AK6, HS6)", async () => {
+    const { api, calls } = fakeServer({
+      "GET /me": () => json(200, user),
+      "PATCH /me": (call) => {
+        const { username } = call.body as { username: string };
+        if (username === "Ayse") {
+          return json(422, {
+            error: {
+              code: "validation_failed",
+              message: "validation failed",
+              fields: [{ field: "username", code: "taken", message: "this username is taken" }],
+            },
+          });
+        }
+        return json(200, { ...user, username, display_name: username });
+      },
+    });
+    await renderApp(api, "/settings", { tokenStore: memoryTokenStore("t") });
+    const field = await screen.findByLabelText(tr("settings.username.label"));
+    await fireEvent.changeText(field, "a b");
+    await press(tr("settings.username.save"));
+    expect(await screen.findByText(tr("auth.validation.usernameChars"))).toBeOnTheScreen();
+    expect(calls.filter((c) => c.method === "PATCH")).toEqual([]);
+
+    await fireEvent.changeText(field, "Ayse");
+    await press(tr("settings.username.save"));
+    expect(await screen.findByText(tr("auth.validation.usernameTaken"))).toBeOnTheScreen();
+
+    await fireEvent.changeText(field, " Ali.Veli ");
+    await press(tr("settings.username.save"));
+    expect(await screen.findByText(tr("settings.username.saved"))).toBeOnTheScreen();
+    expect(screen.getByText("@Ali.Veli")).toBeOnTheScreen();
+    expect(calls.filter((c) => c.method === "PATCH").map((c) => c.body)).toEqual([
+      { username: "Ayse" },
+      { username: "Ali.Veli" },
+    ]);
+  });
+
+  it("changes the password with the current one (HS6)", async () => {
+    const { api, calls } = fakeServer({
+      "GET /me": () => json(200, user),
+      "POST /auth/password/change": (call) => {
+        const body = call.body as { current_password: string };
+        if (body.current_password !== "eski sifre") {
+          return json(422, {
+            error: {
+              code: "validation_failed",
+              message: "validation failed",
+              fields: [{ field: "current_password", code: "invalid", message: "wrong" }],
+            },
+          });
+        }
+        return new Response(null, { status: 204 });
+      },
+    });
+    await renderApp(api, "/settings", { tokenStore: memoryTokenStore("t") });
+    await fireEvent.changeText(
+      await screen.findByLabelText(tr("settings.password.current")),
+      "yanlis",
+    );
+    await fireEvent.changeText(screen.getByLabelText(tr("settings.password.new")), "kısa");
+    await press(tr("settings.password.save"));
+    expect(await screen.findByText(tr("auth.validation.passwordShort"))).toBeOnTheScreen();
+
+    await fireEvent.changeText(screen.getByLabelText(tr("settings.password.new")), "yeni sifre 1");
+    await press(tr("settings.password.save"));
+    expect(await screen.findByText(tr("settings.password.wrong"))).toBeOnTheScreen();
+
+    await fireEvent.changeText(
+      screen.getByLabelText(tr("settings.password.current")),
+      "eski sifre",
+    );
+    await press(tr("settings.password.save"));
+    expect(await screen.findByText(tr("settings.password.saved"))).toBeOnTheScreen();
+    expect(calls.filter((c) => c.method === "POST").map((c) => c.body)).toContainEqual({
+      current_password: "eski sifre",
+      new_password: "yeni sifre 1",
+    });
   });
 });

@@ -7,6 +7,7 @@ import { useIncomingCount } from "@/features/friends";
 import { DesktopTray } from "@/features/glance";
 import { useUnreadCount } from "@/features/notifications";
 import { SearchSheet, useSearchShortcut } from "@/features/search";
+import { SettingsHost } from "@/features/settings";
 import { AppShell } from "@/features/shell";
 import { PinnedViews } from "@/features/views";
 import { TagFilterProvider, TagStrip } from "@/lib/tag-filter";
@@ -52,6 +53,7 @@ function Shell() {
         <VerifyEmailBanner />
         <Slot />
         <DetailHost />
+        <SettingsHost />
         <DesktopTray />
         <SearchSheet
           visible={searching}

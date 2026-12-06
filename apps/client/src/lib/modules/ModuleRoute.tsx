@@ -1,8 +1,9 @@
 import { EmptyState, IconButton, Text } from "@secondbrain/ui";
-import { type Href, useRouter } from "expo-router";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
+
+import { useSettingsModal } from "@/lib/settings";
 
 import { useModuleAvailable } from "./useModules";
 
@@ -12,22 +13,15 @@ import { useModuleAvailable } from "./useModules";
  */
 export function ModuleRoute({ moduleKey, children }: { moduleKey: string; children: ReactNode }) {
   const { t } = useTranslation();
-  const router = useRouter();
+  const { open: openSettings } = useSettingsModal();
   const available = useModuleAvailable(moduleKey);
   if (available === null) return <Text tone="muted">{t("common.loading")}</Text>;
   if (available) return children;
-  const settings = "/settings" as Href;
   return (
     <View className="gap-3">
       <EmptyState title={t("modules.off")} description={t("modules.offHint")} />
       <View className="self-center">
-        <IconButton
-          icon="settings"
-          label={t("modules.openSettings")}
-          onPress={() => {
-            router.push(settings);
-          }}
-        />
+        <IconButton icon="settings" label={t("modules.openSettings")} onPress={openSettings} />
       </View>
     </View>
   );

@@ -1,5 +1,5 @@
-//! Profile of the signed-in user (T0.3.7, ARCHITECTURE §5.1): display name, avatar URL,
-//! time zone, language and date format (UX9).
+//! Profile of the signed-in user (T0.3.7, ARCHITECTURE §5.1): username (AK6, HS6), display
+//! name, avatar URL, time zone, language and date format (UX9).
 //!
 //! Validation is pure ([`UpdateProfileRequest::validate`]); [`IdentityService::update_profile`]
 //! applies the result. The avatar is only a link to an image hosted elsewhere: the product has
@@ -13,7 +13,11 @@ use serde::{Deserialize, Deserializer};
 use ts_rs::TS;
 
 use crate::model::{CurrentUser, DateFormat, MAX_DISPLAY_NAME_CHARS, UserId};
-use crate::service::{IdentityService, USER_COLUMNS, UserRow, to_user};
+use crate::service::{
+    IdentityService, USER_COLUMNS, UserRow, is_unique_violation, lock_username, to_user,
+    username_held, username_taken,
+};
+use crate::username;
 
 /// Longest avatar URL.
 pub const MAX_AVATAR_URL_CHARS: usize = 2048;
@@ -24,6 +28,10 @@ pub const MAX_LOCALE_CHARS: usize = 35;
 #[derive(Debug, Default, Deserialize, TS)]
 #[ts(export)]
 pub struct UpdateProfileRequest {
+    /// A new username (AK6 rules). The old one is held for its owner for 30 days.
+    #[serde(default)]
+    #[ts(optional)]
+    pub username: Option<String>,
     /// Name shown to other people (1–100 characters after trimming).
     #[serde(default)]
     #[ts(optional)]
@@ -59,6 +67,7 @@ where
 /// Validated, normalized profile changes. `None` leaves a field unchanged.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct ProfileChanges {
+    pub username: Option<String>,
     pub display_name: Option<String>,
     /// `Some(None)` removes the avatar.
     pub avatar_url: Option<Option<String>>,
@@ -76,6 +85,11 @@ impl UpdateProfileRequest {
             ..ProfileChanges::default()
         };
 
+        if let Some(name) = self.username {
+            let name = name.trim().to_owned();
+            errors.check(username::check("username", &name));
+            changes.username = Some(name);
+        }
         if let Some(name) = self.display_name {
             let name = name.trim().to_owned();
             let checked = non_blank("display_name", &name)
@@ -195,17 +209,27 @@ impl IdentityService {
     /// Applies validated profile changes to the caller's own account and returns the result.
     /// An empty change set only reads the account.
     ///
-    /// Errors: [`AppError::Unauthenticated`] if the account no longer exists.
+    /// A new username (AK6, HS6) is also the name others see, since there is no separate display
+    /// name. The old one is held for the caller for [`crate::service::USERNAME_HOLD`]; a change
+    /// of letter case only is not a release.
+    ///
+    /// Errors: [`AppError::Validation`] with code `taken` on `username` for a name in use or
+    /// held; [`AppError::Unauthenticated`] if the account no longer exists.
     pub async fn update_profile(
         &self,
         user_id: UserId,
         changes: ProfileChanges,
     ) -> Result<CurrentUser, AppError> {
+        let now = self.now();
+        let mut tx = self.pool().begin().await.map_err(AppError::internal)?;
+        if let Some(name) = &changes.username {
+            self.change_username(&mut tx, user_id, name, now).await?;
+        }
         let (avatar_set, avatar_url) = match changes.avatar_url {
             Some(url) => (true, url),
             None => (false, None),
         };
-        sqlx::query_as::<_, UserRow>(sqlx::AssertSqlSafe(format!(
+        let user = sqlx::query_as::<_, UserRow>(sqlx::AssertSqlSafe(format!(
             "UPDATE users SET
                  display_name = COALESCE($2, display_name),
                  avatar_url   = CASE WHEN $3 THEN $4 ELSE avatar_url END,
@@ -222,11 +246,65 @@ impl IdentityService {
         .bind(changes.timezone)
         .bind(changes.locale)
         .bind(changes.date_format.map(DateFormat::as_str))
-        .fetch_optional(self.pool())
+        .fetch_optional(&mut *tx)
         .await
         .map_err(AppError::internal)?
         .map(to_user)
-        .ok_or(AppError::Unauthenticated)
+        .ok_or(AppError::Unauthenticated)?;
+        tx.commit().await.map_err(AppError::internal)?;
+        Ok(user)
+    }
+
+    async fn change_username(
+        &self,
+        tx: &mut sqlx::PgConnection,
+        user_id: UserId,
+        name: &str,
+        now: chrono::DateTime<chrono::Utc>,
+    ) -> Result<(), AppError> {
+        let old: Option<String> =
+            sqlx::query_scalar("SELECT username_key FROM users WHERE id = $1 FOR UPDATE")
+                .bind(user_id.as_uuid())
+                .fetch_optional(&mut *tx)
+                .await
+                .map_err(AppError::internal)?;
+        let old = old.ok_or(AppError::Unauthenticated)?;
+        let new = username::key(name);
+        let mut keys = [old.as_str(), new.as_str()];
+        keys.sort_unstable();
+        for key in keys {
+            lock_username(tx, key).await?;
+        }
+        if new != old {
+            if username_held(tx, &new, Some(user_id.as_uuid()), now).await? {
+                return Err(username_taken());
+            }
+            sqlx::query(
+                "INSERT INTO released_usernames (username_key, released_by, released_at)
+                 VALUES ($1, $2, $3)",
+            )
+            .bind(&old)
+            .bind(user_id.as_uuid())
+            .bind(now)
+            .execute(&mut *tx)
+            .await
+            .map_err(AppError::internal)?;
+        }
+        let updated = sqlx::query(
+            "UPDATE users SET username = $2, username_key = $3, display_name = $2 WHERE id = $1",
+        )
+        .bind(user_id.as_uuid())
+        .bind(name)
+        .bind(&new)
+        .execute(&mut *tx)
+        .await;
+        match updated {
+            Ok(_) => Ok(()),
+            Err(err) if is_unique_violation(&err, "users_username_key_key") => {
+                Err(username_taken())
+            }
+            Err(err) => Err(AppError::internal(err)),
+        }
     }
 }
 
@@ -273,6 +351,7 @@ mod tests {
         assert_eq!(
             changes,
             ProfileChanges {
+                username: None,
                 display_name: Some("Ada".into()),
                 avatar_url: Some(None),
                 timezone: Some("Europe/Istanbul".into()),

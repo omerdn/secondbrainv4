@@ -30,6 +30,7 @@ export type * from "./generated/BudgetCategory";
 export type * from "./generated/BudgetOverview";
 export type * from "./generated/Calendar";
 export type * from "./generated/CalorieLimit";
+export type * from "./generated/ChangePasswordRequest";
 export type * from "./generated/ChangePlanRequest";
 export type * from "./generated/ClientKind";
 export type * from "./generated/ClientMessage";

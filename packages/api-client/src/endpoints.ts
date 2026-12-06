@@ -95,6 +95,7 @@ import type {
   Page,
   RegisterRequest,
   ResetPasswordRequest,
+  ChangePasswordRequest,
   Routine,
   RoutineDay,
   RoutinePeopleDays,
@@ -171,6 +172,9 @@ export function endpoints(api: ApiClient) {
       forgotPassword: (body: ForgotPasswordRequest) =>
         api.post<void>("/auth/password/forgot", body),
       resetPassword: (body: ResetPasswordRequest) => api.post<void>("/auth/password/reset", body),
+      /** A new password, proved with the current one; the other sessions end (PRD HS6). */
+      changePassword: (body: ChangePasswordRequest) =>
+        api.post<void>("/auth/password/change", body),
       /** Native apps only: exchanges a Google authorization code (PKCE) for a bearer session. */
       googleNative: (body: GoogleNativeRequest) =>
         api.post<AuthResponse>("/auth/google/native", body),

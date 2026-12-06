@@ -134,21 +134,62 @@ pub(crate) fn username_taken() -> AppError {
     AppError::Validation(errors)
 }
 
-/// The first free username for `base`: the base, then the base with 2, 3… (AK6). Used where
-/// the user did not choose one (older clients, sign-in with Google or Apple).
+/// How long a released username stays with the person who gave it up (AK6).
+pub const USERNAME_HOLD: chrono::Duration = chrono::Duration::days(30);
+
+/// Whether the name with this key was given up by someone other than `claimant` less than
+/// [`USERNAME_HOLD`] ago (AK6). `None` for a new account, which holds nothing.
+pub(crate) async fn username_held(
+    conn: &mut sqlx::PgConnection,
+    key: &str,
+    claimant: Option<uuid::Uuid>,
+    now: DateTime<Utc>,
+) -> Result<bool, AppError> {
+    sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM released_usernames
+                        WHERE username_key = $1 AND released_at > $2
+                          AND released_by IS DISTINCT FROM $3)",
+    )
+    .bind(key)
+    .bind(now - USERNAME_HOLD)
+    .bind(claimant)
+    .fetch_one(conn)
+    .await
+    .map_err(AppError::internal)
+}
+
+/// Serializes claims and releases of one username until the transaction ends, so a name cannot
+/// be taken while it is being given up.
+pub(crate) async fn lock_username(
+    conn: &mut sqlx::PgConnection,
+    key: &str,
+) -> Result<(), AppError> {
+    sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended('username:' || $1, 0))")
+        .bind(key)
+        .execute(conn)
+        .await
+        .map_err(AppError::internal)?;
+    Ok(())
+}
+
+/// The first free username for `base`: the base, then the base with 2, 3… (AK6), skipping names
+/// in use or held after a change. Used where the user did not choose one (older clients, sign-in
+/// with Google or Apple).
 pub(crate) async fn free_username(
     conn: &mut sqlx::PgConnection,
     base: &str,
+    now: DateTime<Utc>,
 ) -> Result<String, AppError> {
     for attempt in 1..=10_000 {
         let candidate = username::candidate(base, attempt);
+        let key = username::key(&candidate);
         let taken: bool =
             sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM users WHERE username_key = $1)")
-                .bind(username::key(&candidate))
+                .bind(&key)
                 .fetch_one(&mut *conn)
                 .await
                 .map_err(AppError::internal)?;
-        if !taken {
+        if !taken && !username_held(conn, &key, None, now).await? {
             return Ok(candidate);
         }
     }
@@ -248,9 +289,16 @@ impl IdentityService {
         let user_id = UserId::new_at(now);
         let mut tx = self.pool().begin().await.map_err(AppError::internal)?;
         let (username, display_name) = match name {
-            AccountName::Chosen(username) => (username.clone(), username),
+            AccountName::Chosen(username) => {
+                let key = username::key(&username);
+                lock_username(&mut tx, &key).await?;
+                if username_held(&mut tx, &key, None, now).await? {
+                    return Err(username_taken());
+                }
+                (username.clone(), username)
+            }
             AccountName::FromDisplayName(display_name) => (
-                free_username(&mut tx, &username::base_from(&display_name)).await?,
+                free_username(&mut tx, &username::base_from(&display_name), now).await?,
                 display_name,
             ),
         };
@@ -581,7 +629,7 @@ pub(crate) async fn insert_session(
     Ok(IssuedSession { token, expires_at })
 }
 
-fn is_unique_violation(err: &sqlx::Error, constraint: &str) -> bool {
+pub(crate) fn is_unique_violation(err: &sqlx::Error, constraint: &str) -> bool {
     err.as_database_error()
         .is_some_and(|e| e.is_unique_violation() && e.constraint() == Some(constraint))
 }

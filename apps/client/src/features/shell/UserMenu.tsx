@@ -14,6 +14,8 @@ import { useTranslation } from "react-i18next";
 import { Animated, Modal, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useSettingsModal } from "@/lib/settings";
+
 /** Who is signed in, as the shell shows it. */
 export interface ShellAccount {
   name: string;
@@ -45,6 +47,7 @@ export function UserMenu({
     setOpen(false);
     setConfirming(false);
   };
+  const { open: openSettings } = useSettingsModal();
   const go = (path: string) => {
     close();
     const href = path as Href;
@@ -122,7 +125,10 @@ export function UserMenu({
                   <MenuItem
                     icon="settings"
                     label={t("nav.settings")}
-                    onPress={() => go("/settings")}
+                    onPress={() => {
+                      close();
+                      openSettings();
+                    }}
                   />
                   <MenuItem
                     icon="notifications"
