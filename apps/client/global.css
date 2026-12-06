@@ -1,3 +1,41 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/*
+ * Thin scrollbars that follow the theme (T7.7.9, UX10, web only). The colors are the theme's
+ * `--color-*` variables, so light and dark need nothing apart; a scrolled area's bar grows a
+ * little clearer while the pointer is over it. Native platforms keep their own.
+ */
+@layer base {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(var(--color-border)) transparent;
+  }
+
+  *:hover {
+    scrollbar-color: rgb(var(--color-muted)) transparent;
+  }
+
+  /* Engines without `scrollbar-color` (older Safari). */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background-color: rgb(var(--color-border));
+    border: 2px solid transparent;
+    border-radius: 9999px;
+    background-clip: content-box;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: rgb(var(--color-muted));
+  }
+}
