@@ -97,6 +97,20 @@ export const tr = {
     active: "Etiket filtresi açık",
     noMatch: "Seçili etiketlerde burada nesne yok",
   },
+  links: {
+    title: "Bağlı",
+    none: "Bağlı nesne yok.",
+    loadFailed: "Bağlantılar yüklenemedi",
+    openOf: "{{kind}}: {{title}}",
+    add: "Hedefe bağla",
+    pick: "Hedefe bağla",
+    search: "Ara",
+    noGoals: "Bağlanabilecek hedef yok.",
+    linkTo: "{{title}} hedefine bağla",
+    remove: "Bağlantıyı kaldır",
+    removeOf: "{{title}} bağlantısını kaldır",
+    failed: "Bağlantı değiştirilemedi. Tekrar dene.",
+  },
   tags: {
     noneOnItem: "Bu nesnede etiket yok.",
     noneYet: "Henüz etiketin yok. Aşağıdan oluşturabilirsin.",
@@ -197,6 +211,7 @@ export const tr = {
       people: "Kişiler ve paylaşım",
       peopleCount: "Kişiler ve paylaşım, {{count}} üye",
       settings: "Ayarlar, etiketler ve bağlantılar",
+      settingsOnly: "Ayarlar",
     },
     statusLine: {
       today: "bugün",

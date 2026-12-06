@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
 import { Screen } from "@/features/shell";
+import { ItemLinksCard } from "@/lib/links";
 import { ItemTagsCard } from "@/lib/tags";
 import { todayIn, useDateFormat } from "@/lib/dates";
 
@@ -113,6 +114,7 @@ export function RoutineDetailScreen({ id }: { id: string }) {
               </Text>
             </Card>
             <ItemTagsCard itemId={id} readOnly={item.deleted_at !== null} />
+            <ItemLinksCard itemId={id} kind="routine" readOnly={item.deleted_at !== null} />
           </>
         }
       />

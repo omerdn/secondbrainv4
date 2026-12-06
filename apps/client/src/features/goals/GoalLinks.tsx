@@ -22,7 +22,11 @@ function useGoalLinks(goal: Goal) {
   const id = goal.item.id;
   const settle = (next: Goal) => {
     client.setQueryData(["goal", id], next);
-    return client.invalidateQueries({ queryKey: ["goal", id, "progress"] });
+    // The linked-objects box under the tags lists the same links (UX12).
+    return Promise.all([
+      client.invalidateQueries({ queryKey: ["goal", id, "progress"] }),
+      client.invalidateQueries({ queryKey: ["item", id, "links"] }),
+    ]);
   };
   const link = useIdempotentMutation<Goal, LinkVars>(
     ({ itemId, weight }, idempotencyKey) =>
