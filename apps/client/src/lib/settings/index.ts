@@ -39,7 +39,8 @@ export function useSettingsModal() {
   const open = useCallback(() => {
     if (isOpen) return;
     pushed = true;
-    router.push(withSettings(pathname, params, true) as Href);
+    const href = withSettings(pathname, params, true) as Href;
+    router.push(href);
   }, [router, pathname, params, isOpen]);
   const close = useCallback(() => {
     if (pushed && router.canGoBack()) {
@@ -48,7 +49,8 @@ export function useSettingsModal() {
       return;
     }
     pushed = false;
-    router.replace(withSettings(pathname, params, false) as Href);
+    const href = withSettings(pathname, params, false) as Href;
+    router.replace(href);
   }, [router, pathname, params]);
   return { isOpen, open, close };
 }
