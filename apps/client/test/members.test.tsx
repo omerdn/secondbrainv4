@@ -35,7 +35,7 @@ const friends: Friend[] = [
 ];
 
 /** A fake item backend whose members follow the screen. */
-const backend = (owner: string, initial: ItemMembers) => {
+const backend = (owner: string, initial: ItemMembers, emptyPreview = false) => {
   let members = initial;
   const server = fakeServer({
     "GET /me": () => json(200, user),
@@ -48,7 +48,9 @@ const backend = (owner: string, initial: ItemMembers) => {
     "GET /friends": () => json(200, friends),
     "POST /access/preview": () =>
       json(200, {
-        items: [{ item_id: "t1", new_viewers: ["u3"] }],
+        items: emptyPreview
+          ? []
+          : [{ item_id: "p1", kind: "page", title: "Plan", new_viewers: ["u3"] }],
         people: [{ id: "u3", display_name: null }],
       }),
     "POST /items/t1/invitations": (call) => {
@@ -139,6 +141,18 @@ describe("member management (N2, V5, V7)", () => {
       to_user: "u3",
       role: "watcher",
     });
+  });
+
+  it("invites without asking when nothing else would be shared (T7.7.4)", async () => {
+    const server = backend("u1", owned, true);
+    await renderApp(server.api, "/?detail=item%3At1&panel=people", {
+      tokenStore: memoryTokenStore("t"),
+    });
+    await fireEvent.press(await screen.findByRole("button", { name: "Üye ekle" }));
+    await fireEvent.press(await screen.findByRole("radio", { name: "İzleyici" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Can kişisini davet et" }));
+    expect(await screen.findByText("Davet bekliyor · İzleyici")).toBeTruthy();
+    expect(screen.queryByText("Paylaşımı onayla")).toBeNull();
   });
 
   it("does not invite when the preview is cancelled", async () => {

@@ -2,8 +2,11 @@ import { useApi } from "@secondbrain/api-client/react";
 import type { AccessPreviewRequest } from "@secondbrain/api-types";
 import { Button, Sheet, Text } from "@secondbrain/ui";
 import { useQuery } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
+
+import { kindLabel } from "@/lib/items";
 
 export interface ShareConfirmDialogProps {
   /** The action about to happen; `null` keeps the dialog closed. */
@@ -23,8 +26,10 @@ export interface ShareConfirmDialogProps {
 }
 
 /**
- * Shows who would gain access before an action that widens visibility, and asks for approval
- * (PRD V7). The action cannot be confirmed until the server has answered.
+ * Shows who would gain access to what before an action that widens visibility, and asks for
+ * approval (PRD V7). The action cannot be confirmed until the server has answered. When nobody
+ * would gain access to anything (adding a member to an item with nothing linked, T7.7.4), there
+ * is nothing to warn about: the action runs without asking.
  */
 export function ShareConfirmDialog({
   request,
@@ -51,9 +56,18 @@ export function ShareConfirmDialog({
   });
   // Refetching old data must not count as an answer for the current state.
   const ready = preview.isSuccess && !preview.isFetching;
+  const nothingToWarn = ready && preview.data.items.length === 0;
+  // Runs the action once per request when there is nothing to warn about.
+  const ran = useRef<AccessPreviewRequest | null>(null);
+  useEffect(() => {
+    if (request !== null && nothingToWarn && ran.current !== request) {
+      ran.current = request;
+      onConfirm();
+    }
+  }, [request, nothingToWarn, onConfirm]);
   return (
     <Sheet
-      visible={request !== null}
+      visible={request !== null && !nothingToWarn}
       onClose={onCancel}
       title={t("share.title")}
       closeLabel={t("share.cancel")}
@@ -81,16 +95,27 @@ export function ShareConfirmDialog({
         </View>
       ) : !ready ? (
         <Text tone="muted">{t("share.checking")}</Text>
-      ) : preview.data.people.length === 0 ? (
-        <Text>{t("share.nobody")}</Text>
-      ) : (
-        <View className="gap-2">
-          <Text>{t("share.willSee", { count: preview.data.items.length })}</Text>
-          {preview.data.people.map((person) => (
-            <Text key={person.id} className="font-semibold">
-              {person.display_name ?? knownNames[person.id] ?? t("share.unknownPerson")}
-            </Text>
-          ))}
+      ) : nothingToWarn ? null : (
+        <View className="gap-3">
+          <View className="gap-1">
+            <Text>{t("share.people")}</Text>
+            {preview.data.people.map((person) => (
+              <Text key={person.id} className="font-semibold">
+                {person.display_name ?? knownNames[person.id] ?? t("share.unknownPerson")}
+              </Text>
+            ))}
+          </View>
+          <View className="gap-1">
+            <Text>{t("share.objects", { count: preview.data.items.length })}</Text>
+            {preview.data.items.map((item) => (
+              <Text key={item.item_id}>
+                {t("share.object", {
+                  kind: t(`items.kinds.${kindLabel(item.kind)}`),
+                  title: item.title,
+                })}
+              </Text>
+            ))}
+          </View>
         </View>
       )}
     </Sheet>

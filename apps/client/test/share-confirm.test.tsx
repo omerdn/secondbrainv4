@@ -12,7 +12,7 @@ import { apiError, fakeServer, json } from "./support/api";
 const link: AccessPreviewRequest = { action: "link", page_id: "p1", item_id: "t1" };
 
 const preview = (over: Partial<AccessPreview> = {}): AccessPreview => ({
-  items: [{ item_id: "p1", new_viewers: ["u2", "u3"] }],
+  items: [{ item_id: "p1", kind: "page", title: "Toplantı notları", new_viewers: ["u2", "u3"] }],
   people: [
     { id: "u2", display_name: "Ayşe" },
     { id: "u3", display_name: "Mehmet" },
@@ -66,7 +66,9 @@ describe("share confirmation (V7)", () => {
     const { server, onConfirm } = await setup(() => json(200, preview()));
     expect(await screen.findByText("Ayşe")).toBeTruthy();
     expect(screen.getByText("Mehmet")).toBeTruthy();
-    expect(screen.getByText("Bu işlemle şu kişiler 1 nesneyi görebilecek:")).toBeTruthy();
+    expect(screen.getByText("Yeni erişim kazanacak kişiler:")).toBeTruthy();
+    expect(screen.getByText("Erişecekleri nesne:")).toBeTruthy();
+    expect(screen.getByText("Sayfa · Toplantı notları")).toBeTruthy();
     expect(server.calls[0]?.body).toEqual(link);
     expect(onConfirm).not.toHaveBeenCalled();
     await fireEvent.press(confirm());
@@ -109,27 +111,32 @@ describe("share confirmation (V7)", () => {
     expect(confirm()).toBeEnabled();
   });
 
-  it("says so when nobody gains access, and still allows the action", async () => {
-    const { onConfirm } = await setup(() => json(200, { items: [], people: [] }));
-    expect(await screen.findByText("Kimse yeni erişim kazanmayacak.")).toBeTruthy();
-    await fireEvent.press(confirm());
-    expect(onConfirm).toHaveBeenCalledTimes(1);
+  it("runs the action without asking when nobody gains access to anything (T7.7.4)", async () => {
+    const { onConfirm } = await setup(() => json(200, { items: [], people: [] }), {
+      request: { action: "add_member", item_id: "t1", user_id: "u5", role: "watcher" },
+    });
+    await waitFor(() => {
+      expect(onConfirm).toHaveBeenCalledTimes(1);
+    });
+    expect(screen.queryByText("Paylaşımı onayla")).toBeNull();
   });
 
-  it("counts several items and names an unknown person neutrally", async () => {
+  it("lists several items by kind and title and names an unknown person neutrally", async () => {
     await setup(() =>
       json(
         200,
         preview({
           items: [
-            { item_id: "a", new_viewers: ["u9"] },
-            { item_id: "b", new_viewers: ["u9"] },
+            { item_id: "a", kind: "page", title: "Plan", new_viewers: ["u9"] },
+            { item_id: "b", kind: "routine", title: "Koşu", new_viewers: ["u9"] },
           ],
           people: [{ id: "u9", display_name: null }],
         }),
       ),
     );
-    expect(await screen.findByText("Bu işlemle şu kişiler 2 nesneyi görebilecek:")).toBeTruthy();
+    expect(await screen.findByText("Erişecekleri 2 nesne:")).toBeTruthy();
+    expect(screen.getByText("Sayfa · Plan")).toBeTruthy();
+    expect(screen.getByText("Rutin · Koşu")).toBeTruthy();
     expect(screen.getByText("Bir kişi")).toBeTruthy();
   });
 
@@ -139,7 +146,7 @@ describe("share confirmation (V7)", () => {
         json(
           200,
           preview({
-            items: [{ item_id: "t1", new_viewers: ["u5"] }],
+            items: [{ item_id: "p1", kind: "page", title: "Plan", new_viewers: ["u5"] }],
             people: [{ id: "u5", display_name: null }],
           }),
         ),

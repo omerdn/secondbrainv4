@@ -151,9 +151,10 @@ export const en: Catalog = {
     failed: "Could not check who would get access.",
     retry: "Try again",
     cancel: "Cancel",
-    nobody: "Nobody gains access.",
-    willSee_one: "These people will be able to see {{count}} item:",
-    willSee_other: "These people will be able to see {{count}} items:",
+    people: "People who will gain access:",
+    objects_one: "What they will see:",
+    objects_other: "The {{count}} things they will see:",
+    object: "{{kind}} · {{title}}",
     unknownPerson: "Someone",
   },
   views: {
