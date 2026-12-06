@@ -75,7 +75,7 @@ async fn send(
 ) -> Result<(StatusCode, Json<OutgoingRequest>), AppError> {
     state
         .friendships
-        .send(auth.user_id.as_uuid(), &request.email)
+        .send(auth.user_id.as_uuid(), &request.username)
         .await
         .map(|sent| (StatusCode::CREATED, Json(sent)))
 }

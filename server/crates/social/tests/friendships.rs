@@ -70,8 +70,8 @@ impl World {
     }
 
     /// Sends a request and has it accepted.
-    async fn befriend(&self, a: Uuid, b: Uuid, b_email: &str) {
-        self.social.send(a, b_email).await.unwrap();
+    async fn befriend(&self, a: Uuid, b: Uuid, b_name: &str) {
+        self.social.send(a, b_name).await.unwrap();
         let id = self.social.incoming(b).await.unwrap()[0].id;
         self.social.accept(b, id).await.unwrap();
     }
@@ -110,8 +110,8 @@ async fn ak1_request_accept_and_unfriend() {
     let ada = w.user("ada@example.com", "Ada").await;
     let bob = w.user("bob@example.com", "Bob").await;
 
-    let sent = w.social.send(ada, "  BOB@Example.com ").await.unwrap();
-    assert_eq!(sent.to_email, "bob@example.com");
+    let sent = w.social.send(ada, "  BOB ").await.unwrap();
+    assert_eq!(sent.to, "BOB");
     assert_eq!(
         w.social.outgoing(ada).await.unwrap(),
         std::slice::from_ref(&sent)
@@ -134,7 +134,7 @@ async fn ak1_request_accept_and_unfriend() {
     assert_eq!(w.social.friends(bob).await.unwrap()[0].user_id, ada);
     assert!(w.social.outgoing(ada).await.unwrap().is_empty());
     assert!(matches!(
-        w.social.send(ada, "bob@example.com").await,
+        w.social.send(ada, "bob").await,
         Err(AppError::Conflict(_))
     ));
 
@@ -153,12 +153,12 @@ async fn ak1_decline_and_cancel() {
     let bob = w.user("bob@example.com", "Bob").await;
     let cem = w.user("cem@example.com", "Cem").await;
 
-    let to_bob = w.social.send(ada, "bob@example.com").await.unwrap();
+    let to_bob = w.social.send(ada, "bob").await.unwrap();
     w.social.decline(bob, to_bob.id).await.unwrap();
     assert!(w.social.incoming(bob).await.unwrap().is_empty());
     assert!(w.social.friends(ada).await.unwrap().is_empty());
 
-    let to_cem = w.social.send(ada, "cem@example.com").await.unwrap();
+    let to_cem = w.social.send(ada, "cem").await.unwrap();
     // Nobody else takes back or answers Ada's request.
     assert!(matches!(
         w.social.cancel(bob, to_cem.id).await,
@@ -175,7 +175,7 @@ async fn ak1_decline_and_cancel() {
         Err(AppError::NotFound)
     ));
     // Cancelled, not declined: asking again is fine.
-    w.social.send(ada, "cem@example.com").await.unwrap();
+    w.social.send(ada, "cem").await.unwrap();
 }
 
 #[tokio::test]
@@ -183,10 +183,10 @@ async fn ak2_a_declined_request_waits_and_is_not_told_apart() {
     let w = World::new().await;
     let ada = w.user("ada@example.com", "Ada").await;
     let bob = w.user("bob@example.com", "Bob").await;
-    let first = w.social.send(ada, "bob@example.com").await.unwrap();
-    let duplicate = w.social.send(ada, "bob@example.com").await;
+    let first = w.social.send(ada, "bob").await.unwrap();
+    let duplicate = w.social.send(ada, "bob").await;
     w.social.decline(bob, first.id).await.unwrap();
-    let too_soon = w.social.send(ada, "bob@example.com").await;
+    let too_soon = w.social.send(ada, "bob").await;
     // The same answer for "already pending" and "declined lately".
     let message = |result: Result<_, AppError>| match result {
         Err(AppError::Conflict(message)) => message,
@@ -194,7 +194,7 @@ async fn ak2_a_declined_request_waits_and_is_not_told_apart() {
     };
     assert_eq!(message(duplicate), message(too_soon));
     w.clock.advance(DECLINE_COOLDOWN + Duration::minutes(1));
-    w.social.send(ada, "bob@example.com").await.unwrap();
+    w.social.send(ada, "bob").await.unwrap();
     assert_eq!(w.social.incoming(bob).await.unwrap().len(), 1);
 }
 
@@ -203,17 +203,14 @@ async fn ak2_requests_are_rate_limited() {
     let w = World::new().await;
     let ada = w.user("ada@example.com", "Ada").await;
     for n in 0..REQUESTS_PER_DAY {
-        w.social
-            .send(ada, &format!("kisi{n}@example.com"))
-            .await
-            .unwrap();
+        w.social.send(ada, &format!("kisi{n}")).await.unwrap();
     }
     assert!(matches!(
-        w.social.send(ada, "bir-fazla@example.com").await,
+        w.social.send(ada, "bir_fazla").await,
         Err(AppError::RateLimited { .. })
     ));
     w.clock.advance(Duration::hours(24));
-    w.social.send(ada, "bir-fazla@example.com").await.unwrap();
+    w.social.send(ada, "bir_fazla").await.unwrap();
 }
 
 #[tokio::test]
@@ -224,10 +221,10 @@ async fn ak2_a_blocked_sender_learns_nothing_and_reaches_nobody() {
     w.social.block(bob, ada).await.unwrap();
 
     // To Bob, who blocked her, and to an address with no account: the same answer.
-    let to_bob = w.social.send(ada, "bob@example.com").await.unwrap();
-    let to_nobody = w.social.send(ada, "kimse@example.com").await.unwrap();
-    assert_eq!(to_bob.to_email, "bob@example.com");
-    assert_eq!(to_nobody.to_email, "kimse@example.com");
+    let to_bob = w.social.send(ada, "bob").await.unwrap();
+    let to_nobody = w.social.send(ada, "kimse").await.unwrap();
+    assert_eq!(to_bob.to, "bob");
+    assert_eq!(to_nobody.to, "kimse");
     assert_eq!(w.social.outgoing(ada).await.unwrap().len(), 2);
     assert!(w.social.incoming(bob).await.unwrap().is_empty());
     assert!(matches!(
@@ -243,9 +240,9 @@ async fn ak1_blocking_ends_the_friendship_and_open_requests() {
     let w = World::new().await;
     let ada = w.user("ada@example.com", "Ada").await;
     let bob = w.user("bob@example.com", "Bob").await;
-    w.befriend(ada, bob, "bob@example.com").await;
-    w.social.send(bob, "x@example.com").await.unwrap();
-    let pending = w.social.send(ada, "cem@example.com").await.unwrap();
+    w.befriend(ada, bob, "bob").await;
+    w.social.send(bob, "xavier").await.unwrap();
+    let pending = w.social.send(ada, "cem").await.unwrap();
 
     w.social.block(ada, bob).await.unwrap();
     assert!(w.social.friends(ada).await.unwrap().is_empty());
@@ -253,7 +250,7 @@ async fn ak1_blocking_ends_the_friendship_and_open_requests() {
     assert_eq!(w.social.blocked(ada).await.unwrap()[0].user_id, bob);
     // Ada cannot ask Bob while she blocks him; her other requests are untouched.
     assert!(matches!(
-        w.social.send(ada, "bob@example.com").await,
+        w.social.send(ada, "bob").await,
         Err(AppError::Validation(_))
     ));
     assert_eq!(w.social.outgoing(ada).await.unwrap(), [pending]);
@@ -271,7 +268,7 @@ async fn ak1_blocking_ends_the_friendship_and_open_requests() {
         w.social.unblock(ada, bob).await,
         Err(AppError::NotFound)
     ));
-    w.social.send(ada, "bob@example.com").await.unwrap();
+    w.social.send(ada, "bob").await.unwrap();
 }
 
 #[tokio::test]
@@ -281,7 +278,7 @@ async fn v1_only_friends_who_did_not_block_each_other_share() {
     let bob = w.user("bob@example.com", "Bob").await;
     let cem = w.user("cem@example.com", "Cem").await;
     assert!(w.invite(ada, bob).await.is_err(), "strangers do not share");
-    w.befriend(ada, bob, "bob@example.com").await;
+    w.befriend(ada, bob, "bob").await;
     w.invite(ada, bob).await.unwrap();
     assert!(w.invite(ada, cem).await.is_err());
     w.social.block(bob, ada).await.unwrap();
@@ -298,7 +295,7 @@ async fn requests_are_checked() {
         Err(AppError::Validation(_))
     ));
     assert!(matches!(
-        w.social.send(ada, "ADA@example.com").await,
+        w.social.send(ada, "ADA").await,
         Err(AppError::Validation(_))
     ));
 }
@@ -324,8 +321,8 @@ async fn ak3_a_friend_is_nudged_at_most_once_a_day() {
     let ali = w.user("ali@example.com", "Ali").await;
     let ayse = w.user("ayse@example.com", "Ayşe").await;
     let can = w.user("can@example.com", "Can").await;
-    w.befriend(ali, ayse, "ayse@example.com").await;
-    w.befriend(ali, can, "can@example.com").await;
+    w.befriend(ali, ayse, "ayse").await;
+    w.befriend(ali, can, "can").await;
     w.in_zone(ali, "Europe/Istanbul").await;
 
     w.social.nudge(ali, ayse).await.unwrap();
@@ -359,7 +356,7 @@ async fn ak2_only_friends_who_did_not_block_can_be_nudged() {
         w.social.nudge(ali, ali).await,
         Err(AppError::Validation(_))
     ));
-    w.befriend(ali, ayse, "ayse@example.com").await;
+    w.befriend(ali, ayse, "ayse").await;
     w.social.block(ayse, ali).await.unwrap();
     // Blocked either way: the same answer as for a stranger, so the block does not show.
     assert!(matches!(
@@ -369,5 +366,35 @@ async fn ak2_only_friends_who_did_not_block_can_be_nudged() {
     assert!(matches!(
         w.social.nudge(ayse, ali).await,
         Err(AppError::Forbidden)
+    ));
+}
+
+#[tokio::test]
+async fn ak6_nobody_is_found_by_email() {
+    let w = World::new().await;
+    let ada = w.user("ada@example.com", "Ada").await;
+    let bob = w.user("bob@example.com", "Bob").await;
+    for address in ["bob@example.com", "BOB@EXAMPLE.COM"] {
+        assert!(matches!(
+            w.social.send(ada, address).await,
+            Err(AppError::Validation(_))
+        ));
+    }
+    assert!(w.social.incoming(bob).await.unwrap().is_empty());
+    assert!(w.social.outgoing(ada).await.unwrap().is_empty());
+    // The username finds them, whatever its case or Turkish letters.
+    w.social.send(ada, "BOB").await.unwrap();
+    assert_eq!(w.social.incoming(bob).await.unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn ak6_a_name_is_asked_once_whatever_its_letters() {
+    let w = World::new().await;
+    let ada = w.user("ada@example.com", "Ada").await;
+    w.user("cagri@example.com", "Çağrı").await;
+    w.social.send(ada, "Çağrı").await.unwrap();
+    assert!(matches!(
+        w.social.send(ada, "CAGRI").await,
+        Err(AppError::Conflict(_))
     ));
 }

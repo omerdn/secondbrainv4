@@ -842,11 +842,11 @@ export const en: Catalog = {
   },
   friends: {
     add: "Add a friend",
-    email: "E-mail address",
+    username: "Username",
     send: "Send request",
     sent: "Request sent.",
     title: "Friends",
-    none: "No friends yet. Send a request by e-mail.",
+    none: "No friends yet. Send a request by username.",
     incoming: "Requests",
     wantsToBeFriends: "{{name}} wants to be your friend.",
     accept: "Accept",
@@ -858,7 +858,7 @@ export const en: Catalog = {
     outgoing: "Sent requests",
     pending: "Pending",
     cancel: "Take back",
-    cancelTo: "Take back the request to {{email}}",
+    cancelTo: "Take back the request to {{name}}",
     blocked: "Blocked",
     unblock: "Unblock",
     unblockOf: "Unblock {{name}}",
@@ -870,8 +870,8 @@ export const en: Catalog = {
     failed: "That did not work. Try again.",
     errors: {
       rateLimited: "You sent too many requests in a short time. Try again later.",
-      email: "A request cannot go to this address. Check it.",
-      conflict: "You asked this address recently, or you are friends already.",
+      username: "A request cannot go to this username. Check it.",
+      conflict: "You asked this person recently, or you are friends already.",
     },
   },
   notifications: {

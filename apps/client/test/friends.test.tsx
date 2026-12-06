@@ -47,12 +47,12 @@ const social = (extra: Record<string, (call: Call) => Response> = {}) => {
     "GET /friend-requests/outgoing": () => json(200, outgoing),
     "GET /blocks": () => json(200, blocked),
     "POST /friend-requests": (call) => {
-      const { email } = call.body as { email: string };
-      if (email === "tekrar@example.com") return apiError(409, "conflict");
-      if (email === "kendim@example.com") return apiError(422, "validation_failed");
+      const { username } = call.body as { username: string };
+      if (username === "Tekrar") return apiError(409, "conflict");
+      if (username === "Kendim") return apiError(422, "validation_failed");
       const sent = {
         id: `o${outgoing.length}`,
-        to_email: email.trim().toLowerCase(),
+        to: username,
         created_at: at,
       };
       outgoing = [sent, ...outgoing];
@@ -112,39 +112,34 @@ describe("friends screen (AK1)", () => {
     });
   });
 
-  it("sends a request by e-mail and takes it back", async () => {
+  it("sends a request by username and takes it back (AK6)", async () => {
     const server = social();
     await open(server);
-    await fireEvent.changeText(await screen.findByLabelText("E-posta adresi"), "Bob@Example.com");
+    await fireEvent.changeText(await screen.findByLabelText("Kullanıcı adı"), " Bob.42 ");
     await fireEvent.press(screen.getByRole("button", { name: "İstek gönder" }));
     expect(await screen.findByText("İstek gönderildi.")).toBeTruthy();
-    expect(await screen.findByText("bob@example.com")).toBeTruthy();
+    expect(await screen.findByText("Bob.42")).toBeTruthy();
     expect(server.calls.find((c) => c.method === "POST")?.body).toEqual({
-      email: "Bob@Example.com",
+      username: "Bob.42",
     });
-    await fireEvent.press(
-      screen.getByRole("button", { name: "bob@example.com isteğini geri çek" }),
-    );
+    await fireEvent.press(screen.getByRole("button", { name: "Bob.42 isteğini geri çek" }));
     await waitFor(() => {
-      expect(screen.queryByText("bob@example.com")).toBeNull();
+      expect(screen.queryByText("Bob.42")).toBeNull();
     });
   });
 
   it("explains a refused request in Turkish", async () => {
     const server = social();
     await open(server);
-    await fireEvent.changeText(
-      await screen.findByLabelText("E-posta adresi"),
-      "tekrar@example.com",
-    );
+    await fireEvent.changeText(await screen.findByLabelText("Kullanıcı adı"), "Tekrar");
     await fireEvent.press(screen.getByRole("button", { name: "İstek gönder" }));
     expect(
-      await screen.findByText("Bu adrese yakın zamanda istek gönderdin ya da zaten arkadaşsınız."),
+      await screen.findByText("Bu kişiye yakın zamanda istek gönderdin ya da zaten arkadaşsınız."),
     ).toBeTruthy();
-    await fireEvent.changeText(screen.getByLabelText("E-posta adresi"), "kendim@example.com");
+    await fireEvent.changeText(screen.getByLabelText("Kullanıcı adı"), "Kendim");
     await fireEvent.press(screen.getByRole("button", { name: "İstek gönder" }));
     expect(
-      await screen.findByText("Bu adrese istek gönderilemez. Adresi kontrol et."),
+      await screen.findByText("Bu kullanıcı adına istek gönderilemez. Adı kontrol et."),
     ).toBeTruthy();
   });
 

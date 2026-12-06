@@ -82,8 +82,8 @@ async fn notebook_editors_cannot_delete_its_pages_or_the_notebook() {
     let world = World::new().await;
     let items = world.items();
     let (ali, _) = world.person("Ali").await;
-    let (ayse, ayse_email) = world.person("Ayşe").await;
-    world.befriend(ali, ayse, &ayse_email).await;
+    let (ayse, ayse_name) = world.person("Ayşe").await;
+    world.befriend(ali, ayse, &ayse_name).await;
     let (notebook, page) = world
         .shared_notebook(ali, ayse, items::InvitationRole::Editor)
         .await;

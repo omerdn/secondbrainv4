@@ -138,12 +138,12 @@ impl World {
         .validate()
         .unwrap();
         let (user, _) = self.identity().register(request).await.unwrap();
-        (user.id.as_uuid(), email)
+        (user.id.as_uuid(), user.username)
     }
 
-    async fn befriend(&self, a: Uuid, b: Uuid, b_email: &str) {
+    async fn befriend(&self, a: Uuid, b: Uuid, b_name: &str) {
         let social = self.friendships();
-        social.send(a, b_email).await.unwrap();
+        social.send(a, b_name).await.unwrap();
         let request = social.incoming(b).await.unwrap()[0].id;
         social.accept(b, request).await.unwrap();
     }
@@ -180,8 +180,8 @@ fn from(item_id: Uuid, visibility: TemplateVisibility) -> CreateTemplateRequest 
 async fn a_task_from_a_template_has_its_structure_and_nothing_personal() {
     let w = World::new().await;
     let (me, _) = w.person("Ada").await;
-    let (friend, friend_email) = w.person("Bora").await;
-    w.befriend(me, friend, &friend_email).await;
+    let (friend, friend_name) = w.person("Bora").await;
+    w.befriend(me, friend, &friend_name).await;
     let m = w.modules();
 
     let task = m
@@ -405,9 +405,9 @@ async fn routines_trackers_goals_and_notebooks_round_trip() {
 async fn v9_a_template_is_seen_only_by_its_owner_and_friends_it_is_shared_with() {
     let w = World::new().await;
     let (me, _) = w.person("Ada").await;
-    let (friend, friend_email) = w.person("Bora").await;
+    let (friend, friend_name) = w.person("Bora").await;
     let (stranger, _) = w.person("Cem").await;
-    w.befriend(me, friend, &friend_email).await;
+    w.befriend(me, friend, &friend_name).await;
     let m = w.modules();
     let svc = w.templates();
 

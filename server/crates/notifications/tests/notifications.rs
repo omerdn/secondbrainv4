@@ -918,7 +918,7 @@ async fn ak3_a_nudge_becomes_the_friends_notification() {
     let ada = w.user("ada@example.com", "Ada").await;
     let bob = w.user("bob@example.com", "Bob").await;
     let social = social::Friendships::new(w.db.pool().clone(), w.clock.clone(), w.identity.clone());
-    social.send(ada, "bob@example.com").await.unwrap();
+    social.send(ada, "bob").await.unwrap();
     let request = social.incoming(bob).await.unwrap()[0].id;
     social.accept(bob, request).await.unwrap();
 
@@ -1129,11 +1129,11 @@ async fn bl1_a_friend_request_to_an_account_is_mailed_and_a_silenced_one_is_not(
     w.user("bob@example.com", "Bob").await;
     let can = w.user("can@example.com", "Can").await;
     let social = social::Friendships::new(w.db.pool().clone(), w.clock.clone(), w.identity.clone());
-    social.send(ada, "bob@example.com").await.unwrap();
+    social.send(ada, "bob").await.unwrap();
     // An unknown address and a request Can's block silences send nothing (AK2).
-    social.send(ada, "nobody@example.com").await.unwrap();
+    social.send(ada, "nobody").await.unwrap();
     social.block(can, ada).await.unwrap();
-    social.send(ada, "can@example.com").await.unwrap();
+    social.send(ada, "can").await.unwrap();
     w.deliver().await;
     let sent = w.send_emails().await;
     assert_eq!(sent.len(), 1);
@@ -1149,7 +1149,7 @@ async fn bl2_a_declined_friend_request_tells_nobody() {
     let ada = w.user("ada@example.com", "Ada").await;
     let bob = w.user("bob@example.com", "Bob").await;
     let social = social::Friendships::new(w.db.pool().clone(), w.clock.clone(), w.identity.clone());
-    social.send(ada, "bob@example.com").await.unwrap();
+    social.send(ada, "bob").await.unwrap();
     let request = social.incoming(bob).await.unwrap().remove(0).id;
     social.decline(bob, request).await.unwrap();
     w.deliver().await;

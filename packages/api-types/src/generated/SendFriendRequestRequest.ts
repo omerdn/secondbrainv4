@@ -3,4 +3,4 @@
 /**
  * `POST /friend-requests` body.
  */
-export type SendFriendRequestRequest = { email: string, };
+export type SendFriendRequestRequest = { username: string, };

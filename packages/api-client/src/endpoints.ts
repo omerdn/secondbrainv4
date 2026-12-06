@@ -497,9 +497,9 @@ export function endpoints(api: ApiClient) {
       list: () => api.get<Friend[]>("/friends"),
       incoming: () => api.get<IncomingFriendRequest[]>("/friend-requests/incoming"),
       outgoing: () => api.get<OutgoingFriendRequest[]>("/friend-requests/outgoing"),
-      /** The same answer whether or not the address has an account (PRD AK2). */
-      send: (email: string, options?: MutationOptions) =>
-        api.post<OutgoingFriendRequest>("/friend-requests", { email }, options),
+      /** By username only; the same answer whether or not the name has an account (AK2, AK6). */
+      send: (username: string, options?: MutationOptions) =>
+        api.post<OutgoingFriendRequest>("/friend-requests", { username }, options),
       accept: (id: string, options?: MutationOptions) =>
         api.post<Friend>(`/friend-requests/${encodeURIComponent(id)}/accept`, undefined, options),
       decline: (id: string, options?: MutationOptions) =>

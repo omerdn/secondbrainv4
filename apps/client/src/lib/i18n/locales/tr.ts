@@ -845,11 +845,11 @@ export const tr = {
   },
   friends: {
     add: "Arkadaş ekle",
-    email: "E-posta adresi",
+    username: "Kullanıcı adı",
     send: "İstek gönder",
     sent: "İstek gönderildi.",
     title: "Arkadaşlar",
-    none: "Henüz arkadaşın yok. E-posta adresiyle istek gönderebilirsin.",
+    none: "Henüz arkadaşın yok. Kullanıcı adıyla istek gönderebilirsin.",
     incoming: "Gelen istekler",
     wantsToBeFriends: "{{name}} seninle arkadaş olmak istiyor.",
     accept: "Kabul et",
@@ -861,7 +861,7 @@ export const tr = {
     outgoing: "Gönderilen istekler",
     pending: "Bekliyor",
     cancel: "Geri çek",
-    cancelTo: "{{email}} isteğini geri çek",
+    cancelTo: "{{name}} isteğini geri çek",
     blocked: "Engellenenler",
     unblock: "Engeli kaldır",
     unblockOf: "{{name}} engelini kaldır",
@@ -873,8 +873,8 @@ export const tr = {
     failed: "İşlem yapılamadı. Tekrar dene.",
     errors: {
       rateLimited: "Kısa sürede çok fazla istek gönderdin. Daha sonra tekrar dene.",
-      email: "Bu adrese istek gönderilemez. Adresi kontrol et.",
-      conflict: "Bu adrese yakın zamanda istek gönderdin ya da zaten arkadaşsınız.",
+      username: "Bu kullanıcı adına istek gönderilemez. Adı kontrol et.",
+      conflict: "Bu kişiye yakın zamanda istek gönderdin ya da zaten arkadaşsınız.",
     },
   },
   notifications: {
