@@ -92,19 +92,16 @@ impl RoutineProgress {
         entries: &[tracking::TrackerEntry],
     ) -> Result<crate::counts::DayCounts, AppError> {
         use crate::counts::{CompletionMode, DayCounts};
-        let mode = CompletionMode::parse(&routine.completion_mode).unwrap_or_default();
-        let people = match (&self.items, mode) {
-            (Some(items), CompletionMode::Individual) => {
+        let modes = crate::service::mode_spans(&self.pool, routine).await?;
+        let individual = modes.iter().any(|s| s.mode == CompletionMode::Individual);
+        let people = match &self.items {
+            Some(items) if individual => {
                 let (owner, assignees) = items.owner_and_assignees(routine.item_id).await?;
-                if assignees.is_empty() {
-                    owner.into_iter().collect()
-                } else {
-                    assignees
-                }
+                crate::service::responsible(owner, assignees)
             }
             _ => Vec::new(),
         };
-        Ok(DayCounts::new(mode, people, entries))
+        Ok(DayCounts::new(modes, people, entries))
     }
 
     async fn load(
