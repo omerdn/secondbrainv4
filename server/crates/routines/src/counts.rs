@@ -9,6 +9,10 @@
 //!
 //! Since everyone reads the same counts, a shared routine's streak is shared without anything of
 //! its own (R10).
+//!
+//! The mode is versioned like the plan (R5a, T7.7.7): each day is read under the mode in effect
+//! on it, so changing it from today leaves past days as they were. What
+//! people did today belongs to them and is read under the new mode.
 
 use std::collections::HashMap;
 
@@ -103,18 +107,38 @@ pub fn still_to_do(
     }
 }
 
-/// What everyone did on each day, ready to be read under a mode.
+/// The completion mode from `from` on, until the next span starts (R5a, T7.7.7).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ModeSpan {
+    pub from: NaiveDate,
+    pub mode: CompletionMode,
+}
+
+/// The mode in effect on `date` (R5a): the latest span that started by then; before the first
+/// one, the first one's; the shared pool without any. `spans` are oldest first.
+#[must_use]
+pub fn mode_on(spans: &[ModeSpan], date: NaiveDate) -> CompletionMode {
+    spans
+        .iter()
+        .rev()
+        .find(|s| s.from <= date)
+        .or_else(|| spans.first())
+        .map_or(CompletionMode::Pool, |s| s.mode)
+}
+
+/// What everyone did on each day, ready to be read under the mode of that day (R5a).
 #[derive(Debug, Clone, Default)]
 pub struct DayCounts {
-    mode: CompletionMode,
+    modes: Vec<ModeSpan>,
     people: Vec<Uuid>,
     by_day: HashMap<NaiveDate, HashMap<Uuid, i32>>,
 }
 
 impl DayCounts {
-    /// `people` are the routine's responsible ones (never empty: the owner when nobody is).
+    /// `modes` are the routine's mode history, oldest first; `people` its responsible ones,
+    /// needed only where a span is `individual`.
     #[must_use]
-    pub fn new(mode: CompletionMode, people: Vec<Uuid>, entries: &[TrackerEntry]) -> Self {
+    pub fn new(modes: Vec<ModeSpan>, people: Vec<Uuid>, entries: &[TrackerEntry]) -> Self {
         let mut by_day: HashMap<NaiveDate, HashMap<Uuid, i32>> = HashMap::new();
         for entry in entries {
             let count = entry.value.trunc().to_i32().unwrap_or(i32::MAX);
@@ -126,7 +150,7 @@ impl DayCounts {
             *done = done.saturating_add(count);
         }
         Self {
-            mode,
+            modes,
             people,
             by_day,
         }
@@ -137,7 +161,7 @@ impl DayCounts {
     pub fn pool(totals: &HashMap<NaiveDate, i32>) -> Self {
         let someone = Uuid::nil();
         Self {
-            mode: CompletionMode::Pool,
+            modes: Vec::new(),
             people: vec![someone],
             by_day: totals
                 .iter()
@@ -151,7 +175,7 @@ impl DayCounts {
     pub fn day(&self, date: NaiveDate, target: i32) -> (i32, i32) {
         let empty = HashMap::new();
         let by_person = self.by_day.get(&date).unwrap_or(&empty);
-        effective(self.mode, target, &self.people, by_person)
+        effective(mode_on(&self.modes, date), target, &self.people, by_person)
     }
 
     /// [`still_to_do`] for one day of these counts.
@@ -159,7 +183,7 @@ impl DayCounts {
     pub fn still_to_do(&self, date: NaiveDate, target: i32, people: &[Uuid]) -> Vec<Uuid> {
         let empty = HashMap::new();
         let by_person = self.by_day.get(&date).unwrap_or(&empty);
-        still_to_do(self.mode, target, people, by_person)
+        still_to_do(mode_on(&self.modes, date), target, people, by_person)
     }
 }
 
@@ -172,6 +196,45 @@ mod tests {
 
     fn people(n: usize) -> Vec<Uuid> {
         (0..n).map(|i| Uuid::from_u128(i as u128 + 1)).collect()
+    }
+
+    fn entry(local_date: NaiveDate, user_id: Uuid, count: i32) -> TrackerEntry {
+        TrackerEntry {
+            id: Uuid::now_v7(),
+            tracker_item_id: Uuid::nil(),
+            user_id,
+            value: rust_decimal::Decimal::from(count),
+            occurred_at: local_date.and_hms_opt(12, 0, 0).unwrap().and_utc(),
+            local_date,
+            note_block_id: None,
+            note: None,
+            created_at: local_date.and_hms_opt(12, 0, 0).unwrap().and_utc(),
+            deleted_at: None,
+        }
+    }
+
+    #[test]
+    fn r5a_the_mode_of_a_day_is_the_latest_one_started_by_then() {
+        let d = |n| NaiveDate::from_ymd_opt(2026, 11, n).unwrap();
+        let spans = [
+            ModeSpan {
+                from: d(5),
+                mode: CompletionMode::Pool,
+            },
+            ModeSpan {
+                from: d(10),
+                mode: CompletionMode::Individual,
+            },
+        ];
+        assert_eq!(
+            mode_on(&spans, d(1)),
+            CompletionMode::Pool,
+            "before the first: the first"
+        );
+        assert_eq!(mode_on(&spans, d(9)), CompletionMode::Pool);
+        assert_eq!(mode_on(&spans, d(10)), CompletionMode::Individual);
+        assert_eq!(mode_on(&spans, d(30)), CompletionMode::Individual);
+        assert_eq!(mode_on(&[], d(1)), CompletionMode::Pool);
     }
 
     #[test]
@@ -251,6 +314,55 @@ mod tests {
             prop_assert_eq!(done >= total, everyone);
             prop_assert!(done <= total);
             prop_assert_eq!(total, target * i32::try_from(n).unwrap());
+        }
+
+        /// R5a: changing the mode from a day on never changes an earlier day, and that day and
+        /// later ones read under the new mode.
+        #[test]
+        fn r5a_a_mode_change_leaves_earlier_days(
+            target in 1i32..5,
+            n in 1usize..4,
+            starts in prop::collection::vec((0u32..20, any::<bool>()), 1..4),
+            marks in prop::collection::vec((0u32..30, 0usize..4, 1i32..4), 0..40),
+            change in 0u32..30,
+            individual in any::<bool>(),
+        ) {
+            let base = NaiveDate::from_ymd_opt(2026, 11, 1).unwrap();
+            let on = |d: u32| base + chrono::Days::new(u64::from(d));
+            let as_mode = |each: bool| if each { CompletionMode::Individual } else { CompletionMode::Pool };
+            let people = people(n);
+            let mut spans: Vec<ModeSpan> = starts
+                .iter()
+                .map(|(d, each)| ModeSpan { from: on(*d), mode: as_mode(*each) })
+                .collect();
+            spans.sort_by_key(|s| s.from);
+            spans.dedup_by_key(|s| s.from);
+            // A change is never before the routine's first day, where its first span starts.
+            let first = starts.iter().map(|(d, _)| *d).min().unwrap_or(0);
+            let change = change.max(first);
+            let entries: Vec<TrackerEntry> = marks
+                .iter()
+                .map(|(d, who, count)| entry(on(*d), people[who % n], *count))
+                .collect();
+            let before = DayCounts::new(spans.clone(), people.clone(), &entries);
+            // What `set_mode_from` stores: later spans go, the change day's is replaced.
+            let mut changed: Vec<ModeSpan> =
+                spans.iter().copied().filter(|s| s.from < on(change)).collect();
+            changed.push(ModeSpan { from: on(change), mode: as_mode(individual) });
+            let after = DayCounts::new(changed, people.clone(), &entries);
+            // The routine has no days before its first one.
+            for d in first..30 {
+                if d < change {
+                    prop_assert_eq!(after.day(on(d), target), before.day(on(d), target));
+                } else {
+                    let empty = HashMap::new();
+                    let by_person = after.by_day.get(&on(d)).unwrap_or(&empty);
+                    prop_assert_eq!(
+                        after.day(on(d), target),
+                        effective(as_mode(individual), target, &people, by_person)
+                    );
+                }
+            }
         }
 
         /// With one person the two modes complete the same days.

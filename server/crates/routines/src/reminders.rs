@@ -118,7 +118,16 @@ impl RoutinesService {
                     tracking::repo::list_entries(&self.pool, row.item_id, Some(day), Some(day))
                         .await
                         .map_err(internal)?;
-                let people = self.people(row.item_id).await?;
+                // R5: in each-person mode everyone counted for the day must do it (R5a: that
+                // day's mode).
+                let modes = crate::service::mode_spans(&self.pool, &row).await?;
+                let people = if crate::counts::mode_on(&modes, day)
+                    == crate::counts::CompletionMode::Individual
+                {
+                    self.counted(row.item_id).await?
+                } else {
+                    self.people(row.item_id).await?
+                };
                 let mut recipients = self.counts(&row, &entries).await?.still_to_do(
                     day,
                     target_on(&versions, day),

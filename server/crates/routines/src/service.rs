@@ -30,6 +30,37 @@ fn check_modes(row: &RoutineRow) -> Result<(), AppError> {
     Ok(())
 }
 
+/// Who must reach the target in each-person mode (R5): the assignees and, on a personal
+/// routine, its owner, who shares it and does it too (N5: a former owner stays responsible).
+/// A team routine has no owner and counts only the people chosen for it (N3, TK4). Nobody
+/// assigned leaves the owner alone, as before.
+pub(crate) fn responsible(owner: Option<Uuid>, mut assignees: Vec<Uuid>) -> Vec<Uuid> {
+    if let Some(owner) = owner
+        && !assignees.contains(&owner)
+    {
+        assignees.insert(0, owner);
+    }
+    assignees
+}
+
+/// The routine's mode history (R5a); a routine without one (written before it existed) has
+/// its current mode throughout.
+pub(crate) async fn mode_spans(
+    pool: &PgPool,
+    row: &RoutineRow,
+) -> Result<Vec<crate::counts::ModeSpan>, AppError> {
+    let spans = repo::mode_history(pool, row.item_id)
+        .await
+        .map_err(internal)?;
+    if spans.is_empty() {
+        return Ok(vec![crate::counts::ModeSpan {
+            from: row.start_date,
+            mode: crate::counts::CompletionMode::parse(&row.completion_mode).unwrap_or_default(),
+        }]);
+    }
+    Ok(spans)
+}
+
 fn internal(err: impl std::error::Error + Send + Sync + 'static) -> AppError {
     AppError::Internal(Box::new(err))
 }
@@ -159,6 +190,14 @@ impl RoutinesService {
         )
         .await
         .map_err(internal)?;
+        repo::set_mode_from(
+            &mut tx,
+            item.id,
+            start_date,
+            request.completion_mode.unwrap_or_default(),
+        )
+        .await
+        .map_err(internal)?;
         // Completions live on the routine's own tracker (§5.6).
         crate::completions::ensure_tracker(&mut tx, item.id, daily_target, now)
             .await
@@ -167,8 +206,8 @@ impl RoutinesService {
         self.routine(actor, item.id).await
     }
 
-    /// The people a day is counted for (R5): the routine's assignees, or its owner when nobody
-    /// is assigned (N3).
+    /// The people who take turns (R6): the routine's assignees, or its owner when nobody is
+    /// assigned (N3).
     pub(crate) async fn people(&self, id: Uuid) -> Result<Vec<Uuid>, AppError> {
         let (owner, assignees) = self.items.owner_and_assignees(id).await?;
         Ok(if assignees.is_empty() {
@@ -178,18 +217,28 @@ impl RoutinesService {
         })
     }
 
-    /// What everyone did on the days of `entries`, read under the routine's mode.
+    /// The people a day is counted for in each-person mode (R5): see [`responsible`].
+    pub(crate) async fn counted(&self, id: Uuid) -> Result<Vec<Uuid>, AppError> {
+        let (owner, assignees) = self.items.owner_and_assignees(id).await?;
+        Ok(responsible(owner, assignees))
+    }
+
+    /// What everyone did on the days of `entries`, each day read under its own mode (R5a).
     pub(crate) async fn counts(
         &self,
         row: &RoutineRow,
         entries: &[tracking::TrackerEntry],
     ) -> Result<crate::counts::DayCounts, AppError> {
-        let mode = crate::counts::CompletionMode::parse(&row.completion_mode).unwrap_or_default();
-        let people = match mode {
-            crate::counts::CompletionMode::Pool => Vec::new(),
-            crate::counts::CompletionMode::Individual => self.people(row.item_id).await?,
+        let modes = mode_spans(&self.pool, row).await?;
+        let people = if modes
+            .iter()
+            .any(|s| s.mode == crate::counts::CompletionMode::Individual)
+        {
+            self.counted(row.item_id).await?
+        } else {
+            Vec::new()
         };
-        Ok(crate::counts::DayCounts::new(mode, people, entries))
+        Ok(crate::counts::DayCounts::new(modes, people, entries))
     }
 
     /// A routine with its plan history (VIEW).
@@ -272,7 +321,14 @@ impl RoutinesService {
         if let Some(reminders) = reminders {
             row.reminder_times = reminders;
         }
-        if let Some(mode) = request.completion_mode {
+        if let Some(mode) = request.completion_mode
+            && mode.as_str() != row.completion_mode
+        {
+            // R5a: from today on; past days keep theirs, today's entries are read anew.
+            let today = local_date(now, parse_timezone(&row.timezone)?);
+            repo::set_mode_from(&mut tx, id, today.max(row.start_date), mode)
+                .await
+                .map_err(internal)?;
             mode.as_str().clone_into(&mut row.completion_mode);
         }
         if let Some(rotation) = request.rotation {
