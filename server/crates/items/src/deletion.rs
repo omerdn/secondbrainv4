@@ -2,7 +2,10 @@
 //!
 //! - [`ItemsService::owned_shared`]: the shared items a person owns and who would get each
 //!   (the guide of HS2.1).
-//! - [`ItemsService::transfer_ownership`]: the owner hands an item to one of its members.
+//! - [`ItemsService::transfer_ownership`]: the owner hands a task, routine, goal, tracker or
+//!   notebook to one of its members, without their approval, and stays on as its assignee (a
+//!   notebook's editor) (N5, ADR-0029). Access follows the relations (V8); the activity log
+//!   records it (A1) and the new owner is notified.
 //! - The [`AccountDeletionHook`]: every item the person owns goes to its oldest member
 //!   ([`heir`]); one nobody else is a member of is deleted for good. A notebook's pages follow the
 //!   notebook (Y5). Then every relation of the person ends (access is recomputed, V8), and their
@@ -19,11 +22,15 @@ use sqlx::PgConnection;
 use ts_rs::TS;
 use uuid::Uuid;
 
+use crate::activity::{self, ActivityKind, NewActivity};
 use crate::service::ItemsService;
 
 fn internal(err: impl std::error::Error + Send + Sync + 'static) -> AppError {
     AppError::Internal(Box::new(err))
 }
+
+/// Kinds an owner can hand over (N5). A page follows its notebook.
+const TRANSFERABLE_KINDS: [&str; 5] = ["task", "routine", "goal", "tracker", "notebook"];
 
 const MEMBER_ROLES: [Relation; 4] = [
     Relation::Assignee,
@@ -242,6 +249,9 @@ impl ItemsService {
         if kind == "page" {
             return Err(invalid("a page belongs to its notebook's owner"));
         }
+        if !TRANSFERABLE_KINDS.contains(&kind.as_str()) {
+            return Err(invalid("this kind of item cannot be handed over"));
+        }
         let members = self
             .access
             .item_members_since(&mut *tx, item)
@@ -253,7 +263,34 @@ impl ItemsService {
         if !is_member {
             return Err(invalid("not a member of the item"));
         }
-        self.hand_over(&mut tx, item, (actor, to), self.clock.now())
+        let now = self.clock.now();
+        self.hand_over(&mut tx, item, (actor, to), now)
+            .await
+            .map_err(internal)?;
+        // The new owner's member roles give way to ownership; the old owner stays on as the
+        // one responsible (N5). Pages follow their notebook's roles (V2).
+        for (tuple, _) in &members {
+            if tuple.subject_id() == to && MEMBER_ROLES.contains(&tuple.relation()) {
+                self.access
+                    .revoke(&mut tx, *tuple)
+                    .await
+                    .map_err(internal)?;
+            }
+        }
+        let stays_as = if kind == "notebook" {
+            Relation::Editor
+        } else {
+            Relation::Assignee
+        };
+        self.access
+            .grant(&mut tx, RelationTuple::new(item, stays_as, actor))
+            .await
+            .map_err(internal)?;
+        let event = NewActivity {
+            new_owner: Some(to),
+            ..NewActivity::new(Some(actor), item, ActivityKind::OwnerChanged)
+        };
+        activity::record(&mut tx, now, event)
             .await
             .map_err(internal)?;
         tx.commit().await.map_err(internal)

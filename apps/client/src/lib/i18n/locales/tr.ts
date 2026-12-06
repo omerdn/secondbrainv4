@@ -780,6 +780,14 @@ export const tr = {
     remove: "Çıkar",
     removeOf: "{{name}} kişisini çıkar",
     leave: "Ayrıl",
+    makeOwner: "Sahibi yap",
+    makeOwnerOf: "{{name}} kişisini sahibi yap",
+    transferTitle: "Sahipliği devret",
+    transferBody:
+      '"{{title}}" nesnesinin sahibi {{name}} olacak. Onayı beklenmez; kendisine bildirim gider.',
+    transferHint:
+      "Sen sorumlu olarak kalırsın. Silme ve üye ekleme yetkisi yeni sahibe geçer; geri almak için onun sana devretmesi gerekir.",
+    transferConfirm: "Devret",
     failed: "İşlem yapılamadı. Tekrar dene.",
   },
   teams: {
@@ -798,6 +806,7 @@ export const tr = {
         linked: "Bağlama",
         unlinked: "Bağlantı kaldırma",
         recorded: "Kayıt",
+        owner_changed: "Sahiplik devri",
       },
       empty: "Eşleşen aktivite yok.",
       loadFailed: "Aktivite log'u yüklenemedi.",
@@ -831,6 +840,7 @@ export const tr = {
         linked: "{{who}}, {{title}} nesnesine bağlantı ekledi",
         unlinked: "{{who}}, {{title}} nesnesinden bağlantı kaldırdı",
         recorded: "{{who}}, {{title}} için kayıt girdi",
+        owner_changed: "{{who}}, {{title}} nesnesinin sahipliğini devretti",
       },
     },
     mine: "Takımların",

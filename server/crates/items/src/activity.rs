@@ -32,6 +32,8 @@ pub enum ActivityKind {
     Unlinked,
     /// Someone entered a value on a tracker (AK4, T3.5.4).
     Recorded,
+    /// The owner handed the item to one of its members (N5, T7.7.22).
+    OwnerChanged,
 }
 
 impl ActivityKind {
@@ -44,6 +46,7 @@ impl ActivityKind {
             Self::Linked => "linked",
             Self::Unlinked => "unlinked",
             Self::Recorded => "recorded",
+            Self::OwnerChanged => "owner_changed",
         }
     }
 
@@ -56,6 +59,7 @@ impl ActivityKind {
             "linked" => Some(Self::Linked),
             "unlinked" => Some(Self::Unlinked),
             "recorded" => Some(Self::Recorded),
+            "owner_changed" => Some(Self::OwnerChanged),
             _ => None,
         }
     }
@@ -153,7 +157,8 @@ pub struct Activity {
     pub kind: ActivityKind,
     /// The other end of a link; always an item the reader can view.
     pub related_item_id: Option<Uuid>,
-    /// Who joined, for [`ActivityKind::Assigned`] and [`ActivityKind::Shared`].
+    /// Who joined, for [`ActivityKind::Assigned`] and [`ActivityKind::Shared`]; the new owner
+    /// for [`ActivityKind::OwnerChanged`].
     pub member_user_id: Option<Uuid>,
     pub member_role: Option<InvitationRole>,
     pub created_at: DateTime<Utc>,
@@ -177,6 +182,8 @@ pub(crate) struct NewActivity {
     pub kind: ActivityKind,
     pub related: Option<Uuid>,
     pub member: Option<(Uuid, InvitationRole)>,
+    /// The new owner, for [`ActivityKind::OwnerChanged`].
+    pub new_owner: Option<Uuid>,
 }
 
 impl NewActivity {
@@ -187,6 +194,7 @@ impl NewActivity {
             kind,
             related: None,
             member: None,
+            new_owner: None,
         }
     }
 }
@@ -198,7 +206,7 @@ pub(crate) async fn record(
     event: NewActivity,
 ) -> sqlx::Result<()> {
     let payload = Payload {
-        member_user_id: event.member.map(|(user, _)| user),
+        member_user_id: event.member.map(|(user, _)| user).or(event.new_owner),
         member_role: event.member.map(|(_, role)| role),
     };
     sqlx::query(

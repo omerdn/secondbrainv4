@@ -3593,3 +3593,126 @@ async fn tagged_item_ids_endpoint() {
         assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
     }
 }
+
+#[tokio::test]
+async fn n5_ownership_goes_to_a_member_and_the_old_owner_stays_responsible() {
+    let w = World::new().await;
+    let (ali, ayse, can) = (Uuid::now_v7(), Uuid::now_v7(), Uuid::now_v7());
+    w.sharing.befriend(ali, can);
+    w.sharing.befriend(ayse, can);
+    let task = w.items.create(ali, World::task("Plan")).await.unwrap().id;
+    w.grant(RelationTuple::new(task, R::Watcher, ayse)).await;
+    // Only to a member, and only by the owner.
+    assert!(matches!(
+        w.items.transfer_ownership(ali, task, can).await,
+        Err(AppError::Validation(_))
+    ));
+    assert!(matches!(
+        w.items.transfer_ownership(ayse, task, ayse).await,
+        Err(AppError::NotFound)
+    ));
+
+    // No approval is asked: the member owns it at once (N5).
+    w.items.transfer_ownership(ali, task, ayse).await.unwrap();
+    assert_eq!(
+        w.items.get(ayse, task).await.unwrap().owner,
+        items::Owner::User { user_id: ayse }
+    );
+    // V5: adding members is the new owner's alone.
+    assert!(matches!(
+        w.items.invite(ali, task, assignee(can)).await,
+        Err(AppError::Forbidden)
+    ));
+    w.items.invite(ayse, task, assignee(can)).await.unwrap();
+    // The old owner stays on as the one responsible: they still edit, but no longer delete (V6).
+    let renamed = items::ItemChanges {
+        title: Some("Plan B".into()),
+        description: None,
+    };
+    w.items.update(ali, task, renamed).await.unwrap();
+    assert!(matches!(
+        w.items.set_trashed(ali, task, true).await,
+        Err(AppError::Forbidden)
+    ));
+    w.items.set_trashed(ayse, task, true).await.unwrap();
+    w.items.set_trashed(ayse, task, false).await.unwrap();
+    // The new owner's watcher role gave way to ownership; the old owner is an assignee.
+    let mut relations: Vec<(Uuid, R)> = w
+        .access
+        .item_members_since(w.db.pool(), task)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|(tuple, _)| (tuple.subject_id(), tuple.relation()))
+        .collect();
+    relations.sort_by_key(|(who, _)| *who);
+    let mut expected = vec![(ali, R::Assignee), (ayse, R::Owner)];
+    expected.sort_by_key(|(who, _)| *who);
+    assert_eq!(relations, expected);
+    // A1: recorded, with the new owner.
+    let feed = w
+        .items
+        .item_activity(ayse, task, &first_page())
+        .await
+        .unwrap();
+    let handed = feed
+        .items
+        .iter()
+        .find(|event| event.kind == items::ActivityKind::OwnerChanged)
+        .unwrap();
+    assert_eq!(
+        (handed.actor_id, handed.member_user_id),
+        (Some(ali), Some(ayse))
+    );
+    // Handing it again is no longer Ali's to do.
+    assert!(matches!(
+        w.items.transfer_ownership(ali, task, ayse).await,
+        Err(AppError::NotFound)
+    ));
+}
+
+#[tokio::test]
+async fn n5_a_notebook_goes_with_its_pages_and_the_old_owner_stays_an_editor() {
+    let w = World::new().await;
+    let (ali, ayse) = (Uuid::now_v7(), Uuid::now_v7());
+    let notebook = w
+        .items
+        .create(ali, of_kind("notebook", "Defter"))
+        .await
+        .unwrap()
+        .id;
+    let page = w
+        .items
+        .create(ali, of_kind("page", "Sayfa"))
+        .await
+        .unwrap()
+        .id;
+    w.grant(RelationTuple::new(page, R::InNotebook, notebook))
+        .await;
+    w.grant(RelationTuple::new(notebook, R::Viewer, ayse)).await;
+    w.items
+        .transfer_ownership(ali, notebook, ayse)
+        .await
+        .unwrap();
+    for id in [notebook, page] {
+        assert_eq!(
+            w.items.get(ali, id).await.unwrap().owner,
+            items::Owner::User { user_id: ayse }
+        );
+    }
+    // Ali edits the pages as an editor, but cannot delete the notebook (V6).
+    let renamed = items::ItemChanges {
+        title: Some("Sayfa 2".into()),
+        description: None,
+    };
+    w.items.update(ali, page, renamed).await.unwrap();
+    assert!(matches!(
+        w.items.set_trashed(ali, notebook, true).await,
+        Err(AppError::Forbidden)
+    ));
+    // A page follows its notebook; it is never handed over alone.
+    assert!(matches!(
+        w.items.transfer_ownership(ayse, page, ali).await,
+        Err(AppError::Validation(_))
+    ));
+}

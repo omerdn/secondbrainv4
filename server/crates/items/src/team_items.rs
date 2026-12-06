@@ -469,6 +469,7 @@ impl ItemsService {
             let role = role_of(relation);
             let event = NewActivity {
                 member: Some((user, role)),
+                new_owner: None,
                 ..NewActivity::new(Some(actor), item, ActivityKind::for_role(role))
             };
             activity::record(&mut *conn, now, event)

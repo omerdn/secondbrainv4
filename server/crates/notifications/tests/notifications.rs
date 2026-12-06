@@ -370,8 +370,10 @@ async fn bl2_v9_no_decline_notification_about_an_item_the_inviter_no_longer_sees
         .unwrap()
         .id;
     w.items.accept_invitation(can, to_can).await.unwrap();
-    // Ada hands the task to Can and keeps no role; Bob declines afterwards.
+    // Ada hands the task to Can and stays on as its assignee (N5); she then leaves it, and
+    // Bob declines afterwards.
     w.items.transfer_ownership(ada, item, can).await.unwrap();
+    w.items.remove_member(ada, item, ada).await.unwrap();
     w.deliver().await;
     w.items.decline_invitation(bob, invitation).await.unwrap();
     w.deliver().await;

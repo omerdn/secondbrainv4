@@ -435,6 +435,7 @@ impl ItemsService {
                 .map_err(internal)?;
             let event = NewActivity {
                 member: Some((actor, role)),
+                new_owner: None,
                 ..NewActivity::new(Some(from_user), item_id, ActivityKind::for_role(role))
             };
             activity::record(&mut tx, now, event)
