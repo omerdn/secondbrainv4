@@ -10,6 +10,7 @@ import { View } from "react-native";
 
 import { useSession } from "@/features/auth";
 import { Screen } from "@/features/shell";
+import { isOwnerOnly, useItemPermissions } from "@/lib/items";
 
 import { NameSheet } from "./NameSheet";
 import { PageEditor } from "./PageEditor";
@@ -27,6 +28,8 @@ export function PageScreen({ id, onDeleted }: { id: string; onDeleted?: () => vo
   const [renaming, setRenaming] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const page = useQuery({ queryKey: ["page", id], queryFn: () => api.notebooks.page(id) });
+  // V6: only the page's owner (the notebook's owner, Y5) deletes it (T7.7.5).
+  const canDelete = useItemPermissions(id)?.includes("delete") ?? false;
   const refresh = async (notebook: string) => {
     await client.invalidateQueries({ queryKey: ["page", id] });
     await client.invalidateQueries({ queryKey: ["notebook", notebook] });
@@ -95,7 +98,7 @@ export function PageScreen({ id, onDeleted }: { id: string; onDeleted?: () => vo
               setRenaming(true);
             }}
           />
-          {confirming ? (
+          {!canDelete ? null : confirming ? (
             <>
               <Button
                 title={t("notebooks.confirmDelete")}
@@ -127,7 +130,7 @@ export function PageScreen({ id, onDeleted }: { id: string; onDeleted?: () => vo
         </View>
         {remove.isError ? (
           <Text tone="danger" accessibilityRole="alert">
-            {t("notebooks.saveFailed")}
+            {isOwnerOnly(remove.error) ? t("notebooks.ownerOnly") : t("notebooks.saveFailed")}
           </Text>
         ) : null}
         <PageLinks pageId={item.id} />

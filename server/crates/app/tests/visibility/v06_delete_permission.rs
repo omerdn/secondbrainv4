@@ -74,3 +74,37 @@ async fn link_editors_cannot_delete_a_page() {
             .is_some()
     );
 }
+
+/// T7.7.5: Ayşe edits the pages of Ali's notebook, but deleting a page or the notebook is
+/// forbidden (403, not "not found": she can see them). Only Ali deletes.
+#[tokio::test]
+async fn notebook_editors_cannot_delete_its_pages_or_the_notebook() {
+    let world = World::new().await;
+    let items = world.items();
+    let (ali, _) = world.person("Ali").await;
+    let (ayse, ayse_email) = world.person("Ayşe").await;
+    world.befriend(ali, ayse, &ayse_email).await;
+    let (notebook, page) = world
+        .shared_notebook(ali, ayse, items::InvitationRole::Editor)
+        .await;
+    let edit = ItemChanges {
+        title: Some("P, edited".into()),
+        description: None,
+    };
+    items.update(ayse, page, edit).await.unwrap();
+    for target in [page, notebook] {
+        assert!(matches!(
+            items.set_trashed(ayse, target, true).await,
+            Err(AppError::Forbidden)
+        ));
+        assert!(items.get(ayse, target).await.unwrap().deleted_at.is_none());
+    }
+    assert!(
+        items
+            .set_trashed(ali, page, true)
+            .await
+            .unwrap()
+            .deleted_at
+            .is_some()
+    );
+}
