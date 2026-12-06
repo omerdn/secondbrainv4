@@ -198,6 +198,19 @@ where
         teams_service.clone(),
         identity.clone(),
     );
+    let sessions_service = sessions::WorkSessions::new(
+        pool.clone(),
+        clock.clone(),
+        access_engine.permissions(),
+        realtime::Notifier::default(),
+    )
+    .with_sharing(std::sync::Arc::new(friendships.clone()));
+    notifications::register_sessions(
+        &mut dispatcher,
+        notifications_service.clone(),
+        sessions_service.clone(),
+        identity.clone(),
+    );
     notebooks::process::register(
         &mut dispatcher,
         (&mut worker, &mut scheduler),
@@ -308,13 +321,6 @@ where
         access_engine.permissions(),
         items.clone(),
     );
-    let sessions_service = sessions::WorkSessions::new(
-        pool.clone(),
-        clock.clone(),
-        access_engine.permissions(),
-        realtime::Notifier::default(),
-    )
-    .with_sharing(std::sync::Arc::new(friendships.clone()));
     // The Today screen reads through the modules' services (T2.7.1, ADR-0007).
     let today_service = today::TodayService::new(
         pool.clone(),

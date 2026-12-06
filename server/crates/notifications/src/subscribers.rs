@@ -516,3 +516,44 @@ pub fn register_teams(
         },
     );
 }
+
+/// W10 (T7.7.6): an invitation to a shared work session becomes the friend's notification,
+/// while it is still waiting (call from `app::run`).
+pub fn register_sessions(
+    dispatcher: &mut Dispatcher,
+    notifications: Notifications,
+    sessions: sessions::WorkSessions,
+    identity: IdentityService,
+) {
+    dispatcher.subscribe(
+        "notifications.session-invitation",
+        move |event: sessions::SessionInvited, stored| {
+            let (notifications, sessions, identity) =
+                (notifications.clone(), sessions.clone(), identity.clone());
+            async move {
+                let boxed = |err: kernel::AppError| Box::new(err) as HandlerError;
+                // Joined, or the session closed, before delivery: nothing to tell.
+                let pending = sessions.invitations(event.to_user).await.map_err(boxed)?;
+                if !pending.iter().any(|i| i.session_id == event.session_id) {
+                    return Ok(());
+                }
+                let from_name = identity
+                    .display_names(&[event.from_user])
+                    .await
+                    .map_err(boxed)?
+                    .remove(&event.from_user)
+                    .unwrap_or_default();
+                let payload = NotificationPayload::SessionInvitation {
+                    session_id: event.session_id,
+                    from_user: event.from_user,
+                    from_name,
+                };
+                notifications
+                    .deliver(event.to_user, &payload, stored.id)
+                    .await
+                    .map_err(boxed)?;
+                Ok(())
+            }
+        },
+    );
+}
