@@ -75,8 +75,20 @@ export async function webPushState(): Promise<WebPushState> {
 }
 
 /**
+ * The browser allowed notifications but could not subscribe: it has no push service (Helium and
+ * other ungoogled Chromium builds, Brave with Google services off, embedded browsers). GB-61.
+ */
+export class PushUnavailableError extends Error {
+  constructor(readonly reason: string) {
+    super(`push service unavailable: ${reason}`);
+    this.name = "PushUnavailableError";
+  }
+}
+
+/**
  * Asks for permission, registers the service worker and subscribes with the server's key.
- * `null` when the user did not allow notifications.
+ * `null` when the user did not allow notifications; throws `PushUnavailableError` when the
+ * browser cannot subscribe.
  */
 export async function subscribe(publicKey: string): Promise<PushSubscriptionRequest | null> {
   const permission = await Notification.requestPermission();
@@ -86,13 +98,23 @@ export async function subscribe(publicKey: string): Promise<PushSubscriptionRequ
   await navigator.serviceWorker.register(SERVICE_WORKER_URL, { scope: "/" });
   const reg = await navigator.serviceWorker.ready;
   const existing = await reg.pushManager.getSubscription();
-  const subscription =
-    existing ??
-    (await reg.pushManager.subscribe({
+  const subscription = existing ?? (await pushSubscribe(reg.pushManager, publicKey));
+  return toRequest(subscription);
+}
+
+/** `pushManager.subscribe`, its failures as `PushUnavailableError`. */
+export async function pushSubscribe(
+  manager: PushManager,
+  publicKey: string,
+): Promise<PushSubscription> {
+  try {
+    return await manager.subscribe({
       userVisibleOnly: true,
       applicationServerKey: keyBytes(publicKey),
-    }));
-  return toRequest(subscription);
+    });
+  } catch (error) {
+    throw new PushUnavailableError(error instanceof Error ? error.name : "unknown");
+  }
 }
 
 /** Unsubscribes this browser; its endpoint, so the server can forget it too. */

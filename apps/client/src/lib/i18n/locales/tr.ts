@@ -914,6 +914,8 @@ export const tr = {
       enable: "Aç",
       disable: "Kapat",
       failed: "Değiştirilemedi. Tekrar dene.",
+      unavailable:
+        "Bu tarayıcı anlık bildirimleri desteklemiyor. Chrome, Edge, Firefox veya Safari ile dene.",
     },
     desktop: {
       title: "Masaüstü bildirimleri",
