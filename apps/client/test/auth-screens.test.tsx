@@ -138,7 +138,7 @@ describe("register", () => {
     });
     await renderApp(api, "/register");
     await screen.findByRole("header", { name: tr("auth.register.title") });
-    await type(tr("auth.displayName"), " Ali ");
+    await type(tr("auth.username"), " Ali ");
     await type(tr("auth.email"), "ali@example.com");
     await type(tr("auth.password"), "correct horse");
     await screen.findByRole("checkbox", { name: tr("auth.legal.accept") });
@@ -150,7 +150,7 @@ describe("register", () => {
     await press(tr("auth.register.submit"));
     expect(await screen.findByRole("header", { name: "Bugün" })).toBeOnTheScreen();
     expect(calls.find((c) => c.path === "/auth/register")?.body).toMatchObject({
-      display_name: "Ali",
+      username: "Ali",
       client: "native",
       accepted_legal: [
         { kind: "privacy", version: 1 },
@@ -169,11 +169,12 @@ describe("register", () => {
           ? apiError(409, "conflict")
           : apiError(422, "validation_failed", [
               { field: "password", code: "too_short", message: "too short" },
+              { field: "username", code: "taken", message: "taken" },
             ]),
     });
     await renderApp(api, "/register");
     await screen.findByRole("header", { name: tr("auth.register.title") });
-    await type(tr("auth.displayName"), "Ali");
+    await type(tr("auth.username"), "Ali");
     await type(tr("auth.email"), "ali@example.com");
     await type(tr("auth.password"), "correct horse");
     await screen.findByRole("checkbox", { name: tr("auth.legal.accept") });
@@ -183,6 +184,8 @@ describe("register", () => {
     conflict = false;
     await press(tr("auth.register.submit"));
     expect(await screen.findByText(tr("auth.validation.passwordShort"))).toBeOnTheScreen();
+    // AK6: a username someone already has is shown on its field.
+    expect(screen.getByText(tr("auth.validation.usernameTaken"))).toBeOnTheScreen();
     expect(screen.queryByText(tr("auth.errors.emailTaken"))).toBeNull();
   });
 });

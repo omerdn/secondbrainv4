@@ -43,6 +43,7 @@ export default function Settings() {
           <View className="gap-1">
             <Text variant="label">{t("settings.account")}</Text>
             <Text variant="heading">{state.user.display_name}</Text>
+            <Text tone="muted">@{state.user.username}</Text>
             <Text tone="muted">{state.user.email}</Text>
           </View>
           <Button

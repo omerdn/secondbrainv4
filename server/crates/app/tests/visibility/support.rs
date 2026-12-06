@@ -168,7 +168,8 @@ impl World {
         let request = identity::model::RegisterRequest {
             email: email.clone(),
             password: "correct horse".into(),
-            display_name: name.into(),
+            username: None,
+            display_name: Some(name.into()),
             client: identity::model::ClientKind::Native,
             device: None,
             accepted_legal: identity::legal::current_acceptances(),

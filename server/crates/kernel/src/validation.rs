@@ -37,6 +37,8 @@ pub enum FieldErrorCode {
     OutOfRange,
     /// Malformed (e.g. not a valid id, date or cursor).
     Invalid,
+    /// Already used by someone else (e.g. a username, AK6).
+    Taken,
 }
 
 /// One invalid field.

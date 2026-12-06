@@ -12,9 +12,13 @@ use uuid::Uuid;
 /// Inserts a user and returns its id.
 async fn insert_user(pool: &PgPool, email: &str) -> Uuid {
     let id = Uuid::now_v7();
-    sqlx::query("INSERT INTO users (id, email, display_name) VALUES ($1, $2, 'Test')")
-        .bind(id)
-        .bind(email)
+    let username = format!("u{}", &id.simple().to_string()[12..]);
+    sqlx::query(
+        "INSERT INTO users (id, email, username, username_key, display_name) VALUES ($1, $2, $3, $3, 'Test')",
+    )
+    .bind(id)
+    .bind(email)
+    .bind(username)
         .execute(pool)
         .await
         .unwrap();
@@ -107,7 +111,7 @@ async fn non_v7_ids_are_rejected() {
     let user = insert_user(db.pool(), "b@x.test").await;
     for bad in [V4, NON_RFC, Uuid::nil()] {
         let result =
-            sqlx::query("INSERT INTO users (id, email, display_name) VALUES ($1, 'a@x.test', 'A')")
+            sqlx::query("INSERT INTO users (id, email, username, username_key, display_name) VALUES ($1, 'a@x.test', 'a_x', 'a_x', 'A')")
                 .bind(bad)
                 .execute(db.pool())
                 .await
@@ -131,7 +135,7 @@ async fn email_is_unique_case_insensitively() {
     insert_user(db.pool(), "Ada@Example.test").await;
 
     let result = sqlx::query(
-        "INSERT INTO users (id, email, display_name) VALUES ($1, 'ada@example.TEST', 'Ada')",
+        "INSERT INTO users (id, email, username, username_key, display_name) VALUES ($1, 'ada@example.TEST', 'ada2', 'ada2', 'Ada')",
     )
     .bind(Uuid::now_v7())
     .execute(db.pool())
@@ -286,4 +290,33 @@ async fn deleting_a_user_removes_identities_and_sessions() {
     .await
     .unwrap();
     assert_eq!(left, 0);
+}
+
+#[tokio::test]
+async fn ak6_username_is_unique_regardless_of_case_and_turkish_letters() {
+    let db = TestDb::new().await;
+    let insert = |email: &'static str, name: &'static str| {
+        let pool = db.pool().clone();
+        async move {
+            sqlx::query(
+                "INSERT INTO users (id, email, username, username_key, display_name) VALUES ($1, $2, $3, $4, $3)",
+            )
+            .bind(Uuid::now_v7())
+            .bind(email)
+            .bind(name)
+            .bind(identity::username::key(name))
+            .execute(&pool)
+            .await
+            .map(|_| ())
+        }
+    };
+    insert("a@x.test", "Çağrı").await.unwrap();
+    assert_eq!(
+        violated(insert("b@x.test", "cagri").await),
+        "users_username_key_key"
+    );
+    assert_eq!(
+        violated(insert("c@x.test", "ali veli").await),
+        "users_username_chars"
+    );
 }

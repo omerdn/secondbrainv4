@@ -239,13 +239,21 @@ impl IdentityService {
             }
             None => {
                 let id = UserId::new_at(now);
+                let name = display_name(claims, email);
+                // AK6: an account made through a provider gets a free username from its name;
+                // the user can change it in Settings.
+                let username =
+                    crate::service::free_username(&mut *tx, &crate::username::base_from(&name))
+                        .await?;
                 sqlx::query(
-                    "INSERT INTO users (id, email, display_name, avatar_url, created_at, email_verified_at)
-                     VALUES ($1, $2, $3, $4, $5, $5)",
+                    "INSERT INTO users (id, email, username, username_key, display_name, avatar_url, created_at, email_verified_at)
+                     VALUES ($1, $2, $3, $4, $5, $6, $7, $7)",
                 )
                 .bind(id.as_uuid())
                 .bind(email)
-                .bind(display_name(claims, email))
+                .bind(&username)
+                .bind(crate::username::key(&username))
+                .bind(&name)
                 .bind(claims.picture.as_deref())
                 .bind(now)
                 .execute(&mut *tx)

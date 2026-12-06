@@ -4,13 +4,18 @@ use std::sync::Arc;
 
 use chrono::{DateTime, Duration, Utc};
 use db::PgPool;
-use kernel::{AppError, SharedClock, SharedEmailSender};
+use kernel::{
+    AppError, FieldError, FieldErrorCode, SharedClock, SharedEmailSender, ValidationErrors,
+};
 use uuid::Uuid;
 
 use crate::events::SessionsEnded;
-use crate::model::{Credentials, CurrentUser, NewAccount, SessionId, SessionInfo, UserId};
+use crate::model::{
+    AccountName, Credentials, CurrentUser, NewAccount, SessionId, SessionInfo, UserId,
+};
 use crate::password;
 use crate::token::{self, SessionToken};
+use crate::username;
 
 /// A session expires after this long without use; each use extends it (sliding expiry).
 pub const SESSION_TTL: Duration = Duration::days(30);
@@ -93,6 +98,7 @@ impl std::fmt::Debug for IdentityService {
 pub(crate) struct UserRow {
     id: Uuid,
     email: String,
+    username: String,
     display_name: String,
     avatar_url: Option<String>,
     timezone: String,
@@ -106,6 +112,7 @@ pub(crate) fn to_user(row: UserRow) -> CurrentUser {
     CurrentUser {
         id: UserId::from_uuid(row.id),
         email: row.email,
+        username: row.username,
         display_name: row.display_name,
         avatar_url: row.avatar_url,
         timezone: row.timezone,
@@ -116,6 +123,38 @@ pub(crate) fn to_user(row: UserRow) -> CurrentUser {
     }
 }
 
+/// The answer when a username is already someone's (AK6): a field error the form shows.
+pub(crate) fn username_taken() -> AppError {
+    let mut errors = ValidationErrors::new();
+    errors.check(Err(FieldError::new(
+        "username",
+        FieldErrorCode::Taken,
+        "this username is taken",
+    )));
+    AppError::Validation(errors)
+}
+
+/// The first free username for `base`: the base, then the base with 2, 3… (AK6). Used where
+/// the user did not choose one (older clients, sign-in with Google or Apple).
+pub(crate) async fn free_username(
+    conn: &mut sqlx::PgConnection,
+    base: &str,
+) -> Result<String, AppError> {
+    for attempt in 1..=10_000 {
+        let candidate = username::candidate(base, attempt);
+        let taken: bool =
+            sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM users WHERE username_key = $1)")
+                .bind(username::key(&candidate))
+                .fetch_one(&mut *conn)
+                .await
+                .map_err(AppError::internal)?;
+        if !taken {
+            return Ok(candidate);
+        }
+    }
+    Err(AppError::internal("no free username left for this base"))
+}
+
 #[derive(sqlx::FromRow)]
 struct LoginRow {
     #[sqlx(flatten)]
@@ -123,7 +162,7 @@ struct LoginRow {
     password_hash: Option<String>,
 }
 
-pub(crate) const USER_COLUMNS: &str = "id, email, display_name, avatar_url, timezone, locale, date_format, created_at, email_verified_at";
+pub(crate) const USER_COLUMNS: &str = "id, email, username, display_name, avatar_url, timezone, locale, date_format, created_at, email_verified_at";
 
 pub(crate) async fn blocking<T: Send + 'static>(
     f: impl FnOnce() -> T + Send + 'static,
@@ -198,7 +237,7 @@ impl IdentityService {
         let NewAccount {
             email,
             password,
-            display_name,
+            name,
             device,
         } = account;
         let password_hash = blocking(move || password::hash(&password))
@@ -208,12 +247,22 @@ impl IdentityService {
         let now = self.now();
         let user_id = UserId::new_at(now);
         let mut tx = self.pool().begin().await.map_err(AppError::internal)?;
+        let (username, display_name) = match name {
+            AccountName::Chosen(username) => (username.clone(), username),
+            AccountName::FromDisplayName(display_name) => (
+                free_username(&mut tx, &username::base_from(&display_name)).await?,
+                display_name,
+            ),
+        };
         let inserted = sqlx::query_as::<_, UserRow>(sqlx::AssertSqlSafe(format!(
-            "INSERT INTO users (id, email, display_name, created_at) VALUES ($1, $2, $3, $4)
+            "INSERT INTO users (id, email, username, username_key, display_name, created_at)
+             VALUES ($1, $2, $3, $4, $5, $6)
              RETURNING {USER_COLUMNS}"
         )))
         .bind(user_id.as_uuid())
         .bind(&email)
+        .bind(&username)
+        .bind(username::key(&username))
         .bind(&display_name)
         .bind(now)
         .fetch_one(&mut *tx)
@@ -224,6 +273,9 @@ impl IdentityService {
                 return Err(AppError::Conflict(
                     "an account with this e-mail already exists".into(),
                 ));
+            }
+            Err(err) if is_unique_violation(&err, "users_username_key_key") => {
+                return Err(username_taken());
             }
             Err(err) => return Err(AppError::internal(err)),
         };
@@ -270,7 +322,7 @@ impl IdentityService {
         } = credentials;
 
         let found = sqlx::query_as::<_, LoginRow>(
-            "SELECT u.id, u.email, u.display_name, u.avatar_url, u.timezone, u.locale, u.date_format, u.created_at,
+            "SELECT u.id, u.email, u.username, u.display_name, u.avatar_url, u.timezone, u.locale, u.date_format, u.created_at,
                     u.email_verified_at, i.password_hash
              FROM users u
              LEFT JOIN auth_identities i ON i.user_id = u.id AND i.provider = 'password'

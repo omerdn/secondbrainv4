@@ -374,8 +374,8 @@ async fn private_relay_address_creates_a_separate_verified_account() {
     let app = App::new().await;
     // Someone already registered with their real address.
     sqlx::query(
-        "INSERT INTO users (id, email, display_name, created_at, email_verified_at)
-         VALUES ('0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b', 'ada@real.test', 'Ada', now(), now())",
+        "INSERT INTO users (id, email, username, username_key, display_name, created_at, email_verified_at)
+         VALUES ('0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b', 'ada@real.test', 'Ada', 'ada', 'Ada', now(), now())",
     )
     .execute(app.db.pool())
     .await

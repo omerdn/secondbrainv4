@@ -26,6 +26,7 @@ pub mod profile;
 pub mod rate_limit;
 pub mod service;
 pub mod token;
+pub mod username;
 
 pub use events::SessionsEnded;
 pub use model::{SessionId, UserId};

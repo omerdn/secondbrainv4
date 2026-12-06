@@ -229,7 +229,60 @@ async fn invalid_registration_reports_field_errors() {
         .iter()
         .map(|f| f["field"].as_str().unwrap().to_owned())
         .collect();
-    assert_eq!(fields, ["email", "password", "display_name"]);
+    assert_eq!(fields, ["email", "password", "username"]);
+}
+
+async fn register_named(app: &App, email: &str, username: &str) -> Response {
+    app.call(
+        Method::POST,
+        "/auth/register",
+        Auth::None,
+        Some(json!({
+            "email": email,
+            "password": "correct horse",
+            "username": username,
+            "client": "native",
+            "accepted_legal": identity::legal::current_acceptances(),
+        })),
+    )
+    .await
+}
+
+#[tokio::test]
+async fn ak6_the_same_username_in_other_letters_is_taken() {
+    let app = App::new().await;
+    let response = register_named(&app, "ali@example.test", "Ali.Çağrı").await;
+    assert_eq!(response.status(), StatusCode::CREATED);
+    let body = json_body(response).await;
+    assert_eq!(body["user"]["username"], "Ali.Çağrı");
+    assert_eq!(body["user"]["display_name"], "Ali.Çağrı");
+
+    for same in ["ALİ.ÇAĞRI", "alı.cagri", "ali.cagri"] {
+        let response = register_named(&app, &format!("{same}@x.test"), same).await;
+        assert_eq!(
+            response.status(),
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "{same}"
+        );
+        let body = json_body(response).await;
+        assert_eq!(body["error"]["fields"][0]["field"], "username");
+        assert_eq!(body["error"]["fields"][0]["code"], "taken");
+        // The answer names neither the other account nor its address.
+        assert!(!body.to_string().contains("ali@example.test"));
+    }
+    let response = register_named(&app, "other@x.test", "ali_cagri").await;
+    assert_eq!(response.status(), StatusCode::CREATED);
+}
+
+#[tokio::test]
+async fn ak6_an_older_client_gets_a_free_username_from_its_name() {
+    let app = App::new().await;
+    // `register` sends `display_name: "Ada"` as older clients do.
+    let first = json_body(app.register("ada1@example.test", "native").await).await;
+    let second = json_body(app.register("ada2@example.test", "native").await).await;
+    assert_eq!(first["user"]["username"], "Ada");
+    assert_eq!(second["user"]["username"], "Ada2");
+    assert_eq!(second["user"]["display_name"], "Ada");
 }
 
 #[tokio::test]
@@ -330,7 +383,8 @@ async fn session_activity_is_checked_without_extending_the_session() {
     let account = identity::model::RegisterRequest {
         email: "active@example.test".into(),
         password: "correct horse".into(),
-        display_name: "Ada".into(),
+        username: None,
+        display_name: Some("Ada".into()),
         client: identity::model::ClientKind::Native,
         device: None,
         accepted_legal: identity::legal::current_acceptances(),

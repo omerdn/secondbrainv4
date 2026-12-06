@@ -847,6 +847,8 @@ Her spike'ın sonucu bir ADR olarak yazılır.
   - `ŞB3`, `V1`
 - **T7.7.46** · Kullanılmayan kolonların kaldırılması: görünen ad, hedef ağırlıkları (daraltma) · backend · S (#556)
   - `AK6`, `D3`
+- **T7.7.47** · Kişi adının her yerde kullanıcı adı olarak gösterilmesi (taşıma; T7.7.46'dan önce) · backend, client · M (#569)
+  - `AK6`
 
 ### Faz içi düzenlemeler (sonradan açılan)
 - **T7.0.1** · F7'nin sürüm işlerinin "release" sütununa alınması · docs · S (#405)

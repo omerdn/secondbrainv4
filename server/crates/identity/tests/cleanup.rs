@@ -35,7 +35,8 @@ async fn register(service: &IdentityService, email: &str) {
     let account = RegisterRequest {
         email: email.into(),
         password: "correct horse".into(),
-        display_name: "Ada".into(),
+        username: None,
+        display_name: Some("Ada".into()),
         client: identity::model::ClientKind::Native,
         device: None,
         accepted_legal: identity::legal::current_acceptances(),

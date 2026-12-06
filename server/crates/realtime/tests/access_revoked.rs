@@ -94,7 +94,8 @@ impl World {
         let account = RegisterRequest {
             email: email.into(),
             password: "correct horse".into(),
-            display_name: "Test".into(),
+            username: None,
+            display_name: Some("Test".into()),
             client: ClientKind::Native,
             device: None,
             accepted_legal: identity::legal::current_acceptances(),

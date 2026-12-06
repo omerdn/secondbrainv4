@@ -1426,6 +1426,8 @@ export const en: Catalog = {
     newPassword: "New password",
     confirmPassword: "Confirm password",
     displayName: "Your name",
+    username: "Username",
+    usernameHint: "3–30 characters: letters, digits, . and _. No spaces.",
     passwordHint: "At least 8 characters.",
     login: {
       title: "Sign in",
@@ -1489,6 +1491,10 @@ export const en: Catalog = {
       tooLong: "Too long.",
       mismatch: "The passwords do not match.",
       invalid: "Invalid value.",
+      usernameChars: "Use only letters, digits, . and _; no spaces.",
+      usernameShort: "The username must be at least 3 characters.",
+      usernameLong: "The username can be at most 30 characters.",
+      usernameTaken: "This username is taken.",
     },
     errors: {
       badCredentials: "Wrong email or password.",
