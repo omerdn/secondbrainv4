@@ -22,6 +22,8 @@ pub enum AnsweredInvitation {
     Item(Uuid),
     /// A team invitation, by team id.
     Team(Uuid),
+    /// A request to let someone on a goal see an item (D10), by request id.
+    GoalAccess(Uuid),
 }
 
 /// Announced on the user's channel when one of their notifications changed (T7.7.2).
@@ -272,6 +274,7 @@ impl Notifications {
         let (payload_type, key, id) = match target {
             AnsweredInvitation::Item(id) => ("invitation", "invitation_id", id),
             AnsweredInvitation::Team(id) => ("team_invitation", "team_id", id),
+            AnsweredInvitation::GoalAccess(id) => ("goal_access_request", "request_id", id),
         };
         let mut tx = self.pool.begin().await.map_err(internal)?;
         let changed = repo::mark_answered(

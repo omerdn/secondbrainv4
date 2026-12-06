@@ -1,6 +1,6 @@
 import { useApi, useIdempotentMutation } from "@secondbrain/api-client/react";
-import type { Goal, GoalLink } from "@secondbrain/api-types";
-import { Button, Card, IconButton, Input, Sheet, Text } from "@secondbrain/ui";
+import type { Goal, GoalLink, GoalPendingAccess } from "@secondbrain/api-types";
+import { Button, Card, Icon, IconButton, Input, Sheet, Text } from "@secondbrain/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -41,12 +41,16 @@ function LinkRow({
   editable,
   onRemove,
   busy,
+  waiting,
+  names,
 }: {
   link: GoalLink;
   share: number | undefined;
   editable: boolean;
   onRemove: () => void;
   busy: boolean;
+  waiting: readonly GoalPendingAccess[];
+  names: ReadonlyMap<string, string>;
 }) {
   const { t } = useTranslation();
   return (
@@ -82,6 +86,57 @@ function LinkRow({
           />
         ) : null}
       </View>
+      <WaitingPeople title={link.item.title} waiting={waiting} names={names} />
+    </View>
+  );
+}
+
+/**
+ * People on the goal who cannot see this item yet and wait for its owner (D10): an initial with
+ * a yellow triangle, pressed to say so (no hover, ADR-0012). Only items the viewer sees are
+ * listed by the server, so nothing leaks (V9).
+ */
+function WaitingPeople({
+  title,
+  waiting,
+  names,
+}: {
+  title: string;
+  waiting: readonly GoalPendingAccess[];
+  names: ReadonlyMap<string, string>;
+}) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState<string | null>(null);
+  if (waiting.length === 0) {
+    return null;
+  }
+  return (
+    <View className="gap-1">
+      <View className="flex-row flex-wrap gap-2">
+        {waiting.map(({ user_id: user }) => {
+          const name = names.get(user) ?? t("goals.someone");
+          return (
+            <Pressable
+              key={user}
+              accessibilityRole="button"
+              accessibilityLabel={t("goals.waiting", { name, title })}
+              accessibilityState={{ expanded: open === user }}
+              onPress={() => {
+                setOpen((current) => (current === user ? null : user));
+              }}
+              className="flex-row items-center gap-1 rounded-full border border-warning px-2 py-0.5"
+            >
+              <Text variant="caption">{name.slice(0, 1).toLocaleUpperCase()}</Text>
+              <Icon icon="waiting" size={14} tone="warning" />
+            </Pressable>
+          );
+        })}
+      </View>
+      {open === null ? null : (
+        <Text variant="caption" tone="muted">
+          {t("goals.waiting", { name: names.get(open) ?? t("goals.someone"), title })}
+        </Text>
+      )}
     </View>
   );
 }
@@ -184,6 +239,16 @@ export function GoalLinks({ goal }: { goal: Goal }) {
   });
   const editable = goal.item.deleted_at === null && goal.item.archived_at === null;
   const shares = equalShares(goal.links);
+  const api = useApi();
+  // Names of whoever waits, from the goal's members (D10); asked only when someone waits.
+  const members = useQuery({
+    queryKey: ["item", goal.item.id, "members"],
+    queryFn: () => api.items.members(goal.item.id),
+    enabled: goal.pending_access.length > 0,
+  });
+  const names = new Map(
+    (members.data?.members ?? []).map((member) => [member.user_id, member.display_name]),
+  );
   const busy = link.isPending || unlink.isPending;
   return (
     <Card className="gap-3">
@@ -209,6 +274,8 @@ export function GoalLinks({ goal }: { goal: Goal }) {
           share={shares.get(item.item.id)}
           editable={editable}
           busy={busy}
+          waiting={goal.pending_access.filter((p) => p.item_id === item.item.id)}
+          names={names}
           onRemove={() => {
             unlink.mutate({ itemId: item.item.id });
           }}

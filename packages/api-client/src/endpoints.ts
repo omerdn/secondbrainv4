@@ -633,6 +633,20 @@ export function endpoints(api: ApiClient) {
         api.post<UsedTemplate>(`/templates/${encodeURIComponent(id)}/use`, body, options),
     },
     goals: {
+      /** The item's owner lets someone on a goal see it (PRD D10). */
+      acceptAccess: (requestId: string, options?: MutationOptions) =>
+        api.post<void>(
+          `/goal-access-requests/${encodeURIComponent(requestId)}/accept`,
+          undefined,
+          options,
+        ),
+      /** The item's owner refuses; whoever added the person is told (PRD D10). */
+      declineAccess: (requestId: string, options?: MutationOptions) =>
+        api.post<void>(
+          `/goal-access-requests/${encodeURIComponent(requestId)}/decline`,
+          undefined,
+          options,
+        ),
       /** Both dates are required (PRD D1). */
       create: (body: CreateGoalRequest, options?: MutationOptions) =>
         api.post<Goal>("/goals", body, options),

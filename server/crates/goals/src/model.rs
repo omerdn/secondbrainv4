@@ -68,6 +68,8 @@ pub struct Goal {
     pub end_date: NaiveDate,
     /// Linked items the caller can see, oldest link first.
     pub links: Vec<GoalLink>,
+    /// People on the goal who wait for the owner of one of `links` (D10).
+    pub pending_access: Vec<crate::access_requests::PendingAccess>,
 }
 
 pub(crate) fn invalid(field: &str, code: FieldErrorCode, message: &str) -> AppError {

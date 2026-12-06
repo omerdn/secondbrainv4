@@ -49,6 +49,7 @@ const goalOf = (goal: Item): Goal => ({
   start_date: "2026-12-01",
   end_date: "2026-12-31",
   links: [],
+  pending_access: [],
 });
 
 beforeEach(async () => {

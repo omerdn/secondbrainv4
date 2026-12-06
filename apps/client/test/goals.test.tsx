@@ -39,11 +39,12 @@ const task = item("t1", "task", "Rapor yaz");
 const routine = item("r1", "routine", "Her gün oku");
 const page = item("p1", "page", "Notlar");
 
-const goal = (links: Goal["links"] = []): Goal => ({
+const goal = (links: Goal["links"] = [], pending_access: Goal["pending_access"] = []): Goal => ({
   item: goalItem,
   start_date: "2026-12-01",
   end_date: "2026-12-31",
   links,
+  pending_access,
 });
 
 const link = (target: Item) => ({
@@ -270,6 +271,35 @@ describe("goals screens (D1-D3)", () => {
       expect(screen.queryByText("Payı: %50")).toBeNull();
     });
     expect(server.calls.some((call) => call.method === "DELETE")).toBe(true);
+  });
+
+  it("marks who waits for an item's owner, and says so when pressed (D10)", async () => {
+    const server = fakeServer({
+      "GET /me": () => json(200, user),
+      "GET /goals/g1": () => json(200, goal([link(task)], [{ user_id: "u3", item_id: "t1" }])),
+      "GET /goals/g1/progress": () => json(200, noProgress),
+      "GET /items/filter": () => json(200, { items: [], next_cursor: null }),
+      "GET /items/g1/members": () =>
+        json(200, {
+          members: [
+            { user_id: "u1", display_name: "Ali", roles: ["owner"], via_goal: false },
+            { user_id: "u3", display_name: "Cem", roles: ["watcher"], via_goal: false },
+          ],
+          pending: [],
+          can_manage: true,
+        }),
+    });
+    await open(server, "/goals/g1");
+    const marker = await screen.findByRole("button", {
+      name: 'Cem, "Rapor yaz" nesnesini göremiyor; sahibinin onayını bekliyor.',
+    });
+    expect(
+      screen.queryByText('Cem, "Rapor yaz" nesnesini göremiyor; sahibinin onayını bekliyor.'),
+    ).toBeNull();
+    await fireEvent.press(marker);
+    expect(
+      screen.getByText('Cem, "Rapor yaz" nesnesini göremiyor; sahibinin onayını bekliyor.'),
+    ).toBeTruthy();
   });
 
   it("moves the dates from the pencil and reloads the progress (D7)", async () => {

@@ -220,6 +220,7 @@ item:T1      watcher    user:ayse  via_goal=G1   (hedef yoluyla üyelik, D9)
 ```
 
 - **Üyeliğin kaynağı (ADR-0029, D9):** `via_goal` boşsa üyelik doğrudandır; doluysa o hedef yoluyla gelmiştir. Benzersizlik `via_goal` dahil (NULLS NOT DISTINCT) tutulur, yani aynı kişi aynı rolü iki kaynaktan da taşıyabilir. `grant`/`revoke` yalnız doğrudan satırlara dokunur. `goal_shared` işareti olan nesnede hedef yoluyla izleyiciler, hedefin sahip, sorumlu ve izleyicilerine (nesnenin sahibi hariç) her üyelik değişikliğinde eşitlenir.
+- **Bekleyen erişim (D10):** Hedefe sonradan katılan kişi K2 ile bağlı, sahibi başkası olan bir nesneyi göremiyorsa `goals` modülü `goal_access_requests` tablosuna bir istek yazar (davet kabulü olayından, outbox ile) ve nesnenin sahibine bildirim gider. Sahip kabul ederse kişi nesneye doğrudan izleyici olur; reddederse kişiyi hedefe ekleyene bildirim gider. Hedef yanıtındaki `pending_access` alanı yalnız çağıranın görebildiği nesneleri listeler (V9).
 - **Hedefe bağlama koşulu (D8):** `goal_link_rule` saf fonksiyonu K1, K2, K3 ve ret sebeplerini verir; `PermissionService::goal_link` tarafları yükler. Takım hedefleri ve nesneleri eski kurallarla (V4) bağlanır.
 
 - Domain modülleri bu tabloya **sadece `access` crate'inin API'si** üzerinden yazar: `grant`, `revoke`, `link`, `unlink`.

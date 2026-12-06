@@ -5,6 +5,7 @@
 //! [`items::ItemsService`] (ADR-0007).
 //! Every linked item weighs the same (D3); the retired `goal_links` table is no longer read.
 
+mod access_requests;
 mod active;
 mod calc;
 pub mod http;
@@ -13,6 +14,9 @@ mod progress;
 pub mod repo;
 mod service;
 
+pub use access_requests::{
+    AccessRequest, GoalAccessAnswered, GoalAccessRequested, PendingAccess, register,
+};
 pub use active::{ActiveGoal, GoalSpan};
 pub use calc::{GoalResult, Part, PartResult, goal_progress, ratio};
 pub use model::{

@@ -226,6 +226,57 @@ impl ItemsService {
         })
     }
 
+    /// Adds `user` as a watcher of `item` because its owner approved a request for them (D10):
+    /// no invitation, the owner's answer is the consent. Needs SHARE. Adding someone who is
+    /// already a watcher changes nothing.
+    ///
+    /// # Errors
+    /// [`AppError::NotFound`] when the caller cannot view the item, [`AppError::Forbidden`]
+    /// without SHARE, [`AppError::Conflict`] for an item in the trash, or [`AppError::Internal`].
+    pub async fn add_approved_watcher(
+        &self,
+        actor: Uuid,
+        item: Uuid,
+        user: Uuid,
+    ) -> Result<(), AppError> {
+        self.require(actor, item, Perms::SHARE).await?;
+        if self
+            .load(item)
+            .await?
+            .is_none_or(|item| item.deleted_at.is_some())
+        {
+            return Err(AppError::Conflict(
+                "the item is in the trash; restore it first".into(),
+            ));
+        }
+        let now = self.clock.now();
+        let mut tx = self.pool.begin().await.map_err(internal)?;
+        let added = self
+            .access
+            .grant(&mut tx, RelationTuple::new(item, Relation::Watcher, user))
+            .await
+            .map_err(internal)?;
+        if added {
+            let role = crate::invitations::InvitationRole::Watcher;
+            let event = crate::activity::NewActivity {
+                member: Some((user, role)),
+                new_owner: None,
+                ..crate::activity::NewActivity::new(
+                    Some(actor),
+                    item,
+                    crate::activity::ActivityKind::for_role(role),
+                )
+            };
+            crate::activity::record(&mut tx, now, event)
+                .await
+                .map_err(internal)?;
+            crate::touch::apply(&mut tx, item, crate::touch::TouchAction::MemberJoined, now)
+                .await
+                .map_err(internal)?;
+        }
+        tx.commit().await.map_err(internal)
+    }
+
     /// Removes `member` from the item: every role but ownership ends and access is recomputed
     /// (V8). The owner removes anyone (V5); a member removes only themselves (leaving).
     ///

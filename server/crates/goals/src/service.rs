@@ -111,12 +111,15 @@ impl GoalsService {
                 contributes: contributes(&link.item.kind),
                 item: link.item,
             })
-            .collect();
+            .collect::<Vec<_>>();
+        let visible: Vec<Uuid> = links.iter().map(|link| link.item.id).collect();
+        let pending_access = self.pending_access(actor, id, &visible).await?;
         Ok(Goal {
             item,
             start_date: row.start_date,
             end_date: row.end_date,
             links,
+            pending_access,
         })
     }
 

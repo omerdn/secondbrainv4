@@ -81,6 +81,8 @@ export const icons = {
   stats: ion("stats-chart-outline"),
   readAll: ion("checkmark-done"),
   warning: ion("alert-circle-outline"),
+  /** Someone waits for an approval (D10): a yellow triangle. */
+  waiting: ion("warning"),
   // Session controls
   start: ion("play"),
   pause: ion("pause"),

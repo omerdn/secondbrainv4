@@ -10,6 +10,25 @@ export function notificationText(
   t: TFunction,
   language: string,
 ): string {
+  if (payload.type === "goal_access_request") {
+    return payload.goal_title === undefined
+      ? t("notifications.goalAccessRequest", {
+          user: payload.user_name,
+          title: payload.item_title,
+        })
+      : t("notifications.goalAccessRequestIn", {
+          user: payload.user_name,
+          title: payload.item_title,
+          goal: payload.goal_title,
+        });
+  }
+  if (payload.type === "goal_access_declined") {
+    return t("notifications.goalAccessDeclined", {
+      owner: payload.owner_name,
+      user: payload.user_name,
+      title: payload.item_title,
+    });
+  }
   return payload.type === "invitation"
     ? t("notifications.invitation", {
         from: payload.from_name,
@@ -95,6 +114,7 @@ export function notificationPath(payload: NotificationPayload): string | null {
     case "reaction":
     case "assignment":
     case "invitation_declined":
+    case "goal_access_declined":
       return itemPath(payload.item_kind, payload.item_id);
     case "forgotten_reminder":
       return "/";
@@ -118,6 +138,8 @@ export function notificationKind(payload: NotificationPayload): NotificationKind
     case "invitation_declined":
     case "team_invitation_declined":
     case "session_invitation":
+    case "goal_access_request":
+    case "goal_access_declined":
       return "invitation";
     default:
       return payload.type;

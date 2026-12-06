@@ -9,7 +9,9 @@
 //! | PATCH | `/goals/{id}` | 200 [`Goal`]; dates; EDIT |
 //! | GET   | `/goals/{id}/progress?today=` | 200 [`GoalProgress`]; D3-D6; VIEW |
 //! | PUT   | `/goals/{id}/links/{item_id}` | 200 [`Goal`]; link (D2); EDIT + LINK |
-//! | DELETE | `/goals/{id}/links/{item_id}` | 200 [`Goal`]; EDIT + LINK |
+//! | DELETE | `/goals/{id}/links/{item_id}` | 200 [`Goal`]; EDIT |
+//! | POST  | `/goal-access-requests/{id}/accept` | 204; the item's owner lets the person in (D10) |
+//! | POST  | `/goal-access-requests/{id}/decline` | 204; the item's owner refuses (D10) |
 
 use axum::extract::{FromRef, Path, Query, State};
 use axum::http::StatusCode;
@@ -44,6 +46,8 @@ pub fn router(state: GoalsHttpState) -> Router {
         .route("/goals/{id}", patch(update_goal).get(read_goal))
         .route("/goals/{id}/progress", get(read_progress))
         .route("/goals/{id}/links/{item_id}", put(link).delete(unlink))
+        .route("/goal-access-requests/{id}/accept", post(accept_request))
+        .route("/goal-access-requests/{id}/decline", post(decline_request))
         .with_state(state)
 }
 
@@ -112,4 +116,28 @@ async fn read_progress(
         .progress(auth.user_id.as_uuid(), id, query)
         .await
         .map(Json)
+}
+
+async fn accept_request(
+    State(state): State<GoalsHttpState>,
+    Authenticated(auth): Authenticated,
+    Path(id): Path<Uuid>,
+) -> Result<StatusCode, AppError> {
+    state
+        .goals
+        .answer_access_request(auth.user_id.as_uuid(), id, true)
+        .await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn decline_request(
+    State(state): State<GoalsHttpState>,
+    Authenticated(auth): Authenticated,
+    Path(id): Path<Uuid>,
+) -> Result<StatusCode, AppError> {
+    state
+        .goals
+        .answer_access_request(auth.user_id.as_uuid(), id, false)
+        .await?;
+    Ok(StatusCode::NO_CONTENT)
 }
