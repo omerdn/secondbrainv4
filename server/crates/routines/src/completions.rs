@@ -368,7 +368,7 @@ impl RoutinesService {
             .await
             .map_err(internal)?;
         Ok(PeopleDays {
-            responsible: self.people(id).await?,
+            responsible: self.counted(id).await?,
             days: people_days(&entries),
         })
     }

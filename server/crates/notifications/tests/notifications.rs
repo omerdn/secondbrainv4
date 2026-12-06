@@ -776,9 +776,11 @@ async fn t3_3_4_each_person_mode_reminds_only_those_behind() {
         .await
         .unwrap();
     w.at(5, 1);
-    assert_eq!(w.routines.send_due_reminders().await.unwrap(), 1);
+    // Ada owns the routine and does it too (R5, T7.7.7): she and Can are behind.
+    assert_eq!(w.routines.send_due_reminders().await.unwrap(), 2);
     w.deliver().await;
     assert!(w.reminded(can).await);
+    assert!(w.reminded(ada).await);
     assert!(!w.reminded(bob).await, "Bob already did his part");
 }
 

@@ -349,3 +349,55 @@ pub async fn clear_rotation_overrides(conn: &mut PgConnection, routine: Uuid) ->
         .await?;
     Ok(())
 }
+
+/// The routine's completion mode history, oldest first (R5a).
+///
+/// # Errors
+/// Database errors.
+pub async fn mode_history(
+    conn: impl PgExecutor<'_>,
+    routine: Uuid,
+) -> sqlx::Result<Vec<crate::counts::ModeSpan>> {
+    let rows: Vec<(NaiveDate, String)> = sqlx::query_as(
+        "SELECT valid_from, completion_mode FROM routine_completion_modes
+         WHERE routine_id = $1 ORDER BY valid_from",
+    )
+    .bind(routine)
+    .fetch_all(conn)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|(from, mode)| crate::counts::ModeSpan {
+            from,
+            mode: crate::counts::CompletionMode::parse(&mode).unwrap_or_default(),
+        })
+        .collect())
+}
+
+/// The mode from `from` on (R5a): later spans go, one starting that day is replaced.
+///
+/// # Errors
+/// Database errors.
+pub async fn set_mode_from(
+    conn: &mut PgConnection,
+    routine: Uuid,
+    from: NaiveDate,
+    mode: crate::counts::CompletionMode,
+) -> sqlx::Result<()> {
+    sqlx::query("DELETE FROM routine_completion_modes WHERE routine_id = $1 AND valid_from > $2")
+        .bind(routine)
+        .bind(from)
+        .execute(&mut *conn)
+        .await?;
+    sqlx::query(
+        "INSERT INTO routine_completion_modes (routine_id, valid_from, completion_mode)
+         VALUES ($1, $2, $3)
+         ON CONFLICT (routine_id, valid_from) DO UPDATE SET completion_mode = EXCLUDED.completion_mode",
+    )
+    .bind(routine)
+    .bind(from)
+    .bind(mode.as_str())
+    .execute(conn)
+    .await?;
+    Ok(())
+}

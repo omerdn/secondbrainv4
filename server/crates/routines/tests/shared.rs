@@ -127,17 +127,17 @@ async fn r5_each_person_must_reach_the_target_on_their_own() {
     let w = World::new().await;
     let id = w.shared(Some(CompletionMode::Individual), 1).await;
     let after_ayse = w.mark(w.ayse, id, day(20)).await;
-    // Two people, target 1 each: half done.
-    assert_eq!((after_ayse.done, after_ayse.target), (1, 2));
+    // The owner and two assignees, target 1 each: a third done.
+    assert_eq!((after_ayse.done, after_ayse.target), (1, 3));
     assert!(!after_ayse.complete);
     // Ayşe doing it again does not cover Can.
     let again = w.mark(w.ayse, id, day(20)).await;
     assert_eq!((again.done, again.complete), (1, false));
-    // The owner is not an assignee here: his mark counts for nobody.
+    // The owner of a personal routine counts too (T7.7.7).
     let owner = w.mark(w.ali, id, day(20)).await;
-    assert!(!owner.complete);
-    let both = w.mark(w.can, id, day(20)).await;
-    assert_eq!((both.done, both.target, both.complete), (2, 2, true));
+    assert_eq!((owner.done, owner.complete), (2, false));
+    let all = w.mark(w.can, id, day(20)).await;
+    assert_eq!((all.done, all.target, all.complete), (3, 3, true));
     // Taking Can's mark back opens the day again.
     let undone = w
         .routines
@@ -158,15 +158,16 @@ async fn r10_the_streak_is_shared_and_follows_the_mode() {
     let w = World::new().await;
     let id = w.shared(Some(CompletionMode::Individual), 1).await;
     for d in 17..=19 {
+        w.mark(w.ali, id, day(d)).await;
         w.mark(w.ayse, id, day(d)).await;
         w.mark(w.can, id, day(d)).await;
     }
-    // 17–19 complete for both: everyone sees the same streak (R10).
+    // 17–19 complete for all: everyone sees the same streak (R10).
     for who in [w.ali, w.ayse, w.can] {
         let streak = w.routines.streak(who, id).await.unwrap();
         assert_eq!((streak.current, streak.today_pending), (3, true));
     }
-    // Switching to a pool reads the same days under the new mode.
+    // Switching to a pool takes effect today; 17–19 keep their mode (R5a).
     let pool = UpdateRoutineRequest {
         completion_mode: Some(CompletionMode::Pool),
         ..UpdateRoutineRequest::default()
@@ -238,7 +239,7 @@ async fn r5_r6_everyone_sees_who_did_what_and_strangers_see_nothing() {
     let seen = w.routines.people_days(w.can, id, range()).await.unwrap();
     let mut responsible = seen.responsible.clone();
     responsible.sort();
-    let mut expected = vec![w.ayse, w.can];
+    let mut expected = vec![w.ali, w.ayse, w.can];
     expected.sort();
     assert_eq!(responsible, expected);
     let mut on_20: Vec<(Uuid, i32)> = seen
@@ -265,4 +266,151 @@ async fn r5_r6_everyone_sees_who_did_what_and_strangers_see_nothing() {
         w.routines.people_days(Uuid::now_v7(), id, range()).await,
         Err(kernel::AppError::NotFound)
     ));
+}
+
+/// Ali's routine with `target`, shared only with Ayşe as an assignee, in a shared pool.
+async fn with_ayse(w: &World, target: i32) -> Uuid {
+    let id = w
+        .routines
+        .create(
+            w.ali,
+            CreateRoutineRequest {
+                team: None,
+                title: "Yürüyüş".into(),
+                description: None,
+                timezone: "Europe/Istanbul".into(),
+                rrule: "FREQ=DAILY".into(),
+                daily_target: Some(target),
+                start_date: Some(day(15)),
+                end_date: None,
+                reminder_times: None,
+                completion_mode: None,
+                rotation: None,
+            },
+        )
+        .await
+        .unwrap()
+        .item
+        .id;
+    let mut tx = w.db.pool().begin().await.unwrap();
+    w.access
+        .grant(&mut tx, RelationTuple::new(id, Relation::Assignee, w.ayse))
+        .await
+        .unwrap();
+    tx.commit().await.unwrap();
+    id
+}
+
+fn mode(mode: CompletionMode) -> UpdateRoutineRequest {
+    UpdateRoutineRequest {
+        completion_mode: Some(mode),
+        ..UpdateRoutineRequest::default()
+    }
+}
+
+async fn days(w: &World, id: Uuid, from: u32, to: u32) -> Vec<(i32, i32, bool)> {
+    w.routines
+        .days(
+            w.ali,
+            id,
+            routines::RoutineDaysQuery {
+                from: Some(day(from)),
+                to: Some(day(to)),
+            },
+        )
+        .await
+        .unwrap()
+        .iter()
+        .map(|d| (d.done, d.target, d.complete))
+        .collect()
+}
+
+#[tokio::test]
+async fn r5a_todays_marks_move_to_their_person_when_each_person_starts() {
+    let w = World::new().await;
+    let id = with_ayse(&w, 2).await;
+    // A pool of 2: Ali did 1 of them.
+    let half = w.mark(w.ali, id, day(20)).await;
+    assert_eq!((half.done, half.target), (1, 2));
+    w.routines
+        .update(w.ali, id, mode(CompletionMode::Individual))
+        .await
+        .unwrap();
+    // Each person from today: Ali's mark is his 1 of 2, not lost (the 0/2 bug).
+    assert_eq!(days(&w, id, 20, 20).await, [(1, 4, false)]);
+    let seen = w
+        .routines
+        .people_days(
+            w.ali,
+            id,
+            routines::RoutineDaysQuery {
+                from: Some(day(20)),
+                to: Some(day(20)),
+            },
+        )
+        .await
+        .unwrap();
+    assert!(seen.responsible.contains(&w.ali));
+    assert_eq!(
+        seen.days
+            .iter()
+            .map(|d| (d.user_id, d.done))
+            .collect::<Vec<_>>(),
+        [(w.ali, 1)]
+    );
+    // Ali completes his 2 of 2, Ayşe hers: the day is complete.
+    let ali = w.mark(w.ali, id, day(20)).await;
+    assert_eq!((ali.done, ali.target, ali.complete), (2, 4, false));
+    w.mark(w.ayse, id, day(20)).await;
+    let done = w.mark(w.ayse, id, day(20)).await;
+    assert_eq!((done.done, done.target, done.complete), (4, 4, true));
+}
+
+#[tokio::test]
+async fn r5a_r9_a_mode_change_leaves_past_days_and_the_streak() {
+    let w = World::new().await;
+    let id = with_ayse(&w, 1).await;
+    // A pool of 1: Ayşe alone completes the 17th to the 19th.
+    for d in 17..=19 {
+        w.mark(w.ayse, id, day(d)).await;
+    }
+    let before = days(&w, id, 16, 19).await;
+    assert_eq!(
+        before.iter().map(|d| d.2).collect::<Vec<_>>(),
+        [false, true, true, true]
+    );
+    w.routines
+        .update(w.ali, id, mode(CompletionMode::Individual))
+        .await
+        .unwrap();
+    // Read under each-person mode they would be half done; they keep their pool (R5a).
+    assert_eq!(days(&w, id, 16, 19).await, before);
+    let streak = w.routines.streak(w.ali, id).await.unwrap();
+    assert_eq!((streak.current, streak.today_pending), (3, true));
+    // Today is each person's: Ayşe alone is not enough.
+    let today = w.mark(w.ayse, id, day(20)).await;
+    assert_eq!((today.done, today.target, today.complete), (1, 2, false));
+    // Changing back the same day replaces today's mode; the past still does not move.
+    w.routines
+        .update(w.ali, id, mode(CompletionMode::Pool))
+        .await
+        .unwrap();
+    assert_eq!(days(&w, id, 16, 20).await[..4], before[..]);
+    assert_eq!(days(&w, id, 20, 20).await, [(1, 1, true)]);
+    let streak = w.routines.streak(w.ali, id).await.unwrap();
+    assert_eq!((streak.current, streak.today_pending), (4, false));
+}
+
+#[tokio::test]
+async fn r5a_a_routine_without_a_mode_history_keeps_its_current_mode() {
+    let w = World::new().await;
+    let id = w.shared(Some(CompletionMode::Individual), 1).await;
+    // As an older server leaves it during a deploy.
+    sqlx::query("DELETE FROM routine_completion_modes WHERE routine_id = $1")
+        .bind(id)
+        .execute(w.db.pool())
+        .await
+        .unwrap();
+    let day = w.mark(w.ayse, id, day(20)).await;
+    assert_eq!((day.done, day.target, day.complete), (1, 3, false));
 }
