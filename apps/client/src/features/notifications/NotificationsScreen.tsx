@@ -1,5 +1,5 @@
 import { useApi, useIdempotentMutation } from "@secondbrain/api-client/react";
-import type { WeeklySummary, Notification } from "@secondbrain/api-types";
+import type { InvitationAnswer, Notification, WeeklySummary } from "@secondbrain/api-types";
 import { Button, Card, EmptyState, IconButton, Text } from "@secondbrain/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type Href, useRouter } from "expo-router";
@@ -135,7 +135,12 @@ function NotificationRow({
       ) : null}
       {payload.type === "weekly_summary" ? <WeeklySummaryLines summary={payload} /> : null}
       {payload.type === "team_invitation" ? (
-        <TeamInvitationActions teamId={payload.team_id} onRead={onRead} onChanged={onChanged} />
+        <TeamInvitationActions
+          teamId={payload.team_id}
+          answered={payload.answer}
+          onRead={onRead}
+          onChanged={onChanged}
+        />
       ) : null}
     </Card>
   );
@@ -144,16 +149,18 @@ function NotificationRow({
 /** Join or decline a team from its invitation (TK2). */
 function TeamInvitationActions({
   teamId,
+  answered: stored,
   onRead,
   onChanged,
 }: {
   teamId: string;
+  answered: InvitationAnswer | undefined;
   onRead: () => void;
   onChanged: () => Promise<void>;
 }) {
   const { t } = useTranslation();
   const api = useApi();
-  const [answered, setAnswered] = useState<"join" | "decline" | null>(null);
+  const [local, setLocal] = useState<InvitationAnswer | null>(null);
   const answer = useIdempotentMutation<unknown, "join" | "decline">(
     (choice, idempotencyKey) =>
       choice === "join"
@@ -161,16 +168,19 @@ function TeamInvitationActions({
         : api.teams.decline(teamId, { idempotencyKey }),
     {
       onSuccess: async (_, choice) => {
-        setAnswered(choice);
+        setLocal(choice === "join" ? "accepted" : "declined");
         onRead();
         await onChanged();
       },
     },
   );
-  if (answered !== null) {
+  const answered = local ?? stored;
+  if (answered !== undefined) {
     return (
       <Text tone="muted">
-        {answered === "join" ? t("notifications.teamJoined") : t("notifications.teamDeclined")}
+        {answered === "accepted"
+          ? t("notifications.teamJoined")
+          : t("notifications.answered.declined")}
       </Text>
     );
   }
@@ -284,6 +294,7 @@ function InvitationActions({
   const { t } = useTranslation();
   const api = useApi();
   const openItem = useOpenItem();
+  const [local, setLocal] = useState<InvitationAnswer | null>(null);
   const answer = useIdempotentMutation<unknown, "accept" | "decline">(
     (choice, idempotencyKey) =>
       choice === "accept"
@@ -291,6 +302,7 @@ function InvitationActions({
         : api.invitations.decline(payload.invitation_id, { idempotencyKey }),
     {
       onSuccess: async (_, choice) => {
+        setLocal(choice === "accept" ? "accepted" : "declined");
         onRead();
         await onChanged();
         if (choice === "accept") {
@@ -299,6 +311,11 @@ function InvitationActions({
       },
     },
   );
+  // BL4: an answered invitation shows its answer instead of the buttons.
+  const answered = local ?? payload.answer;
+  if (answered !== undefined) {
+    return <Text tone="muted">{t(`notifications.answered.${answered}`)}</Text>;
+  }
   return (
     <>
       <View className="flex-row gap-2">

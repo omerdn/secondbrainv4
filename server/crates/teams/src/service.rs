@@ -16,7 +16,7 @@ use crate::matrix::{
 };
 use crate::model::{
     CreateTeamRequest, InviteToTeamByEmailRequest, InviteToTeamRequest, Team, TeamDetail,
-    TeamInvitation, TeamInvitationCreated, TeamMember, TeamRole,
+    TeamInvitation, TeamInvitationAnswered, TeamInvitationCreated, TeamMember, TeamRole,
 };
 
 fn internal(err: impl std::error::Error + Send + Sync + 'static) -> AppError {
@@ -357,9 +357,10 @@ impl TeamsService {
     pub async fn accept(&self, actor: Uuid, team: Uuid) -> Result<Team, AppError> {
         let now = self.clock.now();
         let mut tx = self.pool.begin().await.map_err(internal)?;
-        let role: Option<String> = sqlx::query_scalar(
+        let row: Option<(String, Option<Uuid>)> = sqlx::query_as(
             "UPDATE team_members SET status = 'active', joined_at = $3
-             WHERE team_id = $1 AND user_id = $2 AND status = 'invited' RETURNING role",
+             WHERE team_id = $1 AND user_id = $2 AND status = 'invited'
+             RETURNING role, invited_by",
         )
         .bind(team)
         .bind(actor)
@@ -367,35 +368,56 @@ impl TeamsService {
         .fetch_optional(&mut *tx)
         .await
         .map_err(internal)?;
-        let role = role
-            .as_deref()
-            .and_then(TeamRole::parse)
-            .ok_or(AppError::NotFound)?;
+        let (role, invited_by) = row.ok_or(AppError::NotFound)?;
+        let role = TeamRole::parse(&role).ok_or(AppError::NotFound)?;
         self.access
             .grant(&mut tx, RelationTuple::new(team, role.relation(), actor))
             .await
             .map_err(internal)?;
+        db::outbox::publish(
+            &mut tx,
+            &TeamInvitationAnswered {
+                team_id: team,
+                user_id: actor,
+                invited_by,
+                joined: true,
+            },
+        )
+        .await
+        .map_err(internal)?;
         tx.commit().await.map_err(internal)?;
         Ok(self.team(actor, team).await?.team)
     }
 
-    /// Declines the caller's invitation; nothing remains of it.
+    /// Declines the caller's invitation; nothing remains of it but the inviter's notification
+    /// (BL2, T7.7.2).
     ///
     /// # Errors
     /// [`AppError::NotFound`] without a pending invitation, or [`AppError::Internal`].
     pub async fn decline(&self, actor: Uuid, team: Uuid) -> Result<(), AppError> {
-        let gone = sqlx::query(
-            "DELETE FROM team_members WHERE team_id = $1 AND user_id = $2 AND status = 'invited'",
+        let mut tx = self.pool.begin().await.map_err(internal)?;
+        let gone: Option<Option<Uuid>> = sqlx::query_scalar(
+            "DELETE FROM team_members WHERE team_id = $1 AND user_id = $2 AND status = 'invited'
+             RETURNING invited_by",
         )
         .bind(team)
         .bind(actor)
-        .execute(&self.pool)
+        .fetch_optional(&mut *tx)
         .await
-        .map_err(internal)?
-        .rows_affected();
-        if gone == 0 {
-            return Err(AppError::NotFound);
-        }
+        .map_err(internal)?;
+        let invited_by = gone.ok_or(AppError::NotFound)?;
+        db::outbox::publish(
+            &mut tx,
+            &TeamInvitationAnswered {
+                team_id: team,
+                user_id: actor,
+                invited_by,
+                joined: false,
+            },
+        )
+        .await
+        .map_err(internal)?;
+        tx.commit().await.map_err(internal)?;
         Ok(())
     }
 

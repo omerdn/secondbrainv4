@@ -84,6 +84,7 @@ export type * from "./generated/Health";
 export type * from "./generated/HomePreferences";
 export type * from "./generated/IncomingFriendRequest";
 export type * from "./generated/Invitation";
+export type * from "./generated/InvitationAnswer";
 export type * from "./generated/InvitationRole";
 export type * from "./generated/InvitationStatus";
 export type * from "./generated/InviteToSessionRequest";

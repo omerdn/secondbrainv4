@@ -517,6 +517,29 @@ pub fn message_of(payload: &NotificationPayload) -> PushMessage {
             url: "/notifications".into(),
             tag: format!("team-invitation:{team_id}"),
         },
+        NotificationPayload::InvitationDeclined {
+            item_id,
+            item_title,
+            from_user,
+            from_name,
+            ..
+        } => PushMessage {
+            title: format!("{from_name} davetini reddetti"),
+            body: item_title.clone(),
+            url: "/notifications".into(),
+            tag: format!("invitation-declined:{item_id}:{from_user}"),
+        },
+        NotificationPayload::TeamInvitationDeclined {
+            team_id,
+            team_name,
+            from_user,
+            from_name,
+        } => PushMessage {
+            title: format!("{from_name} takım davetini reddetti"),
+            body: team_name.clone(),
+            url: "/notifications".into(),
+            tag: format!("team-invitation-declined:{team_id}:{from_user}"),
+        },
         NotificationPayload::WeeklySummary(summary) => PushMessage {
             title: "Haftalık özetin hazır".into(),
             body: format!(
