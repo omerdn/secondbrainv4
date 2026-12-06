@@ -45,6 +45,32 @@ pub struct UpdateBoardColumnRequest {
     #[serde(default)]
     #[ts(optional)]
     pub after_column_id: Option<Uuid>,
+    /// A `#rrggbb` color for the column (G6a); an empty string removes it.
+    #[serde(default)]
+    #[ts(optional)]
+    pub color: Option<String>,
+}
+
+/// Lowercase `#rrggbb` for a color, `Some(None)` for an empty string (no color).
+///
+/// # Errors
+/// [`AppError::Validation`] on `color` for anything else.
+fn column_color(color: &str) -> Result<Option<String>, AppError> {
+    let color = color.trim();
+    if color.is_empty() {
+        return Ok(None);
+    }
+    match color.strip_prefix('#') {
+        Some(hex) if hex.len() == 6 && hex.bytes().all(|b| b.is_ascii_hexdigit()) => {
+            Ok(Some(format!("#{}", hex.to_ascii_lowercase())))
+        }
+        _ => Err(ValidationErrors::from(FieldError::new(
+            "color",
+            FieldErrorCode::Invalid,
+            "expected a #rrggbb color",
+        ))
+        .into()),
+    }
 }
 
 /// `PUT /board/tasks/{task_id}` body.
@@ -80,6 +106,8 @@ pub struct BoardColumn {
     pub name: String,
     /// New tasks land here (G6). It is always first and cannot be deleted.
     pub is_inbox: bool,
+    /// `#rrggbb`, or none (G6a).
+    pub color: Option<String>,
     pub cards: Vec<BoardCard>,
 }
 
@@ -96,6 +124,7 @@ struct ColumnRow {
     name: String,
     position: String,
     is_inbox: bool,
+    color: Option<String>,
 }
 
 #[derive(FromRow)]
@@ -152,7 +181,7 @@ async fn lock_inbox(conn: &mut PgConnection, user: Uuid, now: DateTime<Utc>) -> 
 
 async fn columns(conn: &mut PgConnection, user: Uuid) -> sqlx::Result<Vec<ColumnRow>> {
     sqlx::query_as(
-        "SELECT id, name, position, is_inbox FROM user_board_columns
+        "SELECT id, name, position, is_inbox, color FROM user_board_columns
          WHERE user_id = $1 ORDER BY position",
     )
     .bind(user)
@@ -349,6 +378,7 @@ impl TasksService {
                     id: column.id,
                     name: column.name,
                     is_inbox: column.is_inbox,
+                    color: column.color,
                 })
                 .collect(),
         })
@@ -402,7 +432,7 @@ impl TasksService {
         id: Uuid,
         request: UpdateBoardColumnRequest,
     ) -> Result<Board, AppError> {
-        if request.name.is_none() && request.after_column_id.is_none() {
+        if request.name.is_none() && request.after_column_id.is_none() && request.color.is_none() {
             let mut errors = ValidationErrors::new();
             errors.push(FieldError::new(
                 "name",
@@ -412,6 +442,7 @@ impl TasksService {
             errors.into_result()?;
         }
         let name = request.name.as_deref().map(column_name).transpose()?;
+        let color = request.color.as_deref().map(column_color).transpose()?;
         let now = self.clock.now();
         let mut tx = self.pool.begin().await.map_err(internal)?;
         lock_inbox(&mut tx, actor, now).await.map_err(internal)?;
@@ -440,7 +471,8 @@ impl TasksService {
         }
         sqlx::query(
             "UPDATE user_board_columns
-             SET name = COALESCE($3, name), position = $4, updated_at = $5
+             SET name = COALESCE($3, name), position = $4, updated_at = $5,
+                 color = CASE WHEN $6 THEN $7 ELSE color END
              WHERE id = $1 AND user_id = $2",
         )
         .bind(id)
@@ -448,6 +480,8 @@ impl TasksService {
         .bind(&name)
         .bind(&position)
         .bind(now)
+        .bind(color.is_some())
+        .bind(color.flatten())
         .execute(&mut *tx)
         .await
         .map_err(internal)?;

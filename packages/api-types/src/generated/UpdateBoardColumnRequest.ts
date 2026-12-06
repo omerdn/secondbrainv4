@@ -7,4 +7,8 @@ export type UpdateBoardColumnRequest = { name?: string,
 /**
  * Moves the column right after this one. The inbox stays first.
  */
-after_column_id?: string, };
+after_column_id?: string, 
+/**
+ * A `#rrggbb` color for the column (G6a); an empty string removes it.
+ */
+color?: string, };

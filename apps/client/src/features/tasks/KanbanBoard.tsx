@@ -6,7 +6,7 @@ import type {
   MoveBoardTaskRequest,
   UpdateBoardColumnRequest,
 } from "@secondbrain/api-types";
-import { Button, EmptyState, IconButton, Input, Sheet, Text } from "@secondbrain/ui";
+import { Button, EmptyState, Input, Sheet, Text } from "@secondbrain/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ComponentRef, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -27,6 +27,8 @@ import {
 } from "@/lib/dnd/board";
 import { useOpenItem } from "@/lib/detail";
 import { useTagFilter } from "@/lib/tag-filter";
+
+import { ColumnHeader } from "./ColumnHeader";
 
 import {
   applyMove,
@@ -396,79 +398,6 @@ type ColumnChange =
   | { type: "update"; id: string; body: UpdateBoardColumnRequest }
   | { type: "delete"; id: string };
 
-function ColumnSheet({
-  board,
-  column,
-  busy,
-  onChange,
-  onClose,
-}: {
-  board: Board;
-  column: BoardColumn;
-  busy: boolean;
-  onChange: (change: ColumnChange) => void;
-  onClose: () => void;
-}) {
-  const { t } = useTranslation();
-  const [name, setName] = useState(column.name);
-  const ids = board.columns.map((c) => c.id);
-  const index = ids.indexOf(column.id);
-  const left = columnStepTarget(ids, index, "left");
-  const right = columnStepTarget(ids, index, "right");
-  const trimmed = name.trim();
-  return (
-    <Sheet visible onClose={onClose} title={column.name} closeLabel={t("tags.close")}>
-      <View className="gap-3">
-        <Input label={t("board.columnName")} value={name} maxLength={60} onChangeText={setName} />
-        <IconButton
-          icon="rename"
-          label={t("board.rename")}
-          disabled={busy || trimmed === "" || trimmed === column.name}
-          onPress={() => {
-            onChange({ type: "update", id: column.id, body: { name: trimmed } });
-          }}
-        />
-        <View className="flex-row gap-2">
-          <Button
-            title={t("board.left")}
-            variant="secondary"
-            size="sm"
-            disabled={busy || left === null}
-            onPress={() => {
-              if (left !== null) {
-                onChange({ type: "update", id: column.id, body: { after_column_id: left } });
-              }
-            }}
-          />
-          <Button
-            title={t("board.right")}
-            variant="secondary"
-            size="sm"
-            disabled={busy || right === null}
-            onPress={() => {
-              if (right !== null) {
-                onChange({ type: "update", id: column.id, body: { after_column_id: right } });
-              }
-            }}
-          />
-        </View>
-        <Text variant="caption" tone="muted">
-          {t("board.deleteHint")}
-        </Text>
-        <Button
-          title={t("board.deleteColumn")}
-          variant="ghost"
-          disabled={busy}
-          onPress={() => {
-            onChange({ type: "delete", id: column.id });
-            onClose();
-          }}
-        />
-      </View>
-    </Sheet>
-  );
-}
-
 function BoardColumns({ board }: { board: Board }) {
   const { t } = useTranslation();
   const api = useApi();
@@ -477,7 +406,6 @@ function BoardColumns({ board }: { board: Board }) {
   const [drag, setDrag] = useState<Drag | null>(null);
   const [target, setTarget] = useState<DropTarget | null>(null);
   const [menuCardId, setMenuCardId] = useState<string | null>(null);
-  const [editingColumnId, setEditingColumnId] = useState<string | null>(null);
   const [newColumn, setNewColumn] = useState("");
   const [failed, setFailed] = useState(false);
 
@@ -628,7 +556,7 @@ function BoardColumns({ board }: { board: Board }) {
   const columnName = (column: BoardColumn) => (column.is_inbox ? t("board.inbox") : column.name);
   const menuCard =
     board.columns.flatMap((c) => c.cards).find((c) => c.task_id === menuCardId) ?? null;
-  const editingColumn = board.columns.find((c) => c.id === editingColumnId) ?? null;
+  const columnIds = board.columns.map((c) => c.id);
   const draggedId = drag?.card.task_id ?? "";
   dragIdRef.current = draggedId;
 
@@ -715,7 +643,7 @@ function BoardColumns({ board }: { board: Board }) {
             boardScrollX.current = event.nativeEvent.contentOffset.x;
           }}
         >
-          {board.columns.map((column) => {
+          {board.columns.map((column, columnIndex) => {
             const cardIds = column.cards.map((card) => card.task_id);
             const indicator =
               target?.columnId === column.id
@@ -731,24 +659,26 @@ function BoardColumns({ board }: { board: Board }) {
                 collapsable={false}
                 testID={`column-${column.id}`}
                 className="gap-2 self-start rounded-lg border border-border bg-surface p-3"
-                style={{ width: COLUMN_WIDTH }}
+                style={
+                  column.color === null
+                    ? { width: COLUMN_WIDTH }
+                    : { width: COLUMN_WIDTH, borderTopWidth: 4, borderTopColor: column.color }
+                }
               >
-                <View className="min-h-8 flex-row items-center justify-between gap-2">
-                  <Text variant="label" accessibilityRole="header" className="flex-1">
-                    {columnName(column)} ({column.cards.length})
-                  </Text>
-                  {column.is_inbox ? null : (
-                    <Button
-                      title={t("board.editColumn")}
-                      accessibilityLabel={t("board.editColumnNamed", { name: column.name })}
-                      variant="ghost"
-                      size="sm"
-                      onPress={() => {
-                        setEditingColumnId(column.id);
-                      }}
-                    />
-                  )}
-                </View>
+                <ColumnHeader
+                  key={`${column.id}:${column.name}`}
+                  column={column}
+                  title={columnName(column)}
+                  left={columnStepTarget(columnIds, columnIndex, "left")}
+                  right={columnStepTarget(columnIds, columnIndex, "right")}
+                  busy={columnChange.isPending}
+                  onUpdate={(body) => {
+                    columnChange.mutate({ type: "update", id: column.id, body });
+                  }}
+                  onDelete={() => {
+                    columnChange.mutate({ type: "delete", id: column.id });
+                  }}
+                />
                 <ColumnCards
                   cards={column.cards}
                   draggedId={draggedId}
@@ -823,20 +753,6 @@ function BoardColumns({ board }: { board: Board }) {
           setMenuCardId(null);
         }}
       />
-      {editingColumn !== null ? (
-        <ColumnSheet
-          key={editingColumn.id}
-          board={board}
-          column={editingColumn}
-          busy={columnChange.isPending}
-          onChange={(change) => {
-            columnChange.mutate(change);
-          }}
-          onClose={() => {
-            setEditingColumnId(null);
-          }}
-        />
-      ) : null}
     </View>
   );
 }
