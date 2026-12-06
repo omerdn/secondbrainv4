@@ -57,32 +57,34 @@ export function notificationText(
                     from: payload.from_name,
                     title: payload.item_title,
                   })
-                : payload.type === "team_invitation_declined"
-                  ? t("notifications.teamInvitationDeclined", {
-                      from: payload.from_name,
-                      team: payload.team_name,
-                    })
-                  : payload.type === "team_invitation"
-                    ? t("notifications.teamInvitation", {
+                : payload.type === "session_invitation"
+                  ? t("notifications.sessionInvitation", { from: payload.from_name })
+                  : payload.type === "team_invitation_declined"
+                    ? t("notifications.teamInvitationDeclined", {
                         from: payload.from_name,
                         team: payload.team_name,
-                        role: t(`notifications.teamRoles.${payload.role}`),
                       })
-                    : payload.type === "weekly_summary"
-                      ? t("notifications.weeklySummary", {
-                          from: shortDate(payload.week_start, language),
-                          to: shortDate(payload.week_end, language),
+                    : payload.type === "team_invitation"
+                      ? t("notifications.teamInvitation", {
+                          from: payload.from_name,
+                          team: payload.team_name,
+                          role: t(`notifications.teamRoles.${payload.role}`),
                         })
-                      : payload.type === "subscription_reminder"
-                        ? t("notifications.subscriptionReminder", {
-                            title: payload.title,
-                            amount: `${formatAmount(payload.amount, language)} TL`,
-                            date: shortDate(payload.renewal_date, language),
+                      : payload.type === "weekly_summary"
+                        ? t("notifications.weeklySummary", {
+                            from: shortDate(payload.week_start, language),
+                            to: shortDate(payload.week_end, language),
                           })
-                        : t("notifications.routineReminder", {
-                            title: payload.title,
-                            time: payload.time,
-                          });
+                        : payload.type === "subscription_reminder"
+                          ? t("notifications.subscriptionReminder", {
+                              title: payload.title,
+                              amount: `${formatAmount(payload.amount, language)} TL`,
+                              date: shortDate(payload.renewal_date, language),
+                            })
+                          : t("notifications.routineReminder", {
+                              title: payload.title,
+                              time: payload.time,
+                            });
 }
 
 /** The screen a notification opens (BL1), or `null` when it opens none. */
@@ -100,6 +102,8 @@ export function notificationPath(payload: NotificationPayload): string | null {
       return "/budget";
     case "team_invitation_declined":
       return `/teams/${payload.team_id}`;
+    case "session_invitation":
+      return "/session";
     case "sharing_change":
       return payload.item_id === null ? null : `/items/${payload.item_id}`;
     default:
@@ -113,6 +117,7 @@ export function notificationKind(payload: NotificationPayload): NotificationKind
     case "team_invitation":
     case "invitation_declined":
     case "team_invitation_declined":
+    case "session_invitation":
       return "invitation";
     default:
       return payload.type;

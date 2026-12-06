@@ -647,6 +647,7 @@ export const tr = {
     },
   },
   notebooks: {
+    ownerOnly: "Yalnız sahibi silebilir.",
     links: {
       title: "Bağlı nesneler",
       none: "Bu sayfa bir nesneye bağlı değil.",
@@ -884,6 +885,7 @@ export const tr = {
     },
     invitationDeclined: '{{from}} "{{title}}" davetini reddetti.',
     teamInvitationDeclined: "{{from}} {{team}} takımına davetini reddetti.",
+    sessionInvitation: "{{from}} seni ortak bir çalışma oturumuna davet etti.",
     teamRoles: { admin: "admin", manager: "yönetici", member: "üye", guest: "misafir" },
     subscriptionReminder: '"{{title}}" aboneliğin {{date}} tarihinde yenileniyor ({{amount}})',
     weeklySummary: "Haftalık özetin: {{from}} – {{to}}",
@@ -1073,8 +1075,8 @@ export const tr = {
       invited: "Davet gönderildi.",
       leave: "Oturumdan ayrıl",
       closeForAll: "Herkes için kapat",
-      gone: "Bu ortak oturum artık açık değil",
-      back: "Oturuma dön",
+      gone: "Oturum kapandı",
+      back: "Oturumlara dön",
     },
     glance: "Açık çalışma oturumu",
     loadFailed: "Oturum yüklenemedi",

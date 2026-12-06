@@ -643,6 +643,7 @@ export const en: Catalog = {
     },
   },
   notebooks: {
+    ownerOnly: "Only the owner can delete this.",
     links: {
       title: "Linked items",
       none: "This page is not linked to anything.",
@@ -881,6 +882,7 @@ export const en: Catalog = {
     },
     invitationDeclined: '{{from}} declined your invitation to "{{title}}".',
     teamInvitationDeclined: "{{from}} declined your invitation to {{team}}.",
+    sessionInvitation: "{{from}} invited you to a shared work session.",
     teamRoles: { admin: "an admin", manager: "a manager", member: "a member", guest: "a guest" },
     subscriptionReminder: 'Your "{{title}}" subscription renews on {{date}} ({{amount}})',
     weeklySummary: "Your weekly summary: {{from}} – {{to}}",
@@ -1069,8 +1071,8 @@ export const en: Catalog = {
       invited: "Invitation sent.",
       leave: "Leave the session",
       closeForAll: "Close for everyone",
-      gone: "This shared session is no longer open",
-      back: "Back to my session",
+      gone: "Session closed",
+      back: "Back to sessions",
     },
     glance: "Open work session",
     loadFailed: "Could not load the session",

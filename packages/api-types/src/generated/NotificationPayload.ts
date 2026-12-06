@@ -44,4 +44,4 @@ titles: Array<string>, } | { "type": "team_invitation", team_id: string, team_na
 /**
  * Set once the user answered (BL4).
  */
-answer?: InvitationAnswer, } | { "type": "team_invitation_declined", team_id: string, team_name: string, from_user: string, from_name: string, } | { "type": "weekly_summary" } & WeeklySummary;
+answer?: InvitationAnswer, } | { "type": "team_invitation_declined", team_id: string, team_name: string, from_user: string, from_name: string, } | { "type": "session_invitation", session_id: string, from_user: string, from_name: string, } | { "type": "weekly_summary" } & WeeklySummary;

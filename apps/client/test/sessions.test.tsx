@@ -548,6 +548,24 @@ describe("shared sessions (W6)", () => {
     expect(server.calls.some((c) => c.path === "/sessions/s2/close")).toBe(false);
   });
 
+  it("tells the others the session closed and takes them back to sessions (W10)", async () => {
+    const server = fakeServer({
+      "GET /me": () => json(200, user),
+      "GET /friends": () => json(200, friends),
+      "GET /sessions/s2": () => json(200, sharedSession({ open: false })),
+      "GET /sessions/current": () => json(404, { error: { code: "not_found", message: "x" } }),
+      "GET /sessions/shared": () => json(200, []),
+      "GET /sessions/invitations": () => json(200, []),
+    });
+    await renderApp(server.api, "/session?shared=s2", { tokenStore: memoryTokenStore("t") });
+    expect(await screen.findByText("Oturum kapandı")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Oturumlara dön" }));
+    await waitFor(() => {
+      expect(server.calls.some((c) => c.path === "/sessions/current")).toBe(true);
+    });
+    expect(screen.queryByText("Oturum kapandı")).toBeNull();
+  });
+
   it("lets the one who opened it close it for everyone", async () => {
     const server = fakeServer({
       "GET /me": () => json(200, user),

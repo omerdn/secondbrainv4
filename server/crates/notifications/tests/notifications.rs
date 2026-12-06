@@ -1965,3 +1965,100 @@ mod team_invitations {
         );
     }
 }
+
+impl World {
+    /// Work sessions where everyone may invite everyone, and a dispatcher that turns their
+    /// invitations into notifications (W10, T7.7.6).
+    fn sessions(&self) -> (sessions::WorkSessions, Dispatcher) {
+        let access = AccessEngine::new(ItemsAccessContext, AccessConfig::default());
+        let sessions = sessions::WorkSessions::new(
+            self.db.pool().clone(),
+            self.clock.clone(),
+            access.permissions(),
+            realtime::Notifier::default(),
+        )
+        .with_sharing(Arc::new(Anyone));
+        let mut dispatcher = Dispatcher::new(DispatchConfig::default());
+        notifications::register_sessions(
+            &mut dispatcher,
+            self.notifications.clone(),
+            sessions.clone(),
+            self.identity.clone(),
+        );
+        (sessions, dispatcher)
+    }
+}
+
+#[tokio::test]
+async fn w10_a_session_invitation_becomes_the_friends_notification() {
+    let w = World::new().await;
+    let ada = w.user("ada@example.com", "Ada").await;
+    let bob = w.user("bob@example.com", "Bob").await;
+    let (sessions, dispatcher) = w.sessions();
+    let session = sessions
+        .open_shared(ada, sessions::OpenRequest::default())
+        .await
+        .unwrap()
+        .id;
+    sessions
+        .invite(ada, session, sessions::InviteRequest { user_id: bob })
+        .await
+        .unwrap();
+    dispatcher.dispatch_batch(w.db.pool()).await.unwrap();
+    sqlx::query("UPDATE outbox SET dispatched_at = NULL")
+        .execute(w.db.pool())
+        .await
+        .unwrap();
+    dispatcher.dispatch_batch(w.db.pool()).await.unwrap();
+
+    let list = w.notifications.list(bob, None).await.unwrap();
+    assert_eq!(list.notifications.len(), 1, "once, even after a redelivery");
+    let notification = &list.notifications[0];
+    assert_eq!(
+        notification.payload,
+        NotificationPayload::SessionInvitation {
+            session_id: session,
+            from_user: ada,
+            from_name: "Ada".into(),
+        }
+    );
+    assert_eq!(notification.payload.kind(), NotificationKind::Invitation);
+    assert!(
+        w.notifications
+            .list(ada, None)
+            .await
+            .unwrap()
+            .notifications
+            .is_empty()
+    );
+}
+
+#[tokio::test]
+async fn w10_no_notification_for_a_session_invitation_already_joined() {
+    let w = World::new().await;
+    let ada = w.user("ada@example.com", "Ada").await;
+    let bob = w.user("bob@example.com", "Bob").await;
+    let (sessions, dispatcher) = w.sessions();
+    let session = sessions
+        .open_shared(ada, sessions::OpenRequest::default())
+        .await
+        .unwrap()
+        .id;
+    sessions
+        .invite(ada, session, sessions::InviteRequest { user_id: bob })
+        .await
+        .unwrap();
+    sessions
+        .join(bob, session, sessions::JoinRequest::default())
+        .await
+        .unwrap();
+    dispatcher.dispatch_batch(w.db.pool()).await.unwrap();
+    assert!(
+        w.notifications
+            .list(bob, None)
+            .await
+            .unwrap()
+            .notifications
+            .is_empty()
+    );
+}

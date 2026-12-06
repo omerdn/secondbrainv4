@@ -2737,6 +2737,7 @@ dependencies = [
  "rust_decimal",
  "serde",
  "serde_json",
+ "sessions",
  "social",
  "sqlx",
  "tasks",

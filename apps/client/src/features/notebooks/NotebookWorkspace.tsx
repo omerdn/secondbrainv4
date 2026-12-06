@@ -9,6 +9,7 @@ import { Pressable, ScrollView, View } from "react-native";
 
 import { type ScreenFrame, ScreenFrameContext } from "@/features/shell";
 import { useOpenItem } from "@/lib/detail";
+import { isOwnerOnly, useItemPermissions } from "@/lib/items";
 import { prefStorage } from "@/lib/device-prefs";
 import { TagFilterEmpty, useTagFiltered } from "@/lib/tag-filter";
 
@@ -103,6 +104,8 @@ export function NotebookWorkspace({
     },
   });
   const [confirming, setConfirming] = useState(false);
+  // V6: only the owner deletes; for anyone else the action is hidden (T7.7.5).
+  const canDelete = useItemPermissions(current?.item.id)?.includes("delete") ?? false;
   const remove = useIdempotentMutation<void, string>(
     (id, idempotencyKey) => api.items.trash(id, { idempotencyKey }),
     {
@@ -195,7 +198,7 @@ export function NotebookWorkspace({
               naming.start({ kind: "rename", item });
             }}
           />
-          {current.is_default ? null : confirming ? (
+          {current.is_default || !canDelete ? null : confirming ? (
             <>
               <Button
                 title={t("notebooks.confirmDelete")}
@@ -227,6 +230,11 @@ export function NotebookWorkspace({
             />
           )}
         </View>
+        {remove.isError ? (
+          <Text variant="caption" tone="danger" accessibilityRole="alert" className="px-3 pt-1">
+            {isOwnerOnly(remove.error) ? t("notebooks.ownerOnly") : t("notebooks.saveFailed")}
+          </Text>
+        ) : null}
         <View className="flex-row items-center justify-between px-3 pt-2">
           <Text variant="label" tone="muted">
             {t("notebooks.pages")}

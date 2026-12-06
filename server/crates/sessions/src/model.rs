@@ -147,6 +147,19 @@ pub struct SessionInvitation {
     pub created_at: DateTime<Utc>,
 }
 
+/// Someone invited a friend to a shared session (W6, BL2, T7.7.6); published in the
+/// invitation's transaction. The notification center tells the friend.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SessionInvited {
+    pub session_id: Uuid,
+    pub from_user: Uuid,
+    pub to_user: Uuid,
+}
+
+impl kernel::DomainEvent for SessionInvited {
+    const EVENT_TYPE: &'static str = "session.invited";
+}
+
 /// A session in the history (W5): its totals as of its last pause or stop.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[ts(export)]

@@ -136,6 +136,9 @@ describe("ItemDetail", () => {
     expect(screen.getByText("Sen")).toBeTruthy();
     await rerender(wrap(<ItemDetail {...props} ownedByMe={false} />));
     expect(screen.getByText("Başka bir kişi")).toBeTruthy();
+    // T7.7.5: a member sees the owner's name once the members are known.
+    await rerender(wrap(<ItemDetail {...props} ownedByMe={false} ownerName="Ali" />));
+    expect(screen.getByText("Ali")).toBeTruthy();
     await rerender(
       wrap(
         <ItemDetail
