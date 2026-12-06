@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 
 import { Screen } from "@/features/shell";
 import { formatDayAs, useDateFormat } from "@/lib/dates";
+import { ItemLinksCard } from "@/lib/links";
 import { ItemTagsCard } from "@/lib/tags";
 
 import { GoalLinks } from "./GoalLinks";
@@ -70,6 +71,7 @@ export function GoalDetailScreen({ id }: { id: string }) {
             </Card>
             <GoalProgressCard goalId={id} />
             <ItemTagsCard itemId={id} readOnly={item.deleted_at !== null} />
+            <ItemLinksCard itemId={id} kind="goal" readOnly={item.deleted_at !== null} />
           </>
         }
       />

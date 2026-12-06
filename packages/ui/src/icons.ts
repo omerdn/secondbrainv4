@@ -70,6 +70,12 @@ export const icons = {
   pageAdd: ion("document-outline"),
   notebook: ion("book-outline"),
   notebookAdd: ion("library-outline"),
+  // Item kinds (UX12): a linked object shows its kind by these.
+  task: ion("checkmark-circle-outline"),
+  routine: ion("repeat-outline"),
+  goal: ion("flag-outline"),
+  tracker: ion("pulse-outline"),
+  module: ion("cube-outline"),
   details: ion("information-circle-outline"),
   collapse: ion("chevron-up"),
   stats: ion("stats-chart-outline"),

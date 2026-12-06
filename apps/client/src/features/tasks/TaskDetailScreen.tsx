@@ -7,6 +7,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Screen } from "@/features/shell";
+import { ItemLinksCard } from "@/lib/links";
 import { ItemTagsCard } from "@/lib/tags";
 
 import {
@@ -92,6 +93,7 @@ function TaskEditor({ task }: { task: Task }) {
       aside={
         <>
           <ItemTagsCard itemId={id} readOnly={readOnly} initial={task.tags} />
+          <ItemLinksCard itemId={id} kind="task" readOnly={readOnly} />
         </>
       }
     />

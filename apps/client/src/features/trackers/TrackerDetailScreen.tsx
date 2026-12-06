@@ -14,6 +14,7 @@ import { View } from "react-native";
 
 import { useSession } from "@/features/auth";
 import { Screen } from "@/features/shell";
+import { ItemLinksCard } from "@/lib/links";
 import { ItemTagsCard } from "@/lib/tags";
 
 import { HistoryChart } from "./HistoryChart";
@@ -297,6 +298,7 @@ export function TrackerDetailScreen({ id }: { id: string }) {
               <Text tone="muted">{t("common.loading")}</Text>
             )}
             <ItemTagsCard itemId={id} readOnly={item.deleted_at !== null} />
+            <ItemLinksCard itemId={id} kind="tracker" readOnly={item.deleted_at !== null} />
           </>
         }
       />

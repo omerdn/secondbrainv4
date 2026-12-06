@@ -39,7 +39,10 @@ export function ItemActions({ id }: { id: string }) {
   const api = useApi();
   const { state } = useSession();
   // A detail opened by "share" starts with the people panel open.
-  const initial = useDetail().panel;
+  const { panel: initial, current } = useDetail();
+  // The task, routine, goal and tracker details show tags and links under the tags box, so the
+  // gear keeps only what is left (UX5, UX12); the shared detail still has them here.
+  const ownBoxes = current !== null && current.kind !== "item";
   const [panel, setPanel] = useState<DetailPanel | null>(initial);
   const item = useQuery({ queryKey: ["item", id], queryFn: () => api.items.get(id) });
   const members = useQuery({
@@ -53,6 +56,7 @@ export function ItemActions({ id }: { id: string }) {
   const close = () => {
     setPanel(null);
   };
+  const settingsLabel = ownBoxes ? t("items.actions.settingsOnly") : t("items.actions.settings");
   const peopleLabel =
     others > 0 ? t("items.actions.peopleCount", { count: others }) : t("items.actions.people");
   return (
@@ -68,7 +72,7 @@ export function ItemActions({ id }: { id: string }) {
       />
       <IconButton
         icon="settings"
-        label={t("items.actions.settings")}
+        label={settingsLabel}
         selected={panel === "settings"}
         onPress={() => {
           setPanel("settings");
@@ -87,10 +91,14 @@ export function ItemActions({ id }: { id: string }) {
       <Sheet
         visible={panel === "settings"}
         onClose={close}
-        title={t("items.actions.settings")}
+        title={settingsLabel}
         closeLabel={t("tags.close")}
       >
-        <ItemSettings id={id} me={state.status === "signedIn" ? state.user.id : null} />
+        <ItemSettings
+          id={id}
+          me={state.status === "signedIn" ? state.user.id : null}
+          ownBoxes={ownBoxes}
+        />
       </Sheet>
     </View>
   );
@@ -116,8 +124,20 @@ function ItemPeople({ id, me }: { id: string; me: string | null }) {
   );
 }
 
-/** Owner, roles, why-I-see-this, tags, links and save-as-template of an item. */
-export function ItemSettings({ id, me }: { id: string; me: string | null }) {
+/**
+ * Owner, roles, why-I-see-this and save-as-template of an item, with its tags and links unless
+ * its detail already shows them (UX5, UX12).
+ */
+export function ItemSettings({
+  id,
+  me,
+  ownBoxes = false,
+}: {
+  id: string;
+  me: string | null;
+  /** The detail shows tags and links in its own boxes (UX12). */
+  ownBoxes?: boolean;
+}) {
   const api = useApi();
   const openItem = useOpenItem();
   const [picking, setPicking] = useState(false);
@@ -131,7 +151,7 @@ export function ItemSettings({ id, me }: { id: string; me: string | null }) {
   const tags = useQuery({
     queryKey: ["item", id, "tags"],
     queryFn: () => api.items.tags(id),
-    enabled,
+    enabled: enabled && !ownBoxes,
   });
   const links = useQuery({
     queryKey: ["item", id, "links"],
@@ -157,13 +177,14 @@ export function ItemSettings({ id, me }: { id: string; me: string | null }) {
             {...(ownerName !== undefined ? { ownerName } : {})}
             roles={loadable(access, (data) => roleLabels(data.reasons))}
             explanation={loadable(access, (data) => data)}
-            tags={loadable(tags, (data) => data)}
+            {...(ownBoxes ? {} : { tags: loadable(tags, (data) => data) })}
             links={loadable(links, (data) => data)}
+            listLinks={!ownBoxes}
             onOpenItem={(target) => {
               openItem("item", target);
             }}
             onEditTags={
-              item.data.deleted_at === null
+              !ownBoxes && item.data.deleted_at === null
                 ? () => {
                     setPicking(true);
                   }

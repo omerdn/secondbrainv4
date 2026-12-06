@@ -96,6 +96,20 @@ export const en: Catalog = {
     active: "Tag filter on",
     noMatch: "Nothing here carries the chosen tags",
   },
+  links: {
+    title: "Linked",
+    none: "Nothing linked.",
+    loadFailed: "Links could not be loaded",
+    openOf: "{{kind}}: {{title}}",
+    add: "Link to a goal",
+    pick: "Link to a goal",
+    search: "Search",
+    noGoals: "No goals to link to.",
+    linkTo: "Link to {{title}}",
+    remove: "Remove link",
+    removeOf: "Remove link to {{title}}",
+    failed: "The link could not be changed. Try again.",
+  },
   tags: {
     noneOnItem: "No tags on this yet.",
     noneYet: "No tags yet. Create one below.",
@@ -196,6 +210,7 @@ export const en: Catalog = {
       people: "People and sharing",
       peopleCount: "People and sharing, {{count}} members",
       settings: "Settings, tags and links",
+      settingsOnly: "Settings",
     },
     statusLine: {
       today: "today",

@@ -25,9 +25,12 @@ export interface ItemDetailProps {
   roles: Loadable<readonly RoleLabel[]>;
   /** Why the viewer has access (V11); omit to hide the panel. */
   explanation?: Loadable<AccessExplanation>;
-  tags: Loadable<readonly Tag[]>;
+  /** The viewer's tags; omit when the detail shows them in its own box (UX12). */
+  tags?: Loadable<readonly Tag[]>;
   /** Only links whose other end the viewer can see; the server leaves out the rest (V9). */
   links: Loadable<readonly ItemLink[]>;
+  /** Whether to list the links; false when the detail has its own linked box (UX12). */
+  listLinks?: boolean;
   onOpenItem: (id: string) => void;
   /** Opens the tag picker; omit when tags cannot be changed. */
   onEditTags?: () => void;
@@ -80,12 +83,13 @@ export function ItemDetail({
   explanation,
   tags,
   links,
+  listLinks = true,
   onOpenItem,
   onEditTags,
 }: ItemDetailProps) {
   const { t } = useTranslation();
   const line = useStatusLine(item.id);
-  const colorOf = useTagColors(tags.status === "ready" ? tags.value : undefined);
+  const colorOf = useTagColors(tags?.status === "ready" ? tags.value : undefined);
   const owner =
     item.owner.type === "team"
       ? t("items.owner.team")
@@ -135,44 +139,48 @@ export function ItemDetail({
           />
         ) : null}
       </Section>
-      <Section title={t("items.detail.tags")}>
-        <SectionBody data={tags} empty={t("items.detail.noTags")}>
-          {(value) => (
-            <View className="flex-row flex-wrap gap-1">
-              {value.map((tag) => (
-                <TagChip
-                  key={tag.id}
-                  label={tag.name}
-                  teamColor={colorOf(tag)}
-                  color={personalColor(tag)}
-                />
-              ))}
+      {tags !== undefined ? (
+        <Section title={t("items.detail.tags")}>
+          <SectionBody data={tags} empty={t("items.detail.noTags")}>
+            {(value) => (
+              <View className="flex-row flex-wrap gap-1">
+                {value.map((tag) => (
+                  <TagChip
+                    key={tag.id}
+                    label={tag.name}
+                    teamColor={colorOf(tag)}
+                    color={personalColor(tag)}
+                  />
+                ))}
+              </View>
+            )}
+          </SectionBody>
+          {onEditTags !== undefined ? (
+            <View className="self-start">
+              <Button title={t("tags.edit")} variant="secondary" size="sm" onPress={onEditTags} />
             </View>
-          )}
-        </SectionBody>
-        {onEditTags !== undefined ? (
-          <View className="self-start">
-            <Button title={t("tags.edit")} variant="secondary" size="sm" onPress={onEditTags} />
-          </View>
-        ) : null}
-      </Section>
-      <Section title={t("items.detail.links")}>
-        <SectionBody data={links} empty={t("items.detail.noLinks")}>
-          {(value) => (
-            <View className="gap-2">
-              {value.map((link) => (
-                <ItemCard
-                  key={link.id}
-                  item={link.item}
-                  onPress={() => {
-                    onOpenItem(link.item.id);
-                  }}
-                />
-              ))}
-            </View>
-          )}
-        </SectionBody>
-      </Section>
+          ) : null}
+        </Section>
+      ) : null}
+      {listLinks ? (
+        <Section title={t("items.detail.links")}>
+          <SectionBody data={links} empty={t("items.detail.noLinks")}>
+            {(value) => (
+              <View className="gap-2">
+                {value.map((link) => (
+                  <ItemCard
+                    key={link.id}
+                    item={link.item}
+                    onPress={() => {
+                      onOpenItem(link.item.id);
+                    }}
+                  />
+                ))}
+              </View>
+            )}
+          </SectionBody>
+        </Section>
+      ) : null}
     </View>
   );
 }
