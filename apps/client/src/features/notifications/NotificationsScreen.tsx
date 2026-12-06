@@ -8,6 +8,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, View } from "react-native";
 
+import { formatMoment, useDateFormat } from "@/lib/dates";
 import { Screen } from "@/features/shell";
 import { useOpenItem, useOpenPath } from "@/lib/detail";
 
@@ -126,13 +127,11 @@ function NotificationRow({
 }) {
   const { t, i18n } = useTranslation();
   const openPath = useOpenPath();
+  const dateFormat = useDateFormat();
   const { payload } = notification;
   const unread = notification.read_at === null;
   const text = notificationText(payload, t, i18n.language);
-  const when = new Date(notification.created_at).toLocaleString(i18n.language, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
+  const when = formatMoment(notification.created_at, dateFormat, i18n.language);
   const press = () => {
     onRead();
     const path = notificationPath(payload);

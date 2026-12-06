@@ -5,15 +5,16 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
 import { Screen } from "@/features/shell";
+import { formatDayAs, useDateFormat } from "@/lib/dates";
 import { ItemTagsCard } from "@/lib/tags";
 
 import { GoalLinks } from "./GoalLinks";
 import { GoalProgressCard } from "./GoalProgressCard";
-import { formatDate } from "./model";
 
 /** A goal: its dates, progress (PRD D4, D6) and linked items (D1-D3). */
 export function GoalDetailScreen({ id }: { id: string }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const format = useDateFormat();
   const api = useApi();
   const goal = useQuery({
     queryKey: ["goal", id],
@@ -61,8 +62,8 @@ export function GoalDetailScreen({ id }: { id: string }) {
             <Card className="gap-1">
               <Text tone="muted">
                 {t("goals.dates", {
-                  start: formatDate(start_date, i18n.language),
-                  end: formatDate(end_date, i18n.language),
+                  start: formatDayAs(start_date, format),
+                  end: formatDayAs(end_date, format),
                 })}
               </Text>
               {item.description !== null ? <Text>{item.description}</Text> : null}

@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
-import { deviceTimeZone, todayIn } from "@/lib/dates";
+import { deviceTimeZone, todayIn, DateField } from "@/lib/dates";
 
 import { isDay } from "./model";
 
@@ -82,12 +82,11 @@ export function UseTemplateSheet({
           onChangeText={setTitle}
         />
         {datedKind ? (
-          <Input
+          <DateField
             label={t("templates.fields.start")}
-            placeholder="2026-12-01"
             value={start}
             error={error === "start" ? t("templates.errors.start") : undefined}
-            onChangeText={setStart}
+            onChange={setStart}
           />
         ) : null}
         {use.isError ? (

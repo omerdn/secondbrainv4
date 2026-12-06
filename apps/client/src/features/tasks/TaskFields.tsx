@@ -2,6 +2,8 @@ import { FieldRow, Input } from "@secondbrain/ui";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
+import { DateField } from "@/lib/dates";
+
 import type { DraftErrors, DraftField, TaskDraft } from "./model";
 
 /** Title, description and dates (PRD G1), shared by the create form and the detail screen. */
@@ -39,21 +41,19 @@ export function TaskFields({
         }}
       />
       <FieldRow>
-        <Input
+        <DateField
           label={t("tasks.fields.startDate")}
-          placeholder="2026-12-01"
           value={draft.startDate}
           error={errorOf("startDate")}
-          onChangeText={(startDate) => {
+          onChange={(startDate) => {
             onChange({ startDate });
           }}
         />
-        <Input
+        <DateField
           label={t("tasks.fields.dueDate")}
-          placeholder="2026-12-31"
           value={draft.dueDate}
           error={errorOf("dueDate")}
-          onChangeText={(dueDate) => {
+          onChange={(dueDate) => {
             onChange({ dueDate });
           }}
         />

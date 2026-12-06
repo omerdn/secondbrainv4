@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 
 import { Screen } from "@/features/shell";
 import { ItemTagsCard } from "@/lib/tags";
-import { todayIn } from "@/lib/dates";
+import { todayIn, useDateFormat } from "@/lib/dates";
 
 import { CheckInCard } from "./CheckInCard";
 import { describePlan, formatDay } from "./describe";
@@ -16,6 +16,7 @@ import { SharedRoutineCard } from "./SharedRoutineCard";
 /** A routine's plan, daily target and reminders (PRD R1-R3, R13). */
 export function RoutineDetailScreen({ id }: { id: string }) {
   const { t, i18n } = useTranslation();
+  const dateFormat = useDateFormat();
   const api = useApi();
   const routine = useQuery({
     queryKey: ["routine", id],
@@ -80,7 +81,7 @@ export function RoutineDetailScreen({ id }: { id: string }) {
               ) : (
                 upcoming.map((day) => (
                   <Text key={day} tone="muted">
-                    {formatDay(day, i18n.language)}
+                    {formatDay(day, i18n.language, dateFormat)}
                   </Text>
                 ))
               )}
@@ -95,10 +96,10 @@ export function RoutineDetailScreen({ id }: { id: string }) {
               <Text tone="muted">{t("routines.targetPerDay", { count: daily_target })}</Text>
               <Text tone="muted">
                 {end_date === null
-                  ? t("routines.dates", { start: formatDay(start_date, i18n.language) })
+                  ? t("routines.dates", { start: formatDay(start_date, i18n.language, dateFormat) })
                   : t("routines.datesWithEnd", {
-                      start: formatDay(start_date, i18n.language),
-                      end: formatDay(end_date, i18n.language),
+                      start: formatDay(start_date, i18n.language, dateFormat),
+                      end: formatDay(end_date, i18n.language, dateFormat),
                     })}
               </Text>
               <Text tone="muted">{t("routines.timezone", { zone: timezone })}</Text>

@@ -6,7 +6,7 @@ import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, View } from "react-native";
 
-import { deviceTimeZone, todayIn } from "@/lib/dates";
+import { deviceTimeZone, formatMoment, todayIn, useDateFormat } from "@/lib/dates";
 
 import { useItemTitles } from "./itemTitles";
 import { barShare, hoursAndMinutes, type Range, RANGES, rangeOf } from "./model";
@@ -31,6 +31,7 @@ function useDuration() {
  */
 export function SessionWidgets({ layout }: { layout: "column" | "sections" }) {
   const { t, i18n } = useTranslation();
+  const dateFormat = useDateFormat();
   const api = useApi();
   const duration = useDuration();
   const [range, setRange] = useState<Range>(7);
@@ -166,7 +167,7 @@ export function SessionWidgets({ layout }: { layout: "column" | "sections" }) {
             {sessions.map((session) => (
               <View key={session.id} className="gap-0.5 border-t border-border pt-2">
                 <Text>
-                  {formatMoment(session.created_at, i18n.language)}
+                  {formatMoment(session.created_at, dateFormat, i18n.language)}
                   {session.open ? ` · ${t("sessions.stats.open")}` : ""}
                 </Text>
                 <Text variant="caption" tone="muted">
@@ -281,8 +282,4 @@ function formatDay(day: string, locale: string): string {
     day: "numeric",
     month: "short",
   });
-}
-
-function formatMoment(iso: string, locale: string): string {
-  return new Date(iso).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" });
 }

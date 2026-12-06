@@ -136,10 +136,10 @@ describe("template gallery (T7.3.3)", () => {
     const s = server();
     await open(s);
     await fireEvent.press(await screen.findByRole("button", { name: "Taşınma şablonunu kullan" }));
-    await fireEvent.changeText(screen.getByLabelText("Başlangıç (YYYY-AA-GG)"), "2026-13-01");
+    await fireEvent.changeText(screen.getByLabelText("Başlangıç"), "01.13.2026");
     await fireEvent.press(screen.getByRole("button", { name: "Oluştur" }));
-    expect(screen.getByText("Tarihi YYYY-AA-GG biçiminde yaz.")).toBeTruthy();
-    await fireEvent.changeText(screen.getByLabelText("Başlangıç (YYYY-AA-GG)"), "2026-12-10");
+    expect(screen.getByText("Geçerli bir tarih yaz.")).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText("Başlangıç"), "10.12.2026");
     await fireEvent.press(screen.getByRole("button", { name: "Oluştur" }));
     await waitFor(() => {
       expect(writes(s.calls)).toEqual(["POST /templates/m1/use"]);

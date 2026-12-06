@@ -1,4 +1,5 @@
 import { useIdempotentMutation, useApi } from "@secondbrain/api-client/react";
+import type { DateFormat } from "@secondbrain/api-types";
 import { Button, Card, Text } from "@secondbrain/ui";
 import { useTranslation } from "react-i18next";
 import { type Href, useRouter } from "expo-router";
@@ -8,11 +9,15 @@ import { AccountDeletionCard, DataExportCard } from "@/features/account";
 import { ThemeSetting } from "@/features/appearance";
 import { useSession } from "@/features/auth";
 import { Screen } from "@/features/shell";
+import { DATE_FORMATS, formatDayAs } from "@/lib/dates";
 import { LANGUAGES, type Language, resolveLanguage } from "@/lib/i18n";
 import { ModuleSwitches } from "@/lib/modules";
 
+/** A day whose parts cannot be confused (31 > 12), to show each date format. */
+const DATE_EXAMPLE = "2026-12-31";
+
 /** Settings (more arrive with profile editing): account, language (T0.4.7), theme
- * (T7.6.16), add-on modules
+ * (T7.6.16), date format (T7.7.10), add-on modules
  * (M1), sign-out. */
 export default function Settings() {
   const { t } = useTranslation();
@@ -22,6 +27,12 @@ export default function Settings() {
   const current = state.status === "signedIn" ? resolveLanguage(state.user.locale) : null;
   const setLocale = useIdempotentMutation(
     (locale: Language, idempotencyKey: string) => api.me.update({ locale }, { idempotencyKey }),
+    { onSuccess: updateUser },
+  );
+  const dateFormat = state.status === "signedIn" ? state.user.date_format : null;
+  const setDateFormat = useIdempotentMutation(
+    (date_format: DateFormat, idempotencyKey: string) =>
+      api.me.update({ date_format }, { idempotencyKey }),
     { onSuccess: updateUser },
   );
 
@@ -61,6 +72,34 @@ export default function Settings() {
         </View>
         {setLocale.isError ? <Text tone="danger">{t("settings.languageFailed")}</Text> : null}
       </Card>
+      {state.status === "signedIn" ? (
+        <Card className="gap-3">
+          <View className="gap-1">
+            <Text variant="label">{t("settings.dateFormat.title")}</Text>
+            <Text variant="caption" tone="muted">
+              {t("settings.dateFormat.hint")}
+            </Text>
+          </View>
+          <View className="flex-row flex-wrap gap-2" accessibilityRole="radiogroup">
+            {DATE_FORMATS.map((format) => (
+              <Button
+                key={format}
+                title={formatDayAs(DATE_EXAMPLE, format)}
+                variant={dateFormat === format ? "primary" : "secondary"}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: dateFormat === format }}
+                loading={setDateFormat.isPending && setDateFormat.variables === format}
+                onPress={() => {
+                  if (dateFormat !== format) setDateFormat.mutate(format);
+                }}
+              />
+            ))}
+          </View>
+          {setDateFormat.isError ? (
+            <Text tone="danger">{t("settings.dateFormat.failed")}</Text>
+          ) : null}
+        </Card>
+      ) : null}
       <ThemeSetting />
       <Card className="gap-2">
         <Text variant="label">{t("settings.legal")}</Text>

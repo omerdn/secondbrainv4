@@ -2,6 +2,7 @@
 export { ConsentScreen } from "./ConsentScreen";
 export { ForgotPasswordScreen } from "./ForgotPasswordScreen";
 export { LanguageSync } from "./LanguageSync";
+export { DateFormatSync } from "./DateFormatSync";
 export { LegalScreen } from "./LegalScreen";
 export { LoginScreen } from "./LoginScreen";
 export { RegisterScreen } from "./RegisterScreen";

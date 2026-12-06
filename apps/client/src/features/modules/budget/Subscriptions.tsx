@@ -11,6 +11,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, View } from "react-native";
 
+import { DateField, formatDayAs, useDateFormat } from "@/lib/dates";
 import { formatAmount } from "@/lib/decimal";
 
 import {
@@ -22,16 +23,6 @@ import {
 } from "./model";
 
 const EVERY: SubscriptionEvery[] = ["month", "year"];
-
-/** `day` (`YYYY-MM-DD`) in the language, e.g. "5 Aralık 2026". */
-function formatDay(day: string, locale: string): string {
-  return new Intl.DateTimeFormat(locale, {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(`${day}T00:00:00Z`));
-}
 
 function Choice({
   label,
@@ -59,6 +50,7 @@ function Choice({
 
 function Row({ subscription, category }: { subscription: Subscription; category?: string }) {
   const { t, i18n } = useTranslation();
+  const format = useDateFormat();
   const amount = `${formatAmount(subscription.amount, i18n.language)} TL`;
   return (
     <View className="gap-0.5 border-t border-border pt-2">
@@ -70,7 +62,7 @@ function Row({ subscription, category }: { subscription: Subscription; category?
         {subscription.next_renewal === null
           ? t("budget.subscriptions.noNext")
           : t("budget.subscriptions.next", {
-              date: formatDay(subscription.next_renewal, i18n.language),
+              date: formatDayAs(subscription.next_renewal, format),
             })}
       </Text>
       <Text tone="muted" variant="caption">
@@ -169,12 +161,11 @@ function NewSubscription({ categories }: { categories: BudgetCategory[] }) {
           />
         ))}
       </View>
-      <Input
+      <DateField
         label={t("budget.subscriptions.firstRenewal")}
         value={firstRenewal}
-        placeholder="2026-12-05"
         error={message("firstRenewal")}
-        onChangeText={setFirstRenewal}
+        onChange={setFirstRenewal}
       />
       <Input
         label={t("budget.subscriptions.remindDays")}

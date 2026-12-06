@@ -1,17 +1,17 @@
 /** Human-readable plans and days for the routine screens (PRD R1). */
+import type { DateFormat } from "@secondbrain/api-types";
 import type { TFunction } from "i18next";
+
+import { formatDayAs } from "@/lib/dates";
 
 import { parseRules, WEEKDAYS } from "./recurrence";
 
-/** `day` (`YYYY-MM-DD`) in the language, e.g. "Pzt 23 Kasım". */
-export function formatDay(day: string, locale: string): string {
-  return new Intl.DateTimeFormat(locale, {
-    weekday: "short",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(`${day}T00:00:00Z`));
+/** `day` (`YYYY-MM-DD`) with its weekday in the language and the date in `format`, e.g. "Pzt 23.11.2026". */
+export function formatDay(day: string, locale: string, format: DateFormat): string {
+  const weekday = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" }).format(
+    new Date(`${day}T00:00:00Z`),
+  );
+  return `${weekday} ${formatDayAs(day, format)}`;
 }
 
 /** A month and day in the language, e.g. "8 Mart". */
