@@ -308,7 +308,9 @@ async fn w4_the_log_is_in_order_and_w5_nothing_is_completed() {
                 description: None,
                 start_date: None,
                 due_date: None,
-                subtasks: None,
+                subtasks: Some(vec![tasks::CreateSubtaskRequest {
+                    title: "Step".into(),
+                }]),
             },
         )
         .await

@@ -33,7 +33,7 @@ fn request(title: &str) -> CreateTaskRequest {
         description: None,
         start_date: None,
         due_date: None,
-        subtasks: None,
+        subtasks: Some(vec![subtask(title)]),
     }
 }
 
@@ -188,19 +188,26 @@ async fn g1_every_field_is_in_the_api() {
 }
 
 #[tokio::test]
-async fn g2_a_task_without_subtasks_gets_one_from_its_title() {
+async fn g2_a_task_is_not_created_without_subtasks() {
     let w = World::new().await;
-    let task = w.tasks.create(w.owner, request(" Ship ")).await.unwrap();
-    assert_eq!(task.subtasks.len(), 1);
-    assert_eq!(task.subtasks[0].title, "Ship");
-
-    let empty = CreateTaskRequest {
-        team: None,
-        subtasks: Some(vec![]),
-        ..request("Plan")
-    };
-    let task = w.tasks.create(w.owner, empty).await.unwrap();
-    assert_eq!(task.subtasks[0].title, "Plan");
+    for subtasks in [None, Some(vec![]), Some(vec![subtask("  ")])] {
+        let refused = w
+            .tasks
+            .create(
+                w.owner,
+                CreateTaskRequest {
+                    subtasks,
+                    ..request("Ship")
+                },
+            )
+            .await;
+        assert!(matches!(refused, Err(AppError::Validation(_))));
+    }
+    let count: i64 = sqlx::query_scalar("SELECT count(*) FROM tasks")
+        .fetch_one(w.db.pool())
+        .await
+        .unwrap();
+    assert_eq!(count, 0, "nothing is written for a refused task");
 }
 
 #[tokio::test]

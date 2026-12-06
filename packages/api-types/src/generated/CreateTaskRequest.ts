@@ -3,7 +3,7 @@ import type { CreateSubtaskRequest } from "./CreateSubtaskRequest";
 import type { TeamPlacementRequest } from "./TeamPlacementRequest";
 
 /**
- * `POST /tasks` body. Without subtasks, one is created from the title (G2).
+ * `POST /tasks` body. A task is created with at least one subtask (G2).
  */
 export type CreateTaskRequest = { title: string, description?: string, start_date?: string, due_date?: string, subtasks?: Array<CreateSubtaskRequest>, 
 /**

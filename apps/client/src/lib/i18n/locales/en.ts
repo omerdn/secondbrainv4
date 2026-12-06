@@ -548,7 +548,7 @@ export const en: Catalog = {
     saveFailed: "Could not save. Try again.",
     notAllowed: "You are not allowed to do this.",
     subtasks: "Subtasks",
-    subtasksHint: "If you add none, one is created from the task's title.",
+    subtasksRequired: "Add at least one subtask to create the task.",
     subtaskNumber: "Subtask {{number}}",
     addSubtask: "Add subtask",
     newSubtask: "New subtask",

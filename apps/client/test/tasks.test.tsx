@@ -104,8 +104,11 @@ describe("task model (G1, G2)", () => {
     ).toEqual({ dueDate: "dueBeforeStart" });
   });
 
-  it("leaves empty fields out of a new task, so G2 applies", () => {
-    expect(createRequest({ ...emptyDraft, title: " Yaz " }, ["  "])).toEqual({ title: "Yaz" });
+  it("leaves empty fields and blank subtask rows out of a new task", () => {
+    expect(createRequest({ ...emptyDraft, title: " Yaz " }, ["  ", "a"])).toEqual({
+      title: "Yaz",
+      subtasks: [{ title: "a" }],
+    });
     expect(
       createRequest({ ...emptyDraft, title: "Yaz", dueDate: "2026-12-01" }, [" a ", "", "b"]),
     ).toEqual({ title: "Yaz", due_date: "2026-12-01", subtasks: [{ title: "a" }, { title: "b" }] });
@@ -134,7 +137,7 @@ describe("tasks screen", () => {
     await fireEvent.press(await screen.findByRole("button", { name: "Yeni görev" }));
     await fireEvent.changeText(screen.getByLabelText("Başlık"), "Raporu yaz");
     await fireEvent.changeText(screen.getByLabelText("Bitiş"), "01.12.2026");
-    await fireEvent.press(screen.getByRole("button", { name: "Alt kırılım ekle" }));
+    // The form starts with one subtask row.
     await fireEvent.changeText(screen.getByLabelText("Alt kırılım 1"), "Taslak");
     await fireEvent.press(screen.getByRole("button", { name: "Oluştur" }));
     expect(await screen.findByRole("header", { name: "Raporu yaz" })).toBeTruthy();
@@ -145,23 +148,25 @@ describe("tasks screen", () => {
     });
   });
 
-  it("explains the automatic subtask only when the last row is removed (G2, UX2)", async () => {
-    await open(
-      fakeServer({
-        ...routes,
-        "GET /items/filter": () => json(200, { items: [], next_cursor: null }),
-      }),
-      "/tasks",
-    );
+  it("does not create a task without a subtask and says so beside the subtasks (G2, UX2)", async () => {
+    const server = fakeServer({
+      ...routes,
+      "GET /items/filter": () => json(200, { items: [], next_cursor: null }),
+    });
+    await open(server, "/tasks");
     await fireEvent.press(await screen.findByRole("button", { name: "Yeni görev" }));
-    const hint = "Eklemezsen görevin başlığıyla bir alt kırılım oluşur.";
-    expect(screen.queryByText(hint)).toBeNull();
-    await fireEvent.press(screen.getByRole("button", { name: "Alt kırılım ekle" }));
+    const warning = "Görevi oluşturmak için en az bir alt kırılım ekle.";
+    await fireEvent.changeText(screen.getByLabelText("Başlık"), "Raporu yaz");
+    expect(screen.queryByText(warning)).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: "Alt kırılım 1 sil" }));
-    expect(await screen.findByText(hint)).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Oluştur" }));
+    expect(await screen.findByText(warning)).toBeTruthy();
+    expect(mutation(server)).toEqual([]);
+    // The warning goes once a subtask is written.
     await fireEvent.press(screen.getByRole("button", { name: "Alt kırılım ekle" }));
+    await fireEvent.changeText(screen.getByLabelText("Alt kırılım 1"), "Taslak");
     await waitFor(() => {
-      expect(screen.queryByText(hint)).toBeNull();
+      expect(screen.queryByText(warning)).toBeNull();
     });
   });
 
@@ -174,6 +179,7 @@ describe("tasks screen", () => {
     await open(server, "/tasks");
     await fireEvent.press(await screen.findByRole("button", { name: "Yeni görev" }));
     await fireEvent.changeText(screen.getByLabelText("Başlık"), "Kalsın");
+    await fireEvent.changeText(screen.getByLabelText("Alt kırılım 1"), "Taslak");
     await fireEvent.press(screen.getByRole("button", { name: "Oluştur" }));
     expect(await screen.findByText("Kaydedilemedi. Tekrar dene.")).toBeTruthy();
     expect(screen.getByLabelText("Başlık").props.value).toBe("Kalsın");
@@ -312,6 +318,7 @@ describe("tags while creating (E8, T7.5.2)", () => {
     await open(server, "/tasks");
     await fireEvent.press(await screen.findByRole("button", { name: "Yeni görev" }));
     await fireEvent.changeText(screen.getByLabelText("Başlık"), "Raporu yaz");
+    await fireEvent.changeText(screen.getByLabelText("Alt kırılım 1"), "Taslak");
     // The filter bar shows the tag too; the form's chip comes last.
     await fireEvent.press((await screen.findAllByText("İş")).at(-1)!);
     await fireEvent.press(screen.getByRole("button", { name: "Oluştur" }));
@@ -333,6 +340,7 @@ describe("tags while creating (E8, T7.5.2)", () => {
     await open(server, "/tasks");
     await fireEvent.press(await screen.findByRole("button", { name: "Yeni görev" }));
     await fireEvent.changeText(screen.getByLabelText("Başlık"), "Raporu yaz");
+    await fireEvent.changeText(screen.getByLabelText("Alt kırılım 1"), "Taslak");
     // The filter bar shows the tag too; the form's chip comes last.
     await fireEvent.press((await screen.findAllByText("İş")).at(-1)!);
     await fireEvent.press(screen.getByRole("button", { name: "Oluştur" }));

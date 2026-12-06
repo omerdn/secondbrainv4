@@ -187,7 +187,9 @@ async fn every_kind_can_belong_to_a_team() {
             description: None,
             start_date: None,
             due_date: None,
-            subtasks: None,
+            subtasks: Some(vec![tasks::CreateSubtaskRequest {
+                title: "Step".into(),
+            }]),
         },
     )
     .await

@@ -206,7 +206,9 @@ impl World {
                     description: None,
                     start_date: start,
                     due_date: due,
-                    subtasks: None,
+                    subtasks: Some(vec![tasks::CreateSubtaskRequest {
+                        title: "Step".into(),
+                    }]),
                 },
             )
             .await
@@ -727,7 +729,9 @@ impl World {
                     description: None,
                     start_date: None,
                     due_date: Some(day(24)),
-                    subtasks: None,
+                    subtasks: Some(vec![tasks::CreateSubtaskRequest {
+                        title: "Step".into(),
+                    }]),
                 },
             )
             .await
