@@ -871,6 +871,8 @@ export const en: Catalog = {
     teamInvitation: '{{from}} invited you to the team "{{team}}" as {{role}}',
     teamJoined: "You joined the team.",
     teamDeclined: "You declined the invitation.",
+    tabs: { unread: "New", read: "Read" },
+    readEmpty: "No read notifications.",
     answered: {
       accepted: "You accepted the invitation.",
       declined: "You declined the invitation.",

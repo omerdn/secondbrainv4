@@ -63,7 +63,7 @@ async fn list(
 ) -> Result<Json<NotificationList>, AppError> {
     state
         .notifications
-        .list(auth.user_id.as_uuid(), query.before)
+        .list_where(auth.user_id.as_uuid(), query.before, query.read)
         .await
         .map(Json)
 }
