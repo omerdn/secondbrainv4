@@ -127,10 +127,7 @@ describe("notebooks screen (Y1)", () => {
       "GET /friends": () => json(200, [{ user_id: "u2", display_name: "Ayşe", since: at }]),
       "POST /access/preview": () =>
         json(200, {
-          items: [
-            { item_id: "n2", new_viewers: ["u2"] },
-            { item_id: "p1", new_viewers: ["u2"] },
-          ],
+          items: [{ item_id: "p1", kind: "page", title: "Plan", new_viewers: ["u2"] }],
           people: [{ id: "u2", display_name: "Ayşe" }],
         }),
       "POST /items/n2/invitations": () => json(201, {}),
@@ -144,7 +141,7 @@ describe("notebooks screen (Y1)", () => {
     await fireEvent.press(await screen.findByRole("radio", { name: "Düzenleyici" }));
     await fireEvent.press(await screen.findByRole("button", { name: "Ayşe kişisini davet et" }));
     // V7: who will see what is shown first; nothing is sent before confirming.
-    expect(await screen.findByText(/2 nesneyi görebilecek/)).toBeTruthy();
+    expect(await screen.findByText("Sayfa · Plan")).toBeTruthy();
     expect(server.calls.some((c) => c.path === "/items/n2/invitations")).toBe(false);
     expect(server.calls.find((c) => c.path === "/access/preview")?.body).toEqual({
       action: "add_member",
@@ -289,7 +286,7 @@ describe("page links (B1, V4, V7)", () => {
         json(200, { items: [task, item("n9", "notebook", "Defter")], next_cursor: null }),
       "POST /access/preview": () =>
         json(200, {
-          items: [{ item_id: "p1", new_viewers: ["u2"] }],
+          items: [{ item_id: "p1", kind: "page", title: "Plan", new_viewers: ["u2"] }],
           people: [{ id: "u2", display_name: "Ayşe" }],
         }),
       "PUT /items/p1/links/t1": () => {

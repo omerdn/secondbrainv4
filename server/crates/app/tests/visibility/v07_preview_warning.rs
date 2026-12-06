@@ -74,3 +74,26 @@ async fn adding_a_member_previews_linked_pages() {
             .unwrap()
     );
 }
+
+/// T7.7.4: the preview names items by kind and title as the caller sees them; an item the caller
+/// cannot view is not named at all (V9).
+#[tokio::test]
+async fn the_preview_names_only_items_the_caller_sees() {
+    use access::http::ItemLabels;
+
+    let world = World::new().await;
+    let (ali, ayse) = (id(), id());
+    let page = world.item(ali, "page", "Toplantı notları").await;
+    let secret = world.item(ayse, "page", "Gizli").await;
+    let labels = app::preview_labels::ItemsLabels(world.items())
+        .labels(ali, &[page.id, secret.id])
+        .await
+        .unwrap();
+    assert_eq!(labels.len(), 1);
+    let label = &labels[&page.id];
+    assert_eq!(
+        (label.kind.as_str(), label.title.as_str()),
+        ("page", "Toplantı notları")
+    );
+    assert!(!labels.contains_key(&secret.id));
+}
