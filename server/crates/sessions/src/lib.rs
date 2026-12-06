@@ -4,7 +4,8 @@
 //! - [`WorkSessions`]: open, command and close a personal session; `session.timer` events;
 //!   history and statistics (T2.6.2).
 //! - Shared sessions (W6, T3.6.1): [`shared`] keeps one timer for everyone and each
-//!   participant's own item and log; friends join by invitation.
+//!   participant's own item and log; friends join by invitation. An invitation publishes
+//!   [`SessionInvited`] for the notification center (T7.7.6).
 //! - [`stats`]: work and break time per local day and per item, as a pure function.
 //! - Work Session never completes anything (W5, ADR-0015): segments are statistics only.
 
@@ -18,6 +19,6 @@ pub mod timer;
 
 pub use model::{
     HistoryQuery, InviteRequest, JoinRequest, OpenRequest, PomodoroConfig, Segment,
-    SessionInvitation, SessionSummary, StatsQuery, TimerView, WorkSession,
+    SessionInvitation, SessionInvited, SessionSummary, StatsQuery, TimerView, WorkSession,
 };
 pub use service::{INVITATION_EVENT, MAX_STATS_DAYS, TIMER_EVENT, WorkSessions, default_pomodoro};
