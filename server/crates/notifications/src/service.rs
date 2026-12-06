@@ -309,7 +309,21 @@ impl Notifications {
         actor: Uuid,
         before: Option<chrono::DateTime<chrono::Utc>>,
     ) -> Result<NotificationList, AppError> {
-        let rows = repo::page(&self.pool, actor, before, NOTIFICATION_PAGE)
+        self.list_where(actor, before, None).await
+    }
+
+    /// Like [`Self::list`], only unread (`Some(false)`) or read (`Some(true)`) ones (BL4,
+    /// T7.7.3). The unread count is always of all.
+    ///
+    /// # Errors
+    /// [`AppError::Internal`] on database errors.
+    pub async fn list_where(
+        &self,
+        actor: Uuid,
+        before: Option<chrono::DateTime<chrono::Utc>>,
+        read: Option<bool>,
+    ) -> Result<NotificationList, AppError> {
+        let rows = repo::page(&self.pool, actor, before, read, NOTIFICATION_PAGE)
             .await
             .map_err(internal)?;
         let unread = repo::unread(&self.pool, actor).await.map_err(internal)?;

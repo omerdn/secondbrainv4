@@ -874,6 +874,8 @@ export const tr = {
     teamInvitation: '{{from}} seni "{{team}}" takımına {{role}} olarak davet etti',
     teamJoined: "Takıma katıldın.",
     teamDeclined: "Daveti reddettin.",
+    tabs: { unread: "Yeni", read: "Okundu" },
+    readEmpty: "Okunmuş bildirim yok.",
     answered: {
       accepted: "Daveti kabul ettin.",
       declined: "Daveti reddettin.",

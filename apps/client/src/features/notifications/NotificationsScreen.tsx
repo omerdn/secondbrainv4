@@ -14,15 +14,21 @@ import { useOpenItem, useOpenPath } from "@/lib/detail";
 import { notificationPath, notificationText } from "./content";
 import { NOTIFICATIONS_KEY } from "./useUnreadCount";
 
-/** The in-app notification center (PRD BL1): newest first, live, read on press. */
+type Tab = "unread" | "read";
+
+/**
+ * The in-app notification center (PRD BL1): newest first, live, read on press. Unread ones are
+ * the main list; read ones move to the Read tab (BL4, T7.7.3).
+ */
 export function NotificationsScreen() {
   const { t } = useTranslation();
   const api = useApi();
   const client = useQueryClient();
   const router = useRouter();
+  const [tab, setTab] = useState<Tab>("unread");
   const list = useQuery({
-    queryKey: [...NOTIFICATIONS_KEY, "list"],
-    queryFn: () => api.notifications.list(),
+    queryKey: [...NOTIFICATIONS_KEY, "list", tab],
+    queryFn: () => api.notifications.list({ read: tab === "read" }),
   });
   const refresh = () => client.invalidateQueries({ queryKey: NOTIFICATIONS_KEY });
   const read = useIdempotentMutation<Notification, string>(
@@ -55,6 +61,21 @@ export function NotificationsScreen() {
           onPress={openPreferences}
         />
       </View>
+      <View className="flex-row gap-2" accessibilityRole="tablist">
+        {(["unread", "read"] as const).map((option) => (
+          <Button
+            key={option}
+            size="sm"
+            title={t(`notifications.tabs.${option}`)}
+            variant={tab === option ? "primary" : "secondary"}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: tab === option }}
+            onPress={() => {
+              setTab(option);
+            }}
+          />
+        ))}
+      </View>
       {list.isPending ? (
         <Text tone="muted">{t("common.loading")}</Text>
       ) : list.isError ? (
@@ -68,7 +89,11 @@ export function NotificationsScreen() {
           }}
         />
       ) : list.data.notifications.length === 0 ? (
-        <EmptyState title={t("notifications.empty")} description={t("notifications.emptyHint")} />
+        tab === "unread" ? (
+          <EmptyState title={t("notifications.empty")} description={t("notifications.emptyHint")} />
+        ) : (
+          <EmptyState title={t("notifications.readEmpty")} />
+        )
       ) : (
         <View className="gap-2">
           {list.data.notifications.map((notification) => (

@@ -519,7 +519,9 @@ export function endpoints(api: ApiClient) {
     },
     notifications: {
       /** The caller's notifications, newest first, and the unread count (PRD BL1). */
-      list: (before?: string) => api.get<NotificationList>("/notifications", { query: { before } }),
+      /** `read`: `false` the unread ones, `true` the read ones (BL4), absent all. */
+      list: (query: { before?: string; read?: boolean } = {}) =>
+        api.get<NotificationList>("/notifications", { query }),
       read: (id: string, options?: MutationOptions) =>
         api.post<Notification>(`/notifications/${encodeURIComponent(id)}/read`, undefined, options),
       readAll: (options?: MutationOptions) =>

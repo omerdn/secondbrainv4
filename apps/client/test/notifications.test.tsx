@@ -44,7 +44,12 @@ const center = (initial: Notification[]) => {
   const server = fakeServer({
     "GET /me": () => json(200, user),
     "GET /today": () => json(404, { error: { code: "not_found", message: "not_found" } }),
-    "GET /notifications": () => json(200, { notifications: items, unread: unread() }),
+    "GET /notifications": (call) => {
+      const read = new URL(`http://x${call.path}`).searchParams.get("read");
+      const shown =
+        read === null ? items : items.filter((n) => (n.read_at !== null) === (read === "true"));
+      return json(200, { notifications: shown, unread: unread() });
+    },
     "POST /notifications/read-all": () => {
       items = items.map((n) => ({ ...n, read_at: n.read_at ?? "2026-11-27T11:00:00Z" }));
       return json(204);
@@ -96,8 +101,9 @@ describe("notification center (BL1)", () => {
         name: 'Okunmadı: Ada seni bir görev için davet etti: "Ortak liste"',
       }),
     ).toBeTruthy();
-    expect(screen.getByText('Ada seni bir görev için davet etti: "Eski"')).toBeTruthy();
     expect(screen.getByRole("button", { name: "Bildirimler, 1 okunmamış" })).toBeTruthy();
+    await fireEvent.press(screen.getByRole("tab", { name: "Okundu" }));
+    expect(await screen.findByText('Ada seni bir görev için davet etti: "Eski"')).toBeTruthy();
   });
 
   it("shows an assignment and opens its task (BL2)", async () => {
@@ -241,6 +247,24 @@ describe("notification center (BL1)", () => {
     expect(screen.queryAllByTestId("unread-dot")).toHaveLength(0);
   });
 
+  it("moves a read notification to the Read tab (BL4, T7.7.3)", async () => {
+    const { server } = center([notification("n1", "Bir"), notification("n2", "İki", true)]);
+    await renderApp(server.api, "/notifications", { tokenStore: memoryTokenStore("t") });
+    const unreadRow = await screen.findByRole("button", {
+      name: 'Okunmadı: Ada seni bir görev için davet etti: "Bir"',
+    });
+    expect(screen.queryByText('Ada seni bir görev için davet etti: "İki"')).toBeNull();
+    await fireEvent.press(unreadRow);
+    await waitFor(() => {
+      expect(screen.queryByText('Ada seni bir görev için davet etti: "Bir"')).toBeNull();
+    });
+    expect(screen.getByText("Bildirim yok")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("tab", { name: "Okundu" }));
+    expect(await screen.findByText('Ada seni bir görev için davet etti: "Bir"')).toBeTruthy();
+    expect(screen.getByText('Ada seni bir görev için davet etti: "İki"')).toBeTruthy();
+    expect(server.calls.some((c) => c.path === "/notifications?read=true")).toBe(true);
+  });
+
   it("refreshes live on notification.new", () => {
     // The `/ws` event invalidates the center's key; every center query starts with it.
     const keys = invalidationsFor({ name: "notification.new", data: { id: "n9" } }, defaultRules);
@@ -267,6 +291,7 @@ describe("notification center (BL1)", () => {
     };
     const { server } = center([answered]);
     await renderApp(server.api, "/notifications", { tokenStore: memoryTokenStore("t") });
+    await fireEvent.press(await screen.findByRole("tab", { name: "Okundu" }));
     expect(await screen.findByText("Daveti reddettin.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Kabul et" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Reddet" })).toBeNull();

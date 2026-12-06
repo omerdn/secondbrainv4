@@ -351,6 +351,9 @@ pub struct NotificationList {
 pub struct NotificationsQuery {
     /// Only notifications made before this time (the next page).
     pub before: Option<DateTime<Utc>>,
+    /// `false`: only unread ones (the main list); `true`: only read ones (the Read tab, BL4,
+    /// T7.7.3); absent: all.
+    pub read: Option<bool>,
 }
 
 /// A type's channels (BL3).
