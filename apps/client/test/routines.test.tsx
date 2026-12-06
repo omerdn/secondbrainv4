@@ -549,8 +549,8 @@ describe("shared routine (R5, R6)", () => {
   };
   const members = (canManage: boolean): ItemMembers => ({
     members: [
-      { user_id: "u1", display_name: "Ali", roles: ["owner"] },
-      { user_id: "u2", display_name: "Ayşe", roles: ["assignee"] },
+      { user_id: "u1", display_name: "Ali", roles: ["owner"], via_goal: false },
+      { user_id: "u2", display_name: "Ayşe", roles: ["assignee"], via_goal: false },
     ],
     pending: [],
     can_manage: canManage,

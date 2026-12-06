@@ -254,7 +254,13 @@ async fn d3_links_carry_no_weight_and_old_weights_are_not_read() {
 async fn v9_links_to_items_the_viewer_cannot_see_are_not_shown_or_counted() {
     let w = World::new().await;
     let goal = w.goal().await.item.id;
-    let private = w.item(w.ali, "task").await;
+    // Cem's task, shared with Ali: linked under K2 while they were the goal's only members.
+    let cem = Uuid::now_v7();
+    let private = w.item(cem, "task").await;
+    w.grant(RelationTuple::new(private, Relation::Watcher, w.ali))
+        .await;
+    w.grant(RelationTuple::new(goal, Relation::Watcher, cem))
+        .await;
     w.goals.link(w.ali, goal, private).await.unwrap();
     w.grant(RelationTuple::new(goal, Relation::Watcher, w.ayse))
         .await;
@@ -386,9 +392,17 @@ async fn v9_hidden_items_do_not_move_the_progress() {
     let w = World::new().await;
     let goal = w.goal().await.item.id;
     let shown = w.item(w.ali, "task").await;
-    let hidden = w.item(w.ali, "task").await;
-    w.goals.link(w.ali, goal, shown).await.unwrap();
+    // Cem's task, shared with Ali, linked under K2 before Ayşe joins: she does not see it (D10).
+    let cem = Uuid::now_v7();
+    let hidden = w.item(cem, "task").await;
+    w.grant(RelationTuple::new(hidden, Relation::Watcher, w.ali))
+        .await;
+    w.grant(RelationTuple::new(goal, Relation::Watcher, cem))
+        .await;
     w.goals.link(w.ali, goal, hidden).await.unwrap();
+    w.grant(RelationTuple::new(shown, Relation::Watcher, cem))
+        .await;
+    w.goals.link(w.ali, goal, shown).await.unwrap();
     w.fixed.set(shown, 1.0, 1.0, 1.0);
     w.fixed.set(hidden, 0.0, 1.0, 1.0);
     w.grant(RelationTuple::new(goal, Relation::Watcher, w.ayse))
@@ -503,4 +517,229 @@ async fn h3_c1_active_and_overlapping_goals_are_the_callers_live_ones_in_range()
             .unwrap()
             .is_empty()
     );
+}
+
+// --- D8, D9: who may link what, and membership through a goal (T7.7.23, ADR-0029) ---
+
+fn refusal(result: Result<Goal, AppError>) -> kernel::FieldErrorCode {
+    match result {
+        Err(AppError::Validation(errors)) => errors.errors()[0].code,
+        other => panic!("expected a refusal, got {other:?}"),
+    }
+}
+
+impl World {
+    async fn revoke(&self, tuple: RelationTuple) {
+        let mut tx = self.db.pool().begin().await.unwrap();
+        self.access.revoke(&mut tx, tuple).await.unwrap();
+        tx.commit().await.unwrap();
+    }
+
+    async fn sees(&self, user: Uuid, item: Uuid) -> bool {
+        self.access
+            .permissions()
+            .check(self.db.pool(), user, item, access::Perms::VIEW)
+            .await
+            .unwrap()
+    }
+
+    async fn via_goal(&self, actor: Uuid, item: Uuid) -> Vec<(Uuid, bool)> {
+        self.items
+            .members(actor, item, |_| async { Ok(HashMap::new()) })
+            .await
+            .unwrap()
+            .members
+            .into_iter()
+            .map(|m| (m.user_id, m.via_goal))
+            .collect()
+    }
+
+    async fn preview(&self, actor: Uuid, goal: Uuid, item: Uuid) -> Vec<(Uuid, Vec<Uuid>)> {
+        let mut conn = self.db.pool().acquire().await.unwrap();
+        self.access
+            .permissions()
+            .preview_goal_link(&mut conn, actor, goal, item)
+            .await
+            .unwrap()
+            .unwrap()
+            .into_iter()
+            .map(|p| (p.item_id, p.new_viewers))
+            .collect()
+    }
+}
+
+#[tokio::test]
+async fn d8_k1_d9_the_goal_s_members_watch_the_owner_s_item_through_the_goal() {
+    let w = World::new().await;
+    let goal = w.goal().await.item.id;
+    w.grant(RelationTuple::new(goal, Relation::Assignee, w.ayse))
+        .await;
+    let task = w.item(w.ali, "task").await;
+    // V7: Ali is told first that Ayşe will see the task.
+    assert_eq!(
+        w.preview(w.ali, goal, task).await,
+        vec![(task, vec![w.ayse])]
+    );
+    w.goals.link(w.ali, goal, task).await.unwrap();
+    assert!(w.sees(w.ayse, task).await);
+    assert_eq!(
+        w.via_goal(w.ali, task).await,
+        vec![(w.ali, false), (w.ayse, true)]
+    );
+    // While she is on the goal nobody removes her from the task, nor can she leave it.
+    for actor in [w.ali, w.ayse] {
+        assert!(matches!(
+            w.items.remove_member(actor, task, w.ayse).await,
+            Err(AppError::Validation(_))
+        ));
+    }
+    // Someone who joins the goal joins the task too; leaving the goal ends it.
+    let cem = Uuid::now_v7();
+    w.grant(RelationTuple::new(goal, Relation::Watcher, cem))
+        .await;
+    assert!(w.sees(cem, task).await);
+    w.revoke(RelationTuple::new(goal, Relation::Watcher, cem))
+        .await;
+    assert!(!w.sees(cem, task).await);
+    // A direct membership outlives the goal's; once direct she may leave, the goal's stays.
+    w.grant(RelationTuple::new(task, Relation::Watcher, w.ayse))
+        .await;
+    assert_eq!(
+        w.via_goal(w.ali, task).await,
+        vec![(w.ali, false), (w.ayse, false)]
+    );
+    w.goals.unlink(w.ali, goal, task).await.unwrap();
+    assert!(w.sees(w.ayse, task).await);
+    w.goals.link(w.ali, goal, task).await.unwrap();
+    w.items.remove_member(w.ayse, task, w.ayse).await.unwrap();
+    assert!(w.sees(w.ayse, task).await, "still on the goal");
+    // Unlinking drops what came through the goal.
+    w.goals.unlink(w.ali, goal, task).await.unwrap();
+    assert!(!w.sees(w.ayse, task).await);
+    assert_eq!(w.via_goal(w.ali, task).await, vec![(w.ali, false)]);
+}
+
+#[tokio::test]
+async fn d8_k2_an_item_with_the_goal_s_members_links_without_owning_it() {
+    let w = World::new().await;
+    let goal = w.goal().await.item.id;
+    w.grant(RelationTuple::new(goal, Relation::Watcher, w.ayse))
+        .await;
+    // Ayşe's task, shared with Ali as a watcher: the beta bug (GB-54) now links.
+    let hers = w.item(w.ayse, "task").await;
+    w.grant(RelationTuple::new(hers, Relation::Watcher, w.ali))
+        .await;
+    assert!(w.preview(w.ali, goal, hers).await.is_empty());
+    let linked = w.goals.link(w.ali, goal, hers).await.unwrap();
+    assert_eq!(kinds(&linked), vec![("task", true)]);
+    // Linking twice changes nothing; nobody watches it through the goal.
+    w.goals.link(w.ali, goal, hers).await.unwrap();
+    assert_eq!(
+        w.via_goal(w.ayse, hers).await,
+        vec![(w.ayse, false), (w.ali, false)]
+    );
+    // V9 (D10 pending): Cem joins the goal but does not see Ayşe's task, nor its link.
+    let cem = Uuid::now_v7();
+    w.grant(RelationTuple::new(goal, Relation::Watcher, cem))
+        .await;
+    assert!(!w.sees(cem, hers).await);
+    assert!(w.goals.goal(cem, goal).await.unwrap().links.is_empty());
+    // Ali may still unlink it, with sight of it alone.
+    w.goals.unlink(w.ali, goal, hers).await.unwrap();
+    assert!(w.goals.goal(w.ali, goal).await.unwrap().links.is_empty());
+}
+
+#[tokio::test]
+async fn d8_k3_an_assignee_links_an_unshared_item_of_their_own() {
+    let w = World::new().await;
+    let goal = w.goal().await.item.id;
+    w.grant(RelationTuple::new(goal, Relation::Assignee, w.ayse))
+        .await;
+    let hers = w.item(w.ayse, "routine").await;
+    assert_eq!(
+        w.preview(w.ayse, goal, hers).await,
+        vec![(hers, vec![w.ali])]
+    );
+    w.goals.link(w.ayse, goal, hers).await.unwrap();
+    assert!(w.sees(w.ali, hers).await);
+    assert_eq!(
+        w.via_goal(w.ayse, hers).await,
+        vec![(w.ayse, false), (w.ali, true)]
+    );
+    // Ali cannot remove himself from it while on the goal, nor can its owner remove him.
+    assert!(matches!(
+        w.items.remove_member(w.ayse, hers, w.ali).await,
+        Err(AppError::Validation(_))
+    ));
+    // Ayşe leaving the goal ends her link's sharing but not her ownership.
+    w.revoke(RelationTuple::new(goal, Relation::Assignee, w.ayse))
+        .await;
+    assert!(w.sees(w.ayse, hers).await);
+}
+
+#[tokio::test]
+async fn d8_refusals_name_the_reason() {
+    use kernel::FieldErrorCode;
+    let w = World::new().await;
+    let goal = w.goal().await.item.id;
+    w.grant(RelationTuple::new(goal, Relation::Assignee, w.ayse))
+        .await;
+    let cem = Uuid::now_v7();
+    // Someone outside the goal sees Ali's task.
+    let shared = w.item(w.ali, "task").await;
+    w.grant(RelationTuple::new(shared, Relation::Watcher, cem))
+        .await;
+    assert_eq!(
+        refusal(w.goals.link(w.ali, goal, shared).await),
+        FieldErrorCode::OutsideGoal
+    );
+    // Ali's task shared with Ayşe only, which Ayşe (an assignee, not its owner) tries to link:
+    // Ayşe and Ali are the goal's members, so this is K2 and allowed.
+    let theirs = w.item(w.ali, "task").await;
+    w.grant(RelationTuple::new(theirs, Relation::Watcher, w.ayse))
+        .await;
+    w.goals.link(w.ayse, goal, theirs).await.unwrap();
+    // Add Cem to the goal: Ayşe's own task shared with Ali alone is no longer the goal's members,
+    // and Ayşe does not own the goal.
+    w.grant(RelationTuple::new(goal, Relation::Watcher, cem))
+        .await;
+    let hers = w.item(w.ayse, "task").await;
+    w.grant(RelationTuple::new(hers, Relation::Watcher, w.ali))
+        .await;
+    assert_eq!(
+        refusal(w.goals.link(w.ayse, goal, hers).await),
+        FieldErrorCode::MembersDiffer
+    );
+    // The preview refuses the same way, and nothing was linked.
+    let mut conn = w.db.pool().acquire().await.unwrap();
+    assert_eq!(
+        w.access
+            .permissions()
+            .preview_goal_link(&mut conn, w.ayse, goal, hers)
+            .await
+            .unwrap(),
+        Err(access::GoalLinkRefusal::MembersDiffer)
+    );
+    assert!(!w.sees(cem, hers).await);
+    // A task cannot be linked to a goal around these rules.
+    assert!(matches!(
+        w.items.link(w.ali, shared, goal).await,
+        Err(AppError::Validation(_))
+    ));
+}
+
+#[tokio::test]
+async fn d9_deleting_the_goal_or_the_item_ends_what_came_through_it() {
+    let w = World::new().await;
+    let goal = w.goal().await.item.id;
+    w.grant(RelationTuple::new(goal, Relation::Watcher, w.ayse))
+        .await;
+    let task = w.item(w.ali, "task").await;
+    w.goals.link(w.ali, goal, task).await.unwrap();
+    assert!(w.sees(w.ayse, task).await);
+    let mut tx = w.db.pool().begin().await.unwrap();
+    w.access.remove_item(&mut tx, goal).await.unwrap();
+    tx.commit().await.unwrap();
+    assert!(!w.sees(w.ayse, task).await);
+    assert!(w.sees(w.ali, task).await);
 }

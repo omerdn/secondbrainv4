@@ -3,4 +3,4 @@
 /**
  * Machine-readable reason a field is invalid.
  */
-export type FieldErrorCode = "required" | "too_short" | "too_long" | "out_of_range" | "invalid" | "taken";
+export type FieldErrorCode = "required" | "too_short" | "too_long" | "out_of_range" | "invalid" | "taken" | "not_goal_manager" | "outside_goal" | "members_differ";

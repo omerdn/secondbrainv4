@@ -732,8 +732,14 @@ async fn h4_reading_and_private_actions_do_not_touch() {
     w.items.list(ali, ListState::Active).await.unwrap();
     let label = w.items.create_tag(ali, tag("Private")).await.unwrap();
     w.items.attach_tag(ali, task.id, label.id).await.unwrap();
-    w.items.link(ali, task.id, goal.id).await.unwrap();
-    w.items.unlink(ali, task.id, goal.id).await.unwrap();
+    w.items
+        .link_to_goal(ali, task.id, goal.id, false)
+        .await
+        .unwrap();
+    w.items
+        .unlink_from_goal(ali, task.id, goal.id)
+        .await
+        .unwrap();
     let invitation = w.items.invite(ali, task.id, assignee(ayse)).await.unwrap();
     w.items
         .decline_invitation(ayse, invitation.id)
@@ -1459,7 +1465,15 @@ async fn b1_rejects_kinds_that_cannot_be_linked() {
             Err(AppError::Validation(_))
         ));
     }
-    w.items.link(ali, task.id, goal.id).await.unwrap();
+    // D8: a task joins a goal only through the goals module's check.
+    assert!(matches!(
+        w.items.link(ali, task.id, goal.id).await,
+        Err(AppError::Validation(_))
+    ));
+    w.items
+        .link_to_goal(ali, task.id, goal.id, false)
+        .await
+        .unwrap();
     w.items.link(ali, page.id, goal.id).await.unwrap();
 }
 
@@ -1555,7 +1569,11 @@ async fn a_task_to_goal_link_grants_no_access() {
     let task = w.items.create(ali, World::task("Task")).await.unwrap();
     let goal = w.items.create(ali, of_kind("goal", "Goal")).await.unwrap();
     w.grant(RelationTuple::new(goal.id, R::Watcher, ayse)).await;
-    w.items.link(ali, task.id, goal.id).await.unwrap();
+    // Linked without sharing (K2, a team goal): the goal's members gain nothing.
+    w.items
+        .link_to_goal(ali, task.id, goal.id, false)
+        .await
+        .unwrap();
     assert!(matches!(
         w.items.get(ayse, task.id).await,
         Err(AppError::NotFound)

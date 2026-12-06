@@ -103,8 +103,8 @@ const backend = (initialOwner: string, initial: ItemMembers, emptyPreview = fals
 
 const owned: ItemMembers = {
   members: [
-    { user_id: "u1", display_name: "Ali", roles: ["owner"] },
-    { user_id: "u2", display_name: "Ayşe", roles: ["assignee"] },
+    { user_id: "u1", display_name: "Ali", roles: ["owner"], via_goal: false },
+    { user_id: "u2", display_name: "Ayşe", roles: ["assignee"], via_goal: false },
   ],
   pending: [],
   can_manage: true,
@@ -296,8 +296,8 @@ describe("member management (N2, V5, V7)", () => {
   it("shows a member only how to leave", async () => {
     const asMember: ItemMembers = {
       members: [
-        { user_id: "u2", display_name: "Ayşe", roles: ["owner"] },
-        { user_id: "u1", display_name: "Ali", roles: ["watcher"] },
+        { user_id: "u2", display_name: "Ayşe", roles: ["owner"], via_goal: false },
+        { user_id: "u1", display_name: "Ali", roles: ["watcher"], via_goal: false },
       ],
       pending: [],
       can_manage: false,
@@ -317,6 +317,23 @@ describe("member management (N2, V5, V7)", () => {
         server.calls.some((c) => c.method === "DELETE" && c.path === "/items/t1/members/u1"),
       ).toBe(true);
     });
+  });
+
+  it("names who is on it through a goal and offers no way to remove them (D9)", async () => {
+    const throughGoal: ItemMembers = {
+      members: [
+        { user_id: "u1", display_name: "Ali", roles: ["owner"], via_goal: false },
+        { user_id: "u2", display_name: "Ayşe", roles: ["watcher"], via_goal: true },
+      ],
+      pending: [],
+      can_manage: true,
+    };
+    const server = backend("u1", throughGoal);
+    await renderApp(server.api, "/?detail=item%3At1&panel=people", {
+      tokenStore: memoryTokenStore("t"),
+    });
+    expect(await screen.findByText("İzleyici · hedef yoluyla")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Ayşe kişisini çıkar" })).toBeNull();
   });
 
   it("refuses nothing it cannot show: a failed list hides the section", async () => {

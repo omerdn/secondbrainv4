@@ -351,6 +351,9 @@ fn compute(
                     }
                 }
             }
+            // A marker for membership through a goal: the goal's members hold their own watcher
+            // rows (D9), so the marker itself grants nothing.
+            Relation::GoalShared => {}
             // Team roles only exist on team objects.
             Relation::TeamAdmin
             | Relation::TeamManager

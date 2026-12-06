@@ -333,8 +333,8 @@ describe("side-by-side progress (AK5)", () => {
         "GET /items/t1/members": () =>
           json(200, {
             members: [
-              { user_id: "u1", display_name: "Ali", roles: ["owner"] },
-              { user_id: "u2", display_name: "Ayşe", roles: ["watcher"] },
+              { user_id: "u1", display_name: "Ali", roles: ["owner"], via_goal: false },
+              { user_id: "u2", display_name: "Ayşe", roles: ["watcher"], via_goal: false },
             ],
             pending: [],
             can_manage: true,

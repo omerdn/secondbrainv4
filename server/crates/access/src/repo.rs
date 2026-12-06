@@ -38,7 +38,7 @@ fn perms_from_db(bits: i32) -> sqlx::Result<Perms> {
         .ok_or_else(|| decode_err(format!("invalid perms bitmask {bits}")))
 }
 
-/// Inserts a tuple. Returns `false` if it already existed (idempotent grant).
+/// Inserts a direct tuple. Returns `false` if it already existed (idempotent grant).
 pub(crate) async fn insert_relation(
     conn: impl PgExecutor<'_>,
     tuple: &RelationTuple,
@@ -58,7 +58,8 @@ pub(crate) async fn insert_relation(
     Ok(result.rows_affected() == 1)
 }
 
-/// Deletes a tuple. Returns `false` if it did not exist.
+/// Deletes a direct tuple; the same role held through a goal stays (D9). Returns `false` if it
+/// did not exist.
 pub(crate) async fn delete_relation(
     conn: impl PgExecutor<'_>,
     tuple: &RelationTuple,
@@ -66,7 +67,7 @@ pub(crate) async fn delete_relation(
     let result = sqlx::query(
         "DELETE FROM access_relations
          WHERE object_type = $1 AND object_id = $2 AND relation = $3
-           AND subject_type = $4 AND subject_id = $5",
+           AND subject_type = $4 AND subject_id = $5 AND via_goal IS NULL",
     )
     .bind(tuple.object_type().as_str())
     .bind(tuple.object_id())
@@ -76,6 +77,83 @@ pub(crate) async fn delete_relation(
     .execute(conn)
     .await?;
     Ok(result.rows_affected() == 1)
+}
+
+/// Adds `user` as a watcher of `item` through `goal` (D9). Returns `false` if they already were.
+pub(crate) async fn insert_via_goal(
+    conn: impl PgExecutor<'_>,
+    item: Uuid,
+    user: Uuid,
+    goal: Uuid,
+) -> sqlx::Result<bool> {
+    let result = sqlx::query(
+        "INSERT INTO access_relations
+             (object_type, object_id, relation, subject_type, subject_id, via_goal)
+         VALUES ('item', $1, 'watcher', 'user', $2, $3)
+         ON CONFLICT DO NOTHING",
+    )
+    .bind(item)
+    .bind(user)
+    .bind(goal)
+    .execute(conn)
+    .await?;
+    Ok(result.rows_affected() == 1)
+}
+
+/// Ends `user`'s watching of `item` through `goal`. Returns `false` if there was none.
+pub(crate) async fn delete_via_goal(
+    conn: impl PgExecutor<'_>,
+    item: Uuid,
+    user: Uuid,
+    goal: Uuid,
+) -> sqlx::Result<bool> {
+    let result = sqlx::query(
+        "DELETE FROM access_relations
+         WHERE object_type = 'item' AND object_id = $1 AND relation = 'watcher'
+           AND subject_type = 'user' AND subject_id = $2 AND via_goal = $3",
+    )
+    .bind(item)
+    .bind(user)
+    .bind(goal)
+    .execute(conn)
+    .await?;
+    Ok(result.rows_affected() == 1)
+}
+
+/// Memberships through a goal touching `item`, as `(item, user, goal)`: those on the item and
+/// those that come through it, when it is a goal.
+pub(crate) async fn via_goal_rows(
+    conn: impl PgExecutor<'_>,
+    item: Uuid,
+) -> sqlx::Result<Vec<(Uuid, Uuid, Uuid)>> {
+    sqlx::query_as(
+        "SELECT object_id, subject_id, via_goal FROM access_relations
+         WHERE via_goal IS NOT NULL AND (object_id = $1 OR via_goal = $1)
+         ORDER BY object_id, subject_id, via_goal",
+    )
+    .bind(item)
+    .fetch_all(conn)
+    .await
+}
+
+/// People on `item` only through goals: no direct relation of theirs is left (D9).
+pub(crate) async fn via_goal_only(
+    conn: impl PgExecutor<'_>,
+    item: Uuid,
+) -> sqlx::Result<Vec<Uuid>> {
+    sqlx::query_scalar(
+        "SELECT DISTINCT via.subject_id FROM access_relations via
+         WHERE via.object_type = 'item' AND via.object_id = $1 AND via.via_goal IS NOT NULL
+           AND NOT EXISTS (
+               SELECT 1 FROM access_relations direct
+               WHERE direct.object_type = 'item' AND direct.object_id = $1
+                 AND direct.subject_type = 'user' AND direct.subject_id = via.subject_id
+                 AND direct.via_goal IS NULL)
+         ORDER BY via.subject_id",
+    )
+    .bind(item)
+    .fetch_all(conn)
+    .await
 }
 
 /// All tuples whose object is `object_type:object_id`.

@@ -10,6 +10,7 @@ import { useOpenItem } from "@/lib/detail";
 import { kindLabel, useItemPermissions } from "@/lib/items";
 
 import { GOAL_LINKING_KINDS, goalCandidates, kindIcon, removableHere } from "./model";
+import { GoalLinkConfirm, GoalLinkRowNote, useGoalLink } from "./useGoalLink";
 
 function LinkRow({
   link,
@@ -53,15 +54,17 @@ function LinkRow({
 
 /** Picks a goal for a task, routine or tracker to link to (PRD B1, D8). Rows are pressed. */
 function GoalPicker({
+  itemId,
   links,
   visible,
   onClose,
-  onPick,
+  check,
 }: {
+  itemId: string;
   links: readonly ItemLink[];
   visible: boolean;
   onClose: () => void;
-  onPick: (goalId: string) => void;
+  check: ReturnType<typeof useGoalLink>;
 }) {
   const { t } = useTranslation();
   const api = useApi();
@@ -88,22 +91,37 @@ function GoalPicker({
           />
         ) : candidates.length === 0 ? (
           <Text tone="muted">{t("links.noGoals")}</Text>
-        ) : (
-          candidates.map((goal) => (
-            <Pressable
-              key={goal.id}
-              accessibilityRole="button"
-              accessibilityLabel={t("links.linkTo", { title: goal.title })}
-              onPress={() => {
-                onPick(goal.id);
-              }}
-              className="flex-row items-center gap-2 rounded-md border border-border p-3 active:opacity-70"
-            >
-              <Icon icon="goal" size={18} tone="muted" />
-              <Text className="flex-1">{goal.title}</Text>
-            </Pressable>
-          ))
-        )}
+        ) : null}
+        {check.failed ? (
+          <Text tone="danger" accessibilityRole="alert">
+            {t("links.failed")}
+          </Text>
+        ) : null}
+        {!goals.isSuccess || candidates.length === 0
+          ? null
+          : candidates.map((goal) => (
+              <Pressable
+                key={goal.id}
+                accessibilityRole="button"
+                accessibilityLabel={t("links.linkTo", { title: goal.title })}
+                disabled={check.checking !== null}
+                onPress={() => {
+                  void check.pick(goal.id, { goalId: goal.id, itemId }).then((ok) => {
+                    if (ok) onClose();
+                  });
+                }}
+                className="gap-1 rounded-md border border-border p-3 active:opacity-70"
+              >
+                <View className="flex-row items-center gap-2">
+                  <Icon icon="goal" size={18} tone="muted" />
+                  <Text className="flex-1">{goal.title}</Text>
+                </View>
+                <GoalLinkRowNote
+                  refusal={check.refusals[goal.id]}
+                  checking={check.checking === goal.id}
+                />
+              </Pressable>
+            ))}
       </View>
     </Sheet>
   );
@@ -134,8 +152,12 @@ export function ItemLinksCard({
     queryKey: ["item", itemId, "links"],
     queryFn: () => api.items.links(itemId),
   });
+  // D8: the goal's owner and assignees link, under the goal's conditions; seeing the item is
+  // enough to try (K2), and the picker says why a goal refuses it (UX2).
   const canLink =
-    !readOnly && GOAL_LINKING_KINDS.includes(kind) && permissions?.includes("link") === true;
+    !readOnly && GOAL_LINKING_KINDS.includes(kind) && permissions?.includes("view") === true;
+  // Removing stays with those who may link the item; a goal's managers also unlink in the goal.
+  const canUnlink = canLink && permissions?.includes("link") === true;
   const settle = async (goal: Goal) => {
     client.setQueryData(["goal", goal.item.id], goal);
     await Promise.all([
@@ -151,6 +173,9 @@ export function ItemLinksCard({
     (goalId, idempotencyKey) => api.goals.unlink(goalId, itemId, { idempotencyKey }),
     { onSuccess: settle },
   );
+  const check = useGoalLink(({ goalId }) => {
+    link.mutate(goalId);
+  });
   const busy = link.isPending || unlink.isPending;
   return (
     <Card className="gap-3">
@@ -181,7 +206,7 @@ export function ItemLinksCard({
                 openItem(item.item.kind, item.item.id);
               }}
               onRemove={
-                canLink && removableHere(kind, item)
+                canUnlink && removableHere(kind, item)
                   ? () => {
                       unlink.mutate(item.item.id);
                     }
@@ -206,6 +231,7 @@ export function ItemLinksCard({
             onPress={() => {
               link.reset();
               unlink.reset();
+              check.reset();
               setPicking(true);
             }}
           />
@@ -215,15 +241,14 @@ export function ItemLinksCard({
         <GoalPicker
           links={links.data}
           visible={picking}
+          itemId={itemId}
           onClose={() => {
             setPicking(false);
           }}
-          onPick={(goalId) => {
-            setPicking(false);
-            link.mutate(goalId);
-          }}
+          check={check}
         />
       ) : null}
+      <GoalLinkConfirm confirm={check.confirm} busy={link.isPending} />
     </Card>
   );
 }

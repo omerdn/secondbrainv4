@@ -109,6 +109,14 @@ export const en: Catalog = {
     remove: "Remove link",
     removeOf: "Remove link to {{title}}",
     failed: "The link could not be changed. Try again.",
+    confirm: "Link",
+    checking: "Checking…",
+    refusals: {
+      not_goal_manager: "Only the goal's owner and assignees can link items to it.",
+      outside_goal: "Someone who is not on the goal can see this item, so it cannot be linked.",
+      members_differ:
+        "The item's members must be the goal's members. Without that, you can link only an item of your own that nobody else sees.",
+    },
   },
   tags: {
     noneOnItem: "No tags on this yet.",
@@ -766,6 +774,7 @@ export const en: Catalog = {
   },
   members: {
     title: "Members",
+    viaGoal: "{{roles}} · through a goal",
     you: "{{name}} (you)",
     add: "Add member",
     role: "Role",

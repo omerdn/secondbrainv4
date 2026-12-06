@@ -86,8 +86,8 @@ const film = show("f1", "Arka Bahçe", "film", "1");
 
 const members: ItemMembers = {
   members: [
-    { user_id: "u1", display_name: "Ali", roles: ["owner"] },
-    { user_id: "u2", display_name: "Ayşe", roles: ["assignee"] },
+    { user_id: "u1", display_name: "Ali", roles: ["owner"], via_goal: false },
+    { user_id: "u2", display_name: "Ayşe", roles: ["assignee"], via_goal: false },
   ],
   pending: [],
   can_manage: true,

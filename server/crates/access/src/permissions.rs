@@ -13,7 +13,8 @@ use uuid::Uuid;
 
 use crate::affected::Change;
 use crate::compute::{AccessGraph, ItemAttrs, Reason, TeamVisibility, compute_access};
-use crate::model::{Perms, RelationTuple};
+use crate::goal_link::{GoalLinkRefusal, GoalLinkRule, GoalSide, ItemSide, goal_link_rule};
+use crate::model::{ObjectType, Perms, Relation, RelationTuple};
 use crate::recompute::{AccessContext, Loader};
 use crate::repo;
 
@@ -188,6 +189,104 @@ impl<C: AccessContext> PermissionService<C> {
             },
         );
         Ok(new_viewers(before, &after, &affected))
+    }
+
+    /// Which condition `actor` linking `item` to `goal` meets, or why it is refused (D8). The
+    /// caller still checks the actor can see both items (V9).
+    ///
+    /// # Errors
+    /// Database errors.
+    pub async fn goal_link(
+        &self,
+        conn: &mut PgConnection,
+        actor: Uuid,
+        goal: Uuid,
+        item: Uuid,
+    ) -> sqlx::Result<Result<GoalLinkRule, GoalLinkRefusal>> {
+        let goal_relations = repo::relations_of_object(&mut *conn, ObjectType::Item, goal).await?;
+        let item_relations = repo::relations_of_object(&mut *conn, ObjectType::Item, item).await?;
+        let users = |relations: &[RelationTuple], relation: Relation| -> BTreeSet<Uuid> {
+            relations
+                .iter()
+                .filter(|tuple| tuple.relation() == relation)
+                .map(RelationTuple::subject_id)
+                .collect()
+        };
+        let team = |relations: &[RelationTuple]| {
+            relations
+                .iter()
+                .any(|tuple| tuple.relation() == Relation::OwnedBy)
+        };
+        let goal_side = GoalSide {
+            owner: users(&goal_relations, Relation::Owner).first().copied(),
+            assignees: users(&goal_relations, Relation::Assignee),
+            viewers: repo::viewers(&mut *conn, goal).await?.into_iter().collect(),
+            team: team(&goal_relations),
+        };
+        let item_side = ItemSide {
+            owner: users(&item_relations, Relation::Owner).first().copied(),
+            viewers: repo::viewers(&mut *conn, item).await?.into_iter().collect(),
+            team: team(&item_relations),
+        };
+        Ok(goal_link_rule(actor, &goal_side, &item_side))
+    }
+
+    /// What linking `item` to `goal` would open (V7, D9): under K1 or K3 the goal's members
+    /// start watching the item, and whatever it opens to its watchers. Nothing is written. A
+    /// link refused under D8 gives the refusal.
+    ///
+    /// # Errors
+    /// Database errors.
+    pub async fn preview_goal_link(
+        &self,
+        conn: &mut PgConnection,
+        actor: Uuid,
+        goal: Uuid,
+        item: Uuid,
+    ) -> sqlx::Result<Result<Vec<PreviewItem>, GoalLinkRefusal>> {
+        let rule = match self.goal_link(conn, actor, goal, item).await? {
+            Ok(rule) => rule,
+            Err(refusal) => return Ok(Err(refusal)),
+        };
+        if !rule.shares_via_goal() {
+            return Ok(Ok(Vec::new()));
+        }
+        let on_item = repo::relations_of_object(&mut *conn, ObjectType::Item, item).await?;
+        let mut joining: BTreeSet<Uuid> =
+            repo::relations_of_object(&mut *conn, ObjectType::Item, goal)
+                .await?
+                .into_iter()
+                .filter(|tuple| {
+                    matches!(
+                        tuple.relation(),
+                        Relation::Owner | Relation::Assignee | Relation::Watcher
+                    )
+                })
+                .map(|tuple| tuple.subject_id())
+                .collect();
+        for tuple in &on_item {
+            if tuple.relation() == Relation::Owner {
+                joining.remove(&tuple.subject_id());
+            }
+        }
+        let mut gained: std::collections::BTreeMap<Uuid, BTreeSet<Uuid>> =
+            std::collections::BTreeMap::new();
+        for user in joining {
+            let tuple = RelationTuple::new(item, Relation::Watcher, user);
+            for preview in self.preview(conn, tuple).await? {
+                gained
+                    .entry(preview.item_id)
+                    .or_default()
+                    .extend(preview.new_viewers);
+            }
+        }
+        Ok(Ok(gained
+            .into_iter()
+            .map(|(item_id, users)| PreviewItem {
+                item_id,
+                new_viewers: users.into_iter().collect(),
+            })
+            .collect()))
     }
 
     /// Who would gain access if `tuple` were added (linking a page, adding a member): every item

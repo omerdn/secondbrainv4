@@ -206,6 +206,7 @@ impl<C: AccessContext> AccessEngine<C> {
         }
         self.run(conn, Change::Relation(tuple), Direction::Widen)
             .await?;
+        self.sync_dependents(conn, tuple).await?;
         Ok(true)
     }
 
@@ -226,7 +227,173 @@ impl<C: AccessContext> AccessEngine<C> {
         }
         self.run(conn, Change::Relation(tuple), Direction::Narrow)
             .await?;
+        self.sync_dependents(conn, tuple).await?;
         Ok(true)
+    }
+
+    /// Marks `item` as linked to `goal` under K1 or K3 (D8, D9): every member of the goal but
+    /// the item's owner watches it through the goal, now and whenever someone joins the goal.
+    /// Call it inside the transaction that links them.
+    ///
+    /// # Errors
+    /// Database errors.
+    pub async fn share_via_goal(
+        &self,
+        conn: &mut PgConnection,
+        item: Uuid,
+        goal: Uuid,
+    ) -> sqlx::Result<()> {
+        repo::insert_relation(
+            &mut *conn,
+            &RelationTuple::new(item, Relation::GoalShared, goal),
+        )
+        .await?;
+        self.sync_goal_item(conn, item, goal).await
+    }
+
+    /// Ends what [`Self::share_via_goal`] began, when the link goes (D9): memberships through
+    /// the goal drop, direct ones stay.
+    ///
+    /// # Errors
+    /// Database errors.
+    pub async fn unshare_via_goal(
+        &self,
+        conn: &mut PgConnection,
+        item: Uuid,
+        goal: Uuid,
+    ) -> sqlx::Result<()> {
+        repo::delete_relation(
+            &mut *conn,
+            &RelationTuple::new(item, Relation::GoalShared, goal),
+        )
+        .await?;
+        self.sync_goal_item(conn, item, goal).await
+    }
+
+    /// Who watches `item` through a goal, and through which: `(user, goal)` (D9).
+    ///
+    /// # Errors
+    /// Database errors.
+    pub async fn via_goal_members(
+        &self,
+        conn: impl sqlx::PgExecutor<'_>,
+        item: Uuid,
+    ) -> sqlx::Result<Vec<(Uuid, Uuid)>> {
+        Ok(repo::via_goal_rows(conn, item)
+            .await?
+            .into_iter()
+            .filter(|(object, _, _)| *object == item)
+            .map(|(_, user, goal)| (user, goal))
+            .collect())
+    }
+
+    /// People on `item` only through goals (D9): while they stay on the goal they cannot be
+    /// removed from the item, nor leave it.
+    ///
+    /// # Errors
+    /// Database errors.
+    pub async fn via_goal_only(
+        &self,
+        conn: impl sqlx::PgExecutor<'_>,
+        item: Uuid,
+    ) -> sqlx::Result<Vec<Uuid>> {
+        repo::via_goal_only(conn, item).await
+    }
+
+    /// Brings the memberships through `goal` on `item` in line with the goal's members: every
+    /// person on the goal but the item's owner while the item is shared through it, nobody
+    /// otherwise (D9).
+    async fn sync_goal_item(
+        &self,
+        conn: &mut PgConnection,
+        item: Uuid,
+        goal: Uuid,
+    ) -> sqlx::Result<()> {
+        let on_item = repo::relations_of_object(&mut *conn, ObjectType::Item, item).await?;
+        let shared = on_item.contains(&RelationTuple::new(item, Relation::GoalShared, goal));
+        let owners: HashSet<Uuid> = on_item
+            .iter()
+            .filter(|tuple| tuple.relation() == Relation::Owner)
+            .map(RelationTuple::subject_id)
+            .collect();
+        let desired: HashSet<Uuid> = if shared {
+            repo::relations_of_object(&mut *conn, ObjectType::Item, goal)
+                .await?
+                .into_iter()
+                .filter(|tuple| {
+                    matches!(
+                        tuple.relation(),
+                        Relation::Owner | Relation::Assignee | Relation::Watcher
+                    )
+                })
+                .map(|tuple| tuple.subject_id())
+                .filter(|user| !owners.contains(user))
+                .collect()
+        } else {
+            HashSet::new()
+        };
+        let existing: HashSet<Uuid> = repo::via_goal_rows(&mut *conn, item)
+            .await?
+            .into_iter()
+            .filter(|(object, _, via)| *object == item && *via == goal)
+            .map(|(_, user, _)| user)
+            .collect();
+        let mut added: Vec<Uuid> = desired.difference(&existing).copied().collect();
+        added.sort_unstable();
+        for user in added {
+            if repo::insert_via_goal(&mut *conn, item, user, goal).await? {
+                let tuple = RelationTuple::new(item, Relation::Watcher, user);
+                self.run(conn, Change::Relation(tuple), Direction::Widen)
+                    .await?;
+            }
+        }
+        let mut dropped: Vec<Uuid> = existing.difference(&desired).copied().collect();
+        dropped.sort_unstable();
+        for user in dropped {
+            if repo::delete_via_goal(&mut *conn, item, user, goal).await? {
+                let tuple = RelationTuple::new(item, Relation::Watcher, user);
+                self.run(conn, Change::Relation(tuple), Direction::Narrow)
+                    .await?;
+            }
+        }
+        Ok(())
+    }
+
+    /// After a person's role on an item changed: if it is a goal, the items shared through it
+    /// follow its members; if it is shared through goals and its owner changed, the owner no
+    /// longer watches it through them (D9).
+    async fn sync_dependents(
+        &self,
+        conn: &mut PgConnection,
+        tuple: RelationTuple,
+    ) -> sqlx::Result<()> {
+        if tuple.object_type() != ObjectType::Item || tuple.subject_type() != SubjectType::User {
+            return Ok(());
+        }
+        let object = tuple.object_id();
+        let shared = repo::relations_of_subject(
+            &mut *conn,
+            SubjectType::Item,
+            object,
+            Some(Relation::GoalShared),
+        )
+        .await?;
+        for marker in shared {
+            self.sync_goal_item(conn, marker.object_id(), object)
+                .await?;
+        }
+        if tuple.relation() == Relation::Owner {
+            let goals: Vec<Uuid> = repo::relations_of_object(&mut *conn, ObjectType::Item, object)
+                .await?
+                .into_iter()
+                .filter(|t| t.relation() == Relation::GoalShared)
+                .map(|t| t.subject_id())
+                .collect();
+            for goal in goals {
+                self.sync_goal_item(conn, object, goal).await?;
+            }
+        }
+        Ok(())
     }
 
     /// The people related to `item` directly (owner, assignees, watchers, notebook members),
@@ -252,7 +419,13 @@ impl<C: AccessContext> AccessEngine<C> {
                         | Relation::Viewer
                 )
             })
-            .collect())
+            .fold(Vec::new(), |mut unique, tuple| {
+                // A role held both directly and through a goal is listed once.
+                if !unique.contains(&tuple) {
+                    unique.push(tuple);
+                }
+                unique
+            }))
     }
 
     /// The people related to `item` directly, each relation with when it was made, oldest
@@ -265,6 +438,7 @@ impl<C: AccessContext> AccessEngine<C> {
         conn: impl sqlx::PgExecutor<'_>,
         item: Uuid,
     ) -> sqlx::Result<Vec<(RelationTuple, chrono::DateTime<chrono::Utc>)>> {
+        let mut seen = HashSet::new();
         Ok(repo::user_relations_since(conn, item)
             .await?
             .into_iter()
@@ -278,6 +452,8 @@ impl<C: AccessContext> AccessEngine<C> {
                         | Relation::Viewer
                 )
             })
+            // A role held both directly and through a goal is listed once, from its first.
+            .filter(|(tuple, _)| seen.insert(*tuple))
             .collect())
     }
 
@@ -373,6 +549,14 @@ impl<C: AccessContext> AccessEngine<C> {
     /// # Errors
     /// Database errors.
     pub async fn remove_item(&self, conn: &mut PgConnection, item: Uuid) -> sqlx::Result<()> {
+        // Memberships through a goal on the item, or through the item when it is a goal (D9).
+        for (object, user, goal) in repo::via_goal_rows(&mut *conn, item).await? {
+            if repo::delete_via_goal(&mut *conn, object, user, goal).await? {
+                let tuple = RelationTuple::new(object, Relation::Watcher, user);
+                self.run(conn, Change::Relation(tuple), Direction::Narrow)
+                    .await?;
+            }
+        }
         let mut tuples = repo::relations_of_object(&mut *conn, ObjectType::Item, item).await?;
         tuples.extend(repo::relations_of_subject(&mut *conn, SubjectType::Item, item, None).await?);
         for tuple in tuples {

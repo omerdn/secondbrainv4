@@ -4,4 +4,9 @@ import type { MemberRole } from "./MemberRole";
 /**
  * One person and their roles on the item, strongest first.
  */
-export type ItemMember = { user_id: string, display_name: string, roles: Array<MemberRole>, };
+export type ItemMember = { user_id: string, display_name: string, roles: Array<MemberRole>, 
+/**
+ * On the item only through a goal it is linked to (D9): nobody can remove them, and they
+ * cannot leave, while they stay on the goal.
+ */
+via_goal: boolean, };

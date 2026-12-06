@@ -76,6 +76,9 @@ pub enum Relation {
     Viewer,
     /// `item → item`: page is linked to an item (V3).
     LinkedTo,
+    /// `item → item`: the item was linked to this goal under K1 or K3, so the goal's members
+    /// watch it through the goal (D8, D9). A marker: it grants nothing by itself.
+    GoalShared,
 }
 
 string_enum!(Relation {
@@ -91,6 +94,7 @@ string_enum!(Relation {
     Editor => "editor",
     Viewer => "viewer",
     LinkedTo => "linked_to",
+    GoalShared => "goal_shared",
 });
 
 impl Relation {
@@ -110,7 +114,7 @@ impl Relation {
     pub const fn subject_type(self) -> SubjectType {
         match self {
             Self::OwnedBy => SubjectType::Team,
-            Self::InNotebook | Self::LinkedTo => SubjectType::Item,
+            Self::InNotebook | Self::LinkedTo | Self::GoalShared => SubjectType::Item,
             _ => SubjectType::User,
         }
     }

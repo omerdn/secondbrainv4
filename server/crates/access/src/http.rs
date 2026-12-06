@@ -4,7 +4,7 @@
 //! | Method | Path | Auth | Response |
 //! |---|---|---|---|
 //! | GET  | `/access/items/{item_id}/explanation` | yes | 200 [`Explanation`]; 404 if the caller cannot access the item (V9, V11) |
-//! | POST | `/access/preview` | yes | 200 [`AccessPreview`]; body [`PreviewRequest`]; 404/403 if the caller may not take the action (V4, V5, V7, V12) |
+//! | POST | `/access/preview` | yes | 200 [`AccessPreview`]; body [`PreviewRequest`]; 404/403 if the caller may not take the action (V4, V5, V7, V12); 422 for a goal link D8 refuses |
 
 use std::collections::HashMap;
 use std::future::Future;
@@ -16,7 +16,7 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use identity::IdentityService;
 use identity::http::Authenticated;
-use kernel::AppError;
+use kernel::{AppError, FieldError, ValidationErrors};
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
 use ts_rs::TS;
@@ -100,6 +100,9 @@ impl MemberRole {
 pub enum PreviewRequest {
     /// Link page `page_id` to item `item_id`.
     Link { page_id: Uuid, item_id: Uuid },
+    /// Link task, routine or tracker `item_id` to goal `goal_id` (D8, D9). A link D8 refuses
+    /// answers 422 with the reason as the `item_id` field's code.
+    GoalLink { goal_id: Uuid, item_id: Uuid },
     /// Add `user_id` to item `item_id` with `role`.
     AddMember {
         item_id: Uuid,
@@ -226,7 +229,9 @@ async fn preview<C: AccessContext>(
     // anyone with SHARE look up a stranger's name by id. The client already knows whom it picked.
     let invited = match request {
         PreviewRequest::AddMember { user_id, .. } => Some(user_id),
-        PreviewRequest::Link { .. } | PreviewRequest::SetVisibility { .. } => None,
+        PreviewRequest::Link { .. }
+        | PreviewRequest::GoalLink { .. }
+        | PreviewRequest::SetVisibility { .. } => None,
     };
     let mut conn = state.pool.acquire().await.map_err(internal)?;
     let tuple = match request {
@@ -242,6 +247,27 @@ async fn preview<C: AccessContext>(
                 .preview_visibility(&mut conn, item_id, visibility.mode())
                 .await
                 .map_err(internal)?;
+            return answer(&state, actor, items, None, invited).await;
+        }
+        PreviewRequest::GoalLink { goal_id, item_id } => {
+            // As `PUT /goals/{id}/links/{item_id}`: EDIT on the goal, the item visible (V9).
+            permissions
+                .require(&state.pool, actor, goal_id, Perms::EDIT)
+                .await?;
+            permissions
+                .require(&state.pool, actor, item_id, Perms::VIEW)
+                .await?;
+            let items = permissions
+                .preview_goal_link(&mut conn, actor, goal_id, item_id)
+                .await
+                .map_err(internal)?
+                .map_err(|refusal| {
+                    AppError::from(ValidationErrors::from(FieldError::new(
+                        "item_id",
+                        refusal.code(),
+                        refusal.message(),
+                    )))
+                })?;
             return answer(&state, actor, items, None, invited).await;
         }
         PreviewRequest::Link { page_id, item_id } => {
@@ -272,7 +298,9 @@ async fn preview<C: AccessContext>(
         .map_err(internal)?;
     let subject = match request {
         PreviewRequest::AddMember { item_id, .. } => Some(item_id),
-        PreviewRequest::Link { .. } | PreviewRequest::SetVisibility { .. } => None,
+        PreviewRequest::Link { .. }
+        | PreviewRequest::GoalLink { .. }
+        | PreviewRequest::SetVisibility { .. } => None,
     };
     answer(&state, actor, items, subject, invited).await
 }

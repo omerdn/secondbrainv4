@@ -205,7 +205,7 @@ Her türün kendi detay tablosu vardır: `tasks`, `routines`, `goals`, `trackers
 Erişimi etkileyen tüm ilişkiler, Zanzibar tarzında tek bir tabloda tutulur:
 
 ```
-access_relations(object_type, object_id, relation, subject_type, subject_id, created_at)
+access_relations(object_type, object_id, relation, subject_type, subject_id, via_goal, created_at)
 
 item:T1      owner      user:ali
 item:T1      assignee   user:ayse
@@ -215,7 +215,12 @@ team:X       manager    user:mehmet
 item:P3      in_notebook item:N1        (sayfa → defter)
 item:N1      editor     user:ayse       (defter üyeliği)
 item:P3      linked_to  item:T1         (sayfa → nesne bağlantısı)
+item:T1      goal_shared item:G1        (K1/K3 ile hedefe bağlı; işaret, yetki vermez)
+item:T1      watcher    user:ayse  via_goal=G1   (hedef yoluyla üyelik, D9)
 ```
+
+- **Üyeliğin kaynağı (ADR-0029, D9):** `via_goal` boşsa üyelik doğrudandır; doluysa o hedef yoluyla gelmiştir. Benzersizlik `via_goal` dahil (NULLS NOT DISTINCT) tutulur, yani aynı kişi aynı rolü iki kaynaktan da taşıyabilir. `grant`/`revoke` yalnız doğrudan satırlara dokunur. `goal_shared` işareti olan nesnede hedef yoluyla izleyiciler, hedefin sahip, sorumlu ve izleyicilerine (nesnenin sahibi hariç) her üyelik değişikliğinde eşitlenir.
+- **Hedefe bağlama koşulu (D8):** `goal_link_rule` saf fonksiyonu K1, K2, K3 ve ret sebeplerini verir; `PermissionService::goal_link` tarafları yükler. Takım hedefleri ve nesneleri eski kurallarla (V4) bağlanır.
 
 - Domain modülleri bu tabloya **sadece `access` crate'inin API'si** üzerinden yazar: `grant`, `revoke`, `link`, `unlink`.
 - Davetler (`invitations`), kabul edilene kadar ilişki oluşturmaz.
@@ -253,7 +258,7 @@ perms: VIEW | EDIT | SHARE(üye ekle) | LINK(sayfa bağla) | MANAGE(ayarlar, üy
 5. `items` aynı olaya abonedir: erişimi düşen kişi bağlı bir sayfanın sahibiyse ve hedefi hâlâ göremiyorsa bağlantıyı kaldırır (V13). Olay tabanlı olduğu için kısa bir gecikmeyle çalışır ve tekrar teslimde güvenlidir.
 
 ### 6.5 Önizleme (V7)
-`POST /access/preview` uç noktası, bir eylemin (bağla, üye ekle) **sonucunda erişim kazanacak** kullanıcıların listesini döndürür. Bu hesap, aynı saf fonksiyonun bir "ya şöyle olursa" (what-if) çağrısıdır. İstemci, onay diyaloğunu bu listeyle gösterir.
+`POST /access/preview` uç noktası, bir eylemin (bağla, hedefe bağla, üye ekle) **sonucunda erişim kazanacak** kullanıcıların listesini döndürür. Hedefe bağlamada D8'in reddettiği bağ 422 ile, sebep `item_id` alanının kodu olarak döner. Bu hesap, aynı saf fonksiyonun bir "ya şöyle olursa" (what-if) çağrısıdır. İstemci, onay diyaloğunu bu listeyle gösterir.
 
 ### 6.6 Gelecek: Zanzibar geçişi
 Tüm yetki kontrolleri `PermissionService` arayüzünden geçer: `check`, `list_accessible`, `explain`, `preview`. `access_relations` tablosu zaten tuple formatında olduğu için SpiceDB'ye geçiş, tuple'ların kopyalanması ve bu arayüzün arkasındaki implementasyonun değiştirilmesinden ibarettir (bkz. ADR-0004).
