@@ -65,6 +65,7 @@ export type * from "./generated/Cursor";
 export type * from "./generated/DataExport";
 export type * from "./generated/DataExportFile";
 export type * from "./generated/DataExportStatus";
+export type * from "./generated/DateFormat";
 export type * from "./generated/DatedTask";
 export type * from "./generated/DueTask";
 export type * from "./generated/EmbedProvider";
