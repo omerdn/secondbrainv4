@@ -23,13 +23,14 @@ import {
   isYearlyDate,
   LAST_DAY,
   nextOccurrences,
-  normalizeTime,
+  timeOf,
   PREVIEW_COUNT,
   type RoutineForm,
   toggle,
   validateForm,
   WEEKDAYS,
 } from "./recurrence";
+import { TimeField } from "./TimeField";
 
 const MONTH_DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
 const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
@@ -108,7 +109,8 @@ export function RoutineFormSheet({
   const { state: session } = useSession();
   const me = session.status === "signedIn" ? session.user.id : null;
   const [errors, setErrors] = useState<FormErrors>({});
-  const [time, setTime] = useState("");
+  const [hour, setHour] = useState("");
+  const [minute, setMinute] = useState("");
   const [timeError, setTimeError] = useState(false);
   const [month, setMonth] = useState(1);
   const [day, setDay] = useState("");
@@ -140,13 +142,14 @@ export function RoutineFormSheet({
     return error === undefined ? undefined : t(`routines.errors.${error}`);
   };
   const addTime = () => {
-    const normalized = normalizeTime(time);
+    const normalized = timeOf(hour, minute);
     if (normalized === null) {
       setTimeError(true);
       return;
     }
     setTimeError(false);
-    setTime("");
+    setHour("");
+    setMinute("");
     update({ reminders: addReminder(form.reminders, normalized) });
   };
   const addDate = () => {
@@ -340,25 +343,25 @@ export function RoutineFormSheet({
                 }}
               />
               <View className="gap-1.5">
-                <View className="flex-row items-end gap-2">
-                  <View className="flex-1">
-                    <Input
-                      label={t("routines.fields.reminder")}
-                      placeholder="08:00"
-                      value={time}
-                      maxLength={5}
-                      error={timeError ? t("routines.errors.invalidTime") : undefined}
-                      onChangeText={setTime}
-                      onSubmitEditing={addTime}
+                <TimeField
+                  label={t("routines.fields.reminder")}
+                  hour={hour}
+                  minute={minute}
+                  error={timeError ? t("routines.errors.invalidTime") : undefined}
+                  onChange={(h, m) => {
+                    setHour(h);
+                    setMinute(m);
+                  }}
+                  onSubmit={addTime}
+                  action={
+                    <IconButton
+                      icon="add"
+                      tone="primary"
+                      label={t("routines.addTime")}
+                      onPress={addTime}
                     />
-                  </View>
-                  <IconButton
-                    icon="add"
-                    tone="primary"
-                    label={t("routines.addTime")}
-                    onPress={addTime}
-                  />
-                </View>
+                  }
+                />
                 <View className="flex-row flex-wrap gap-2">
                   {form.reminders.map((reminder) => (
                     <TagChip
