@@ -241,6 +241,7 @@ async fn columns_are_renamed_and_reordered_with_the_inbox_first() {
             UpdateBoardColumnRequest {
                 name: Some(" Second ".into()),
                 after_column_id: Some(inbox),
+                color: None,
             },
         )
         .await
@@ -255,6 +256,7 @@ async fn columns_are_renamed_and_reordered_with_the_inbox_first() {
             UpdateBoardColumnRequest {
                 name: None,
                 after_column_id: Some(first),
+                color: None,
             },
         )
         .await
@@ -269,10 +271,56 @@ async fn columns_are_renamed_and_reordered_with_the_inbox_first() {
             UpdateBoardColumnRequest {
                 name: None,
                 after_column_id: Some(first),
+                color: None,
             },
         )
         .await;
     assert!(matches!(moved, Err(AppError::Conflict(_))));
+}
+
+#[tokio::test]
+async fn g6a_a_column_is_colored_and_the_color_removed() {
+    let w = World::new().await;
+    let column = w.column(w.owner, "Doing").await;
+    let color = |value: &str| UpdateBoardColumnRequest {
+        color: Some(value.into()),
+        ..UpdateBoardColumnRequest::default()
+    };
+    let board = w
+        .tasks
+        .update_column(w.owner, column, color(" #22C55E "))
+        .await
+        .unwrap();
+    assert_eq!(board.columns[1].color.as_deref(), Some("#22c55e"));
+    assert_eq!(names(&board), ["Inbox", "Doing"], "the name stays");
+    // The inbox can be colored too; it only cannot move or go away.
+    let inbox = board.columns[0].id;
+    let board = w
+        .tasks
+        .update_column(w.owner, inbox, color("#3b82f6"))
+        .await
+        .unwrap();
+    assert_eq!(board.columns[0].color.as_deref(), Some("#3b82f6"));
+
+    for bad in ["red", "#12345", "#gggggg"] {
+        assert!(matches!(
+            w.tasks.update_column(w.owner, column, color(bad)).await,
+            Err(AppError::Validation(_))
+        ));
+    }
+    let board = w
+        .tasks
+        .update_column(w.owner, column, color(""))
+        .await
+        .unwrap();
+    assert_eq!(board.columns[1].color, None);
+    // Colors are the owner's own: another user cannot recolor the column (G6, V9).
+    assert!(matches!(
+        w.tasks
+            .update_column(Uuid::now_v7(), column, color("#ef4444"))
+            .await,
+        Err(AppError::NotFound)
+    ));
 }
 
 #[tokio::test]
@@ -344,6 +392,7 @@ async fn v9_someone_elses_board_is_not_found() {
     let rename = UpdateBoardColumnRequest {
         name: Some("x".into()),
         after_column_id: None,
+        color: None,
     };
     assert!(matches!(
         w.tasks.update_column(stranger, column, rename).await,

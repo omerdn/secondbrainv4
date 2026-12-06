@@ -8,4 +8,8 @@ export type BoardColumn = { id: string, name: string,
 /**
  * New tasks land here (G6). It is always first and cannot be deleted.
  */
-is_inbox: boolean, cards: Array<BoardCard>, };
+is_inbox: boolean, 
+/**
+ * `#rrggbb`, or none (G6a).
+ */
+color: string | null, cards: Array<BoardCard>, };

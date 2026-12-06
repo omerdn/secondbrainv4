@@ -41,9 +41,15 @@ const card = (id: string, title = id): BoardCard => ({
 
 const board: Board = {
   columns: [
-    { id: "inbox", name: "Inbox", is_inbox: true, cards: [card("a"), card("b"), card("c")] },
-    { id: "doing", name: "Yapılıyor", is_inbox: false, cards: [card("d")] },
-    { id: "done", name: "Bitti", is_inbox: false, cards: [] },
+    {
+      id: "inbox",
+      name: "Inbox",
+      is_inbox: true,
+      color: null,
+      cards: [card("a"), card("b"), card("c")],
+    },
+    { id: "doing", name: "Yapılıyor", is_inbox: false, color: null, cards: [card("d")] },
+    { id: "done", name: "Bitti", is_inbox: false, color: null, cards: [] },
   ],
 };
 
@@ -185,34 +191,77 @@ describe("kanban screen (G6)", () => {
     });
   });
 
-  it("renames, reorders and deletes a column, but never the inbox", async () => {
+  it("renames, colors, reorders and deletes a column from its header (G6a)", async () => {
     const server = fakeServer({
       ...routes,
       "PATCH /board/columns/done": () => json(200, board),
+      "PATCH /board/columns/inbox": () => json(200, board),
       "DELETE /board/columns/done": () => new Response(null, { status: 204 }),
     });
     await open(server);
     await screen.findByRole("header", { name: "Gelen kutusu (3)" });
-    expect(screen.queryByRole("button", { name: "Sütunu düzenle: Inbox" })).toBeNull();
-    await fireEvent.press(screen.getByRole("button", { name: "Sütunu düzenle: Bitti" }));
-    await fireEvent.changeText(await screen.findByLabelText("Sütun adı"), "Tamam");
-    await fireEvent.press(screen.getByRole("button", { name: "Adı kaydet" }));
+    // The inbox can only be colored: no rename, move or delete, and no options menu.
+    expect(
+      screen.queryByRole("button", { name: "Sütunun adını değiştir: Gelen kutusu" }),
+    ).toBeNull();
+    expect(screen.queryByRole("button", { name: "Sütunu sil: Gelen kutusu" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Sola taşı: Gelen kutusu" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Düzenle/u })).toBeNull();
+
+    // Pressing the name opens the field; Enter saves.
+    await fireEvent.press(screen.getByRole("button", { name: "Sütunun adını değiştir: Bitti" }));
+    const field = await screen.findByLabelText("Sütun adı");
+    await fireEvent.changeText(field, " Tamam ");
+    await fireEvent(field, "submitEditing");
     await waitFor(() => {
       expect(mutations(server)[0]?.body).toEqual({ name: "Tamam" });
     });
+
+    await fireEvent.press(screen.getByRole("button", { name: "Sütun rengi: Bitti" }));
+    await fireEvent.press(await screen.findByRole("radio", { name: "#22c55e" }));
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: "Sola" })).toBeEnabled();
+      expect(mutations(server)[1]?.body).toEqual({ color: "#22c55e" });
     });
-    await fireEvent.press(screen.getByRole("button", { name: "Sola" }));
+
     await waitFor(() => {
-      expect(mutations(server)[1]?.body).toEqual({ after_column_id: "inbox" });
+      expect(screen.getByRole("button", { name: "Sola taşı: Bitti" })).toBeEnabled();
     });
+    expect(screen.getByRole("button", { name: "Sağa taşı: Bitti" })).toBeDisabled();
+    await fireEvent.press(screen.getByRole("button", { name: "Sola taşı: Bitti" }));
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: "Sütunu sil" })).toBeEnabled();
+      expect(mutations(server)[2]?.body).toEqual({ after_column_id: "inbox" });
     });
+
+    // Deleting asks first.
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Sütunu sil: Bitti" })).toBeEnabled();
+    });
+    await fireEvent.press(screen.getByRole("button", { name: "Sütunu sil: Bitti" }));
+    expect(
+      await screen.findByText("Bitti sütunu silinsin mi? Kartları gelen kutusuna taşınır."),
+    ).toBeTruthy();
+    expect(mutations(server)).toHaveLength(3);
     await fireEvent.press(screen.getByRole("button", { name: "Sütunu sil" }));
     await waitFor(() => {
-      expect(mutations(server)[2]?.method).toBe("DELETE");
+      expect(mutations(server)[3]?.method).toBe("DELETE");
+    });
+  });
+
+  it("colors the inbox and takes a color away", async () => {
+    const colored: Board = {
+      columns: board.columns.map((c) => (c.is_inbox ? { ...c, color: "#3b82f6" } : c)),
+    };
+    const server = fakeServer({
+      ...routes,
+      "GET /board": () => json(200, colored),
+      "PATCH /board/columns/inbox": () => json(200, board),
+    });
+    await open(server);
+    await fireEvent.press(await screen.findByRole("button", { name: "Sütun rengi: Gelen kutusu" }));
+    expect(await screen.findByRole("radio", { name: "#3b82f6" })).toBeChecked();
+    await fireEvent.press(screen.getByRole("button", { name: "Renksiz" }));
+    await waitFor(() => {
+      expect(mutations(server)[0]?.body).toEqual({ color: "" });
     });
   });
 
@@ -223,6 +272,7 @@ describe("kanban screen (G6)", () => {
           id: "inbox",
           name: "Inbox",
           is_inbox: true,
+          color: null,
           cards: Array.from({ length: 200 }, (_, i) => card(`k${i}`)),
         },
       ],

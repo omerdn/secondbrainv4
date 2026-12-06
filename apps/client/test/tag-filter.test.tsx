@@ -131,7 +131,9 @@ describe("tag filter model (E6, E7)", () => {
       subtasks_total: 1,
     });
     const board: Board = {
-      columns: [{ id: "c", name: "Gelen", is_inbox: true, cards: [card("a"), card("b")] }],
+      columns: [
+        { id: "c", name: "Gelen", is_inbox: true, color: null, cards: [card("a"), card("b")] },
+      ],
     };
     expect(filterBoard(board, null)).toBe(board);
     expect(filterBoard(board, new Set(["b"])).columns[0]?.cards.map((c) => c.task_id)).toEqual([
