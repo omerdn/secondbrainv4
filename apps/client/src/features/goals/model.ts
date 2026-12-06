@@ -1,5 +1,5 @@
 /** Goal forms and links (PRD D1-D3, T2.3.3). Pure; days are `YYYY-MM-DD` strings. */
-import type { CreateGoalRequest, GoalLink, Item } from "@secondbrain/api-types";
+import type { CreateGoalRequest, GoalLink, Item, UpdateGoalRequest } from "@secondbrain/api-types";
 
 import { isDay } from "@/lib/dates";
 
@@ -20,14 +20,11 @@ export type GoalField = "title" | "startDate" | "endDate";
 export type GoalError = "required" | "invalidDay" | "endBeforeStart";
 export type GoalErrors = Partial<Record<GoalField, GoalError>>;
 
-/** What is wrong with the form; both dates are required (D1). */
-export function goalErrors(form: GoalForm): GoalErrors {
+/** What is wrong with the dates; both are required and the end is not before the start (D1). */
+export function dateErrors(startDate: string, endDate: string): GoalErrors {
   const errors: GoalErrors = {};
-  const start = form.startDate.trim();
-  const end = form.endDate.trim();
-  if (form.title.trim() === "") {
-    errors.title = "required";
-  }
+  const start = startDate.trim();
+  const end = endDate.trim();
   if (start === "") {
     errors.startDate = "required";
   } else if (!isDay(start)) {
@@ -41,6 +38,35 @@ export function goalErrors(form: GoalForm): GoalErrors {
     errors.endDate = "endBeforeStart";
   }
   return errors;
+}
+
+/** What is wrong with the form; both dates are required (D1). */
+export function goalErrors(form: GoalForm): GoalErrors {
+  return {
+    ...(form.title.trim() === "" ? { title: "required" as const } : {}),
+    ...dateErrors(form.startDate, form.endDate),
+  };
+}
+
+/**
+ * The dates request after creation (D7): only the dates that changed, or `null` while they have
+ * errors or nothing changed.
+ */
+export function datesRequest(
+  current: { start_date: string; end_date: string },
+  startDate: string,
+  endDate: string,
+): UpdateGoalRequest | null {
+  if (Object.keys(dateErrors(startDate, endDate)).length > 0) {
+    return null;
+  }
+  const start = startDate.trim();
+  const end = endDate.trim();
+  const request: UpdateGoalRequest = {
+    ...(start === current.start_date ? {} : { start_date: start }),
+    ...(end === current.end_date ? {} : { end_date: end }),
+  };
+  return Object.keys(request).length === 0 ? null : request;
 }
 
 /** The create request, or `null` while the form has errors. */

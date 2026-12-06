@@ -1319,6 +1319,10 @@ export const tr = {
     emptyHint:
       "Bir tarih aralığı seç, görevlerini, rutinlerini ve takiplerini bağla; ilerlemen kendiliğinden hesaplansın.",
     dates: "{{start}} – {{end}}",
+    editDates: "Tarihleri düzenle",
+    editDatesTitle: "Hedefin tarihleri",
+    editDatesHint: "Tarihler değişince ilerleme ve tempo yeni aralığa göre yeniden hesaplanır.",
+    saveDates: "Kaydet",
     progress: "İlerleme",
     actual: "Gerçekleşen: %{{percent}}",
     actualHint: "Tüm dönem üzerinden",
