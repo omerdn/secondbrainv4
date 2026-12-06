@@ -903,6 +903,8 @@ export const en: Catalog = {
       enable: "Turn on",
       disable: "Turn off",
       failed: "Could not change it. Try again.",
+      unavailable:
+        "This browser does not support push notifications. Try Chrome, Edge, Firefox or Safari.",
     },
     desktop: {
       title: "Desktop notifications",
