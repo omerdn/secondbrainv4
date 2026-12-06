@@ -176,14 +176,14 @@ export function FriendsScreen() {
             className="flex-row items-center justify-between gap-2 border-t border-border pt-2"
           >
             <View className="flex-1">
-              <Text numberOfLines={1}>{request.to_email}</Text>
+              <Text numberOfLines={1}>{request.to}</Text>
               <Text variant="caption" tone="muted">
                 {t("friends.pending")}
               </Text>
             </View>
             <Button
               title={t("friends.cancel")}
-              accessibilityLabel={t("friends.cancelTo", { email: request.to_email })}
+              accessibilityLabel={t("friends.cancelTo", { name: request.to })}
               variant="ghost"
               size="sm"
               disabled={busy}
@@ -294,17 +294,17 @@ function NudgeButton({ friend }: { friend: Friend }) {
   );
 }
 
-/** Asks someone by e-mail; the answer never says whether the address has an account (AK2). */
+/** Asks someone by username; the answer never says whether the name has an account (AK2, AK6). */
 function AddFriend({ onSent }: { onSent: () => Promise<void> }) {
   const { t } = useTranslation();
   const api = useApi();
-  const [email, setEmail] = useState("");
+  const [username, setUsername] = useState("");
   const [sent, setSent] = useState(false);
   const send = useIdempotentMutation<unknown, string>(
-    (address, idempotencyKey) => api.friends.send(address, { idempotencyKey }),
+    (name, idempotencyKey) => api.friends.send(name.trim(), { idempotencyKey }),
     {
       onSuccess: async () => {
-        setEmail("");
+        setUsername("");
         setSent(true);
         await onSent();
       },
@@ -318,24 +318,23 @@ function AddFriend({ onSent }: { onSent: () => Promise<void> }) {
       : status === 409
         ? t("friends.errors.conflict")
         : status === 422
-          ? t("friends.errors.email")
+          ? t("friends.errors.username")
           : t("friends.failed");
   return (
     <Card className="gap-3">
       <Text variant="heading">{t("friends.add")}</Text>
       <Input
-        label={t("friends.email")}
-        value={email}
+        label={t("friends.username")}
+        value={username}
         onChangeText={(value) => {
-          setEmail(value);
+          setUsername(value);
           setSent(false);
         }}
-        keyboardType="email-address"
         autoCapitalize="none"
         autoCorrect={false}
         error={error}
         onSubmitEditing={() => {
-          if (email.trim() !== "") send.mutate(email);
+          if (username.trim() !== "") send.mutate(username);
         }}
       />
       {sent ? <Text tone="success">{t("friends.sent")}</Text> : null}
@@ -343,9 +342,9 @@ function AddFriend({ onSent }: { onSent: () => Promise<void> }) {
         <Button
           title={t("friends.send")}
           loading={send.isPending}
-          disabled={send.isPending || email.trim() === ""}
+          disabled={send.isPending || username.trim() === ""}
           onPress={() => {
-            send.mutate(email);
+            send.mutate(username);
           }}
         />
       </View>

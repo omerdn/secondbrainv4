@@ -66,8 +66,8 @@ async fn removing_a_member_drops_access() {
 async fn notebook_membership_change_recomputes() {
     let world = World::new().await;
     let (ali, _) = world.person("Ali").await;
-    let (ayse, ayse_email) = world.person("Ayşe").await;
-    world.befriend(ali, ayse, &ayse_email).await;
+    let (ayse, ayse_name) = world.person("Ayşe").await;
+    world.befriend(ali, ayse, &ayse_name).await;
     let (notebook, page) = world
         .shared_notebook(ali, ayse, items::InvitationRole::Editor)
         .await;

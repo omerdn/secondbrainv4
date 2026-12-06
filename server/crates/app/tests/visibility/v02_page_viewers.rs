@@ -44,11 +44,11 @@ async fn viewers_of_each_linked_item_see_the_page() {
 async fn notebook_members_see_its_pages() {
     let world = World::new().await;
     let (ali, _) = world.person("Ali").await;
-    let (ayse, ayse_email) = world.person("Ayşe").await;
-    let (can, can_email) = world.person("Can").await;
+    let (ayse, ayse_name) = world.person("Ayşe").await;
+    let (can, can_name) = world.person("Can").await;
     let deniz = id();
-    world.befriend(ali, ayse, &ayse_email).await;
-    world.befriend(ali, can, &can_email).await;
+    world.befriend(ali, ayse, &ayse_name).await;
+    world.befriend(ali, can, &can_name).await;
     let (notebook, page) = world
         .shared_notebook(ali, ayse, items::InvitationRole::Viewer)
         .await;

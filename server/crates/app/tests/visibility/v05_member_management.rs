@@ -10,11 +10,11 @@ use crate::support::World;
 async fn only_the_owner_adds_members() {
     let world = World::new().await;
     let (ali, _) = world.person("Ali").await;
-    let (ayse, ayse_email) = world.person("Ayse").await;
-    let (can, can_email) = world.person("Can").await;
-    world.befriend(ali, ayse, &ayse_email).await;
-    world.befriend(ayse, can, &can_email).await;
-    world.befriend(ali, can, &can_email).await;
+    let (ayse, ayse_name) = world.person("Ayse").await;
+    let (can, can_name) = world.person("Can").await;
+    world.befriend(ali, ayse, &ayse_name).await;
+    world.befriend(ayse, can, &can_name).await;
+    world.befriend(ali, can, &can_name).await;
     let items = world.sharing_items();
     let task = world.item(ali, "task", "T").await;
     let invitation = items
@@ -131,10 +131,10 @@ async fn team_role_matrix_controls_member_management() {
 async fn the_owner_sees_members_and_pending_invitations() {
     let world = World::new().await;
     let (ali, _) = world.person("Ali").await;
-    let (ayse, ayse_email) = world.person("Ayse").await;
-    let (can, can_email) = world.person("Can").await;
-    world.befriend(ali, ayse, &ayse_email).await;
-    world.befriend(ali, can, &can_email).await;
+    let (ayse, ayse_name) = world.person("Ayse").await;
+    let (can, can_name) = world.person("Can").await;
+    world.befriend(ali, ayse, &ayse_name).await;
+    world.befriend(ali, can, &can_name).await;
     let items = world.sharing_items();
     let task = world.item(ali, "task", "T").await;
     let to_ayse = items

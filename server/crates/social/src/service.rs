@@ -10,7 +10,7 @@ use uuid::Uuid;
 
 use crate::model::{
     BlockedUser, DECLINE_COOLDOWN, Friend, FriendRequestSent, IncomingRequest, Nudged,
-    OutgoingRequest, REQUESTS_PER_DAY, normalize_email, nudge_day, pair,
+    OutgoingRequest, REQUESTS_PER_DAY, addressee, nudge_day, pair,
 };
 use crate::repo;
 
@@ -24,7 +24,7 @@ fn invalid(field: &str, message: &str) -> AppError {
 
 /// What the sender hears for a duplicate or a request too soon after a decline; the same words,
 /// so a decline is not told apart (AK2).
-const ALREADY_ASKED: &str = "a request to this address was sent recently";
+const ALREADY_ASKED: &str = "a request to this person was sent recently";
 
 /// Shared handle; cheap to clone.
 #[derive(Clone)]
@@ -48,19 +48,20 @@ impl Friendships {
         self.identity.display_names(ids).await
     }
 
-    /// Sends a friend request to `email` (AK1). The answer is the same whether the address has
-    /// an account, and whether its owner blocked the sender: those requests never arrive (AK2).
+    /// Sends a friend request to the person named `username` (AK1, AK6). The answer is the same
+    /// whether the name has an account, and whether its owner blocked the sender: those requests
+    /// never arrive (AK2).
     ///
     /// # Errors
-    /// [`AppError::Validation`] for a bad address, one's own, or someone the caller blocked;
-    /// [`AppError::Conflict`] for a friend or an address asked recently; [`AppError::RateLimited`]
-    /// past [`REQUESTS_PER_DAY`]; [`AppError::Internal`].
-    pub async fn send(&self, actor: Uuid, email: &str) -> Result<OutgoingRequest, AppError> {
-        let email = normalize_email(email)?;
+    /// [`AppError::Validation`] for something that is not a username, one's own, or someone the
+    /// caller blocked; [`AppError::Conflict`] for a friend or a name asked recently;
+    /// [`AppError::RateLimited`] past [`REQUESTS_PER_DAY`]; [`AppError::Internal`].
+    pub async fn send(&self, actor: Uuid, username: &str) -> Result<OutgoingRequest, AppError> {
+        let addressee = addressee(username)?;
         let now = self.clock.now();
-        let to = self.identity.user_id_by_email(&email).await?;
+        let to = self.identity.user_id_by_username(&addressee.name).await?;
         if to == Some(actor) {
-            return Err(invalid("email", "that is your own address"));
+            return Err(invalid("username", "that is your own username"));
         }
         let mut tx = self.pool.begin().await.map_err(internal)?;
         let sent = repo::sent_since(&mut *tx, actor, now - chrono::Duration::days(1))
@@ -82,10 +83,10 @@ impl Friendships {
                 .await
                 .map_err(internal)?
             {
-                return Err(invalid("email", "unblock this person first"));
+                return Err(invalid("username", "unblock this person first"));
             }
         }
-        if repo::recently_asked(&mut *tx, actor, &email, now - DECLINE_COOLDOWN)
+        if repo::recently_asked(&mut *tx, actor, &addressee.key, now - DECLINE_COOLDOWN)
             .await
             .map_err(internal)?
         {
@@ -98,7 +99,7 @@ impl Friendships {
             None => false,
         };
         let id = Uuid::now_v7();
-        if !repo::insert_request(&mut *tx, id, actor, &email, to, silenced, now)
+        if !repo::insert_request(&mut *tx, id, actor, &addressee, to, silenced, now)
             .await
             .map_err(internal)?
         {
@@ -119,7 +120,7 @@ impl Friendships {
         tx.commit().await.map_err(internal)?;
         Ok(OutgoingRequest {
             id,
-            to_email: email,
+            to: addressee.name,
             created_at: now,
         })
     }
@@ -133,11 +134,7 @@ impl Friendships {
             .await
             .map_err(internal)?
             .into_iter()
-            .map(|(id, to_email, created_at)| OutgoingRequest {
-                id,
-                to_email,
-                created_at,
-            })
+            .map(|(id, to, created_at)| OutgoingRequest { id, to, created_at })
             .collect())
     }
 

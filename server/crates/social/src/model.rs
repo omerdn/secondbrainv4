@@ -1,7 +1,7 @@
 //! Friendship DTOs and rules (PRD AK1, AK2).
 
 use chrono::{DateTime, Duration, Utc};
-use kernel::{AppError, FieldError, FieldErrorCode, ValidationErrors};
+use kernel::{AppError, ValidationErrors};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 use uuid::Uuid;
@@ -10,7 +10,6 @@ use uuid::Uuid;
 pub const REQUESTS_PER_DAY: i64 = 20;
 /// How long a declined request keeps the sender from asking the same address again (AK2).
 pub const DECLINE_COOLDOWN: Duration = Duration::days(30);
-const EMAIL_MAX_CHARS: usize = 254;
 
 /// The day a nudge counts for (AK3): the sender's own calendar day, so "once a day" follows the
 /// sender's midnight wherever the recipient lives.
@@ -43,27 +42,26 @@ impl kernel::DomainEvent for Nudged {
     const EVENT_TYPE: &'static str = "social.nudged";
 }
 
-/// The address as stored and compared: trimmed and lower-cased.
+/// A person a request is addressed to: the username as the sender typed it, trimmed, and its
+/// folded key for comparing (AK6).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Addressee {
+    pub name: String,
+    pub key: String,
+}
+
+/// The username a request goes to (AK6). An e-mail address is not a username, so nobody is found
+/// by e-mail.
 ///
 /// # Errors
-/// [`AppError::Validation`] for something that is not an e-mail address.
-pub fn normalize_email(raw: &str) -> Result<String, AppError> {
-    let email = raw.trim().to_lowercase();
-    let valid = email.chars().count() <= EMAIL_MAX_CHARS
-        && email
-            .split_once('@')
-            .is_some_and(|(local, domain)| !local.is_empty() && domain.contains('.'))
-        && !email.chars().any(char::is_whitespace);
-    if valid {
-        Ok(email)
-    } else {
-        Err(ValidationErrors::from(FieldError::new(
-            "email",
-            FieldErrorCode::Invalid,
-            "not an e-mail address",
-        ))
-        .into())
-    }
+/// [`AppError::Validation`] on field `username` for something that cannot be a username.
+pub fn addressee(raw: &str) -> Result<Addressee, AppError> {
+    let name = raw.trim();
+    identity::username::check("username", name).map_err(ValidationErrors::from)?;
+    Ok(Addressee {
+        name: name.to_owned(),
+        key: identity::username::key(name),
+    })
 }
 
 /// `POST /friend-requests` body.
@@ -71,15 +69,16 @@ pub fn normalize_email(raw: &str) -> Result<String, AppError> {
 #[serde(deny_unknown_fields)]
 #[ts(export, rename = "SendFriendRequestRequest")]
 pub struct SendFriendRequest {
-    pub email: String,
+    pub username: String,
 }
 
-/// A request the caller sent; whether the address has an account is not said (AK2).
+/// A request the caller sent; whether the name has an account is not said (AK2).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[ts(export, rename = "OutgoingFriendRequest")]
 pub struct OutgoingRequest {
     pub id: Uuid,
-    pub to_email: String,
+    /// The username as the sender typed it; an e-mail address for requests sent before AK6.
+    pub to: String,
     #[ts(type = "string")]
     pub created_at: DateTime<Utc>,
 }
@@ -128,19 +127,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn addresses_are_trimmed_and_lower_cased() {
-        assert_eq!(
-            normalize_email("  Ada@Example.COM ").unwrap_or_default(),
-            "ada@example.com"
-        );
-        for bad in [
-            "",
-            "ada",
-            "@example.com",
-            "ada@localhost",
-            "a da@example.com",
-        ] {
-            assert!(normalize_email(bad).is_err(), "{bad}");
+    fn ak6_a_request_goes_to_a_username_never_an_email() {
+        let to = addressee("  Çağrı.QA ").unwrap();
+        assert_eq!(to.name, "Çağrı.QA");
+        assert_eq!(to.key, addressee("cagri.qa").unwrap().key);
+        for bad in ["", "ab", "ada@example.com", "a da", "x".repeat(31).as_str()] {
+            assert!(addressee(bad).is_err(), "{bad}");
         }
     }
 

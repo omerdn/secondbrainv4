@@ -158,7 +158,7 @@ impl World {
         )
     }
 
-    /// A registered person (friendships need real users); their id and e-mail address.
+    /// A registered person (friendships need real users); their id and username.
     pub(crate) async fn person(&self, name: &str) -> (Uuid, String) {
         let email = format!(
             "{}-{}@example.com",
@@ -177,7 +177,7 @@ impl World {
         .validate()
         .unwrap();
         let (user, _) = self.identity().register(request).await.unwrap();
-        (user.id.as_uuid(), email)
+        (user.id.as_uuid(), user.username)
     }
 
     pub(crate) fn friendships(&self) -> social::Friendships {
@@ -264,10 +264,10 @@ impl World {
         (notebook, page)
     }
 
-    /// `a` asks `b` (by `b_email`) and `b` accepts.
-    pub(crate) async fn befriend(&self, a: Uuid, b: Uuid, b_email: &str) {
+    /// `a` asks `b` (by `b_name`, their username) and `b` accepts.
+    pub(crate) async fn befriend(&self, a: Uuid, b: Uuid, b_name: &str) {
         let social = self.friendships();
-        social.send(a, b_email).await.unwrap();
+        social.send(a, b_name).await.unwrap();
         let request = social.incoming(b).await.unwrap()[0].id;
         social.accept(b, request).await.unwrap();
     }

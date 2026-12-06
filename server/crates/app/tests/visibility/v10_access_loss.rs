@@ -65,8 +65,8 @@ async fn revoked_user_is_disconnected() {
 async fn removing_a_notebook_member_disconnects_them_from_its_pages() {
     let world = World::new().await;
     let (ali, _) = world.person("Ali").await;
-    let (ayse, ayse_email) = world.person("Ayse").await;
-    world.befriend(ali, ayse, &ayse_email).await;
+    let (ayse, ayse_name) = world.person("Ayse").await;
+    world.befriend(ali, ayse, &ayse_name).await;
     let (notebook, page) = world
         .shared_notebook(ali, ayse, items::InvitationRole::Viewer)
         .await;

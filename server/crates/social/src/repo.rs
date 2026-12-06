@@ -4,6 +4,8 @@ use chrono::{DateTime, Utc};
 use sqlx::{PgConnection, PgExecutor};
 use uuid::Uuid;
 
+use crate::model::Addressee;
+
 pub(crate) async fn sent_since(
     conn: impl PgExecutor<'_>,
     user: Uuid,
@@ -18,20 +20,21 @@ pub(crate) async fn sent_since(
     .await
 }
 
-/// Whether the sender has an open request to the address, or one declined since `since`.
+/// Whether the sender has an open request to the name with this key, or one declined since
+/// `since`.
 pub(crate) async fn recently_asked(
     conn: impl PgExecutor<'_>,
     from: Uuid,
-    email: &str,
+    to_key: &str,
     since: DateTime<Utc>,
 ) -> sqlx::Result<bool> {
     sqlx::query_scalar(
         "SELECT EXISTS (SELECT 1 FROM friend_requests
-                        WHERE from_user = $1 AND to_email = $2
+                        WHERE from_user = $1 AND to_key = $2
                           AND (status = 'pending' OR (status = 'declined' AND responded_at >= $3)))",
     )
     .bind(from)
-    .bind(email)
+    .bind(to_key)
     .bind(since)
     .fetch_one(conn)
     .await
@@ -42,19 +45,22 @@ pub(crate) async fn insert_request(
     conn: impl PgExecutor<'_>,
     id: Uuid,
     from: Uuid,
-    email: &str,
+    addressee: &Addressee,
     to: Option<Uuid>,
     silenced: bool,
     now: DateTime<Utc>,
 ) -> sqlx::Result<bool> {
     let result = sqlx::query(
-        "INSERT INTO friend_requests (id, from_user, to_email, to_user, silenced, status, created_at)
-         VALUES ($1, $2, $3, $4, $5, 'pending', $6)
-         ON CONFLICT (from_user, to_email) WHERE status = 'pending' DO NOTHING",
+        "INSERT INTO friend_requests
+             (id, from_user, to_name, to_key, to_user, silenced, status, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6, 'pending', $7)
+         ON CONFLICT (from_user, to_key) WHERE status = 'pending' AND to_key IS NOT NULL
+         DO NOTHING",
     )
     .bind(id)
     .bind(from)
-    .bind(email)
+    .bind(&addressee.name)
+    .bind(&addressee.key)
     .bind(to)
     .bind(silenced)
     .bind(now)
@@ -68,7 +74,7 @@ pub(crate) async fn outgoing(
     user: Uuid,
 ) -> sqlx::Result<Vec<(Uuid, String, DateTime<Utc>)>> {
     sqlx::query_as(
-        "SELECT id, to_email, created_at FROM friend_requests
+        "SELECT id, coalesce(to_name, to_email, ''), created_at FROM friend_requests
          WHERE from_user = $1 AND status = 'pending' ORDER BY created_at DESC, id DESC",
     )
     .bind(user)

@@ -38,8 +38,8 @@ async fn sharing_with_a_stranger_is_rejected() {
 async fn sharing_with_a_friend_is_allowed() {
     let world = World::new().await;
     let (ali, _) = world.person("Ali").await;
-    let (ayse, ayse_email) = world.person("Ayse").await;
-    world.befriend(ali, ayse, &ayse_email).await;
+    let (ayse, ayse_name) = world.person("Ayse").await;
+    world.befriend(ali, ayse, &ayse_name).await;
     let items = world.sharing_items();
     let task = world.item(ali, "task", "T").await;
 
@@ -60,8 +60,8 @@ async fn sharing_with_a_friend_is_allowed() {
 async fn ending_a_friendship_or_blocking_stops_new_shares() {
     let world = World::new().await;
     let (ali, _) = world.person("Ali").await;
-    let (ayse, ayse_email) = world.person("Ayse").await;
-    world.befriend(ali, ayse, &ayse_email).await;
+    let (ayse, ayse_name) = world.person("Ayse").await;
+    world.befriend(ali, ayse, &ayse_name).await;
     let items = world.sharing_items();
     let shared = world.item(ali, "task", "Shared").await;
     let invitation = items.invite(ali, shared.id, watcher(ayse)).await.unwrap();

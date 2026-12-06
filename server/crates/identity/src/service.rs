@@ -420,6 +420,20 @@ impl IdentityService {
             .map_err(AppError::internal)
     }
 
+    /// The user with this username, whatever its case or Turkish letters (AK6), if any. For
+    /// flows that address a person by name (friend requests, AK1); callers must not reveal
+    /// whether one exists.
+    ///
+    /// # Errors
+    /// [`AppError::Internal`] on database errors.
+    pub async fn user_id_by_username(&self, name: &str) -> Result<Option<uuid::Uuid>, AppError> {
+        sqlx::query_scalar("SELECT id FROM users WHERE username_key = $1")
+            .bind(crate::username::key(name.trim()))
+            .fetch_optional(self.pool())
+            .await
+            .map_err(AppError::internal)
+    }
+
     /// Users and their time zones in id order after `after`, at most `limit`: for jobs that run
     /// at a local time for everyone (the weekly summary, T4.3.5).
     ///
