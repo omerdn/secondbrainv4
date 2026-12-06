@@ -1374,6 +1374,29 @@ export const tr = {
     linkFailed: "Bağlantı kaydedilemedi. Tekrar dene.",
     waiting: '{{name}}, "{{title}}" nesnesini göremiyor; sahibinin onayını bekliyor.',
     someone: "Biri",
+    steps: {
+      text: "Ad ve açıklama",
+      dates: "Tarihler",
+      task: "Görevler",
+      routine: "Rutinler",
+      tracker: "Takipler",
+      summary: "Özet",
+    },
+    pickHint: {
+      personal:
+        "Yalnız senin görebildiğin nesneler listelenir; paylaşılanları hedefi oluşturduktan sonra bağlayabilirsin.",
+      team: "Takımın nesneleri listelenir.",
+    },
+    pickSearch: { task: "Görev ara", routine: "Rutin ara", tracker: "Takip ara" },
+    pickFailed: "Liste yüklenemedi.",
+    noPicks: {
+      task: "Bağlanabilecek görev yok.",
+      routine: "Bağlanabilecek rutin yok.",
+      tracker: "Bağlanabilecek takip yok.",
+    },
+    picked: "{{count}} seçili",
+    nothingPicked: "Seçilmedi",
+    linksFailed: "Hedef oluşturuldu, ama bazı nesneler bağlanamadı.",
     fields: {
       title: "Ad",
       description: "Açıklama (isteğe bağlı)",

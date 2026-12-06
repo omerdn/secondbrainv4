@@ -1,5 +1,11 @@
 /** Goal forms and links (PRD D1-D3, T2.3.3). Pure; days are `YYYY-MM-DD` strings. */
-import type { CreateGoalRequest, GoalLink, Item, UpdateGoalRequest } from "@secondbrain/api-types";
+import type {
+  CreateGoalRequest,
+  GoalLink,
+  Item,
+  ItemFilter,
+  UpdateGoalRequest,
+} from "@secondbrain/api-types";
 
 import { isDay } from "@/lib/dates";
 
@@ -98,6 +104,45 @@ export function linkCandidates(
       !linked.has(item.id) &&
       (needle === "" || item.title.toLocaleLowerCase().includes(needle)),
   );
+}
+
+/** Kinds chosen while creating a goal, each in its own optional step (T7.7.25). */
+export const PICK_KINDS = ["task", "routine", "tracker"] as const;
+export type PickKind = (typeof PICK_KINDS)[number];
+
+export interface PickedItem {
+  id: string;
+  title: string;
+}
+
+export type GoalPicks = Record<PickKind, PickedItem[]>;
+
+export const emptyPicks: GoalPicks = { task: [], routine: [], tracker: [] };
+
+/**
+ * What a new goal may take (D8): a personal goal has only its owner on it, so only items nobody
+ * else sees link without refusal (K1); a team goal follows the team rules, so the team's items.
+ */
+export function pickFilter(kind: PickKind, teamId: string | null): ItemFilter {
+  return teamId === null
+    ? { kinds: [kind], unshared: true }
+    : { kinds: [kind], team_ids: [teamId] };
+}
+
+/** `item` chosen or, when it already was, left out again. */
+export function togglePick(picks: GoalPicks, kind: PickKind, item: PickedItem): GoalPicks {
+  const chosen = picks[kind];
+  return {
+    ...picks,
+    [kind]: chosen.some((pick) => pick.id === item.id)
+      ? chosen.filter((pick) => pick.id !== item.id)
+      : [...chosen, { id: item.id, title: item.title }],
+  };
+}
+
+/** Every chosen item, in step order, once each. */
+export function pickedIds(picks: GoalPicks): string[] {
+  return [...new Set(PICK_KINDS.flatMap((kind) => picks[kind].map((pick) => pick.id)))];
 }
 
 /**

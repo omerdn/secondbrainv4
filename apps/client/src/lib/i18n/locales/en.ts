@@ -1364,6 +1364,29 @@ export const en: Catalog = {
     linkFailed: "Couldn't save the link. Try again.",
     waiting: '{{name}} cannot see "{{title}}"; waiting for its owner\'s approval.',
     someone: "Someone",
+    steps: {
+      text: "Name and description",
+      dates: "Dates",
+      task: "Tasks",
+      routine: "Routines",
+      tracker: "Trackers",
+      summary: "Summary",
+    },
+    pickHint: {
+      personal:
+        "Only items you alone can see are listed; link shared ones after creating the goal.",
+      team: "The team's items are listed.",
+    },
+    pickSearch: { task: "Search tasks", routine: "Search routines", tracker: "Search trackers" },
+    pickFailed: "Could not load the list.",
+    noPicks: {
+      task: "No tasks to link.",
+      routine: "No routines to link.",
+      tracker: "No trackers to link.",
+    },
+    picked: "{{count}} chosen",
+    nothingPicked: "None chosen",
+    linksFailed: "The goal was created, but some items could not be linked.",
     fields: {
       title: "Name",
       description: "Description (optional)",

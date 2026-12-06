@@ -8,9 +8,13 @@ import {
   equalShares,
   goalErrors,
   goalRequest,
+  emptyPicks,
   linkCandidates,
   paceTone,
   percent,
+  pickedIds,
+  pickFilter,
+  togglePick,
 } from "@/features/goals/model";
 import { i18n } from "@/lib/i18n";
 
@@ -96,6 +100,16 @@ describe("goal model (D1-D3)", () => {
     const all = [task, routine, page, goalLike, trashed];
     expect(linkCandidates(all, [link(task)], "").map((i) => i.id)).toEqual(["r1", "p1"]);
     expect(linkCandidates(all, [], "OKU").map((i) => i.id)).toEqual(["r1"]);
+  });
+
+  it("asks for what a new goal may take and keeps each pick once (D8)", () => {
+    expect(pickFilter("task", null)).toEqual({ kinds: ["task"], unshared: true });
+    expect(pickFilter("tracker", "team1")).toEqual({ kinds: ["tracker"], team_ids: ["team1"] });
+    const picked = togglePick(emptyPicks, "task", { id: "t1", title: "Rapor yaz" });
+    const both = togglePick(picked, "routine", { id: "r1", title: "Her gün oku" });
+    expect(pickedIds(both)).toEqual(["t1", "r1"]);
+    expect(togglePick(both, "task", { id: "t1", title: "Rapor yaz" }).task).toEqual([]);
+    expect(emptyPicks.task).toEqual([]);
   });
 
   it("gives every item that counts the same share (D3)", () => {
@@ -202,7 +216,7 @@ describe("goal progress display (D4, D6)", () => {
 });
 
 describe("goals screens (D1-D3)", () => {
-  it("validates the dates before creating, then opens the goal", async () => {
+  it("validates each step before going on, then opens the goal", async () => {
     const server = fakeServer({
       "GET /me": () => json(200, user),
       "GET /items/filter": () => json(200, { items: [], next_cursor: null }),
@@ -212,12 +226,23 @@ describe("goals screens (D1-D3)", () => {
     await open(server, "/goals");
     expect(await screen.findByText("Henüz hedefin yok")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Yeni hedef" }));
+    expect(screen.getByText("Adım 1 / 6")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "İleri" }));
+    expect(screen.getByText("Bu alan gerekli.")).toBeTruthy();
     await fireEvent.changeText(screen.getByLabelText("Ad"), "Kitap yılı");
-    await fireEvent.press(screen.getByRole("button", { name: "Oluştur" }));
+    await fireEvent.press(screen.getByRole("button", { name: "İleri" }));
+    await fireEvent.press(screen.getByRole("button", { name: "İleri" }));
     expect(screen.getAllByText("Bu alan gerekli.")).toHaveLength(2);
-    expect(server.calls.some((call) => call.method === "POST")).toBe(false);
     await fireEvent.changeText(screen.getByLabelText("Başlangıç"), "01.12.2026");
     await fireEvent.changeText(screen.getByLabelText("Bitiş"), "31.12.2026");
+    await fireEvent.press(screen.getByRole("button", { name: "İleri" }));
+    // The linking steps are optional and offer nothing here.
+    expect(await screen.findByText("Bağlanabilecek görev yok.")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Atla" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Atla" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Atla" }));
+    expect(screen.getByText("Adım 6 / 6")).toBeTruthy();
+    expect(server.calls.some((call) => call.method === "POST")).toBe(false);
     await fireEvent.press(screen.getByRole("button", { name: "Oluştur" }));
     expect(await screen.findByRole("header", { name: "Kitap yılı" })).toBeTruthy();
     expect(server.calls.find((call) => call.method === "POST")?.body).toEqual({
@@ -225,6 +250,74 @@ describe("goals screens (D1-D3)", () => {
       start_date: "2026-12-01",
       end_date: "2026-12-31",
     });
+    expect(server.calls.some((call) => call.method === "PUT")).toBe(false);
+  });
+
+  it("offers only items a new goal may take and links the chosen ones (D8, T7.7.25)", async () => {
+    let current = goal();
+    const filters: unknown[] = [];
+    const server = fakeServer({
+      "GET /me": () => json(200, user),
+      "GET /items/filter": (call) => {
+        const filter = JSON.parse(
+          new URLSearchParams(call.path.split("?")[1]).get("filter") ?? "{}",
+        ) as { kinds?: string[] };
+        filters.push(filter);
+        const byKind: Record<string, Item[]> = { task: [task], routine: [routine] };
+        return json(200, { items: byKind[filter.kinds?.[0] ?? ""] ?? [], next_cursor: null });
+      },
+      "POST /goals": () => json(201, current),
+      "PUT /goals/g1/links/t1": () => {
+        current = goal([link(task)]);
+        return json(200, current);
+      },
+      "PUT /goals/g1/links/r1": () => {
+        current = goal([link(task), link(routine)]);
+        return json(200, current);
+      },
+      "GET /goals/g1": () => json(200, current),
+      "GET /goals/g1/progress": () => json(200, noProgress),
+    });
+    await open(server, "/goals");
+    await fireEvent.press(await screen.findByRole("button", { name: "Yeni hedef" }));
+    await fireEvent.changeText(screen.getByLabelText("Ad"), "Kitap yılı");
+    await fireEvent.press(screen.getByRole("button", { name: "İleri" }));
+    await fireEvent.changeText(screen.getByLabelText("Başlangıç"), "01.12.2026");
+    await fireEvent.changeText(screen.getByLabelText("Bitiş"), "31.12.2026");
+    await fireEvent.press(screen.getByRole("button", { name: "İleri" }));
+    expect(
+      await screen.findByText(
+        "Yalnız senin görebildiğin nesneler listelenir; paylaşılanları hedefi oluşturduktan sonra bağlayabilirsin.",
+      ),
+    ).toBeTruthy();
+    await fireEvent.press(await screen.findByRole("checkbox", { name: "Rapor yaz" }));
+    await fireEvent.press(screen.getByRole("button", { name: "İleri" }));
+    expect(await screen.findByRole("checkbox", { name: "Her gün oku" })).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText("Rutin ara"), "yok");
+    expect(screen.queryByRole("checkbox", { name: "Her gün oku" })).toBeNull();
+    await fireEvent.changeText(screen.getByLabelText("Rutin ara"), "oku");
+    await fireEvent.press(screen.getByRole("checkbox", { name: "Her gün oku" }));
+    await fireEvent.press(screen.getByRole("button", { name: "İleri" }));
+    expect(await screen.findByText("Bağlanabilecek takip yok.")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Atla" }));
+    // The summary lists what was chosen; each kind opens its step again.
+    expect(screen.getByText("Rapor yaz")).toBeTruthy();
+    expect(screen.getByText("Her gün oku")).toBeTruthy();
+    expect(screen.getByText("Seçilmedi")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Oluştur" }));
+    expect(await screen.findByRole("header", { name: "Kitap yılı" })).toBeTruthy();
+    // Other screens list items too; these are the wizard's.
+    expect(filters.filter((filter) => Object.hasOwn(filter as object, "unshared"))).toEqual([
+      { kinds: ["task"], unshared: true },
+      { kinds: ["routine"], unshared: true },
+      { kinds: ["tracker"], unshared: true },
+    ]);
+    const puts = server.calls.filter((call) => call.method === "PUT");
+    expect(puts.map((call) => call.path)).toEqual(["/goals/g1/links/t1", "/goals/g1/links/r1"]);
+    expect(puts.map((call) => call.headers["Idempotency-Key"])).toEqual([
+      "key-link-t1",
+      "key-link-r1",
+    ]);
   });
 
   it("links an item with an equal share and removes it (D3)", async () => {
