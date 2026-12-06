@@ -4,7 +4,14 @@ import { act, fireEvent, screen, waitFor } from "expo-router/testing-library";
 import { i18n } from "@/lib/i18n";
 import { goalCandidates, ItemLinksCard, kindIcon, removableHere } from "@/lib/links";
 
-import { fakeServer, json, memoryTokenStore, resetCredentials, user } from "./support/api";
+import {
+  apiError,
+  fakeServer,
+  json,
+  memoryTokenStore,
+  resetCredentials,
+  user,
+} from "./support/api";
 import { renderApp } from "./support/router";
 
 const at = "2026-12-06T09:00:00Z";
@@ -83,7 +90,12 @@ function GoalLinksRoute() {
 }
 
 describe("linked objects box (UX12, V9)", () => {
-  const backend = (permissions: string[], initial: ItemLink[]) => {
+  const noWarning = () => json(200, { items: [], people: [] });
+  const backend = (
+    permissions: string[],
+    initial: ItemLink[],
+    preview: () => Response | Promise<Response> = noWarning,
+  ) => {
     let links = initial;
     const server = fakeServer({
       "GET /me": () => json(200, user),
@@ -94,6 +106,7 @@ describe("linked objects box (UX12, V9)", () => {
       "GET /access/items/g1/explanation": () =>
         json(200, { permissions: ["view", "edit", "link"], reasons: [{ kind: "owner" }] }),
       "GET /items/filter": () => json(200, { items: [goalA, goalB], next_cursor: null }),
+      "POST /access/preview": preview,
       "PUT /goals/g2/links/t1": () => {
         links = [...links, link(goalB)];
         return json(200, goalOf(goalB));
@@ -119,8 +132,8 @@ describe("linked objects box (UX12, V9)", () => {
     expect(await screen.findByRole("button", { name: "Hedef: Kitap bitir" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Sayfa: Notlar" })).toBeTruthy();
     expect(screen.getAllByRole("button", { name: /^(Hedef|Sayfa|Görev): / })).toHaveLength(2);
-    // Without LINK nothing can be changed here.
-    expect(screen.queryByRole("button", { name: "Hedefe bağla" })).toBeNull();
+    // Seeing the task is enough to try a goal (D8, K2); removing a link needs LINK.
+    expect(screen.getByRole("button", { name: "Hedefe bağla" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Kitap bitir bağlantısını kaldır" })).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: "Hedef: Kitap bitir" }));
     await waitFor(() => {
@@ -148,7 +161,9 @@ describe("linked objects box (UX12, V9)", () => {
     await waitFor(() => {
       expect(screen.queryByRole("button", { name: "Hedef: Kitap bitir" })).toBeNull();
     });
-    const writes = server.calls.filter((call) => call.method !== "GET");
+    const writes = server.calls.filter(
+      (call) => call.method !== "GET" && call.path !== "/access/preview",
+    );
     expect(writes.map((call) => `${call.method} ${call.path}`)).toEqual([
       "PUT /goals/g2/links/t1",
       "DELETE /goals/g1/links/t1",
@@ -156,6 +171,49 @@ describe("linked objects box (UX12, V9)", () => {
     for (const call of writes) {
       expect(call.headers["Idempotency-Key"] ?? call.headers["idempotency-key"]).toBeTruthy();
     }
+  });
+
+  it("says next to the goal why it refuses the task, and links nothing (D8, UX2)", async () => {
+    const server = backend(["view"], [], () =>
+      apiError(422, "validation_failed", [
+        { field: "item_id", code: "members_differ", message: "" },
+      ]),
+    );
+    await open(server);
+    await fireEvent.press(await screen.findByRole("button", { name: "Hedefe bağla" }));
+    await fireEvent.press(
+      await screen.findByRole("button", { name: "Koşu hedefi hedefine bağla" }),
+    );
+    expect(await screen.findByText(/Nesnenin üyeleri hedefin üyeleriyle aynı olmalı/)).toBeTruthy();
+    // The picker stays open on the refused goal; nothing was written.
+    expect(screen.getByRole("button", { name: "Koşu hedefi hedefine bağla" })).toBeTruthy();
+    expect(server.calls.filter((c) => c.method === "PUT")).toEqual([]);
+    expect(server.calls.find((c) => c.path === "/access/preview")?.body).toEqual({
+      action: "goal_link",
+      goal_id: "g2",
+      item_id: "t1",
+    });
+  });
+
+  it("warns who will see the task through the goal before linking (D9, V7)", async () => {
+    const server = backend(["view", "edit", "link"], [], () =>
+      json(200, {
+        items: [{ item_id: "t1", kind: "task", title: "Rapor yaz", new_viewers: ["u2"] }],
+        people: [{ id: "u2", display_name: "Ayşe" }],
+      }),
+    );
+    await open(server);
+    await fireEvent.press(await screen.findByRole("button", { name: "Hedefe bağla" }));
+    await fireEvent.press(
+      await screen.findByRole("button", { name: "Koşu hedefi hedefine bağla" }),
+    );
+    expect(await screen.findByText("Ayşe")).toBeTruthy();
+    expect(server.calls.filter((c) => c.method === "PUT")).toEqual([]);
+    await fireEvent.press(await screen.findByRole("button", { name: "Bağla" }));
+    expect(await screen.findByRole("button", { name: "Hedef: Koşu hedefi" })).toBeTruthy();
+    expect(server.calls.filter((c) => c.method === "PUT").map((c) => c.path)).toEqual([
+      "/goals/g2/links/t1",
+    ]);
   });
 
   it("only lists a goal's links; they are edited in the goal itself", async () => {

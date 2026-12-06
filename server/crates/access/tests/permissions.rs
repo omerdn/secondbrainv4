@@ -606,3 +606,61 @@ async fn preview_endpoint_never_names_what_the_caller_cannot_see() {
     assert_eq!(listed, [shown.to_string()]);
     assert!(!body.to_string().contains(&hidden.to_string()));
 }
+
+#[tokio::test]
+async fn preview_endpoint_for_a_goal_link_warns_or_refuses_d8() {
+    let app = App::new().await;
+    let (ali, ali_token) = app.user("ali@example.test").await;
+    let (ayse, ayse_token) = app.user("ayse@example.test").await;
+    let (goal, task, hers) = (id(), id(), id());
+    setup(
+        app.db.pool(),
+        &[
+            t(goal, R::Owner, ali),
+            t(goal, R::Watcher, ayse),
+            t(task, R::Owner, ali),
+            t(hers, R::Owner, ayse),
+        ],
+    )
+    .await;
+    // K1: Ayşe would start watching Ali's task through the goal (V7, D9).
+    let k1 = json!({ "action": "goal_link", "goal_id": goal, "item_id": task });
+    let response = app
+        .call(
+            Method::POST,
+            "/access/preview",
+            &ali_token,
+            Some(k1.clone()),
+        )
+        .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let body = json_body(response).await;
+    assert_eq!(body["items"][0]["item_id"], json!(task));
+    assert_eq!(body["items"][0]["new_viewers"], json!([ayse]));
+    // A watcher of the goal may not link to it: 403, as the link itself.
+    let response = app
+        .call(Method::POST, "/access/preview", &ayse_token, Some(k1))
+        .await;
+    assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    // Ali cannot see Ayşe's task: 404 (V9).
+    let hidden = json!({ "action": "goal_link", "goal_id": goal, "item_id": hers });
+    let response = app
+        .call(
+            Method::POST,
+            "/access/preview",
+            &ali_token,
+            Some(hidden.clone()),
+        )
+        .await;
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
+    // Once someone outside the goal sees it, a link is refused with the reason (UX2).
+    setup(app.db.pool(), &[t(task, R::Watcher, id())]).await;
+    let outside = json!({ "action": "goal_link", "goal_id": goal, "item_id": task });
+    let response = app
+        .call(Method::POST, "/access/preview", &ali_token, Some(outside))
+        .await;
+    assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    let body = json_body(response).await;
+    assert_eq!(body["error"]["fields"][0]["field"], "item_id");
+    assert_eq!(body["error"]["fields"][0]["code"], "outside_goal");
+}

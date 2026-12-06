@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import { Pressable, View } from "react-native";
 
 import { kindLabel } from "@/lib/items";
+import { GoalLinkConfirm, GoalLinkRowNote, useGoalLink } from "@/lib/links";
 
 import { equalShares, LINKABLE_KINDS, linkCandidates } from "./model";
 
@@ -90,12 +91,12 @@ function LinkPicker({
   goal,
   visible,
   onClose,
-  onPick,
+  check,
 }: {
   goal: Goal;
   visible: boolean;
   onClose: () => void;
-  onPick: (itemId: string) => void;
+  check: ReturnType<typeof useGoalLink>;
 }) {
   const { t } = useTranslation();
   const api = useApi();
@@ -132,27 +133,42 @@ function LinkPicker({
           />
         ) : candidates.length === 0 ? (
           <Text tone="muted">{t("goals.noCandidates")}</Text>
-        ) : (
-          candidates.map((item) => {
-            const kind = t(`items.kinds.${kindLabel(item.kind)}`);
-            return (
-              <Pressable
-                key={item.id}
-                accessibilityRole="button"
-                accessibilityLabel={`${kind}: ${item.title}`}
-                onPress={() => {
-                  onPick(item.id);
-                }}
-                className="gap-0.5 rounded-md border border-border p-3"
-              >
-                <Text variant="caption" tone="muted">
-                  {kind}
-                </Text>
-                <Text>{item.title}</Text>
-              </Pressable>
-            );
-          })
-        )}
+        ) : null}
+        {check.failed ? (
+          <Text tone="danger" accessibilityRole="alert">
+            {t("goals.linkFailed")}
+          </Text>
+        ) : null}
+        {!items.isSuccess || candidates.length === 0
+          ? null
+          : candidates.map((item) => {
+              const kind = t(`items.kinds.${kindLabel(item.kind)}`);
+              return (
+                <Pressable
+                  key={item.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${kind}: ${item.title}`}
+                  disabled={check.checking !== null}
+                  onPress={() => {
+                    void check
+                      .pick(item.id, { goalId: goal.item.id, itemId: item.id })
+                      .then((ok) => {
+                        if (ok) onClose();
+                      });
+                  }}
+                  className="gap-0.5 rounded-md border border-border p-3"
+                >
+                  <Text variant="caption" tone="muted">
+                    {kind}
+                  </Text>
+                  <Text>{item.title}</Text>
+                  <GoalLinkRowNote
+                    refusal={check.refusals[item.id]}
+                    checking={check.checking === item.id}
+                  />
+                </Pressable>
+              );
+            })}
       </View>
     </Sheet>
   );
@@ -163,6 +179,9 @@ export function GoalLinks({ goal }: { goal: Goal }) {
   const { t } = useTranslation();
   const { link, unlink } = useGoalLinks(goal);
   const [picking, setPicking] = useState(false);
+  const check = useGoalLink(({ itemId }) => {
+    link.mutate({ itemId });
+  });
   const editable = goal.item.deleted_at === null && goal.item.archived_at === null;
   const shares = equalShares(goal.links);
   const busy = link.isPending || unlink.isPending;
@@ -175,6 +194,8 @@ export function GoalLinks({ goal }: { goal: Goal }) {
             title={t("goals.addLink")}
             size="sm"
             onPress={() => {
+              link.reset();
+              check.reset();
               setPicking(true);
             }}
           />
@@ -204,11 +225,9 @@ export function GoalLinks({ goal }: { goal: Goal }) {
         onClose={() => {
           setPicking(false);
         }}
-        onPick={(itemId) => {
-          setPicking(false);
-          link.mutate({ itemId });
-        }}
+        check={check}
       />
+      <GoalLinkConfirm confirm={check.confirm} busy={link.isPending} />
     </Card>
   );
 }

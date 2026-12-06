@@ -6,6 +6,7 @@
 mod affected;
 mod compute;
 mod events;
+mod goal_link;
 pub mod http;
 mod model;
 mod permissions;
@@ -17,6 +18,7 @@ pub use compute::{
     Access, AccessGraph, ItemAttrs, Reason, RolePolicy, TeamRole, TeamVisibility, compute_access,
 };
 pub use events::AccessRevoked;
+pub use goal_link::{GoalLinkRefusal, GoalLinkRule, GoalSide, ItemSide, goal_link_rule};
 pub use model::{ObjectType, Perms, Relation, RelationTuple, SubjectType};
 pub use permissions::{Explanation, Permission, PermissionService, PreviewItem};
 pub use recompute::{

@@ -5,4 +5,4 @@ import type { AccessPreviewVisibility } from "./AccessPreviewVisibility";
 /**
  * The action to preview (V7).
  */
-export type AccessPreviewRequest = { "action": "link", page_id: string, item_id: string, } | { "action": "add_member", item_id: string, user_id: string, role: AccessMemberRole, } | { "action": "set_visibility", item_id: string, visibility: AccessPreviewVisibility, };
+export type AccessPreviewRequest = { "action": "link", page_id: string, item_id: string, } | { "action": "goal_link", goal_id: string, item_id: string, } | { "action": "add_member", item_id: string, user_id: string, role: AccessMemberRole, } | { "action": "set_visibility", item_id: string, visibility: AccessPreviewVisibility, };

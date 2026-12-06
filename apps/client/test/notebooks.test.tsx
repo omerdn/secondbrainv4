@@ -120,7 +120,7 @@ describe("notebooks screen (Y1)", () => {
       "GET /notebooks/n2": () => json(200, notebook(work, pages)),
       "GET /items/n2/members": () =>
         json(200, {
-          members: [{ user_id: "u1", display_name: "Ali", roles: ["owner"] }],
+          members: [{ user_id: "u1", display_name: "Ali", roles: ["owner"], via_goal: false }],
           pending: [],
           can_manage: true,
         }),

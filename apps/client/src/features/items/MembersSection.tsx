@@ -134,7 +134,10 @@ export function MembersSection({ item, me }: { item: Item; me: string | null }) 
       {members.data.members.map((member) => {
         const isOwner = member.roles.includes("owner");
         const isMe = member.user_id === me;
-        const label = member.roles.map((r) => t(`items.roles.${r}`)).join(", ");
+        const roleNames = member.roles.map((r) => t(`items.roles.${r}`)).join(", ");
+        // D9: on the item through a goal; nobody removes them, nor can they leave, while they
+        // stay on the goal.
+        const label = member.via_goal ? t("members.viaGoal", { roles: roleNames }) : roleNames;
         return (
           <View key={member.user_id} className="flex-row items-center justify-between gap-2">
             <View className="flex-1">
@@ -158,7 +161,7 @@ export function MembersSection({ item, me }: { item: Item; me: string | null }) 
                 }}
               />
             ) : null}
-            {!isOwner && (members.data.can_manage || isMe) ? (
+            {!isOwner && !member.via_goal && (members.data.can_manage || isMe) ? (
               <Button
                 title={isMe ? t("members.leave") : t("members.remove")}
                 accessibilityLabel={

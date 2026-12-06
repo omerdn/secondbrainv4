@@ -238,6 +238,8 @@ describe("goals screens (D1-D3)", () => {
           items: call.path.includes("goal") ? [] : [task, routine, page],
           next_cursor: null,
         }),
+      // Nobody new would see the task (K2): it links without a warning.
+      "POST /access/preview": () => json(200, { items: [], people: [] }),
       "PUT /goals/g1/links/t1": () => {
         current = goal([link(page), link(routine), link(task)]);
         return json(200, current);

@@ -110,6 +110,14 @@ export const tr = {
     remove: "Bağlantıyı kaldır",
     removeOf: "{{title}} bağlantısını kaldır",
     failed: "Bağlantı değiştirilemedi. Tekrar dene.",
+    confirm: "Bağla",
+    checking: "Kontrol ediliyor…",
+    refusals: {
+      not_goal_manager: "Bu hedefe yalnız sahibi ve sorumluları nesne bağlayabilir.",
+      outside_goal: "Bu nesneyi hedefte olmayan biri görüyor, bağlanamaz.",
+      members_differ:
+        "Nesnenin üyeleri hedefin üyeleriyle aynı olmalı. Yalnız kendi, kimseyle paylaşılmamış nesneni üyeler olmadan bağlayabilirsin.",
+    },
   },
   tags: {
     noneOnItem: "Bu nesnede etiket yok.",
@@ -770,6 +778,7 @@ export const tr = {
   },
   members: {
     title: "Üyeler",
+    viaGoal: "{{roles}} · hedef yoluyla",
     you: "{{name}} (sen)",
     add: "Üye ekle",
     role: "Rol",

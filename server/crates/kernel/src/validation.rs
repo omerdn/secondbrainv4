@@ -39,6 +39,12 @@ pub enum FieldErrorCode {
     Invalid,
     /// Already used by someone else (e.g. a username, AK6).
     Taken,
+    /// D8: only the goal's owner and assignees link items to it.
+    NotGoalManager,
+    /// D8: someone who can see the item is not on the goal.
+    OutsideGoal,
+    /// D8: the item is someone else's, or shared, and its members are not the goal's.
+    MembersDiffer,
 }
 
 /// One invalid field.

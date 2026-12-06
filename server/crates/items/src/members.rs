@@ -63,6 +63,9 @@ pub struct ItemMember {
     pub user_id: Uuid,
     pub display_name: String,
     pub roles: Vec<MemberRole>,
+    /// On the item only through a goal it is linked to (D9): nobody can remove them, and they
+    /// cannot leave, while they stay on the goal.
+    pub via_goal: bool,
 }
 
 /// An invitation not answered yet; only the owner sees these.
@@ -158,6 +161,11 @@ impl ItemsService {
             .item_members(&self.pool, item)
             .await
             .map_err(internal)?;
+        let via_goal = self
+            .access
+            .via_goal_only(&self.pool, item)
+            .await
+            .map_err(internal)?;
         let mut members: Vec<(Uuid, Vec<MemberRole>)> = Vec::new();
         for tuple in tuples {
             let Some(role) = MemberRole::of(tuple.relation()) else {
@@ -198,6 +206,7 @@ impl ItemsService {
                 .into_iter()
                 .map(|(user_id, roles)| ItemMember {
                     display_name: name(&user_id),
+                    via_goal: via_goal.contains(&user_id),
                     user_id,
                     roles,
                 })
@@ -223,7 +232,8 @@ impl ItemsService {
     /// # Errors
     /// [`AppError::NotFound`] when the caller cannot view the item or `member` is not one,
     /// [`AppError::Forbidden`] for someone else's membership without the right to manage it,
-    /// [`AppError::Validation`] for the owner, or [`AppError::Internal`].
+    /// [`AppError::Validation`] for the owner or someone on it only through a goal (D9), or
+    /// [`AppError::Internal`].
     pub async fn remove_member(
         &self,
         actor: Uuid,
@@ -257,6 +267,19 @@ impl ItemsService {
         }
         if theirs.is_empty() {
             return Err(AppError::NotFound);
+        }
+        let via_goal = self
+            .access
+            .via_goal_only(&mut *tx, item)
+            .await
+            .map_err(internal)?;
+        if via_goal.contains(&member) {
+            return Err(ValidationErrors::from(FieldError::new(
+                "user_id",
+                FieldErrorCode::Invalid,
+                "they are on the item through a goal; remove them from the goal",
+            ))
+            .into());
         }
         for tuple in theirs {
             self.access.revoke(&mut tx, tuple).await.map_err(internal)?;

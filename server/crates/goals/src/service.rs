@@ -5,7 +5,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use access::{PermissionService, Perms};
+use access::{GoalLinkRule, PermissionService, Perms};
 use items::{CreateItemRequest, ItemsAccessContext, ItemsService, LinkDirection, TouchAction};
 use kernel::{AppError, FieldErrorCode, SharedClock};
 use sqlx::PgPool;
@@ -179,8 +179,44 @@ impl GoalsService {
                 "only tasks, routines, trackers and pages can be linked to a goal",
             ));
         }
-        self.items.link(actor, item_id, goal).await?;
+        if item.kind == "page" {
+            // Pages follow the page rules (V3): the goal's members read them through the link.
+            self.items.link(actor, item_id, goal).await?;
+            return self.goal(actor, goal).await;
+        }
+        if self.is_linked(actor, goal, item_id).await? {
+            return self.goal(actor, goal).await;
+        }
+        let rule = {
+            let mut conn = self.pool.acquire().await.map_err(internal)?;
+            self.permissions
+                .goal_link(&mut conn, actor, goal, item_id)
+                .await
+                .map_err(internal)?
+        };
+        match rule {
+            Err(refusal) => {
+                return Err(invalid("item_id", refusal.code(), refusal.message()));
+            }
+            Ok(GoalLinkRule::Team) => {
+                self.items.link(actor, item_id, goal).await?;
+            }
+            Ok(rule) => {
+                self.items
+                    .link_to_goal(actor, item_id, goal, rule.shares_via_goal())
+                    .await?;
+            }
+        }
         self.goal(actor, goal).await
+    }
+
+    async fn is_linked(&self, actor: Uuid, goal: Uuid, item_id: Uuid) -> Result<bool, AppError> {
+        Ok(self
+            .items
+            .links(actor, goal)
+            .await?
+            .iter()
+            .any(|link| link.item.id == item_id && link.direction == LinkDirection::Incoming))
     }
 
     /// Removes the link from `item` to the goal (EDIT on the goal, LINK on the item). Removing
@@ -190,7 +226,7 @@ impl GoalsService {
     /// As [`Self::link`].
     pub async fn unlink(&self, actor: Uuid, goal: Uuid, item_id: Uuid) -> Result<Goal, AppError> {
         self.require_live(actor, goal).await?;
-        self.items.unlink(actor, item_id, goal).await?;
+        self.items.unlink_from_goal(actor, item_id, goal).await?;
         self.goal(actor, goal).await
     }
 

@@ -332,11 +332,14 @@ async fn lookup_indexes_exist() {
     .await
     .unwrap();
     let has = |needle: &str| defs.iter().any(|d| d.contains(needle));
-    // Primary keys cover lookups by object and by (item, user).
+    // The source-aware key (D9) and the primary key cover lookups by object and by (item, user).
     assert!(
-        has("(object_type, object_id, relation, subject_type, subject_id)"),
+        has(
+            "(object_type, object_id, relation, subject_type, subject_id, via_goal) NULLS NOT DISTINCT"
+        ),
         "{defs:?}"
     );
+    assert!(has("access_relations_via_goal_idx ON"), "{defs:?}");
     assert!(has("item_access_pkey ON"), "{defs:?}");
     // Reverse lookups by subject and "items this user can access".
     assert!(has("(subject_type, subject_id, relation)"), "{defs:?}");

@@ -1,3 +1,4 @@
+import { ApiError } from "@secondbrain/api-client";
 import type { Item, ItemLink } from "@secondbrain/api-types";
 import type { IconMeaning } from "@secondbrain/ui";
 
@@ -37,4 +38,17 @@ export function removableHere(kind: string, link: ItemLink): boolean {
   return (
     GOAL_LINKING_KINDS.includes(kind) && link.direction === "outgoing" && link.item.kind === "goal"
   );
+}
+
+/** Why the server refuses a link to a goal (PRD D8), as the `item_id` field's code. */
+export const GOAL_LINK_REFUSALS = ["not_goal_manager", "outside_goal", "members_differ"] as const;
+export type GoalLinkRefusal = (typeof GOAL_LINK_REFUSALS)[number];
+
+/** The D8 refusal an error carries, if it is one; shown next to the picked row (UX2). */
+export function goalLinkRefusal(error: unknown): GoalLinkRefusal | undefined {
+  if (!(error instanceof ApiError) || error.code !== "validation_failed") {
+    return undefined;
+  }
+  const code = error.fields.item_id?.[0]?.code;
+  return GOAL_LINK_REFUSALS.find((refusal) => refusal === code);
 }

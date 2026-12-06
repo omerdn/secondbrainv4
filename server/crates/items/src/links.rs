@@ -18,6 +18,7 @@ use crate::model::Item;
 use crate::service::{COLUMNS, ItemRow, ItemsService, LIST_LIMIT};
 
 const PAGE: &str = "page";
+const GOAL: &str = "goal";
 
 /// Which end of the link the listed item is, seen from the item being read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
@@ -97,8 +98,55 @@ impl ItemsService {
     ) -> Result<ItemLink, AppError> {
         self.require(actor, source_id, Perms::LINK).await?;
         self.require(actor, target_id, Perms::VIEW).await?;
-        let source = self.load(source_id).await?.ok_or(AppError::NotFound)?;
         let target = self.load(target_id).await?.ok_or(AppError::NotFound)?;
+        if target.kind == GOAL && self.load_kind(source_id).await? != PAGE {
+            // D8: a task, routine or tracker joins a goal only under the goal's rules.
+            let mut errors = ValidationErrors::new();
+            errors.push(FieldError::new(
+                "target_item_id",
+                FieldErrorCode::Invalid,
+                "link it from the goal",
+            ));
+            errors.into_result()?;
+        }
+        self.insert_link(actor, source_id, target, false).await
+    }
+
+    /// Links `item` to `goal` once the goals module has checked D8; `share` makes the goal's
+    /// members watch the item through it (K1, K3, D9), in the same transaction. Needs VIEW on
+    /// both: under K2 a goal's assignee may link an item they only watch.
+    ///
+    /// # Errors
+    /// As [`Self::link`].
+    pub async fn link_to_goal(
+        &self,
+        actor: Uuid,
+        item_id: Uuid,
+        goal_id: Uuid,
+        share: bool,
+    ) -> Result<ItemLink, AppError> {
+        self.require(actor, item_id, Perms::VIEW).await?;
+        self.require(actor, goal_id, Perms::VIEW).await?;
+        let target = self.load(goal_id).await?.ok_or(AppError::NotFound)?;
+        if target.kind != GOAL {
+            return Err(AppError::NotFound);
+        }
+        self.insert_link(actor, item_id, target, share).await
+    }
+
+    async fn load_kind(&self, id: Uuid) -> Result<String, AppError> {
+        Ok(self.load(id).await?.ok_or(AppError::NotFound)?.kind)
+    }
+
+    async fn insert_link(
+        &self,
+        actor: Uuid,
+        source_id: Uuid,
+        target: Item,
+        share: bool,
+    ) -> Result<ItemLink, AppError> {
+        let target_id = target.id;
+        let source = self.load(source_id).await?.ok_or(AppError::NotFound)?;
         if !link_allowed(&source.kind, &target.kind) {
             let mut errors = ValidationErrors::new();
             errors.push(FieldError::new(
@@ -141,6 +189,12 @@ impl ItemsService {
                 .await
                 .map_err(internal)?;
         }
+        if share {
+            self.access
+                .share_via_goal(&mut tx, source_id, target_id)
+                .await
+                .map_err(internal)?;
+        }
         if inserted {
             activity::record_link(
                 &mut tx,
@@ -175,6 +229,32 @@ impl ItemsService {
     ) -> Result<(), AppError> {
         self.require(actor, source_id, Perms::LINK).await?;
         self.require(actor, target_id, Perms::VIEW).await?;
+        self.remove_link(actor, source_id, target_id).await
+    }
+
+    /// Removes the link from `item` to `goal` once the goals module has checked the caller may
+    /// (EDIT on the goal); VIEW on the item is enough, as for [`Self::link_to_goal`]. Watching
+    /// through the goal ends with it (D9).
+    ///
+    /// # Errors
+    /// [`AppError::NotFound`] or [`AppError::Internal`].
+    pub async fn unlink_from_goal(
+        &self,
+        actor: Uuid,
+        item_id: Uuid,
+        goal_id: Uuid,
+    ) -> Result<(), AppError> {
+        self.require(actor, item_id, Perms::VIEW).await?;
+        self.require(actor, goal_id, Perms::VIEW).await?;
+        self.remove_link(actor, item_id, goal_id).await
+    }
+
+    async fn remove_link(
+        &self,
+        actor: Uuid,
+        source_id: Uuid,
+        target_id: Uuid,
+    ) -> Result<(), AppError> {
         let mut tx = self.pool.begin().await.map_err(internal)?;
         let deleted =
             sqlx::query("DELETE FROM item_links WHERE source_item_id = $1 AND target_item_id = $2")
@@ -191,6 +271,11 @@ impl ItemsService {
                     &mut tx,
                     RelationTuple::new(source_id, Relation::LinkedTo, target_id),
                 )
+                .await
+                .map_err(internal)?;
+            // D9: a no-op unless the item was shared through the goal.
+            self.access
+                .unshare_via_goal(&mut tx, source_id, target_id)
                 .await
                 .map_err(internal)?;
             activity::record_link(
