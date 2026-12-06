@@ -479,6 +479,36 @@ async fn f1_f3_filter_by_person_accepts_only_friends() {
 }
 
 #[tokio::test]
+async fn d8_unshared_filter_keeps_only_items_nobody_else_sees() {
+    let w = World::new().await;
+    let (ali, ayse) = (Uuid::now_v7(), Uuid::now_v7());
+    let solo = w.items.create(ali, World::task("Solo")).await.unwrap();
+    let shared = w.items.create(ali, World::task("Shared")).await.unwrap();
+    w.grant(RelationTuple::new(shared.id, R::Watcher, ayse))
+        .await;
+    // Ayşe's own task shared with Ali: Ali sees it, but not alone.
+    let hers = w.items.create(ayse, World::task("Hers")).await.unwrap();
+    w.grant(RelationTuple::new(hers.id, R::Watcher, ali)).await;
+    let unshared = items::ItemFilter {
+        unshared: Some(true),
+        ..items::ItemFilter::default()
+    };
+    assert_eq!(
+        filtered(&w, ali, unshared.clone()).await,
+        HashSet::from([solo.id])
+    );
+    assert!(filtered(&w, ayse, unshared).await.is_empty());
+    let off = items::ItemFilter {
+        unshared: Some(false),
+        ..items::ItemFilter::default()
+    };
+    assert_eq!(
+        filtered(&w, ali, off).await,
+        HashSet::from([solo.id, shared.id, hers.id])
+    );
+}
+
+#[tokio::test]
 async fn f3_choosing_someone_who_is_not_a_friend_is_refused() {
     let w = World::new().await;
     let (ali, ayse, stranger) = (Uuid::now_v7(), Uuid::now_v7(), Uuid::now_v7());

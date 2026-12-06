@@ -412,6 +412,26 @@ pub(crate) async fn viewable_by(
     .await
 }
 
+/// Which of `items` `user_id` can view and nobody else can, sorted.
+pub(crate) async fn seen_only_by(
+    conn: impl PgExecutor<'_>,
+    user_id: Uuid,
+    items: &[Uuid],
+) -> sqlx::Result<Vec<Uuid>> {
+    sqlx::query_scalar(
+        "SELECT a.item_id FROM item_access a
+         WHERE a.user_id = $1 AND a.item_id = ANY($2) AND a.perms & 1 = 1
+           AND NOT EXISTS (
+             SELECT 1 FROM item_access b
+             WHERE b.item_id = a.item_id AND b.user_id <> $1 AND b.perms & 1 = 1)
+         ORDER BY a.item_id",
+    )
+    .bind(user_id)
+    .bind(items)
+    .fetch_all(conn)
+    .await
+}
+
 /// Users who can currently view `item_id`, sorted.
 pub(crate) async fn viewers(conn: impl PgExecutor<'_>, item_id: Uuid) -> sqlx::Result<Vec<Uuid>> {
     sqlx::query_scalar(

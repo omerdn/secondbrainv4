@@ -141,6 +141,20 @@ impl<C: AccessContext> PermissionService<C> {
         repo::accessible_item_ids(conn, user, required).await
     }
 
+    /// Which of `items` `user` can view and nobody else can, sorted (D8: what a goal only they
+    /// are on may take).
+    ///
+    /// # Errors
+    /// Database errors.
+    pub async fn seen_only_by(
+        &self,
+        conn: impl PgExecutor<'_>,
+        user: Uuid,
+        items: &[Uuid],
+    ) -> sqlx::Result<Vec<Uuid>> {
+        repo::seen_only_by(conn, user, items).await
+    }
+
     /// Why `user` can access `item`, or `None` if they cannot (V11).
     ///
     /// # Errors

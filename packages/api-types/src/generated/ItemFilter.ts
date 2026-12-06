@@ -21,4 +21,8 @@ statuses?: Array<string>,
 /**
  * Active when absent.
  */
-state?: ItemListState, };
+state?: ItemListState, 
+/**
+ * Only items nobody but the caller can see: what a goal of theirs alone may take (D8).
+ */
+unshared?: boolean, };

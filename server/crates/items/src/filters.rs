@@ -106,6 +106,10 @@ pub struct ItemFilter {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub state: Option<ListState>,
+    /// Only items nobody but the caller can see: what a goal of theirs alone may take (D8).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub unshared: Option<bool>,
 }
 
 fn too_many(errors: &mut ValidationErrors, field: &str, len: usize, max: usize) {
@@ -240,6 +244,14 @@ impl ItemsService {
         if let Some(people) = non_empty(filter.people.as_ref()) {
             let shared = self.shared_with(actor, people).await?;
             ids.retain(|id| shared.contains(id));
+        }
+        if filter.unshared == Some(true) {
+            ids = self
+                .access
+                .permissions()
+                .seen_only_by(&self.pool, actor, &ids)
+                .await
+                .map_err(internal)?;
         }
         if ids.is_empty() {
             return Ok(Page {
