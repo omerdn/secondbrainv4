@@ -15,6 +15,7 @@ pub mod exports;
 pub mod forgotten;
 pub mod http;
 pub mod idempotency;
+pub mod preview_labels;
 pub mod server;
 pub mod telemetry;
 pub mod weekly;
@@ -539,6 +540,7 @@ where
             permissions: access_engine.permissions(),
             identity: identity.clone(),
             pool: pool.clone(),
+            labels: std::sync::Arc::new(preview_labels::ItemsLabels(items.clone())),
         }));
     // Minimum supported client versions (T4.2.7): public, read before sign-in.
     modules = modules.merge(client_policy::router(config.client_policy.clone()));

@@ -40,17 +40,20 @@ pub(crate) async fn page(
     conn: impl PgExecutor<'_>,
     user: Uuid,
     before: Option<DateTime<Utc>>,
+    read: Option<bool>,
     limit: i64,
 ) -> sqlx::Result<Vec<NotificationRow>> {
     sqlx::query_as(
         "SELECT id, payload, read_at, created_at FROM notifications
          WHERE user_id = $1 AND ($2::timestamptz IS NULL OR created_at < $2)
+           AND ($4::boolean IS NULL OR (read_at IS NOT NULL) = $4)
          ORDER BY created_at DESC, id DESC
          LIMIT $3",
     )
     .bind(user)
     .bind(before)
     .bind(limit)
+    .bind(read)
     .fetch_all(conn)
     .await
 }

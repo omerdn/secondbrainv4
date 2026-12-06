@@ -518,7 +518,7 @@ describe("team items (V7, V12, TK4, T5.2.5)", () => {
       ...itemRoutes("assignees", ["view", "edit", "manage"]),
       "POST /access/preview": () =>
         json(200, {
-          items: [{ item_id: "k1", new_viewers: ["u3"] }],
+          items: [{ item_id: "k1", kind: "task", title: "Rapor", new_viewers: ["u3"] }],
           people: [{ id: "u3", display_name: "Mehmet" }],
         }),
       "PUT /items/k1/visibility": () => json(200, teamTask("all")),

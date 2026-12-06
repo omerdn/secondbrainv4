@@ -152,9 +152,10 @@ export const tr = {
     failed: "Kimlerin erişeceği görülemedi.",
     retry: "Tekrar dene",
     cancel: "Vazgeç",
-    nobody: "Kimse yeni erişim kazanmayacak.",
-    willSee_one: "Bu işlemle şu kişiler {{count}} nesneyi görebilecek:",
-    willSee_other: "Bu işlemle şu kişiler {{count}} nesneyi görebilecek:",
+    people: "Yeni erişim kazanacak kişiler:",
+    objects_one: "Erişecekleri nesne:",
+    objects_other: "Erişecekleri {{count}} nesne:",
+    object: "{{kind}} · {{title}}",
     unknownPerson: "Bir kişi",
   },
   views: {
@@ -875,6 +876,8 @@ export const tr = {
     teamInvitation: '{{from}} seni "{{team}}" takımına {{role}} olarak davet etti',
     teamJoined: "Takıma katıldın.",
     teamDeclined: "Daveti reddettin.",
+    tabs: { unread: "Yeni", read: "Okundu" },
+    readEmpty: "Okunmuş bildirim yok.",
     answered: {
       accepted: "Daveti kabul ettin.",
       declined: "Daveti reddettin.",

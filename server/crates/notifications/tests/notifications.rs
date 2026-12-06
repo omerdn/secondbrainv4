@@ -481,6 +481,45 @@ async fn only_the_recipient_sees_and_reads_a_notification() {
     assert_eq!(w.notifications.list(bob, None).await.unwrap().unread, 0);
 }
 
+#[tokio::test]
+async fn bl4_the_main_list_holds_unread_ones_and_the_read_tab_the_rest() {
+    let w = World::new().await;
+    let ada = w.user("ada@example.com", "Ada").await;
+    let bob = w.user("bob@example.com", "Bob").await;
+    w.invite(ada, bob, "Bir").await;
+    w.invite(ada, bob, "İki").await;
+    w.deliver().await;
+    let all = w.notifications.list(bob, None).await.unwrap().notifications;
+    w.notifications.mark_read(bob, all[0].id).await.unwrap();
+    let titles = |list: notifications::NotificationList| {
+        list.notifications
+            .into_iter()
+            .map(|n| match n.payload {
+                NotificationPayload::Invitation { item_title, .. } => item_title,
+                _ => String::new(),
+            })
+            .collect::<Vec<_>>()
+    };
+    let unread = w
+        .notifications
+        .list_where(bob, None, Some(false))
+        .await
+        .unwrap();
+    assert_eq!(unread.unread, 1);
+    assert_eq!(titles(unread), ["Bir"]);
+    let read = w
+        .notifications
+        .list_where(bob, None, Some(true))
+        .await
+        .unwrap();
+    assert_eq!(read.unread, 1, "the count is always of all unread ones");
+    assert_eq!(titles(read), ["İki"]);
+    assert_eq!(
+        titles(w.notifications.list_where(bob, None, None).await.unwrap()).len(),
+        2
+    );
+}
+
 fn day(d: u32) -> chrono::NaiveDate {
     chrono::NaiveDate::from_ymd_opt(2026, 11, d).unwrap()
 }

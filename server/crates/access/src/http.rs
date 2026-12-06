@@ -6,6 +6,11 @@
 //! | GET  | `/access/items/{item_id}/explanation` | yes | 200 [`Explanation`]; 404 if the caller cannot access the item (V9, V11) |
 //! | POST | `/access/preview` | yes | 200 [`AccessPreview`]; body [`PreviewRequest`]; 404/403 if the caller may not take the action (V4, V5, V7, V12) |
 
+use std::collections::HashMap;
+use std::future::Future;
+use std::pin::Pin;
+use std::sync::Arc;
+
 use axum::extract::{FromRef, Path, State};
 use axum::routing::{get, post};
 use axum::{Json, Router};
@@ -22,11 +27,29 @@ use crate::model::{Perms, Relation, RelationTuple};
 use crate::permissions::{Explanation, PermissionService, PreviewItem};
 use crate::recompute::AccessContext;
 
+/// What the preview shows of an item: its kind and title (V7, T7.7.4).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ItemLabel {
+    pub kind: String,
+    pub title: String,
+}
+
+/// The labels of items as `actor` sees them.
+pub type LabelsFuture<'a> =
+    Pin<Box<dyn Future<Output = Result<HashMap<Uuid, ItemLabel>, AppError>> + Send + 'a>>;
+
+/// Names items for the preview. The access module does not read item tables (ADR-0007): the
+/// items module answers, and leaves out every item `actor` cannot view (V9).
+pub trait ItemLabels: Send + Sync {
+    fn labels<'a>(&'a self, actor: Uuid, ids: &'a [Uuid]) -> LabelsFuture<'a>;
+}
+
 /// State of the access routes.
 pub struct AccessHttpState<C> {
     pub permissions: PermissionService<C>,
     pub identity: IdentityService,
     pub pool: PgPool,
+    pub labels: Arc<dyn ItemLabels>,
 }
 
 impl<C> Clone for AccessHttpState<C> {
@@ -35,6 +58,7 @@ impl<C> Clone for AccessHttpState<C> {
             permissions: self.permissions.clone(),
             identity: self.identity.clone(),
             pool: self.pool.clone(),
+            labels: self.labels.clone(),
         }
     }
 }
@@ -107,13 +131,26 @@ impl PreviewVisibility {
     }
 }
 
-/// Items whose viewers would grow, with the new viewers; empty if nobody gains access.
+/// Items whose viewers would grow, with the new viewers; empty if nobody gains access. When a
+/// member is added, the item itself is not listed: only what else they would see (T7.7.4).
+/// Empty means no warning is needed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[ts(export)]
 pub struct AccessPreview {
-    pub items: Vec<PreviewItem>,
+    pub items: Vec<PreviewObject>,
     /// Everyone in `items`, once, by name: what the confirmation dialog lists (V7).
     pub people: Vec<PreviewPerson>,
+}
+
+/// An item whose viewers would grow, named as the caller sees it (V7, V9).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export, rename = "AccessPreviewObject")]
+pub struct PreviewObject {
+    pub item_id: Uuid,
+    pub kind: String,
+    pub title: String,
+    /// Users who cannot view the item now and could afterwards, sorted.
+    pub new_viewers: Vec<Uuid>,
 }
 
 /// Someone who would gain access.
@@ -128,7 +165,7 @@ pub struct PreviewPerson {
 
 /// One entry per person, sorted by name (unknown names last), then id.
 fn preview_people(
-    items: &[PreviewItem],
+    items: &[PreviewObject],
     names: &std::collections::HashMap<Uuid, String>,
 ) -> Vec<PreviewPerson> {
     let ids: std::collections::BTreeSet<Uuid> = items
@@ -205,7 +242,7 @@ async fn preview<C: AccessContext>(
                 .preview_visibility(&mut conn, item_id, visibility.mode())
                 .await
                 .map_err(internal)?;
-            return answer(&state, items, invited).await;
+            return answer(&state, actor, items, None, invited).await;
         }
         PreviewRequest::Link { page_id, item_id } => {
             // V4: only someone who may link the page, and only to an item they can see.
@@ -233,15 +270,40 @@ async fn preview<C: AccessContext>(
         .preview(&mut conn, tuple)
         .await
         .map_err(internal)?;
-    answer(&state, items, invited).await
+    let subject = match request {
+        PreviewRequest::AddMember { item_id, .. } => Some(item_id),
+        PreviewRequest::Link { .. } | PreviewRequest::SetVisibility { .. } => None,
+    };
+    answer(&state, actor, items, subject, invited).await
 }
 
 /// Names the people who would gain access, except the one the caller picked (see `preview`).
+/// `subject` (the item a member is added to) is left out: that is what the action is for. Items
+/// the caller cannot view are left out too (V9).
 async fn answer<C: AccessContext>(
     state: &AccessHttpState<C>,
+    actor: Uuid,
     items: Vec<PreviewItem>,
+    subject: Option<Uuid>,
     invited: Option<Uuid>,
 ) -> Result<Json<AccessPreview>, AppError> {
+    let items: Vec<PreviewItem> = items
+        .into_iter()
+        .filter(|item| Some(item.item_id) != subject)
+        .collect();
+    let item_ids: Vec<Uuid> = items.iter().map(|item| item.item_id).collect();
+    let mut labels = state.labels.labels(actor, &item_ids).await?;
+    let items: Vec<PreviewObject> = items
+        .into_iter()
+        .filter_map(|item| {
+            labels.remove(&item.item_id).map(|label| PreviewObject {
+                item_id: item.item_id,
+                kind: label.kind,
+                title: label.title,
+                new_viewers: item.new_viewers,
+            })
+        })
+        .collect();
     let ids: Vec<Uuid> = items
         .iter()
         .flat_map(|item| item.new_viewers.iter().copied())
