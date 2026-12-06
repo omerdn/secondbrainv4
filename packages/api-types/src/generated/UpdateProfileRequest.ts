@@ -6,6 +6,10 @@ import type { DateFormat } from "./DateFormat";
  */
 export type UpdateProfileRequest = { 
 /**
+ * A new username (AK6 rules). The old one is held for its owner for 30 days.
+ */
+username?: string, 
+/**
  * Name shown to other people (1–100 characters after trimming).
  */
 display_name?: string, 

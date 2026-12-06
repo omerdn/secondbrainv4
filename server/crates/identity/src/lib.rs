@@ -22,6 +22,7 @@ pub mod legal;
 pub mod model;
 pub mod oauth;
 pub mod password;
+pub mod password_change;
 pub mod profile;
 pub mod rate_limit;
 pub mod service;

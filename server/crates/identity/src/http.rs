@@ -12,6 +12,7 @@
 //! | POST   | `/auth/email/verification` | yes | 204, sends a new verification e-mail |
 //! | POST   | `/auth/password/forgot` | –   | 202 always (no account discovery) |
 //! | POST   | `/auth/password/reset` | –    | 204, signs out everywhere; 422 on `token` |
+//! | POST   | `/auth/password/change` | yes | 204, ends the other sessions; body [`ChangePasswordRequest`]; 422 on `current_password` (HS6) |
 //! | GET    | `/auth/google/start`   | –    | 303 to Google (web) |
 //! | GET    | `/auth/google/callback` | –   | 303 to the web app, session cookie set |
 //! | POST   | `/auth/google/native`  | –    | 200 [`AuthResponse`] with bearer token |
@@ -69,9 +70,9 @@ use uuid::Uuid;
 use crate::deletion::AccountDeletion;
 use crate::legal::{ConsentRequest, LegalDocument};
 use crate::model::{
-    AppleNativeRequest, AuthResponse, ClientKind, CurrentUser, ForgotPasswordRequest,
-    GoogleNativeRequest, LoginRequest, RegisterRequest, ResetPasswordRequest, SessionId,
-    SessionInfo, VerifyEmailRequest,
+    AppleNativeRequest, AuthResponse, ChangePasswordRequest, ClientKind, CurrentUser,
+    ForgotPasswordRequest, GoogleNativeRequest, LoginRequest, RegisterRequest,
+    ResetPasswordRequest, SessionId, SessionInfo, VerifyEmailRequest,
 };
 use crate::profile::UpdateProfileRequest;
 use crate::rate_limit::{self, RateLimits};
@@ -103,6 +104,7 @@ fn routes(service: IdentityService, limits: Option<RateLimits>) -> Router {
         .route("/auth/register", post(register))
         .route("/auth/login", post(login))
         .route("/auth/password/reset", post(reset_password))
+        .route("/auth/password/change", post(change_password))
         .route("/auth/email/verify", post(verify_email))
         .route("/auth/google/native", post(google_native))
         .route("/auth/apple/native", post(apple_native))
@@ -435,6 +437,16 @@ async fn reset_password(
         .headers_mut()
         .insert(header::SET_COOKIE, clear_cookie());
     Ok(response)
+}
+
+async fn change_password(
+    State(service): State<IdentityService>,
+    Authenticated(auth): Authenticated,
+    Json(request): Json<ChangePasswordRequest>,
+) -> Result<StatusCode, AppError> {
+    let (current, new) = request.validate()?;
+    service.change_password(auth, current, new).await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 /// Browser sign-in kind: decides the state cookie's path and `SameSite` and the error tag.
