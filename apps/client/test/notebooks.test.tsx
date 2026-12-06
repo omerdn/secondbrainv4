@@ -139,7 +139,8 @@ describe("notebooks screen (Y1)", () => {
     await fireEvent.press(screen.getByRole("button", { name: "İş defterini paylaş" }));
     await fireEvent.press(await screen.findByRole("button", { name: "Üye ekle" }));
     await fireEvent.press(await screen.findByRole("radio", { name: "Düzenleyici" }));
-    await fireEvent.press(await screen.findByRole("button", { name: "Ayşe kişisini davet et" }));
+    await fireEvent.press(await screen.findByRole("checkbox", { name: "Ayşe" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Davet et (1)" }));
     // V7: who will see what is shown first; nothing is sent before confirming.
     expect(await screen.findByText("Sayfa · Plan")).toBeTruthy();
     expect(server.calls.some((c) => c.path === "/items/n2/invitations")).toBe(false);

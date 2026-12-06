@@ -531,8 +531,9 @@ describe("shared sessions (W6)", () => {
     await renderApp(server.api, "/session?shared=s2", { tokenStore: memoryTokenStore("t") });
     expect(await screen.findByText("Ayşe")).toBeTruthy();
     // Ayşe is already in; only Can can be invited.
-    expect(screen.queryByRole("button", { name: "Ayşe kişisini oturuma çağır" })).toBeNull();
-    await fireEvent.press(screen.getByRole("button", { name: "Can kişisini oturuma çağır" }));
+    expect(screen.queryByRole("checkbox", { name: "Ayşe" })).toBeNull();
+    await fireEvent.press(screen.getByRole("checkbox", { name: "Can" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Çağır (1)" }));
     await waitFor(() => {
       expect(server.calls.find((c) => c.path === "/sessions/s2/invitations")?.body).toEqual({
         user_id: "u3",

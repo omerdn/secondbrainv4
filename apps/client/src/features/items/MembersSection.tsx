@@ -1,23 +1,46 @@
 import { useApi, useIdempotentMutation } from "@secondbrain/api-client/react";
-import type { Friend, InvitationRole, Item } from "@secondbrain/api-types";
+import type { AccessPreviewRequest, Friend, InvitationRole, Item } from "@secondbrain/api-types";
 import { Button, IconButton, Sheet, Text } from "@secondbrain/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, View } from "react-native";
 
+import { FriendPicker } from "@/lib/people";
 import { ShareConfirmDialog } from "@/lib/share";
 
 import { invitable, rolesFor } from "./members";
 
 interface Choice {
-  friend: Friend;
+  friends: Friend[];
   role: InvitationRole;
 }
 
+/** One invitation per chosen friend; each key is derived from the action's, so a retry does not invite twice. */
+async function inviteAll(
+  api: ReturnType<typeof useApi>,
+  itemId: string,
+  { friends, role }: Choice,
+  idempotencyKey: string,
+): Promise<void> {
+  const results = await Promise.allSettled(
+    friends.map((friend) =>
+      api.items.invite(
+        itemId,
+        { to_user: friend.user_id, role },
+        { idempotencyKey: `${idempotencyKey}-${friend.user_id}` },
+      ),
+    ),
+  );
+  // Some may have gone through; the first failure says why.
+  const failed = results.find((result) => result.status === "rejected");
+  if (failed !== undefined) throw failed.reason as Error;
+}
+
 /**
- * An item's members (PRD N2, V5): roles, the owner's pending invitations, inviting a friend after
- * the access preview (V7, G5), removing a member, and leaving.
+ * An item's members (PRD N2, V5): roles, the owner's pending invitations, inviting friends after
+ * the access preview (V7, G5), removing a member, and leaving. Several friends are picked at once
+ * and get one warning and one approval (UX13).
  */
 export function MembersSection({ item, me }: { item: Item; me: string | null }) {
   const { t } = useTranslation();
@@ -36,19 +59,25 @@ export function MembersSection({ item, me }: { item: Item; me: string | null }) 
   const [picking, setPicking] = useState(false);
   const [role, setRole] = useState<InvitationRole | null>(null);
   const [choice, setChoice] = useState<Choice | null>(null);
+  // A fresh picker (empty search and choice) each time the sheet opens.
+  const [pickerKey, setPickerKey] = useState(0);
   const refresh = () =>
     Promise.all([
       client.invalidateQueries({ queryKey: key }),
       client.invalidateQueries({ queryKey: ["item", item.id, "access"] }),
     ]);
 
-  const invite = useIdempotentMutation<unknown, Choice>(
-    ({ friend, role: chosen }, idempotencyKey) =>
-      api.items.invite(item.id, { to_user: friend.user_id, role: chosen }, { idempotencyKey }),
+  const invite = useIdempotentMutation<void, Choice>(
+    (chosen, idempotencyKey) => inviteAll(api, item.id, chosen, idempotencyKey),
     {
       onSuccess: async () => {
         setChoice(null);
         setPicking(false);
+        await refresh();
+      },
+      // Some may have gone through; the list shows who is invited now.
+      onError: async () => {
+        setChoice(null);
         await refresh();
       },
     },
@@ -58,11 +87,28 @@ export function MembersSection({ item, me }: { item: Item; me: string | null }) 
     { onSuccess: refresh },
   );
 
+  // Stable per choice: the dialog runs a choice with nothing to warn about only once.
+  const requests = useMemo<AccessPreviewRequest[] | null>(
+    () =>
+      choice === null
+        ? null
+        : choice.friends.map((friend) => ({
+            action: "add_member",
+            item_id: item.id,
+            user_id: friend.user_id,
+            role: choice.role,
+          })),
+    [choice, item.id],
+  );
+
   if (!members.isSuccess) {
     return null;
   }
   const chosenRole = role ?? roles[0] ?? null;
   const candidates = friends.isSuccess ? invitable(friends.data, members.data) : [];
+  const knownNames = Object.fromEntries(
+    (choice?.friends ?? []).map((friend) => [friend.user_id, friend.display_name]),
+  );
   return (
     <View className="gap-2">
       <Text variant="label" tone="muted">
@@ -115,6 +161,8 @@ export function MembersSection({ item, me }: { item: Item; me: string | null }) 
             tone="primary"
             label={t("members.add")}
             onPress={() => {
+              invite.reset();
+              setPickerKey((k) => k + 1);
               setPicking(true);
             }}
           />
@@ -149,41 +197,23 @@ export function MembersSection({ item, me }: { item: Item; me: string | null }) 
               </Pressable>
             ))}
           </View>
-          <Text variant="label">{t("members.friend")}</Text>
-          {friends.isPending ? (
-            <Text tone="muted">{t("common.loading")}</Text>
-          ) : candidates.length === 0 ? (
-            <Text tone="muted">{t("members.noFriends")}</Text>
-          ) : (
-            candidates.map((friend) => (
-              <Pressable
-                key={friend.user_id}
-                accessibilityRole="button"
-                accessibilityLabel={t("members.inviteOf", { name: friend.display_name })}
-                onPress={() => {
-                  if (chosenRole !== null) setChoice({ friend, role: chosenRole });
-                }}
-                className="rounded-md border border-border p-3"
-              >
-                <Text>{friend.display_name}</Text>
-              </Pressable>
-            ))
-          )}
+          <Text variant="label">{t("members.friends")}</Text>
+          <FriendPicker
+            key={pickerKey}
+            friends={candidates}
+            loading={friends.isPending}
+            emptyText={t("members.noFriends")}
+            confirmLabel={t("members.invite")}
+            onConfirm={(chosen) => {
+              if (chosenRole !== null) setChoice({ friends: chosen, role: chosenRole });
+            }}
+          />
         </View>
       </Sheet>
 
       <ShareConfirmDialog
-        request={
-          choice === null
-            ? null
-            : {
-                action: "add_member",
-                item_id: item.id,
-                user_id: choice.friend.user_id,
-                role: choice.role,
-              }
-        }
-        knownNames={choice === null ? {} : { [choice.friend.user_id]: choice.friend.display_name }}
+        request={requests}
+        knownNames={knownNames}
         confirmLabel={t("members.invite")}
         busy={invite.isPending}
         onConfirm={() => {

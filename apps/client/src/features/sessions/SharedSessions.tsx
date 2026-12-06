@@ -3,10 +3,12 @@ import type { Friend, WorkSession } from "@secondbrain/api-types";
 import { Button, Card, Text } from "@secondbrain/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type Href, useRouter } from "expo-router";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
 import { useServerEvent } from "@/connectivity";
+import { FriendPicker } from "@/lib/people";
 
 import { invitable, participantName } from "./model";
 
@@ -130,8 +132,27 @@ export function Participants({ session, me }: { session: WorkSession; me: string
   const { t } = useTranslation();
   const api = useApi();
   const friends = useFriends();
-  const invite = useIdempotentMutation<unknown, string>((userId, idempotencyKey) =>
-    api.sessions.invite(session.id, userId, { idempotencyKey }),
+  // A fresh picker after each round of invitations.
+  const [round, setRound] = useState(0);
+  // Several friends at once (UX13); each invitation's key is derived from the round's.
+  const invite = useIdempotentMutation<void, string[]>(
+    async (userIds, idempotencyKey) => {
+      const results = await Promise.allSettled(
+        userIds.map((userId) =>
+          api.sessions.invite(session.id, userId, {
+            idempotencyKey: `${idempotencyKey}-${userId}`,
+          }),
+        ),
+      );
+      // Some may have gone through; the first failure says why.
+      const failed = results.find((result) => result.status === "rejected");
+      if (failed !== undefined) throw failed.reason as Error;
+    },
+    {
+      onSettled: () => {
+        setRound((r) => r + 1);
+      },
+    },
   );
   const names: readonly Friend[] = friends.data ?? [];
   const candidates = invitable(names, session.participants);
@@ -147,21 +168,16 @@ export function Participants({ session, me }: { session: WorkSession; me: string
           <Text variant="caption" tone="muted">
             {t("sessions.shared.inviteHint")}
           </Text>
-          <View className="flex-row flex-wrap gap-2">
-            {candidates.map((friend) => (
-              <Button
-                key={friend.user_id}
-                title={friend.display_name}
-                accessibilityLabel={t("sessions.shared.inviteOf", { name: friend.display_name })}
-                size="sm"
-                variant="secondary"
-                disabled={invite.isPending}
-                onPress={() => {
-                  invite.mutate(friend.user_id);
-                }}
-              />
-            ))}
-          </View>
+          <FriendPicker
+            key={round}
+            friends={candidates}
+            emptyText=""
+            confirmLabel={t("sessions.shared.invite")}
+            busy={invite.isPending}
+            onConfirm={(chosen) => {
+              invite.mutate(chosen.map((friend) => friend.user_id));
+            }}
+          />
         </View>
       ) : null}
       {invite.isSuccess ? (

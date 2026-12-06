@@ -32,6 +32,7 @@ const task = (owner: string): Item => ({
 const friends: Friend[] = [
   { user_id: "u2", display_name: "Ayşe", since: at },
   { user_id: "u3", display_name: "Can", since: at },
+  { user_id: "u4", display_name: "Deniz", since: at },
 ];
 
 /** A fake item backend whose members follow the screen. */
@@ -59,7 +60,12 @@ const backend = (owner: string, initial: ItemMembers, emptyPreview = false) => {
         ...members,
         pending: [
           ...members.pending,
-          { invitation_id: "inv1", user_id: body.to_user, display_name: "Can", role: body.role },
+          {
+            invitation_id: `inv-${body.to_user}`,
+            user_id: body.to_user,
+            display_name: friends.find((f) => f.user_id === body.to_user)?.display_name ?? "",
+            role: body.role,
+          },
         ],
       };
       return json(201, {});
@@ -97,7 +103,7 @@ describe("member rules", () => {
     expect(rolesFor("task")).toEqual(["assignee", "watcher"]);
     expect(rolesFor("notebook")).toEqual(["editor", "viewer"]);
     expect(rolesFor("page")).toEqual([]);
-    expect(invitable(friends, owned).map((f) => f.user_id)).toEqual(["u3"]);
+    expect(invitable(friends, owned).map((f) => f.user_id)).toEqual(["u3", "u4"]);
   });
 });
 
@@ -125,7 +131,8 @@ describe("member management (N2, V5, V7)", () => {
     expect(screen.getByText("Sorumlu")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Üye ekle" }));
     await fireEvent.press(await screen.findByRole("radio", { name: "İzleyici" }));
-    await fireEvent.press(await screen.findByRole("button", { name: "Can kişisini davet et" }));
+    await fireEvent.press(await screen.findByRole("checkbox", { name: "Can" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Davet et (1)" }));
     // The preview names the person the screen picked; nothing is sent before confirming.
     expect(await screen.findByText("Can")).toBeTruthy();
     expect(server.calls.some((c) => c.path === "/items/t1/invitations")).toBe(false);
@@ -150,7 +157,8 @@ describe("member management (N2, V5, V7)", () => {
     });
     await fireEvent.press(await screen.findByRole("button", { name: "Üye ekle" }));
     await fireEvent.press(await screen.findByRole("radio", { name: "İzleyici" }));
-    await fireEvent.press(await screen.findByRole("button", { name: "Can kişisini davet et" }));
+    await fireEvent.press(await screen.findByRole("checkbox", { name: "Can" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Davet et (1)" }));
     expect(await screen.findByText("Davet bekliyor · İzleyici")).toBeTruthy();
     expect(screen.queryByText("Paylaşımı onayla")).toBeNull();
   });
@@ -161,13 +169,54 @@ describe("member management (N2, V5, V7)", () => {
       tokenStore: memoryTokenStore("t"),
     });
     await fireEvent.press(await screen.findByRole("button", { name: "Üye ekle" }));
-    await fireEvent.press(await screen.findByRole("button", { name: "Can kişisini davet et" }));
+    await fireEvent.press(await screen.findByRole("checkbox", { name: "Can" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Davet et (1)" }));
     await screen.findByText("Can");
     await fireEvent.press(screen.getByRole("button", { name: "Vazgeç" }));
     await waitFor(() => {
-      expect(screen.queryByRole("button", { name: "Davet et" })).toBeNull();
+      expect(screen.queryByText("Paylaşımı onayla")).toBeNull();
     });
     expect(server.calls.some((c) => c.path === "/items/t1/invitations")).toBe(false);
+  });
+
+  it("searches, picks several friends and invites them after one warning (UX13)", async () => {
+    const server = backend("u1", owned);
+    await renderApp(server.api, "/?detail=item%3At1&panel=people", {
+      tokenStore: memoryTokenStore("t"),
+    });
+    await fireEvent.press(await screen.findByRole("button", { name: "Üye ekle" }));
+    // Members are not offered; the search narrows the list.
+    expect(screen.queryByRole("checkbox", { name: "Ayşe" })).toBeNull();
+    await fireEvent.changeText(screen.getByLabelText("Arkadaşlarında ara"), " den ");
+    expect(screen.queryByRole("checkbox", { name: "Can" })).toBeNull();
+    await fireEvent.press(screen.getByRole("checkbox", { name: "Deniz" }));
+    await fireEvent.changeText(screen.getByLabelText("Arkadaşlarında ara"), "");
+    await fireEvent.press(screen.getByRole("checkbox", { name: "Can" }));
+    expect(screen.getByRole("checkbox", { name: "Can", checked: true })).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Davet et (2)" }));
+    // One dialog for both, after a preview per person.
+    await screen.findByText("Paylaşımı onayla");
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Davet et" })).toBeEnabled();
+    });
+    const previews = server.calls.filter((c) => c.path === "/access/preview");
+    expect(previews.map((c) => (c.body as { user_id: string }).user_id).sort()).toEqual([
+      "u3",
+      "u4",
+    ]);
+    expect(server.calls.some((c) => c.path === "/items/t1/invitations")).toBe(false);
+    await fireEvent.press(screen.getByRole("button", { name: "Davet et" }));
+    expect(await screen.findByText("Deniz")).toBeTruthy();
+    await waitFor(() => {
+      expect(screen.getAllByText("Davet bekliyor · Sorumlu")).toHaveLength(2);
+    });
+    const invites = server.calls.filter((c) => c.path === "/items/t1/invitations");
+    expect(invites.map((c) => (c.body as { to_user: string }).to_user).sort()).toEqual([
+      "u3",
+      "u4",
+    ]);
+    const keys = invites.map((c) => c.headers["Idempotency-Key"] ?? c.headers["idempotency-key"]);
+    expect(new Set(keys).size).toBe(2);
   });
 
   it("lets the owner remove a member", async () => {

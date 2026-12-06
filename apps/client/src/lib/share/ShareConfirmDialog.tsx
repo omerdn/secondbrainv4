@@ -7,10 +7,14 @@ import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
 import { kindLabel } from "@/lib/items";
+import { mergePreviews } from "@/lib/people";
 
 export interface ShareConfirmDialogProps {
-  /** The action about to happen; `null` keeps the dialog closed. */
-  request: AccessPreviewRequest | null;
+  /**
+   * The action about to happen, or several that happen together (adding several people at once,
+   * UX13): they get one warning and one approval. `null` or an empty list keeps the dialog closed.
+   */
+  request: AccessPreviewRequest | readonly AccessPreviewRequest[] | null;
   /**
    * Names the caller already knows, by user id. The server does not name the person being added,
    * so the screen that picked them passes the name here.
@@ -41,15 +45,18 @@ export function ShareConfirmDialog({
 }: ShareConfirmDialogProps) {
   const { t } = useTranslation();
   const api = useApi();
+  const requests: readonly AccessPreviewRequest[] =
+    request === null ? [] : Array.isArray(request) ? request : [request as AccessPreviewRequest];
+  const open = requests.length > 0;
   const preview = useQuery({
-    queryKey: ["access", "preview", request],
-    queryFn: () => {
-      if (request === null) {
+    queryKey: ["access", "preview", requests],
+    queryFn: async () => {
+      if (!open) {
         throw new Error("no action to preview");
       }
-      return api.access.preview(request);
+      return mergePreviews(await Promise.all(requests.map((r) => api.access.preview(r))));
     },
-    enabled: request !== null,
+    enabled: open,
     // Always asks again: who can see an item may have changed since the last time.
     staleTime: 0,
     gcTime: 0,
@@ -58,16 +65,16 @@ export function ShareConfirmDialog({
   const ready = preview.isSuccess && !preview.isFetching;
   const nothingToWarn = ready && preview.data.items.length === 0;
   // Runs the action once per request when there is nothing to warn about.
-  const ran = useRef<AccessPreviewRequest | null>(null);
+  const ran = useRef<ShareConfirmDialogProps["request"]>(null);
   useEffect(() => {
-    if (request !== null && nothingToWarn && ran.current !== request) {
+    if (open && nothingToWarn && ran.current !== request) {
       ran.current = request;
       onConfirm();
     }
-  }, [request, nothingToWarn, onConfirm]);
+  }, [open, request, nothingToWarn, onConfirm]);
   return (
     <Sheet
-      visible={request !== null && !nothingToWarn}
+      visible={open && !nothingToWarn}
       onClose={onCancel}
       title={t("share.title")}
       closeLabel={t("share.cancel")}
