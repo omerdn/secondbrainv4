@@ -13,7 +13,7 @@ import {
   resetCredentials,
   user,
 } from "./support/api";
-import { renderApp } from "./support/router";
+import { renderApp, toSummary } from "./support/router";
 
 const at = "2026-11-28T09:00:00Z";
 
@@ -491,7 +491,9 @@ describe("team items (V7, V12, TK4, T5.2.5)", () => {
     await open(s, "/tasks");
     await fireEvent.press(await screen.findByRole("button", { name: "Yeni görev" }));
     await fireEvent.changeText(screen.getByLabelText("Başlık"), "Rapor");
+    await fireEvent.press(screen.getByRole("button", { name: "İleri" }));
     await fireEvent.changeText(screen.getByLabelText("Alt kırılım 1"), "Taslak");
+    await toSummary();
     // Personal by default; the team brings its mode and people.
     expect(await screen.findByRole("button", { name: "Ben" })).toBeTruthy();
     // The list's filter bar has a team chip too; the form's comes last.

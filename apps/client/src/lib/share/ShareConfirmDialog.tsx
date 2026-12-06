@@ -1,5 +1,5 @@
 import { useApi } from "@secondbrain/api-client/react";
-import type { AccessPreviewRequest } from "@secondbrain/api-types";
+import type { AccessPreview, AccessPreviewRequest } from "@secondbrain/api-types";
 import { Button, Sheet, Text } from "@secondbrain/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
@@ -20,6 +20,11 @@ export interface ShareConfirmDialogProps {
    * so the screen that picked them passes the name here.
    */
   knownNames?: Readonly<Record<string, string>>;
+  /**
+   * Adds what the server cannot see from the separate previews, e.g. that people being invited
+   * will also see pages linked in the same step. It may only add to the warning, never remove.
+   */
+  adjust?: (preview: AccessPreview) => AccessPreview;
   /** Names the action on the confirm button, e.g. "Bağla". */
   confirmLabel: string;
   /** Runs the action. Only reachable once the preview has been shown. */
@@ -38,6 +43,7 @@ export interface ShareConfirmDialogProps {
 export function ShareConfirmDialog({
   request,
   knownNames = {},
+  adjust,
   confirmLabel,
   onConfirm,
   onCancel,
@@ -54,7 +60,8 @@ export function ShareConfirmDialog({
       if (!open) {
         throw new Error("no action to preview");
       }
-      return mergePreviews(await Promise.all(requests.map((r) => api.access.preview(r))));
+      const merged = mergePreviews(await Promise.all(requests.map((r) => api.access.preview(r))));
+      return adjust === undefined ? merged : adjust(merged);
     },
     enabled: open,
     // Always asks again: who can see an item may have changed since the last time.

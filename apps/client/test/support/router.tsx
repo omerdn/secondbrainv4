@@ -1,5 +1,5 @@
 import { Slot } from "expo-router";
-import { renderRouter } from "expo-router/testing-library";
+import { fireEvent, renderRouter, screen } from "expo-router/testing-library";
 import type { ComponentType } from "react";
 
 import { ToastProvider } from "@secondbrain/ui";
@@ -115,4 +115,17 @@ export function renderApp(
     },
     { initialUrl },
   );
+}
+
+/**
+ * Walks a step-by-step creation (UX11) forward to its summary: optional steps are skipped, the
+ * rest go on with "İleri". The current step must already be filled in.
+ */
+export async function toSummary(finish = "Oluştur") {
+  for (let step = 0; step < 8; step += 1) {
+    if (screen.queryByRole("button", { name: finish }) !== null) return;
+    const skip = screen.queryByRole("button", { name: "Atla" });
+    await fireEvent.press(skip ?? screen.getByRole("button", { name: "İleri" }));
+  }
+  throw new Error("the summary was not reached");
 }

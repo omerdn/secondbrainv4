@@ -35,7 +35,7 @@ import { addDays, todayIn } from "@/lib/dates";
 import { i18n } from "@/lib/i18n";
 
 import { fakeServer, json, memoryTokenStore, resetCredentials, user } from "./support/api";
-import { renderApp } from "./support/router";
+import { renderApp, toSummary } from "./support/router";
 
 const at = "2026-11-23T12:00:00Z";
 
@@ -271,6 +271,9 @@ describe("routines screen (R1-R3, R13)", () => {
     await open(server, "/routines");
     await fireEvent.press(await screen.findByRole("button", { name: "Yeni rutin" }));
     await fireEvent.changeText(screen.getByLabelText("Ad"), "Su iç");
+    // Every field is also on the summary, still editable (UX11).
+    await fireEvent.press(screen.getByRole("button", { name: "İleri" }));
+    await toSummary();
     await fireEvent.press(screen.getByRole("button", { name: "Haftalık" }));
     expect(screen.getByText("Önizleme için planı tamamla.")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Pzt" }));
@@ -311,6 +314,9 @@ describe("routines screen (R1-R3, R13)", () => {
     await open(server, "/routines");
     await fireEvent.press(await screen.findByRole("button", { name: "Yeni rutin" }));
     await fireEvent.changeText(screen.getByLabelText("Ad"), "Fatura");
+    // Every field is also on the summary, still editable (UX11).
+    await fireEvent.press(screen.getByRole("button", { name: "İleri" }));
+    await toSummary();
     await fireEvent.press(screen.getByRole("button", { name: "Aylık" }));
     await fireEvent.press(screen.getByRole("button", { name: "Son gün" }));
     expect(
