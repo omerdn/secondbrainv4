@@ -24,6 +24,10 @@ import {
   nextOccurrences,
   normalizeTime,
   REMINDER_LIMIT,
+  splitHourDigits,
+  stepUnit,
+  timeDigits,
+  timeOf,
   validateForm,
 } from "@/features/routines/recurrence";
 import { linesOn, movedUp, recentDays } from "@/features/routines/shared";
@@ -189,6 +193,26 @@ describe("routine plan model (R1-R3, R13)", () => {
     });
   });
 
+  it("builds a reminder time from separate hour and minute fields (R13, T7.7.11)", () => {
+    expect(timeOf("8", "")).toBe("08:00");
+    expect(timeOf("7", "5")).toBe("07:05");
+    expect(timeOf("23", "59")).toBe("23:59");
+    expect(timeOf("", "30")).toBeNull();
+    expect(timeOf("24", "00")).toBeNull();
+    expect(timeOf("12", "60")).toBeNull();
+    expect(timeDigits("1a:2")).toBe("12");
+    expect(timeDigits("123")).toBe("12");
+    expect(splitHourDigits("7")).toEqual({ hour: "7" });
+    expect(splitHourDigits("073")).toEqual({ hour: "07", minute: "3" });
+    expect(splitHourDigits("07:30")).toEqual({ hour: "07", minute: "30" });
+    // The arrows wrap around and start an empty field from 0.
+    expect(stepUnit("23", 1, 23)).toBe("00");
+    expect(stepUnit("00", -1, 23)).toBe("23");
+    expect(stepUnit("", 1, 59)).toBe("01");
+    expect(stepUnit("", -1, 59)).toBe("59");
+    expect(stepUnit("75", 1, 59)).toBe("00");
+  });
+
   it("reads reminder times and dates", () => {
     expect(normalizeTime("7:5")).toBe("07:05");
     expect(normalizeTime("20.30")).toBe("20:30");
@@ -254,11 +278,14 @@ describe("routines screen (R1-R3, R13)", () => {
     await fireEvent.changeText(screen.getByLabelText("Günlük hedef (kaç kez)"), "8");
     await fireEvent.changeText(screen.getByLabelText("Başlangıç"), "23.11.2026");
     await fireEvent.changeText(screen.getByLabelText("Saat dilimi"), "Europe/Istanbul");
-    await fireEvent.changeText(screen.getByLabelText("Hatırlatma saati (SS:DD)"), "8:00");
+    // R13, T7.7.11: hour and minute are separate fields; no ":" is typed.
+    await fireEvent.changeText(screen.getByLabelText("Hatırlatma saati: Saat"), "8");
     await fireEvent.press(screen.getByRole("button", { name: "Saati ekle" }));
-    await fireEvent.changeText(screen.getByLabelText("Hatırlatma saati (SS:DD)"), "25:00");
+    expect(screen.getByLabelText("Hatırlatma saati: Saat")).toHaveProp("value", "");
+    await fireEvent.changeText(screen.getByLabelText("Hatırlatma saati: Saat"), "25");
     await fireEvent.press(screen.getByRole("button", { name: "Saati ekle" }));
-    expect(screen.getByText("Saati SS:DD olarak yaz.")).toBeTruthy();
+    expect(screen.getByText("Saat 00–23, dakika 00–59 arasında olmalı.")).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText("Hatırlatma saati: Saat"), "");
     const preview = screen.getByLabelText("Sonraki tekrarlar");
     expect(within(preview).getByText("Her hafta: Pzt, Per")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Oluştur" }));

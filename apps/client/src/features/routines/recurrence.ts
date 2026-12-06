@@ -112,6 +112,39 @@ export function normalizeTime(raw: string): string | null {
   return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
 }
 
+/** What an hour or minute field keeps of the typed text: at most two digits. */
+export function timeDigits(raw: string): string {
+  return raw.replace(/\D/g, "").slice(0, 2);
+}
+
+/**
+ * The hour field's text split into the hour (two digits at most) and, when more digits were
+ * typed in a row ("0730"), the minute they carry on into; `minute` is absent otherwise.
+ */
+export function splitHourDigits(raw: string): { hour: string; minute?: string } {
+  const digits = raw.replace(/\D/g, "").slice(0, 4);
+  return digits.length > 2
+    ? { hour: digits.slice(0, 2), minute: digits.slice(2) }
+    : { hour: digits };
+}
+
+/**
+ * An hour (`max` 23) or minute (`max` 59) moved by `delta` with the arrows, wrapping around
+ * (23 → 00); an empty field starts from 0. Two digits.
+ */
+export function stepUnit(raw: string, delta: number, max: number): string {
+  const current = raw === "" ? 0 : Math.min(Number(raw), max);
+  const size = max + 1;
+  const next = (((current + delta) % size) + size) % size;
+  return String(next).padStart(2, "0");
+}
+
+/** The reminder time of the two fields as `HH:MM`, or `null` when the hour is missing or out of range. An empty minute is :00. */
+export function timeOf(hour: string, minute: string): string | null {
+  if (hour.trim() === "") return null;
+  return normalizeTime(`${hour.trim()}:${minute.trim() === "" ? "0" : minute.trim()}`);
+}
+
 /** The reminders with `time` added once, in order; unchanged at the limit (R13). */
 export function addReminder(reminders: string[], time: string): string[] {
   if (reminders.includes(time) || reminders.length >= REMINDER_LIMIT) {
