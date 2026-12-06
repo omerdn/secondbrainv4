@@ -1,6 +1,6 @@
 //! A goal's progress from real tasks and routines (T2.3.2, PRD D3-D6), against Postgres 17: the
 //! modules measure their own items through `ProgressProvider` and a routine only counts inside
-//! the goal's range (D5). Requires Docker (or `TEST_DATABASE_URL`).
+//! the goal's range (D5), also after its dates move (D7). Requires Docker (or `TEST_DATABASE_URL`).
 
 // Integration-test file: panics are the failure mechanism, including in helpers.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
@@ -10,7 +10,7 @@ use std::sync::Arc;
 use access::{AccessConfig, AccessEngine};
 use chrono::{Duration, NaiveDate, TimeZone, Utc};
 use db::testing::TestDb;
-use goals::{CreateGoalRequest, GoalProgressQuery, GoalsService};
+use goals::{CreateGoalRequest, GoalProgressQuery, GoalsService, UpdateGoalRequest};
 use items::{ItemsAccessContext, ItemsService};
 use kernel::FixedClock;
 use routines::{CompleteRoutineRequest, CreateRoutineRequest, RoutinesService};
@@ -159,4 +159,38 @@ async fn d5_a_routine_counts_only_inside_the_goal_and_tasks_weigh_in() {
     assert!(close(p.actual, actual));
     assert!(close(p.expected, (8.0 / 14.0 + 4.0 / 7.0) / 2.0));
     assert!(close(p.pace, p.actual / p.expected));
+
+    // D7: moving the dates to the 20th-26th recomputes the overlap with the routine (D5): its
+    // first three days now count, and the whole range is behind us.
+    let moved = goals
+        .update(
+            me,
+            goal,
+            UpdateGoalRequest {
+                start_date: Some(day(20)),
+                end_date: Some(day(26)),
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!((moved.start_date, moved.end_date), (day(20), day(26)));
+    let p = goals
+        .progress(
+            me,
+            goal,
+            GoalProgressQuery {
+                today: Some(day(26)),
+            },
+        )
+        .await
+        .unwrap();
+    let routine_part = p.items.iter().find(|i| i.item.id == routine).unwrap();
+    let task_part = p.items.iter().find(|i| i.item.id == task.item.id).unwrap();
+    assert!(close(routine_part.total, 14.0));
+    assert!(close(routine_part.done, 14.0));
+    assert!(close(routine_part.expected_to_date, 14.0));
+    assert!(close(task_part.expected, 1.0));
+    assert!(close(p.actual, (1.0 + 0.25) / 2.0));
+    assert!(close(p.expected, 1.0));
+    assert!(close(p.pace, p.actual));
 }

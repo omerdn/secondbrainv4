@@ -2,6 +2,8 @@ import type { Goal, GoalProgress, Item } from "@secondbrain/api-types";
 import { act, fireEvent, screen, waitFor } from "expo-router/testing-library";
 
 import {
+  dateErrors,
+  datesRequest,
   emptyGoalForm,
   equalShares,
   goalErrors,
@@ -101,6 +103,27 @@ describe("goal model (D1-D3)", () => {
     expect(shares.get("r1")).toBe(0.5);
     expect(shares.has("p1")).toBe(false);
     expect(equalShares([link(page)]).size).toBe(0);
+  });
+});
+
+describe("moving a goal's dates (D1, D7)", () => {
+  const current = { start_date: "2026-12-01", end_date: "2026-12-31" };
+
+  it("checks both dates as at creation", () => {
+    expect(dateErrors("", "2026-12-31")).toEqual({ startDate: "required" });
+    expect(dateErrors("2026-12-01", "")).toEqual({ endDate: "required" });
+    expect(dateErrors("2026-12-10", "2026-12-01")).toEqual({ endDate: "endBeforeStart" });
+    expect(dateErrors("2026-13-01", "2026-12-01")).toEqual({ startDate: "invalidDay" });
+    expect(dateErrors("2026-12-01", "2026-12-01")).toEqual({});
+  });
+
+  it("sends only the dates that changed", () => {
+    expect(datesRequest(current, "2026-12-01", "2027-01-15")).toEqual({ end_date: "2027-01-15" });
+    expect(datesRequest(current, " 2026-11-20 ", "2026-12-31")).toEqual({
+      start_date: "2026-11-20",
+    });
+    expect(datesRequest(current, "2026-12-01", "2026-12-31")).toBeNull();
+    expect(datesRequest(current, "2026-12-31", "2026-12-01")).toBeNull();
   });
 });
 
@@ -245,6 +268,56 @@ describe("goals screens (D1-D3)", () => {
       expect(screen.queryByText("Payı: %50")).toBeNull();
     });
     expect(server.calls.some((call) => call.method === "DELETE")).toBe(true);
+  });
+
+  it("moves the dates from the pencil and reloads the progress (D7)", async () => {
+    let current = goal();
+    const server = fakeServer({
+      "GET /me": () => json(200, user),
+      "GET /goals/g1": () => json(200, current),
+      "GET /goals/g1/progress": () => json(200, noProgress),
+      "GET /items/filter": () => json(200, { items: [], next_cursor: null }),
+      "PATCH /goals/g1": (call) => {
+        current = { ...current, ...(call.body as Partial<Goal>) };
+        return json(200, current);
+      },
+    });
+    await open(server, "/goals/g1");
+    expect(await screen.findByText("01.12.2026 – 31.12.2026")).toBeTruthy();
+    const progressCalls = () =>
+      server.calls.filter((call) => call.path.startsWith("/goals/g1/progress")).length;
+    const before = progressCalls();
+
+    await fireEvent.press(screen.getByRole("button", { name: "Tarihleri düzenle" }));
+    expect(await screen.findByText("Hedefin tarihleri")).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText("Bitiş"), "20.11.2026");
+    await fireEvent.press(screen.getByRole("button", { name: "Kaydet" }));
+    expect(screen.getByText("Bitiş, başlangıçtan önce olamaz.")).toBeTruthy();
+    expect(server.calls.some((call) => call.method === "PATCH")).toBe(false);
+
+    await fireEvent.changeText(screen.getByLabelText("Bitiş"), "15.01.2027");
+    await fireEvent.press(screen.getByRole("button", { name: "Kaydet" }));
+    expect(await screen.findByText("01.12.2026 – 15.01.2027")).toBeTruthy();
+    const patch = server.calls.find((call) => call.method === "PATCH");
+    expect(patch?.body).toEqual({ end_date: "2027-01-15" });
+    expect(patch?.headers["Idempotency-Key"] ?? patch?.headers["idempotency-key"]).toBeTruthy();
+    await waitFor(() => {
+      expect(progressCalls()).toBeGreaterThan(before);
+    });
+  });
+
+  it("offers no pencil on a goal in the trash", async () => {
+    await open(
+      fakeServer({
+        "GET /me": () => json(200, user),
+        "GET /goals/g1": () => json(200, { ...goal(), item: { ...goalItem, deleted_at: at } }),
+        "GET /goals/g1/progress": () => json(200, noProgress),
+        "GET /items/filter": () => json(200, { items: [], next_cursor: null }),
+      }),
+      "/goals/g1",
+    );
+    expect(await screen.findByText("01.12.2026 – 31.12.2026")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Tarihleri düzenle" })).toBeNull();
   });
 
   it("does not reveal a goal it cannot see", async () => {

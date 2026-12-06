@@ -1311,6 +1311,10 @@ export const en: Catalog = {
     emptyHint:
       "Pick a date range and link your tasks, routines and trackers; your progress is worked out for you.",
     dates: "{{start}} – {{end}}",
+    editDates: "Edit dates",
+    editDatesTitle: "Goal dates",
+    editDatesHint: "When the dates change, progress and pace are recalculated over the new range.",
+    saveDates: "Save",
     progress: "Progress",
     actual: "Done: {{percent}}%",
     actualHint: "Over the whole period",
