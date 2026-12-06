@@ -15,9 +15,14 @@ email: string,
  */
 password: string, 
 /**
- * Name shown to other people.
+ * The username (AK6): 3–30 letters, digits, `.` or `_`, unique regardless of letter case
+ * and Turkish letters. Shown to other people as written.
  */
-display_name: string, 
+username?: string, 
+/**
+ * Older clients send a name instead of a username; a username is then made from it.
+ */
+display_name?: string, 
 /**
  * See [`ClientKind`].
  */

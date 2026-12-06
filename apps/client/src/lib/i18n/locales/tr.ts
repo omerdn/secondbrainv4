@@ -1427,6 +1427,8 @@ export const tr = {
     newPassword: "Yeni şifre",
     confirmPassword: "Şifre (tekrar)",
     displayName: "Adın",
+    username: "Kullanıcı adı",
+    usernameHint: "3–30 karakter: harf, rakam, . ve _. Boşluk olmaz.",
     passwordHint: "En az 8 karakter.",
     login: {
       title: "Giriş yap",
@@ -1490,6 +1492,10 @@ export const tr = {
       tooLong: "Çok uzun.",
       mismatch: "Şifreler aynı değil.",
       invalid: "Geçersiz değer.",
+      usernameChars: "Yalnız harf, rakam, . ve _ kullanabilirsin; boşluk olmaz.",
+      usernameShort: "Kullanıcı adı en az 3 karakter olmalı.",
+      usernameLong: "Kullanıcı adı en fazla 30 karakter olabilir.",
+      usernameTaken: "Bu kullanıcı adı alınmış.",
     },
     errors: {
       badCredentials: "E-posta veya şifre hatalı.",

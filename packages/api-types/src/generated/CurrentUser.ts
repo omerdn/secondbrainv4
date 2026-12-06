@@ -14,6 +14,10 @@ id: string,
  */
 email: string, 
 /**
+ * The username, as written (AK6).
+ */
+username: string, 
+/**
  * Name shown to other people.
  */
 display_name: string, 

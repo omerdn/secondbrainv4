@@ -32,26 +32,35 @@ describe("validation (mirrors identity model.rs / password.rs)", () => {
     expect(validateLogin({ email: " Ali@Example.com ", password: "short" })).toEqual({});
   });
 
-  it("register checks name, e-mail and password length in characters", () => {
-    expect(validateRegister({ displayName: "  ", email: "a@b.co", password: "12345678" })).toEqual({
-      display_name: tr("auth.validation.required"),
+  it("register checks the username (AK6), e-mail and password length in characters", () => {
+    expect(validateRegister({ username: "  ", email: "a@b.co", password: "12345678" })).toEqual({
+      username: tr("auth.validation.required"),
     });
     expect(
-      validateRegister({ displayName: "ğ".repeat(101), email: "a@b.co", password: "1234567" }),
+      validateRegister({ username: "ali veli", email: "a@b.co", password: "1234567" }),
     ).toEqual({
-      display_name: tr("auth.validation.tooLong"),
+      username: tr("auth.validation.usernameChars"),
       password: tr("auth.validation.passwordShort"),
     });
-    // 8 multi-byte characters are 8 characters, not 16 bytes.
-    expect(validateRegister({ displayName: "Ali", email: "a@b.co", password: "şşşşşşşş" })).toEqual(
-      {},
-    );
+    expect(validateRegister({ username: "al", email: "a@b.co", password: "12345678" })).toEqual({
+      username: tr("auth.validation.usernameShort"),
+    });
     expect(
-      validateRegister({ displayName: "Ali", email: "a@b.co", password: "x".repeat(129) }),
+      validateRegister({ username: "ğ".repeat(31), email: "a@b.co", password: "12345678" }),
+    ).toEqual({ username: tr("auth.validation.usernameLong") });
+    expect(validateRegister({ username: "josé", email: "a@b.co", password: "12345678" })).toEqual({
+      username: tr("auth.validation.usernameChars"),
+    });
+    // Turkish letters, digits, "." and "_" are allowed; 8 multi-byte characters are 8 characters.
+    expect(
+      validateRegister({ username: "Çağrı.Öz_42", email: "a@b.co", password: "şşşşşşşş" }),
+    ).toEqual({});
+    expect(
+      validateRegister({ username: "Ali", email: "a@b.co", password: "x".repeat(129) }),
     ).toEqual({ password: tr("auth.validation.passwordLong") });
     expect(
       validateRegister({
-        displayName: "Ali",
+        username: "Ali",
         email: `${"a".repeat(250)}@b.co`,
         password: "12345678",
       }),
@@ -76,13 +85,13 @@ describe("fromApiError", () => {
     const error = new ApiError("validation_failed", "x", 422, {
       password: [{ field: "password", code: "too_short", message: "" }],
       email: [{ field: "email", code: "invalid", message: "" }],
-      display_name: [{ field: "display_name", code: "too_long", message: "" }],
+      username: [{ field: "username", code: "taken", message: "" }],
     });
     expect(fromApiError(error, "register")).toEqual({
       fields: {
         password: tr("auth.validation.passwordShort"),
         email: tr("auth.validation.email"),
-        display_name: tr("auth.validation.tooLong"),
+        username: tr("auth.validation.usernameTaken"),
       },
       form: null,
     });

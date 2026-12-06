@@ -31,6 +31,7 @@ export const apiError = (status: number, code: string, fields: unknown[] = []) =
 export const user = {
   id: "u1",
   email: "ali@example.com",
+  username: "Ali",
   display_name: "Ali",
   avatar_url: null,
   timezone: "Europe/Istanbul",

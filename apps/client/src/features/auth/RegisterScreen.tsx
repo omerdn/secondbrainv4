@@ -15,14 +15,14 @@ import { ProviderButtons } from "./ProviderButtons";
 import { useSession } from "./session";
 import { type FieldErrors, fromApiError, hasErrors, validateRegister } from "./validation";
 
-/** E-mail + password registration (HS1); the account is signed in right away. */
+/** E-mail + password registration with a username (HS1, AK6); the account is signed in right away. */
 export function RegisterScreen() {
   const { t } = useTranslation();
   const api = useApi();
   const session = useSession();
   const router = useRouter();
 
-  const [displayName, setDisplayName] = useState("");
+  const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -35,7 +35,7 @@ export function RegisterScreen() {
   });
 
   const submit = async () => {
-    const found = validateRegister({ email, password, displayName });
+    const found = validateRegister({ email, password, username });
     setErrors(found);
     setFormError(null);
     setConsentError(accepted ? null : t("auth.legal.required"));
@@ -43,7 +43,7 @@ export function RegisterScreen() {
     try {
       const response = await register.mutateAsync({
         accepted_legal: acceptancesOf(documents.data),
-        display_name: displayName.trim(),
+        username: username.trim(),
         email: email.trim(),
         password,
         client: session.client,
@@ -60,12 +60,16 @@ export function RegisterScreen() {
   return (
     <AuthScaffold title={t("auth.register.title")}>
       <Input
-        label={t("auth.displayName")}
-        value={displayName}
-        onChangeText={setDisplayName}
-        error={errors.display_name}
-        autoComplete="name"
-        textContentType="name"
+        label={t("auth.username")}
+        value={username}
+        onChangeText={setUsername}
+        error={errors.username}
+        hint={t("auth.usernameHint")}
+        autoCapitalize="none"
+        autoCorrect={false}
+        maxLength={30}
+        autoComplete="username-new"
+        textContentType="nickname"
       />
       <Input
         label={t("auth.email")}

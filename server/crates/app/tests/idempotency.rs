@@ -106,7 +106,7 @@ impl App {
             .register(NewAccount {
                 email: email.into(),
                 password: "correct horse".into(),
-                display_name: "T".into(),
+                name: identity::model::AccountName::FromDisplayName("T".into()),
                 device: None,
             })
             .await

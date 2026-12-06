@@ -45,8 +45,15 @@ pub struct RegisterRequest {
     pub email: String,
     /// At least 8, at most 128 characters.
     pub password: String,
-    /// Name shown to other people.
-    pub display_name: String,
+    /// The username (AK6): 3–30 letters, digits, `.` or `_`, unique regardless of letter case
+    /// and Turkish letters. Shown to other people as written.
+    #[serde(default)]
+    #[ts(optional)]
+    pub username: Option<String>,
+    /// Older clients send a name instead of a username; a username is then made from it.
+    #[serde(default)]
+    #[ts(optional)]
+    pub display_name: Option<String>,
     /// See [`ClientKind`].
     pub client: ClientKind,
     /// Optional label for the session list, e.g. "iPhone".
@@ -286,6 +293,8 @@ pub struct CurrentUser {
     pub id: UserId,
     /// Sign-in address.
     pub email: String,
+    /// The username, as written (AK6).
+    pub username: String,
     /// Name shown to other people.
     pub display_name: String,
     /// Avatar image URL, if set.
@@ -344,8 +353,18 @@ pub struct SessionInfo {
 pub struct NewAccount {
     pub email: String,
     pub password: String,
-    pub display_name: String,
+    pub name: AccountName,
     pub device: Option<String>,
+}
+
+/// The name of a new account (AK6).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum AccountName {
+    /// The username the user chose; it is also the shown name.
+    Chosen(String),
+    /// An older client sent a display name: it stays the shown name, and a free username is
+    /// made from it.
+    FromDisplayName(String),
 }
 
 /// Checks the shape of an e-mail address. Deliverability is proven later by verification
@@ -382,19 +401,34 @@ impl RegisterRequest {
     /// Validates and normalizes the request (trims e-mail, name and device).
     pub fn validate(self) -> Result<NewAccount, ValidationErrors> {
         let email = self.email.trim().to_owned();
-        let display_name = self.display_name.trim().to_owned();
         let device = clean_device(self.device);
 
         let mut errors = ValidationErrors::new();
         errors
             .check(check_email("email", &email))
-            .check(check_password("password", &self.password))
-            .check(non_blank("display_name", &display_name))
-            .check(max_chars(
-                "display_name",
-                &display_name,
-                MAX_DISPLAY_NAME_CHARS,
-            ));
+            .check(check_password("password", &self.password));
+        let display_name = self
+            .display_name
+            .map(|n| n.trim().to_owned())
+            .filter(|n| !n.is_empty());
+        let name = match (self.username.map(|n| n.trim().to_owned()), display_name) {
+            (Some(username), _) => {
+                errors.check(crate::username::check("username", &username));
+                AccountName::Chosen(username)
+            }
+            (None, Some(display_name)) => {
+                errors.check(max_chars(
+                    "display_name",
+                    &display_name,
+                    MAX_DISPLAY_NAME_CHARS,
+                ));
+                AccountName::FromDisplayName(display_name)
+            }
+            (None, None) => {
+                errors.check(crate::username::check("username", ""));
+                AccountName::Chosen(String::new())
+            }
+        };
         if let Some(device) = &device {
             errors.check(max_chars("device", device, MAX_DEVICE_CHARS));
         }
@@ -408,7 +442,7 @@ impl RegisterRequest {
         Ok(NewAccount {
             email,
             password: self.password,
-            display_name,
+            name,
             device,
         })
     }
@@ -455,7 +489,8 @@ mod tests {
         RegisterRequest {
             email: email.into(),
             password: password.into(),
-            display_name: name.into(),
+            username: Some(name.into()),
+            display_name: None,
             client: ClientKind::Web,
             device: Some("  ".into()),
             accepted_legal: crate::legal::current_acceptances(),
@@ -476,8 +511,37 @@ mod tests {
             .validate()
             .unwrap();
         assert_eq!(account.email, "Ada@Example.test");
-        assert_eq!(account.display_name, "Ada");
+        assert_eq!(account.name, AccountName::Chosen("Ada".into()));
         assert_eq!(account.device, None);
+    }
+
+    #[test]
+    fn ak6_an_older_client_sends_a_display_name_instead() {
+        let mut request = register("a@x.test", "12345678", "ignored");
+        request.username = None;
+        request.display_name = Some(" Ada Lovelace ".into());
+        let account = request.validate().unwrap();
+        assert_eq!(
+            account.name,
+            AccountName::FromDisplayName("Ada Lovelace".into())
+        );
+        let mut neither = register("a@x.test", "12345678", "ignored");
+        neither.username = None;
+        neither.display_name = Some("  ".into());
+        let err = neither.validate().unwrap_err();
+        assert_eq!(fields(&err), [("username", FieldErrorCode::Required)]);
+    }
+
+    #[test]
+    fn ak6_the_username_rules_apply_at_registration() {
+        let err = register("a@x.test", "12345678", "ada lovelace")
+            .validate()
+            .unwrap_err();
+        assert_eq!(fields(&err), [("username", FieldErrorCode::Invalid)]);
+        let err = register("a@x.test", "12345678", "ad")
+            .validate()
+            .unwrap_err();
+        assert_eq!(fields(&err), [("username", FieldErrorCode::TooShort)]);
     }
 
     #[test]
@@ -506,11 +570,13 @@ mod tests {
 
     #[test]
     fn password_length_is_counted_in_characters() {
-        let err = register("a@x.test", "ğğğğğğğ", "A").validate().unwrap_err();
+        let err = register("a@x.test", "ğğğğğğğ", "Ada")
+            .validate()
+            .unwrap_err();
         assert_eq!(fields(&err), [("password", FieldErrorCode::TooShort)]);
-        assert!(register("a@x.test", "ğğğğğğğğ", "A").validate().is_ok());
+        assert!(register("a@x.test", "ğğğğğğğğ", "Ada").validate().is_ok());
         let long = "x".repeat(MAX_PASSWORD_CHARS + 1);
-        let err = register("a@x.test", &long, "A").validate().unwrap_err();
+        let err = register("a@x.test", &long, "Ada").validate().unwrap_err();
         assert_eq!(fields(&err), [("password", FieldErrorCode::TooLong)]);
     }
 
@@ -522,7 +588,7 @@ mod tests {
             [
                 ("email", FieldErrorCode::Invalid),
                 ("password", FieldErrorCode::TooShort),
-                ("display_name", FieldErrorCode::Required),
+                ("username", FieldErrorCode::Required),
             ]
         );
     }

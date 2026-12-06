@@ -13,9 +13,10 @@ const t = i18n.t.bind(i18n);
 export const MIN_PASSWORD_CHARS = 8;
 export const MAX_PASSWORD_CHARS = 128;
 export const MAX_EMAIL_CHARS = 254;
-export const MAX_DISPLAY_NAME_CHARS = 100;
+export const MIN_USERNAME_CHARS = 3;
+export const MAX_USERNAME_CHARS = 30;
 
-export type Field = "email" | "password" | "display_name" | "confirm";
+export type Field = "email" | "password" | "username" | "confirm";
 export type FieldErrors = Partial<Record<Field, string>>;
 
 /** Unicode scalar count, matching Rust's `chars().count()`. */
@@ -51,19 +52,26 @@ export function validateLogin(input: { email: string; password: string }): Field
   });
 }
 
+/** The username characters (AK6, identity `username.rs`): ASCII letters and digits, the Turkish letters, `.` and `_`. */
+const USERNAME_CHARS = /^[A-Za-z0-9çğıöşüÇĞİÖŞÜ._]*$/u;
+
+/** The username rules (AK6); whether it is free only the server knows. */
+export function username(value: string): string | undefined {
+  const name = value.trim();
+  if (name.length === 0) return t("auth.validation.required");
+  if (!USERNAME_CHARS.test(name)) return t("auth.validation.usernameChars");
+  if (chars(name) < MIN_USERNAME_CHARS) return t("auth.validation.usernameShort");
+  if (chars(name) > MAX_USERNAME_CHARS) return t("auth.validation.usernameLong");
+  return undefined;
+}
+
 export function validateRegister(input: {
   email: string;
   password: string;
-  displayName: string;
+  username: string;
 }): FieldErrors {
-  const name = input.displayName.trim();
   return compact({
-    display_name:
-      name.length === 0
-        ? t("auth.validation.required")
-        : chars(name) > MAX_DISPLAY_NAME_CHARS
-          ? t("auth.validation.tooLong")
-          : undefined,
+    username: username(input.username),
     email: email(input.email),
     password: newPassword(input.password),
   });
@@ -99,6 +107,21 @@ function fieldCodeMessage(code: string): string {
   return t(key ?? "auth.validation.invalid");
 }
 
+function usernameCodeMessage(code: string): string {
+  switch (code) {
+    case "taken":
+      return t("auth.validation.usernameTaken");
+    case "too_short":
+      return t("auth.validation.usernameShort");
+    case "too_long":
+      return t("auth.validation.usernameLong");
+    case "invalid":
+      return t("auth.validation.usernameChars");
+    default:
+      return fieldCodeMessage(code);
+  }
+}
+
 /** Server error → per-field messages plus one form-level message (or none). */
 export function fromApiError(
   error: unknown,
@@ -110,17 +133,19 @@ export function fromApiError(
   switch (error.code) {
     case "validation_failed": {
       const fields: FieldErrors = {};
-      for (const field of ["email", "password", "display_name"] as const) {
+      for (const field of ["email", "password", "username"] as const) {
         const first = error.fields[field]?.[0];
         if (first !== undefined) {
           fields[field] =
-            field === "password" && first.code === "too_short"
-              ? t("auth.validation.passwordShort")
-              : field === "password" && first.code === "too_long"
-                ? t("auth.validation.passwordLong")
-                : field === "email" && first.code === "invalid"
-                  ? t("auth.validation.email")
-                  : fieldCodeMessage(first.code);
+            field === "username"
+              ? usernameCodeMessage(first.code)
+              : field === "password" && first.code === "too_short"
+                ? t("auth.validation.passwordShort")
+                : field === "password" && first.code === "too_long"
+                  ? t("auth.validation.passwordLong")
+                  : field === "email" && first.code === "invalid"
+                    ? t("auth.validation.email")
+                    : fieldCodeMessage(first.code);
         }
       }
       return { fields, form: hasErrors(fields) ? null : t("auth.errors.generic") };
