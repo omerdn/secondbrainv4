@@ -430,6 +430,29 @@ pub fn message_of(payload: &NotificationPayload) -> PushMessage {
             url: "/notifications".into(),
             tag: format!("invitation:{invitation_id}"),
         },
+        NotificationPayload::GoalAccessRequest {
+            request_id,
+            item_title,
+            user_name,
+            ..
+        } => PushMessage {
+            title: format!("{user_name} hedefteki nesneni görmek istiyor"),
+            body: item_title.clone(),
+            url: "/notifications".into(),
+            tag: format!("goal-access:{request_id}"),
+        },
+        NotificationPayload::GoalAccessDeclined {
+            item_id,
+            item_title,
+            user_name,
+            owner_name,
+            ..
+        } => PushMessage {
+            title: format!("{owner_name}, {user_name} için erişim vermedi"),
+            body: item_title.clone(),
+            url: "/notifications".into(),
+            tag: format!("goal-access-declined:{item_id}"),
+        },
         NotificationPayload::RoutineReminder {
             routine_id,
             title,

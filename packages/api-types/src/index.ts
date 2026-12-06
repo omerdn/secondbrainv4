@@ -80,6 +80,7 @@ export type * from "./generated/Friend";
 export type * from "./generated/Goal";
 export type * from "./generated/GoalItemProgress";
 export type * from "./generated/GoalLink";
+export type * from "./generated/GoalPendingAccess";
 export type * from "./generated/GoalProgress";
 export type * from "./generated/GoalSpan";
 export type * from "./generated/GoogleNativeRequest";

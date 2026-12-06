@@ -743,3 +743,206 @@ async fn d9_deleting_the_goal_or_the_item_ends_what_came_through_it() {
     assert!(!w.sees(w.ayse, task).await);
     assert!(w.sees(w.ali, task).await);
 }
+
+// --- D10: pending access for people who join after a K2 link (T7.7.24) ---
+
+async fn requests(w: &World, event: &str) -> Vec<serde_json::Value> {
+    sqlx::query_scalar("SELECT payload FROM outbox WHERE event_type = $1 ORDER BY id")
+        .bind(event)
+        .fetch_all(w.db.pool())
+        .await
+        .unwrap()
+}
+
+#[tokio::test]
+async fn d10_a_late_member_waits_for_the_owner_and_sees_nothing_of_the_item() {
+    let w = World::new().await;
+    let goal = w.goal().await.item.id;
+    w.grant(RelationTuple::new(goal, Relation::Watcher, w.ayse))
+        .await;
+    // Ayşe's task, shared with Ali, linked under K2.
+    let hers = w.item(w.ayse, "task").await;
+    w.grant(RelationTuple::new(hers, Relation::Watcher, w.ali))
+        .await;
+    w.goals.link(w.ali, goal, hers).await.unwrap();
+    w.fixed.set(hers, 0.5, 1.0, 1.0);
+    // Ali adds Cem to the goal; Cem cannot see Ayşe's task, so Ayşe is asked.
+    let cem = Uuid::now_v7();
+    w.grant(RelationTuple::new(goal, Relation::Watcher, cem))
+        .await;
+    w.goals.request_access(goal, cem, w.ali).await.unwrap();
+    w.goals.request_access(goal, cem, w.ali).await.unwrap();
+    let asked = requests(&w, "goal.access_requested").await;
+    assert_eq!(asked.len(), 1, "asked once");
+    assert_eq!(asked[0]["owner_id"], serde_json::json!(w.ayse));
+    let id: Uuid = serde_json::from_value(asked[0]["request_id"].clone()).unwrap();
+
+    // V9: Cem sees the goal and its total, never the task, its id or its title.
+    let seen = w.goals.goal(cem, goal).await.unwrap();
+    assert!(seen.links.is_empty());
+    assert!(seen.pending_access.is_empty());
+    let text = serde_json::to_string(&seen).unwrap();
+    assert!(!text.contains(&hers.to_string()) && !text.contains("a task"));
+    assert!(matches!(
+        w.goals.access_request(cem, id).await,
+        Err(AppError::NotFound)
+    ));
+    // The others see who waits for which item.
+    let pending = w.goals.goal(w.ali, goal).await.unwrap().pending_access;
+    assert_eq!(pending.len(), 1);
+    assert_eq!((pending[0].user_id, pending[0].item_id), (cem, hers));
+
+    // Only the owner answers; Ali (who sees the task) cannot.
+    assert!(matches!(
+        w.goals.answer_access_request(w.ali, id, true).await,
+        Err(AppError::NotFound)
+    ));
+    w.goals
+        .answer_access_request(w.ayse, id, true)
+        .await
+        .unwrap();
+    assert!(w.sees(cem, hers).await);
+    assert!(
+        w.goals
+            .goal(w.ali, goal)
+            .await
+            .unwrap()
+            .pending_access
+            .is_empty()
+    );
+    assert!(matches!(
+        w.goals.answer_access_request(w.ayse, id, false).await,
+        Err(AppError::Conflict(_))
+    ));
+    let answered = requests(&w, "goal.access_answered").await;
+    assert_eq!(answered[0]["accepted"], serde_json::json!(true));
+}
+
+#[tokio::test]
+async fn d10_a_refusal_keeps_the_item_hidden_and_tells_who_added_them() {
+    let w = World::new().await;
+    let goal = w.goal().await.item.id;
+    w.grant(RelationTuple::new(goal, Relation::Watcher, w.ayse))
+        .await;
+    let hers = w.item(w.ayse, "task").await;
+    w.grant(RelationTuple::new(hers, Relation::Watcher, w.ali))
+        .await;
+    w.goals.link(w.ali, goal, hers).await.unwrap();
+    // Ali's own task is shared with the goal (K1): a new member sees it at once, nobody is asked.
+    let his = w.item(w.ali, "task").await;
+    w.goals.link(w.ali, goal, his).await.unwrap();
+    let cem = Uuid::now_v7();
+    w.grant(RelationTuple::new(goal, Relation::Watcher, cem))
+        .await;
+    w.goals.request_access(goal, cem, w.ali).await.unwrap();
+    assert!(w.sees(cem, his).await);
+    let asked = requests(&w, "goal.access_requested").await;
+    assert_eq!(asked.len(), 1);
+    let id: Uuid = serde_json::from_value(asked[0]["request_id"].clone()).unwrap();
+    w.goals
+        .answer_access_request(w.ayse, id, false)
+        .await
+        .unwrap();
+    assert!(!w.sees(cem, hers).await);
+    let answered = requests(&w, "goal.access_answered").await;
+    assert_eq!(answered[0]["accepted"], serde_json::json!(false));
+    assert_eq!(answered[0]["requested_by"], serde_json::json!(w.ali));
+    // Nobody waits any more; leaving the goal also ends a pending request's listing.
+    assert!(
+        w.goals
+            .goal(w.ali, goal)
+            .await
+            .unwrap()
+            .pending_access
+            .is_empty()
+    );
+    let dan = Uuid::now_v7();
+    w.grant(RelationTuple::new(goal, Relation::Watcher, dan))
+        .await;
+    w.goals.request_access(goal, dan, w.ali).await.unwrap();
+    assert_eq!(
+        w.goals
+            .goal(w.ali, goal)
+            .await
+            .unwrap()
+            .pending_access
+            .len(),
+        1
+    );
+    w.revoke(RelationTuple::new(goal, Relation::Watcher, dan))
+        .await;
+    assert!(
+        w.goals
+            .goal(w.ali, goal)
+            .await
+            .unwrap()
+            .pending_access
+            .is_empty()
+    );
+}
+
+struct Everyone;
+
+impl items::SharingPolicy for Everyone {
+    fn can_share(&self, _from: Uuid, _to: Uuid) -> items::SharingFuture<'_> {
+        Box::pin(async { Ok(true) })
+    }
+}
+
+#[tokio::test]
+async fn d10_accepting_a_goal_invitation_asks_the_owners_through_the_outbox() {
+    let w = World::new().await;
+    let goal = w.goal().await.item.id;
+    w.grant(RelationTuple::new(goal, Relation::Watcher, w.ayse))
+        .await;
+    let hers = w.item(w.ayse, "task").await;
+    w.grant(RelationTuple::new(hers, Relation::Watcher, w.ali))
+        .await;
+    w.goals.link(w.ali, goal, hers).await.unwrap();
+    let mut dispatcher = db::outbox::Dispatcher::new(db::outbox::DispatchConfig::default());
+    goals::register(&mut dispatcher, w.goals.clone());
+    // Ali invites Cem to the goal; Cem accepts.
+    let sharing = w.items.clone().with_sharing(Arc::new(Everyone));
+    let cem = Uuid::now_v7();
+    let invitation = sharing
+        .invite(
+            w.ali,
+            goal,
+            items::CreateInvitationRequest {
+                to_user: cem,
+                role: items::InvitationRole::Watcher,
+            },
+        )
+        .await
+        .unwrap();
+    sharing.accept_invitation(cem, invitation.id).await.unwrap();
+    dispatcher.dispatch_batch(w.db.pool()).await.unwrap();
+    let asked = requests(&w, "goal.access_requested").await;
+    assert_eq!(asked.len(), 1);
+    assert_eq!(asked[0]["user_id"], serde_json::json!(cem));
+}
+
+#[tokio::test]
+async fn d10_nothing_is_asked_without_a_goal_or_an_inviter_who_sees_it() {
+    let w = World::new().await;
+    let task = w.item(w.ali, "task").await;
+    // Not a goal.
+    w.goals.request_access(task, w.ayse, w.ali).await.unwrap();
+    // An inviter who no longer sees the goal asks nothing in their name.
+    let goal = w.goal().await.item.id;
+    w.goals
+        .request_access(goal, w.ayse, Uuid::now_v7())
+        .await
+        .unwrap();
+    // The member's own item needs nobody's approval.
+    let hers = w.item(w.ayse, "task").await;
+    w.grant(RelationTuple::new(hers, Relation::Watcher, w.ali))
+        .await;
+    w.grant(RelationTuple::new(goal, Relation::Watcher, w.ayse))
+        .await;
+    w.goals.link(w.ali, goal, hers).await.unwrap();
+    w.revoke(RelationTuple::new(hers, Relation::Owner, w.ayse))
+        .await;
+    w.goals.request_access(goal, w.ayse, w.ali).await.unwrap();
+    assert!(requests(&w, "goal.access_requested").await.is_empty());
+}

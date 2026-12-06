@@ -519,6 +519,110 @@ pub fn register_teams(
 
 /// W10 (T7.7.6): an invitation to a shared work session becomes the friend's notification,
 /// while it is still waiting (call from `app::run`).
+/// D10 (T7.7.24): asks an item's owner to let a new member of a goal see it, and tells whoever
+/// added that member when the owner says no.
+pub fn register_goals(
+    dispatcher: &mut Dispatcher,
+    notifications: Notifications,
+    items: ItemsService,
+    identity: IdentityService,
+) {
+    let (answers, answer_items, answer_names) =
+        (notifications.clone(), items.clone(), identity.clone());
+    dispatcher.subscribe(
+        "notifications.goal-access-request",
+        move |event: goals::GoalAccessRequested, stored| {
+            let (notifications, items, identity) =
+                (notifications.clone(), items.clone(), identity.clone());
+            async move {
+                let boxed = |err: kernel::AppError| Box::new(err) as HandlerError;
+                let item = match items.get(event.owner_id, event.item_id).await {
+                    Ok(item) => item,
+                    Err(kernel::AppError::NotFound) => return Ok(()),
+                    Err(err) => return Err(boxed(err)),
+                };
+                let goal_title = match items.get(event.owner_id, event.goal_id).await {
+                    Ok(goal) => Some(goal.title),
+                    Err(kernel::AppError::NotFound) => None,
+                    Err(err) => return Err(boxed(err)),
+                };
+                let user_name = identity
+                    .display_names(&[event.user_id])
+                    .await
+                    .map_err(boxed)?
+                    .remove(&event.user_id)
+                    .unwrap_or_default();
+                let payload = NotificationPayload::GoalAccessRequest {
+                    request_id: event.request_id,
+                    goal_id: event.goal_id,
+                    goal_title,
+                    item_id: item.id,
+                    item_kind: item.kind,
+                    item_title: item.title,
+                    user_id: event.user_id,
+                    user_name,
+                    answer: None,
+                };
+                notifications
+                    .deliver(event.owner_id, &payload, stored.id)
+                    .await
+                    .map_err(boxed)?;
+                Ok(())
+            }
+        },
+    );
+    dispatcher.subscribe(
+        "notifications.goal-access-answered",
+        move |event: goals::GoalAccessAnswered, stored| {
+            let (notifications, items, identity) =
+                (answers.clone(), answer_items.clone(), answer_names.clone());
+            async move {
+                let boxed = |err: kernel::AppError| Box::new(err) as HandlerError;
+                let answer = if event.accepted {
+                    InvitationAnswer::Accepted
+                } else {
+                    InvitationAnswer::Declined
+                };
+                notifications
+                    .mark_answered(
+                        event.owner_id,
+                        AnsweredInvitation::GoalAccess(event.request_id),
+                        answer,
+                    )
+                    .await
+                    .map_err(boxed)?;
+                if event.accepted || event.requested_by == event.owner_id {
+                    return Ok(());
+                }
+                // V9: whoever added the person learns of it only while they see the item.
+                let item = match items.get(event.requested_by, event.item_id).await {
+                    Ok(item) => item,
+                    Err(kernel::AppError::NotFound) => return Ok(()),
+                    Err(err) => return Err(boxed(err)),
+                };
+                let mut names = identity
+                    .display_names(&[event.user_id, event.owner_id])
+                    .await
+                    .map_err(boxed)?;
+                let payload = NotificationPayload::GoalAccessDeclined {
+                    item_id: item.id,
+                    item_kind: item.kind,
+                    item_title: item.title,
+                    user_id: event.user_id,
+                    user_name: names.remove(&event.user_id).unwrap_or_default(),
+                    owner_id: event.owner_id,
+                    owner_name: names.remove(&event.owner_id).unwrap_or_default(),
+                };
+                notifications
+                    .deliver(event.requested_by, &payload, stored.id)
+                    .await
+                    .map_err(boxed)?;
+                Ok(())
+            }
+        },
+    );
+}
+
 pub fn register_sessions(
     dispatcher: &mut Dispatcher,
     notifications: Notifications,

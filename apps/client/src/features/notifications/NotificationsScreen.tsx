@@ -158,6 +158,14 @@ function NotificationRow({
         <InvitationActions payload={payload} onRead={onRead} onChanged={onChanged} />
       ) : null}
       {payload.type === "weekly_summary" ? <WeeklySummaryLines summary={payload} /> : null}
+      {payload.type === "goal_access_request" ? (
+        <GoalAccessActions
+          requestId={payload.request_id}
+          answered={payload.answer}
+          onRead={onRead}
+          onChanged={onChanged}
+        />
+      ) : null}
       {payload.type === "team_invitation" ? (
         <TeamInvitationActions
           teamId={payload.team_id}
@@ -167,6 +175,70 @@ function NotificationRow({
         />
       ) : null}
     </Card>
+  );
+}
+
+/** The item's owner lets someone on a goal see it, or not (D10). */
+function GoalAccessActions({
+  requestId,
+  answered: stored,
+  onRead,
+  onChanged,
+}: {
+  requestId: string;
+  answered: InvitationAnswer | undefined;
+  onRead: () => void;
+  onChanged: () => Promise<void>;
+}) {
+  const { t } = useTranslation();
+  const api = useApi();
+  const [local, setLocal] = useState<InvitationAnswer | null>(null);
+  const answer = useIdempotentMutation<unknown, "accept" | "decline">(
+    (choice, idempotencyKey) =>
+      choice === "accept"
+        ? api.goals.acceptAccess(requestId, { idempotencyKey })
+        : api.goals.declineAccess(requestId, { idempotencyKey }),
+    {
+      onSuccess: async (_, choice) => {
+        setLocal(choice === "accept" ? "accepted" : "declined");
+        onRead();
+        await onChanged();
+      },
+    },
+  );
+  const answered = local ?? stored;
+  if (answered !== undefined) {
+    return (
+      <Text tone="muted">
+        {answered === "accepted"
+          ? t("notifications.goalAccessAccepted")
+          : t("notifications.answered.declined")}
+      </Text>
+    );
+  }
+  return (
+    <>
+      <View className="flex-row gap-2">
+        <Button
+          title={t("notifications.allow")}
+          size="sm"
+          disabled={answer.isPending}
+          onPress={() => {
+            answer.mutate("accept");
+          }}
+        />
+        <Button
+          title={t("notifications.decline")}
+          variant="ghost"
+          size="sm"
+          disabled={answer.isPending}
+          onPress={() => {
+            answer.mutate("decline");
+          }}
+        />
+      </View>
+      {answer.isError ? <Text tone="danger">{t("notifications.answerFailed")}</Text> : null}
+    </>
   );
 }
 

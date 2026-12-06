@@ -2725,6 +2725,7 @@ dependencies = [
  "chrono",
  "db",
  "finance",
+ "goals",
  "http",
  "identity",
  "items",

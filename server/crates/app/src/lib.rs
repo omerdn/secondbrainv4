@@ -218,6 +218,34 @@ where
         tracker_entries.clone(),
     )
     .map_err(RunError::Schedule)?;
+    let goals_service = goals::GoalsService::new(
+        pool.clone(),
+        clock.clone(),
+        access_engine.permissions(),
+        items.clone(),
+    )
+    .with_progress(
+        "task",
+        std::sync::Arc::new(tasks::TaskProgress::new(pool.clone())),
+    )
+    .with_progress(
+        "routine",
+        std::sync::Arc::new(
+            routines::RoutineProgress::new(pool.clone()).with_members(items.clone()),
+        ),
+    )
+    .with_progress(
+        "tracker",
+        std::sync::Arc::new(tracking::TrackerProgress::new(pool.clone())),
+    );
+    // D10 (T7.7.24): a new member of a goal asks the owners of linked items they cannot see.
+    goals::register(&mut dispatcher, goals_service.clone());
+    notifications::register_goals(
+        &mut dispatcher,
+        notifications_service.clone(),
+        items.clone(),
+        identity.clone(),
+    );
     // Every subscriber is registered; start delivering.
     let (stop_dispatcher, dispatcher_stopped) = tokio::sync::oneshot::channel::<()>();
     let dispatcher_pool = pool.clone();
@@ -289,26 +317,6 @@ where
     .map_err(RunError::Schedule)?;
     items::purge::register(items.clone(), clock.clone(), &mut worker, &mut scheduler)
         .map_err(RunError::Schedule)?;
-    let goals_service = goals::GoalsService::new(
-        pool.clone(),
-        clock.clone(),
-        access_engine.permissions(),
-        items.clone(),
-    )
-    .with_progress(
-        "task",
-        std::sync::Arc::new(tasks::TaskProgress::new(pool.clone())),
-    )
-    .with_progress(
-        "routine",
-        std::sync::Arc::new(
-            routines::RoutineProgress::new(pool.clone()).with_members(items.clone()),
-        ),
-    )
-    .with_progress(
-        "tracker",
-        std::sync::Arc::new(tracking::TrackerProgress::new(pool.clone())),
-    );
     let routines_service = routines::RoutinesService::new(
         pool.clone(),
         clock.clone(),

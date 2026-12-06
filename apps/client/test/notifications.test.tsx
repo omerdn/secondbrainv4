@@ -203,6 +203,68 @@ describe("notification center (BL1)", () => {
     expect(server.calls.some((c) => c.path === "/teams/team-1/join")).toBe(true);
   });
 
+  it("lets the owner allow someone on a goal to see their item (D10)", async () => {
+    const request: Notification = {
+      id: "ga1",
+      payload: {
+        type: "goal_access_request",
+        request_id: "req-1",
+        goal_id: "g1",
+        goal_title: "Kitap yılı",
+        item_id: "t1",
+        item_kind: "task",
+        item_title: "Rapor yaz",
+        user_id: "u3",
+        user_name: "Cem",
+      },
+      read_at: null,
+      created_at: "2026-11-28T09:00:00Z",
+    };
+    const server = fakeServer({
+      "GET /me": () => json(200, user),
+      "GET /notifications": () => json(200, { notifications: [request], unread: 1 }),
+      "POST /notifications/ga1/read": () =>
+        json(200, { ...request, read_at: "2026-11-28T09:01:00Z" }),
+      "POST /goal-access-requests/req-1/accept": () => json(204),
+    });
+    await renderApp(server.api, "/notifications", { tokenStore: memoryTokenStore("t") });
+    expect(
+      await screen.findByText(
+        'Cem, "Kitap yılı" hedefine bağlı "Rapor yaz" nesneni görmek istiyor.',
+      ),
+    ).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "İzin ver" }));
+    expect(await screen.findByText("İzin verdin.")).toBeTruthy();
+    const call = server.calls.find((c) => c.path === "/goal-access-requests/req-1/accept");
+    expect(call?.headers["Idempotency-Key"] ?? call?.headers["idempotency-key"]).toBeTruthy();
+  });
+
+  it("tells who added someone to a goal that the owner said no (D10)", async () => {
+    const declined: Notification = {
+      id: "gd1",
+      payload: {
+        type: "goal_access_declined",
+        item_id: "t1",
+        item_kind: "task",
+        item_title: "Rapor yaz",
+        user_id: "u3",
+        user_name: "Cem",
+        owner_id: "u2",
+        owner_name: "Ada",
+      },
+      read_at: null,
+      created_at: "2026-11-28T09:00:00Z",
+    };
+    const server = fakeServer({
+      "GET /me": () => json(200, user),
+      "GET /notifications": () => json(200, { notifications: [declined], unread: 1 }),
+    });
+    await renderApp(server.api, "/notifications", { tokenStore: memoryTokenStore("t") });
+    expect(
+      await screen.findByText('Ada, Cem kişisinin "Rapor yaz" nesnesini görmesine izin vermedi.'),
+    ).toBeTruthy();
+  });
+
   it("shows the weekly summary with its parts (OZ1)", async () => {
     const summary: Notification = {
       id: "w1",

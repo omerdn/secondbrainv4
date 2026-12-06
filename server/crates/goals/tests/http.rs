@@ -6,7 +6,7 @@
 
 use std::sync::Arc;
 
-use access::{AccessConfig, AccessEngine};
+use access::{AccessConfig, AccessEngine, Relation, RelationTuple};
 use axum::Router;
 use axum::body::Body;
 use axum::http::{Method, Request, StatusCode, header};
@@ -24,8 +24,10 @@ use tower::ServiceExt;
 use uuid::Uuid;
 
 struct World {
-    _db: TestDb,
+    db: TestDb,
     items: ItemsService,
+    goals: GoalsService,
+    access: AccessEngine<ItemsAccessContext>,
     router: Router,
 }
 
@@ -51,11 +53,15 @@ impl World {
             access.permissions(),
             items.clone(),
         );
-        let router = identity::http::router(identity.clone())
-            .merge(router(GoalsHttpState { goals, identity }));
+        let router = identity::http::router(identity.clone()).merge(router(GoalsHttpState {
+            goals: goals.clone(),
+            identity,
+        }));
         Self {
-            _db: db,
+            db,
             items,
+            goals,
+            access,
             router,
         }
     }
@@ -92,6 +98,12 @@ impl World {
             serde_json::from_slice(&bytes).unwrap()
         };
         (status, value)
+    }
+
+    async fn grant(&self, tuple: RelationTuple) {
+        let mut tx = self.db.pool().begin().await.unwrap();
+        self.access.grant(&mut tx, tuple).await.unwrap();
+        tx.commit().await.unwrap();
     }
 
     async fn user(&self, email: &str) -> (Uuid, String) {
@@ -255,4 +267,88 @@ async fn v9_errors_reveal_nothing_to_others() {
         .send(Method::GET, &format!("/goals/{id}"), None, None)
         .await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn d10_only_the_item_owner_answers_a_request_over_http() {
+    let w = World::new().await;
+    let (ali_id, ali) = w.user("ali@example.com").await;
+    let (ayse_id, ayse) = w.user("ayse@example.com").await;
+    let (cem_id, cem) = w.user("cem@example.com").await;
+    let (_, goal) = w
+        .send(
+            Method::POST,
+            "/goals",
+            Some(&ali),
+            Some(json!({"title": "Ortak", "start_date": "2026-12-01", "end_date": "2026-12-31"})),
+        )
+        .await;
+    let goal: Uuid = goal["item"]["id"].as_str().unwrap().parse().unwrap();
+    w.grant(RelationTuple::new(goal, Relation::Watcher, ayse_id))
+        .await;
+    let task = w
+        .items
+        .create(
+            ayse_id,
+            NewItem {
+                kind: "task".into(),
+                title: "Gizli görev".into(),
+                description: None,
+            },
+        )
+        .await
+        .unwrap()
+        .id;
+    w.grant(RelationTuple::new(task, Relation::Watcher, ali_id))
+        .await;
+    let (status, _) = w
+        .send(
+            Method::PUT,
+            &format!("/goals/{goal}/links/{task}"),
+            Some(&ali),
+            None,
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    w.grant(RelationTuple::new(goal, Relation::Watcher, cem_id))
+        .await;
+    w.goals.request_access(goal, cem_id, ali_id).await.unwrap();
+    let request: Uuid = sqlx::query_scalar("SELECT id FROM goal_access_requests")
+        .fetch_one(w.db.pool())
+        .await
+        .unwrap();
+    // Cem waits; his goal shows nothing of the task (V9).
+    let (_, seen) = w
+        .send(Method::GET, &format!("/goals/{goal}"), Some(&cem), None)
+        .await;
+    assert!(!seen.to_string().contains("Gizli") && !seen.to_string().contains(&task.to_string()));
+    for token in [&cem, &ali] {
+        let (status, _) = w
+            .send(
+                Method::POST,
+                &format!("/goal-access-requests/{request}/accept"),
+                Some(token),
+                None,
+            )
+            .await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+    }
+    let (status, _) = w
+        .send(
+            Method::POST,
+            &format!("/goal-access-requests/{request}/decline"),
+            Some(&ayse),
+            None,
+        )
+        .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    let (status, _) = w
+        .send(
+            Method::POST,
+            &format!("/goal-access-requests/{request}/accept"),
+            Some(&ayse),
+            None,
+        )
+        .await;
+    assert_eq!(status, StatusCode::CONFLICT);
 }

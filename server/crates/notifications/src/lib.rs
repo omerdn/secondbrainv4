@@ -25,5 +25,5 @@ pub use model::{
     SummaryGoal, SummaryRoutine, SummarySession, UpdatePreferenceRequest, WeeklySummary,
 };
 pub use service::{AnsweredInvitation, NEW_EVENT, Notifications, UPDATED_EVENT};
-pub use subscribers::{register, register_sessions, register_teams};
+pub use subscribers::{register, register_goals, register_sessions, register_teams};
 pub use summary::summary_text;

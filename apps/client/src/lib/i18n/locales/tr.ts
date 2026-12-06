@@ -983,6 +983,12 @@ export const tr = {
       expired: "Davet artık geçerli değil.",
     },
     invitationDeclined: '{{from}} "{{title}}" davetini reddetti.',
+    goalAccessRequest: '{{user}} hedefe bağlı "{{title}}" nesneni görmek istiyor.',
+    goalAccessRequestIn: '{{user}}, "{{goal}}" hedefine bağlı "{{title}}" nesneni görmek istiyor.',
+    goalAccessDeclined:
+      '{{owner}}, {{user}} kişisinin "{{title}}" nesnesini görmesine izin vermedi.',
+    goalAccessAccepted: "İzin verdin.",
+    allow: "İzin ver",
     teamInvitationDeclined: "{{from}} {{team}} takımına davetini reddetti.",
     sessionInvitation: "{{from}} seni ortak bir çalışma oturumuna davet etti.",
     teamRoles: { admin: "admin", manager: "yönetici", member: "üye", guest: "misafir" },
@@ -1366,6 +1372,8 @@ export const tr = {
     share: "Payı: %{{percent}}",
     pageNote: "Sayfalar ilerlemeye etki etmez.",
     linkFailed: "Bağlantı kaydedilemedi. Tekrar dene.",
+    waiting: '{{name}}, "{{title}}" nesnesini göremiyor; sahibinin onayını bekliyor.',
+    someone: "Biri",
     fields: {
       title: "Ad",
       description: "Açıklama (isteğe bağlı)",

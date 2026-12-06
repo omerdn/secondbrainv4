@@ -126,6 +126,36 @@ pub enum NotificationPayload {
         from_user: Uuid,
         from_name: String,
     },
+    /// Someone joined a goal the user's item is linked to and cannot see the item: may they
+    /// (D10)? Goes to the item's owner.
+    GoalAccessRequest {
+        request_id: Uuid,
+        goal_id: Uuid,
+        /// `None` when the owner no longer sees the goal.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        goal_title: Option<String>,
+        item_id: Uuid,
+        item_kind: String,
+        item_title: String,
+        user_id: Uuid,
+        user_name: String,
+        /// Set once the owner answered: the center shows it instead of the buttons.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        answer: Option<InvitationAnswer>,
+    },
+    /// The owner of an item did not let someone the user added to a goal see it (D10). Only
+    /// while the user still sees the item (V9).
+    GoalAccessDeclined {
+        item_id: Uuid,
+        item_kind: String,
+        item_title: String,
+        user_id: Uuid,
+        user_name: String,
+        owner_id: Uuid,
+        owner_name: String,
+    },
     /// A routine's reminder time came (R13).
     RoutineReminder {
         routine_id: Uuid,
@@ -322,6 +352,8 @@ impl NotificationPayload {
             Self::TeamInvitation { .. }
             | Self::Invitation { .. }
             | Self::InvitationDeclined { .. }
+            | Self::GoalAccessRequest { .. }
+            | Self::GoalAccessDeclined { .. }
             | Self::TeamInvitationDeclined { .. }
             | Self::SessionInvitation { .. } => NotificationKind::Invitation,
             Self::RoutineReminder { .. } => NotificationKind::RoutineReminder,

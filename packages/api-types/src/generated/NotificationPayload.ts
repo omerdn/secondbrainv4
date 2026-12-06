@@ -12,7 +12,15 @@ export type NotificationPayload = { "type": "invitation", invitation_id: string,
 /**
  * Set once the user answered: the center shows it instead of the buttons (BL4).
  */
-answer?: InvitationAnswer, } | { "type": "invitation_declined", item_id: string, item_kind: string, item_title: string, from_user: string, from_name: string, } | { "type": "routine_reminder", routine_id: string, title: string, local_date: string, 
+answer?: InvitationAnswer, } | { "type": "invitation_declined", item_id: string, item_kind: string, item_title: string, from_user: string, from_name: string, } | { "type": "goal_access_request", request_id: string, goal_id: string, 
+/**
+ * `None` when the owner no longer sees the goal.
+ */
+goal_title?: string, item_id: string, item_kind: string, item_title: string, user_id: string, user_name: string, 
+/**
+ * Set once the owner answered: the center shows it instead of the buttons.
+ */
+answer?: InvitationAnswer, } | { "type": "goal_access_declined", item_id: string, item_kind: string, item_title: string, user_id: string, user_name: string, owner_id: string, owner_name: string, } | { "type": "routine_reminder", routine_id: string, title: string, local_date: string, 
 /**
  * `HH:MM` in the routine's time zone.
  */

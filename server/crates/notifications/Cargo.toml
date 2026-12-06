@@ -19,6 +19,7 @@ finance = { path = "../finance" }
 http.workspace = true
 identity = { path = "../identity" }
 jobs = { path = "../jobs" }
+goals = { path = "../goals" }
 items = { path = "../items" }
 kernel = { path = "../kernel" }
 realtime = { path = "../realtime" }
