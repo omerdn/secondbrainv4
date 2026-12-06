@@ -20,7 +20,7 @@ import {
   resetCredentials,
   user,
 } from "./support/api";
-import { renderApp } from "./support/router";
+import { renderApp, toSummary } from "./support/router";
 
 const at = "2026-11-23T12:00:00Z";
 
@@ -136,9 +136,12 @@ describe("tasks screen", () => {
     await open(server, "/tasks");
     await fireEvent.press(await screen.findByRole("button", { name: "Yeni görev" }));
     await fireEvent.changeText(screen.getByLabelText("Başlık"), "Raporu yaz");
-    await fireEvent.changeText(screen.getByLabelText("Bitiş"), "01.12.2026");
+    await fireEvent.press(screen.getByRole("button", { name: "İleri" }));
     // The form starts with one subtask row.
     await fireEvent.changeText(screen.getByLabelText("Alt kırılım 1"), "Taslak");
+    await toSummary();
+    // The summary shows every field, still editable (UX11).
+    await fireEvent.changeText(screen.getByLabelText("Bitiş"), "01.12.2026");
     await fireEvent.press(screen.getByRole("button", { name: "Oluştur" }));
     expect(await screen.findByRole("header", { name: "Raporu yaz" })).toBeTruthy();
     expect(mutation(server)[0]?.body).toEqual({
@@ -158,8 +161,9 @@ describe("tasks screen", () => {
     const warning = "Görevi oluşturmak için en az bir alt kırılım ekle.";
     await fireEvent.changeText(screen.getByLabelText("Başlık"), "Raporu yaz");
     expect(screen.queryByText(warning)).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "İleri" }));
     await fireEvent.press(screen.getByRole("button", { name: "Alt kırılım 1 sil" }));
-    await fireEvent.press(screen.getByRole("button", { name: "Oluştur" }));
+    await fireEvent.press(screen.getByRole("button", { name: "İleri" }));
     expect(await screen.findByText(warning)).toBeTruthy();
     expect(mutation(server)).toEqual([]);
     // The warning goes once a subtask is written.
@@ -179,7 +183,9 @@ describe("tasks screen", () => {
     await open(server, "/tasks");
     await fireEvent.press(await screen.findByRole("button", { name: "Yeni görev" }));
     await fireEvent.changeText(screen.getByLabelText("Başlık"), "Kalsın");
+    await fireEvent.press(screen.getByRole("button", { name: "İleri" }));
     await fireEvent.changeText(screen.getByLabelText("Alt kırılım 1"), "Taslak");
+    await toSummary();
     await fireEvent.press(screen.getByRole("button", { name: "Oluştur" }));
     expect(await screen.findByText("Kaydedilemedi. Tekrar dene.")).toBeTruthy();
     expect(screen.getByLabelText("Başlık").props.value).toBe("Kalsın");
@@ -192,8 +198,9 @@ describe("tasks screen", () => {
     });
     await open(server, "/tasks");
     await fireEvent.press(await screen.findByRole("button", { name: "Yeni görev" }));
-    await fireEvent.press(screen.getByRole("button", { name: "Oluştur" }));
+    await fireEvent.press(screen.getByRole("button", { name: "İleri" }));
     expect(await screen.findByText("Bu alan gerekli.")).toBeTruthy();
+    expect(screen.getByText("Adım 1 / 5")).toBeTruthy();
     expect(mutation(server)).toEqual([]);
   });
 });
@@ -318,7 +325,9 @@ describe("tags while creating (E8, T7.5.2)", () => {
     await open(server, "/tasks");
     await fireEvent.press(await screen.findByRole("button", { name: "Yeni görev" }));
     await fireEvent.changeText(screen.getByLabelText("Başlık"), "Raporu yaz");
+    await fireEvent.press(screen.getByRole("button", { name: "İleri" }));
     await fireEvent.changeText(screen.getByLabelText("Alt kırılım 1"), "Taslak");
+    await toSummary();
     // The filter bar shows the tag too; the form's chip comes last.
     await fireEvent.press((await screen.findAllByText("İş")).at(-1)!);
     await fireEvent.press(screen.getByRole("button", { name: "Oluştur" }));
@@ -340,7 +349,9 @@ describe("tags while creating (E8, T7.5.2)", () => {
     await open(server, "/tasks");
     await fireEvent.press(await screen.findByRole("button", { name: "Yeni görev" }));
     await fireEvent.changeText(screen.getByLabelText("Başlık"), "Raporu yaz");
+    await fireEvent.press(screen.getByRole("button", { name: "İleri" }));
     await fireEvent.changeText(screen.getByLabelText("Alt kırılım 1"), "Taslak");
+    await toSummary();
     // The filter bar shows the tag too; the form's chip comes last.
     await fireEvent.press((await screen.findAllByText("İş")).at(-1)!);
     await fireEvent.press(screen.getByRole("button", { name: "Oluştur" }));

@@ -18,26 +18,19 @@ export interface FriendPickerProps<T extends Pickable> {
   onConfirm: (chosen: T[]) => void;
 }
 
-/**
- * Picks several friends at once (PRD UX13): a search over the friend list, a checkbox per friend
- * and one button for all of them. Rows are pressed; nothing depends on hover (ADR-0012).
- */
-export function FriendPicker<T extends Pickable>({
+/** A searchable list of friends with a checkbox each; the caller keeps the choice (UX13). */
+export function FriendChecklist<T extends Pickable>({
   friends,
-  loading = false,
-  emptyText,
-  confirmLabel,
-  busy = false,
-  onConfirm,
-}: FriendPickerProps<T>) {
+  selected,
+  onChange,
+}: {
+  friends: readonly T[];
+  selected: readonly string[];
+  onChange: (selected: string[]) => void;
+}) {
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
-  const [selected, setSelected] = useState<string[]>([]);
-  // A friend who became a member meanwhile drops out of the choice.
-  const chosen = friends.filter((friend) => selected.includes(friend.user_id));
   const shown = searchFriends(friends, query);
-  if (loading) return <Text tone="muted">{t("common.loading")}</Text>;
-  if (friends.length === 0) return <Text tone="muted">{emptyText}</Text>;
   return (
     <View className="gap-2">
       <Input
@@ -56,7 +49,7 @@ export function FriendPicker<T extends Pickable>({
             accessibilityLabel={friend.display_name}
             aria-checked={checked}
             onPress={() => {
-              setSelected((current) => toggled(current, friend.user_id));
+              onChange(toggled(selected, friend.user_id));
             }}
             className="min-h-10 flex-row items-center gap-2 rounded-md px-1 py-1.5 active:opacity-70"
           >
@@ -74,6 +67,31 @@ export function FriendPicker<T extends Pickable>({
           </Pressable>
         );
       })}
+    </View>
+  );
+}
+
+/**
+ * Picks several friends at once (PRD UX13): a search over the friend list, a checkbox per friend
+ * and one button for all of them. Rows are pressed; nothing depends on hover (ADR-0012).
+ */
+export function FriendPicker<T extends Pickable>({
+  friends,
+  loading = false,
+  emptyText,
+  confirmLabel,
+  busy = false,
+  onConfirm,
+}: FriendPickerProps<T>) {
+  const { t } = useTranslation();
+  const [selected, setSelected] = useState<string[]>([]);
+  // A friend who became a member meanwhile drops out of the choice.
+  const chosen = friends.filter((friend) => selected.includes(friend.user_id));
+  if (loading) return <Text tone="muted">{t("common.loading")}</Text>;
+  if (friends.length === 0) return <Text tone="muted">{emptyText}</Text>;
+  return (
+    <View className="gap-2">
+      <FriendChecklist friends={friends} selected={selected} onChange={setSelected} />
       <View className="self-start">
         <Button
           title={

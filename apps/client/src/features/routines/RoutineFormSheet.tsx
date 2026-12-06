@@ -1,12 +1,26 @@
 import { useApi, useIdempotentMutation } from "@secondbrain/api-client/react";
 import type { CreateRoutineRequest, Routine } from "@secondbrain/api-types";
-import { Button, IconButton, Input, Sheet, SplitLayout, TagChip, Text } from "@secondbrain/ui";
+import { IconButton, Input, Sheet, SplitLayout, TagChip, Text } from "@secondbrain/ui";
 import { useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
 import { useSession } from "@/features/auth";
+import {
+  type CreationExtras,
+  emptyExtras,
+  MembersField,
+  PagesField,
+  useShareAfterCreate,
+} from "@/lib/creation";
+import {
+  firstInvalid,
+  useWizard,
+  WizardFooter,
+  WizardProgress,
+  type WizardStep,
+} from "@/lib/wizard";
 import { attachTags, TagSelect, useAttachWarning } from "@/lib/tags";
 import { type Placement, TeamPlacementFields, teamField } from "@/lib/teams";
 
@@ -87,7 +101,11 @@ function PlanPreview({ form }: { form: RoutineForm }) {
   );
 }
 
-/** Creates a routine with its plan, daily target and reminders (PRD R1-R3, R13). */
+/**
+ * Creates a routine step by step (PRD UX11): title, plan, daily target and reminders, pages to
+ * link (optional), then tags, team and members, and a summary where everything stays editable
+ * (R1-R3, R13).
+ */
 export function RoutineFormSheet({
   visible,
   onClose,
@@ -116,21 +134,32 @@ export function RoutineFormSheet({
   const [day, setDay] = useState("");
   const [dateError, setDateError] = useState(false);
   const [tagIds, setTagIds] = useState<string[]>([]);
+  const [extras, setExtras] = useState<CreationExtras>(() => emptyExtras("assignee"));
   const warnUntagged = useAttachWarning();
-  const create = useIdempotentMutation<Routine, { body: CreateRoutineRequest; tagIds: string[] }>(
+  const { share, dialog } = useShareAfterCreate();
+  // The wizard is made below, after the steps that read this form's state.
+  const resetWizard = useRef<() => void>(() => undefined);
+  const create = useIdempotentMutation<
+    { routine: Routine; key: string },
+    { body: CreateRoutineRequest; tagIds: string[] }
+  >(
     async ({ body, tagIds: chosen }, idempotencyKey) => {
       const created = await api.routines.create(body, { idempotencyKey });
       warnUntagged(await attachTags(api, created.item.id, chosen, idempotencyKey));
-      return created;
+      return { routine: created, key: idempotencyKey };
     },
     {
-      onSuccess: async (routine) => {
-        setPlacement(null);
+      onSuccess: async ({ routine, key }) => {
         await client.invalidateQueries({ queryKey: ["routines"] });
-        setForm(initial());
-        setErrors({});
-        setTagIds([]);
-        onCreated(routine);
+        share(routine.item.id, extras, key, () => {
+          setPlacement(null);
+          setForm(initial());
+          setErrors({});
+          setTagIds([]);
+          setExtras(emptyExtras("assignee"));
+          resetWizard.current();
+          onCreated(routine);
+        });
       },
     },
   );
@@ -164,7 +193,40 @@ export function RoutineFormSheet({
       update({ yearlyDates: [...form.yearlyDates, date] });
     }
   };
+  const fieldsValid = (fields: readonly FormField[]) => {
+    const found = validateForm(form).errors ?? {};
+    setErrors(found);
+    return fields.every((field) => found[field] === undefined);
+  };
+  const steps: WizardStep[] = [
+    {
+      key: "title",
+      title: t("routines.steps.title"),
+      validate: () => fieldsValid(["title"]),
+    },
+    {
+      key: "plan",
+      title: t("routines.steps.plan"),
+      validate: () =>
+        fieldsValid(["interval", "weekdays", "monthDays", "yearlyDates", "startDate", "endDate"]),
+    },
+    {
+      key: "target",
+      title: t("routines.steps.target"),
+      validate: () => fieldsValid(["dailyTarget", "reminders"]),
+    },
+    { key: "pages", title: t("routines.steps.pages"), optional: true },
+    { key: "details", title: t("routines.steps.details") },
+    { key: "summary", title: t("routines.steps.summary") },
+  ];
+  const wizard = useWizard(steps);
+  resetWizard.current = wizard.reset;
   const submit = () => {
+    const invalid = firstInvalid(steps);
+    if (invalid !== null) {
+      wizard.goTo(invalid);
+      return;
+    }
     const result = validateForm(form);
     if (result.errors !== undefined) {
       setErrors(result.errors);
@@ -174,232 +236,283 @@ export function RoutineFormSheet({
     create.mutate({ body: { ...result.request, ...teamField(placement) }, tagIds });
   };
 
-  return (
-    <Sheet
-      visible={visible}
-      onClose={onClose}
-      title={t("routines.new")}
-      closeLabel={t("tags.close")}
-      size="wide"
-      footer={
-        <Button
-          title={t("routines.create")}
-          loading={create.isPending}
-          disabled={create.isPending}
-          onPress={submit}
-        />
-      }
-    >
-      <View className="gap-3">
-        <SplitLayout
-          main={
-            <>
-              <Input
-                label={t("routines.fields.title")}
-                value={form.title}
-                error={errorOf("title")}
-                onChangeText={(title) => {
-                  update({ title });
+  const titleSection = (
+    <View className="gap-3">
+      <Input
+        label={t("routines.fields.title")}
+        value={form.title}
+        error={errorOf("title")}
+        onChangeText={(title) => {
+          update({ title });
+        }}
+      />
+    </View>
+  );
+  const planSection = (
+    <View className="gap-3">
+      <View className="gap-1.5">
+        <Label>{t("routines.fields.frequency")}</Label>
+        <View className="flex-row flex-wrap gap-2">
+          {FREQUENCIES.map((frequency) => (
+            <TagChip
+              key={frequency}
+              label={t(`routines.frequency.${frequency}`)}
+              selected={form.frequency === frequency}
+              onPress={() => {
+                update({ frequency });
+              }}
+            />
+          ))}
+        </View>
+      </View>
+      <Input
+        label={t("routines.fields.interval", {
+          unit: t(`routines.intervalUnit.${form.frequency}`),
+        })}
+        value={form.interval}
+        keyboardType="number-pad"
+        maxLength={2}
+        error={errorOf("interval")}
+        onChangeText={(interval) => {
+          update({ interval });
+        }}
+      />
+      {form.frequency === "weekly" ? (
+        <View className="gap-1.5">
+          <Label>{t("routines.fields.weekdays")}</Label>
+          <View className="flex-row flex-wrap gap-2">
+            {WEEKDAYS.map((code) => (
+              <TagChip
+                key={code}
+                label={t(`routines.weekday.${code}`)}
+                selected={form.weekdays.includes(code)}
+                onPress={() => {
+                  update({ weekdays: toggle(form.weekdays, code) });
                 }}
               />
-              <View className="gap-1.5">
-                <Label>{t("routines.fields.frequency")}</Label>
-                <View className="flex-row flex-wrap gap-2">
-                  {FREQUENCIES.map((frequency) => (
-                    <TagChip
-                      key={frequency}
-                      label={t(`routines.frequency.${frequency}`)}
-                      selected={form.frequency === frequency}
-                      onPress={() => {
-                        update({ frequency });
-                      }}
-                    />
-                  ))}
-                </View>
-              </View>
+            ))}
+          </View>
+          <FieldError message={errorOf("weekdays")} />
+        </View>
+      ) : null}
+      {form.frequency === "monthly" ? (
+        <View className="gap-1.5">
+          <Label>{t("routines.fields.monthDays")}</Label>
+          <View className="flex-row flex-wrap gap-2">
+            {[...MONTH_DAYS, LAST_DAY].map((value) => (
+              <TagChip
+                key={value}
+                label={value === LAST_DAY ? t("routines.lastDay") : String(value)}
+                selected={form.monthDays.includes(value)}
+                onPress={() => {
+                  update({ monthDays: toggle(form.monthDays, value) });
+                }}
+              />
+            ))}
+          </View>
+          <FieldError message={errorOf("monthDays")} />
+        </View>
+      ) : null}
+      {form.frequency === "yearly" ? (
+        <View className="gap-1.5">
+          <Label>{t("routines.fields.month")}</Label>
+          <View className="flex-row flex-wrap gap-2">
+            {MONTHS.map((value) => (
+              <TagChip
+                key={value}
+                label={monthName(value, i18n.language)}
+                selected={month === value}
+                onPress={() => {
+                  setMonth(value);
+                }}
+              />
+            ))}
+          </View>
+          <View className="flex-row items-end gap-2">
+            <View className="flex-1">
               <Input
-                label={t("routines.fields.interval", {
-                  unit: t(`routines.intervalUnit.${form.frequency}`),
-                })}
-                value={form.interval}
+                label={t("routines.fields.day")}
+                value={day}
                 keyboardType="number-pad"
                 maxLength={2}
-                error={errorOf("interval")}
-                onChangeText={(interval) => {
-                  update({ interval });
-                }}
+                error={dateError ? t("routines.errors.invalidDate") : undefined}
+                onChangeText={setDay}
               />
-              {form.frequency === "weekly" ? (
-                <View className="gap-1.5">
-                  <Label>{t("routines.fields.weekdays")}</Label>
-                  <View className="flex-row flex-wrap gap-2">
-                    {WEEKDAYS.map((code) => (
-                      <TagChip
-                        key={code}
-                        label={t(`routines.weekday.${code}`)}
-                        selected={form.weekdays.includes(code)}
-                        onPress={() => {
-                          update({ weekdays: toggle(form.weekdays, code) });
-                        }}
-                      />
-                    ))}
-                  </View>
-                  <FieldError message={errorOf("weekdays")} />
-                </View>
-              ) : null}
-              {form.frequency === "monthly" ? (
-                <View className="gap-1.5">
-                  <Label>{t("routines.fields.monthDays")}</Label>
-                  <View className="flex-row flex-wrap gap-2">
-                    {[...MONTH_DAYS, LAST_DAY].map((value) => (
-                      <TagChip
-                        key={value}
-                        label={value === LAST_DAY ? t("routines.lastDay") : String(value)}
-                        selected={form.monthDays.includes(value)}
-                        onPress={() => {
-                          update({ monthDays: toggle(form.monthDays, value) });
-                        }}
-                      />
-                    ))}
-                  </View>
-                  <FieldError message={errorOf("monthDays")} />
-                </View>
-              ) : null}
-              {form.frequency === "yearly" ? (
-                <View className="gap-1.5">
-                  <Label>{t("routines.fields.month")}</Label>
-                  <View className="flex-row flex-wrap gap-2">
-                    {MONTHS.map((value) => (
-                      <TagChip
-                        key={value}
-                        label={monthName(value, i18n.language)}
-                        selected={month === value}
-                        onPress={() => {
-                          setMonth(value);
-                        }}
-                      />
-                    ))}
-                  </View>
-                  <View className="flex-row items-end gap-2">
-                    <View className="flex-1">
-                      <Input
-                        label={t("routines.fields.day")}
-                        value={day}
-                        keyboardType="number-pad"
-                        maxLength={2}
-                        error={dateError ? t("routines.errors.invalidDate") : undefined}
-                        onChangeText={setDay}
-                      />
-                    </View>
-                    <IconButton
-                      icon="add"
-                      tone="primary"
-                      label={t("routines.addDate")}
-                      onPress={addDate}
-                    />
-                  </View>
-                  <View className="flex-row flex-wrap gap-2">
-                    {form.yearlyDates.map((date) => {
-                      const label = formatMonthDay(date.month, date.day, i18n.language);
-                      return (
-                        <TagChip
-                          key={`${String(date.month)}-${String(date.day)}`}
-                          label={label}
-                          removeLabel={t("routines.removeDate", { date: label })}
-                          onRemove={() => {
-                            update({ yearlyDates: form.yearlyDates.filter((d) => d !== date) });
-                          }}
-                        />
-                      );
-                    })}
-                  </View>
-                  <FieldError message={errorOf("yearlyDates")} />
-                </View>
-              ) : null}
-              <Input
-                label={t("routines.fields.dailyTarget")}
-                value={form.dailyTarget}
-                keyboardType="number-pad"
-                maxLength={3}
-                error={errorOf("dailyTarget")}
-                onChangeText={(dailyTarget) => {
-                  update({ dailyTarget });
-                }}
-              />
-              <DateField
-                label={t("routines.fields.startDate")}
-                value={form.startDate}
-                error={errorOf("startDate")}
-                onChange={(startDate) => {
-                  update({ startDate });
-                }}
-              />
-              <DateField
-                label={t("routines.fields.endDate")}
-                value={form.endDate}
-                error={errorOf("endDate")}
-                onChange={(endDate) => {
-                  update({ endDate });
-                }}
-              />
-              <View className="gap-1.5">
-                <TimeField
-                  label={t("routines.fields.reminder")}
-                  hour={hour}
-                  minute={minute}
-                  error={timeError ? t("routines.errors.invalidTime") : undefined}
-                  onChange={(h, m) => {
-                    setHour(h);
-                    setMinute(m);
+            </View>
+            <IconButton icon="add" tone="primary" label={t("routines.addDate")} onPress={addDate} />
+          </View>
+          <View className="flex-row flex-wrap gap-2">
+            {form.yearlyDates.map((date) => {
+              const label = formatMonthDay(date.month, date.day, i18n.language);
+              return (
+                <TagChip
+                  key={`${String(date.month)}-${String(date.day)}`}
+                  label={label}
+                  removeLabel={t("routines.removeDate", { date: label })}
+                  onRemove={() => {
+                    update({ yearlyDates: form.yearlyDates.filter((d) => d !== date) });
                   }}
-                  onSubmit={addTime}
-                  action={
-                    <IconButton
-                      icon="add"
-                      tone="primary"
-                      label={t("routines.addTime")}
-                      onPress={addTime}
-                    />
-                  }
                 />
-                <View className="flex-row flex-wrap gap-2">
-                  {form.reminders.map((reminder) => (
-                    <TagChip
-                      key={reminder}
-                      label={reminder}
-                      removeLabel={t("routines.removeTime", { time: reminder })}
-                      onRemove={() => {
-                        update({ reminders: form.reminders.filter((r) => r !== reminder) });
-                      }}
-                    />
-                  ))}
-                </View>
-                <FieldError message={errorOf("reminders")} />
-              </View>
-              <Input
-                label={t("routines.fields.timezone")}
-                value={form.timezone}
-                autoCapitalize="none"
-                onChangeText={(timezone) => {
-                  update({ timezone });
-                }}
-              />
-            </>
-          }
-          aside={
-            <>
-              <TeamPlacementFields value={placement} me={me} onChange={setPlacement} />
-              <PlanPreview form={form} />
-              <TagSelect value={tagIds} onChange={setTagIds} />
-            </>
+              );
+            })}
+          </View>
+          <FieldError message={errorOf("yearlyDates")} />
+        </View>
+      ) : null}
+      <DateField
+        label={t("routines.fields.startDate")}
+        value={form.startDate}
+        error={errorOf("startDate")}
+        onChange={(startDate) => {
+          update({ startDate });
+        }}
+      />
+      <DateField
+        label={t("routines.fields.endDate")}
+        value={form.endDate}
+        error={errorOf("endDate")}
+        onChange={(endDate) => {
+          update({ endDate });
+        }}
+      />
+      <PlanPreview form={form} />
+    </View>
+  );
+  const targetSection = (
+    <View className="gap-3">
+      <Input
+        label={t("routines.fields.dailyTarget")}
+        value={form.dailyTarget}
+        keyboardType="number-pad"
+        maxLength={3}
+        error={errorOf("dailyTarget")}
+        onChangeText={(dailyTarget) => {
+          update({ dailyTarget });
+        }}
+      />
+      <View className="gap-1.5">
+        <TimeField
+          label={t("routines.fields.reminder")}
+          hour={hour}
+          minute={minute}
+          error={timeError ? t("routines.errors.invalidTime") : undefined}
+          onChange={(h, m) => {
+            setHour(h);
+            setMinute(m);
+          }}
+          onSubmit={addTime}
+          action={
+            <IconButton icon="add" tone="primary" label={t("routines.addTime")} onPress={addTime} />
           }
         />
-        {create.isError ? (
-          <Text tone="danger" accessibilityRole="alert">
-            {t("routines.saveFailed")}
-          </Text>
-        ) : null}
+        <View className="flex-row flex-wrap gap-2">
+          {form.reminders.map((reminder) => (
+            <TagChip
+              key={reminder}
+              label={reminder}
+              removeLabel={t("routines.removeTime", { time: reminder })}
+              onRemove={() => {
+                update({ reminders: form.reminders.filter((r) => r !== reminder) });
+              }}
+            />
+          ))}
+        </View>
+        <FieldError message={errorOf("reminders")} />
       </View>
-    </Sheet>
+      <Input
+        label={t("routines.fields.timezone")}
+        value={form.timezone}
+        autoCapitalize="none"
+        onChangeText={(timezone) => {
+          update({ timezone });
+        }}
+      />
+    </View>
+  );
+  const pagesSection = (
+    <PagesField
+      me={me}
+      value={extras.pages}
+      onChange={(pages) => {
+        setExtras((current) => ({ ...current, pages }));
+      }}
+    />
+  );
+  const detailsSection = (
+    <View className="gap-3">
+      <TeamPlacementFields value={placement} me={me} onChange={setPlacement} />
+      <TagSelect value={tagIds} onChange={setTagIds} />
+      <MembersField
+        kind="routine"
+        value={extras}
+        onChange={(changes) => {
+          setExtras((current) => ({ ...current, ...changes }));
+        }}
+      />
+    </View>
+  );
+  const body = (() => {
+    switch (wizard.step?.key) {
+      case "title":
+        return titleSection;
+      case "plan":
+        return planSection;
+      case "target":
+        return targetSection;
+      case "pages":
+        return pagesSection;
+      case "details":
+        return detailsSection;
+      default:
+        return (
+          <SplitLayout
+            main={
+              <>
+                {titleSection}
+                {planSection}
+                {targetSection}
+              </>
+            }
+            aside={
+              <>
+                {detailsSection}
+                <Text variant="label">{t("routines.steps.pages")}</Text>
+                {pagesSection}
+              </>
+            }
+          />
+        );
+    }
+  })();
+
+  return (
+    <>
+      <Sheet
+        visible={visible}
+        onClose={onClose}
+        title={t("routines.new")}
+        closeLabel={t("tags.close")}
+        size="wide"
+        footer={
+          <WizardFooter
+            wizard={wizard}
+            finishLabel={t("routines.create")}
+            busy={create.isPending}
+            onFinish={submit}
+          />
+        }
+      >
+        <View className="gap-4">
+          <WizardProgress index={wizard.index} steps={steps} />
+          {body}
+          {create.isError ? (
+            <Text tone="danger" accessibilityRole="alert">
+              {t("routines.saveFailed")}
+            </Text>
+          ) : null}
+        </View>
+      </Sheet>
+      {dialog}
+    </>
   );
 }

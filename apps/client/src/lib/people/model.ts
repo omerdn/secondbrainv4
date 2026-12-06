@@ -1,4 +1,10 @@
-import type { AccessPreview } from "@secondbrain/api-types";
+import type { AccessPreview, InvitationRole } from "@secondbrain/api-types";
+
+/** The roles an invitation may offer on an item of `kind` (mirrors the server's `role_allowed`). */
+export function rolesFor(kind: string): InvitationRole[] {
+  if (kind === "page") return [];
+  return kind === "notebook" ? ["editor", "viewer"] : ["assignee", "watcher"];
+}
 
 /** A friend as the picker shows them. */
 export interface Pickable {
