@@ -4,6 +4,7 @@ import { useWindowDimensions } from "react-native";
 
 import { defaultRules } from "@/connectivity";
 import { invalidationsFor } from "@/connectivity/invalidation";
+import { notificationKind, notificationPath } from "@/features/notifications/content";
 import { toggled } from "@/features/notifications/PreferencesScreen";
 import { NOTIFICATIONS_KEY } from "@/features/notifications/useUnreadCount";
 import { i18n } from "@/lib/i18n";
@@ -322,6 +323,27 @@ describe("notification center (BL1)", () => {
     const { server } = center([declined]);
     await renderApp(server.api, "/notifications", { tokenStore: memoryTokenStore("t") });
     expect(await screen.findByText('Bora "Ortak liste" davetini reddetti.')).toBeTruthy();
+  });
+
+  it("says who invited to a shared session and opens sessions (W10, T7.7.6)", async () => {
+    const invited: Notification = {
+      id: "s1",
+      payload: {
+        type: "session_invitation",
+        session_id: "session-1",
+        from_user: "u3",
+        from_name: "Bora",
+      },
+      read_at: null,
+      created_at: "2026-12-06T09:00:00Z",
+    };
+    const { server } = center([invited]);
+    await renderApp(server.api, "/notifications", { tokenStore: memoryTokenStore("t") });
+    expect(
+      await screen.findByText("Bora seni ortak bir çalışma oturumuna davet etti."),
+    ).toBeTruthy();
+    expect(notificationPath(invited.payload)).toBe("/session");
+    expect(notificationKind(invited.payload)).toBe("invitation");
   });
 
   it("refreshes live on notification.updated", () => {

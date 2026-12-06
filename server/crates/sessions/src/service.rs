@@ -481,6 +481,16 @@ impl WorkSessions {
         repo::invite(&mut tx, (id, friend), actor, now)
             .await
             .map_err(internal)?;
+        db::outbox::publish(
+            &mut tx,
+            &crate::model::SessionInvited {
+                session_id: id,
+                from_user: actor,
+                to_user: friend,
+            },
+        )
+        .await
+        .map_err(internal)?;
         let event = realtime::Event {
             name: INVITATION_EVENT.into(),
             data: serde_json::json!({ "session_id": id, "invited_by": actor }),

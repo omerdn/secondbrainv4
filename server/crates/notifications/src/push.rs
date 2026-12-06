@@ -529,6 +529,16 @@ pub fn message_of(payload: &NotificationPayload) -> PushMessage {
             url: "/notifications".into(),
             tag: format!("invitation-declined:{item_id}:{from_user}"),
         },
+        NotificationPayload::SessionInvitation {
+            session_id,
+            from_name,
+            ..
+        } => PushMessage {
+            title: format!("{from_name} seni ortak bir çalışma oturumuna davet etti"),
+            body: String::new(),
+            url: "/session".into(),
+            tag: format!("session-invitation:{session_id}"),
+        },
         NotificationPayload::TeamInvitationDeclined {
             team_id,
             team_name,

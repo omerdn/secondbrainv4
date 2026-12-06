@@ -207,6 +207,12 @@ pub enum NotificationPayload {
         from_user: Uuid,
         from_name: String,
     },
+    /// A friend invited the user to a shared work session (W6, W10, T7.7.6).
+    SessionInvitation {
+        session_id: Uuid,
+        from_user: Uuid,
+        from_name: String,
+    },
     /// The weekly summary (OZ1).
     WeeklySummary(WeeklySummary),
 }
@@ -316,7 +322,8 @@ impl NotificationPayload {
             Self::TeamInvitation { .. }
             | Self::Invitation { .. }
             | Self::InvitationDeclined { .. }
-            | Self::TeamInvitationDeclined { .. } => NotificationKind::Invitation,
+            | Self::TeamInvitationDeclined { .. }
+            | Self::SessionInvitation { .. } => NotificationKind::Invitation,
             Self::RoutineReminder { .. } => NotificationKind::RoutineReminder,
             Self::SubscriptionReminder { .. } => NotificationKind::SubscriptionReminder,
             Self::Nudge { .. } => NotificationKind::Nudge,
