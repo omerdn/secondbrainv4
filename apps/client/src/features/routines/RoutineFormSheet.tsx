@@ -10,7 +10,7 @@ import { useSession } from "@/features/auth";
 import { attachTags, TagSelect, useAttachWarning } from "@/lib/tags";
 import { type Placement, TeamPlacementFields, teamField } from "@/lib/teams";
 
-import { deviceTimeZone, todayIn } from "@/lib/dates";
+import { deviceTimeZone, todayIn, DateField, useDateFormat } from "@/lib/dates";
 
 import { describePlan, formatDay, formatMonthDay, monthName } from "./describe";
 import {
@@ -49,6 +49,7 @@ function FieldError({ message }: { message: string | undefined }) {
 /** The next occurrences of the plan as typed so far (T2.2.5 "önizleme"). */
 function PlanPreview({ form }: { form: RoutineForm }) {
   const { t, i18n } = useTranslation();
+  const dateFormat = useDateFormat();
   const interval = Number(form.interval.trim());
   const valid = Number.isInteger(interval) && interval >= 1;
   const rrule = valid ? buildRrule(form, interval) : "";
@@ -75,7 +76,7 @@ function PlanPreview({ form }: { form: RoutineForm }) {
           ) : (
             days.map((day) => (
               <Text key={day} tone="muted">
-                {formatDay(day, i18n.language)}
+                {formatDay(day, i18n.language, dateFormat)}
               </Text>
             ))
           )}
@@ -322,19 +323,19 @@ export function RoutineFormSheet({
                   update({ dailyTarget });
                 }}
               />
-              <Input
+              <DateField
                 label={t("routines.fields.startDate")}
                 value={form.startDate}
                 error={errorOf("startDate")}
-                onChangeText={(startDate) => {
+                onChange={(startDate) => {
                   update({ startDate });
                 }}
               />
-              <Input
+              <DateField
                 label={t("routines.fields.endDate")}
                 value={form.endDate}
                 error={errorOf("endDate")}
-                onChangeText={(endDate) => {
+                onChange={(endDate) => {
                   update({ endDate });
                 }}
               />

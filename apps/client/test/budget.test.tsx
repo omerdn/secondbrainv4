@@ -282,7 +282,7 @@ describe("subscriptions (M2)", () => {
     await open(server(full, [on], [music]), "/budget");
     expect(await screen.findByText("Müzik")).toBeTruthy();
     expect(screen.getByText("59,99 TL / ay")).toBeTruthy();
-    expect(screen.getByText("Sonraki yenileme: 5 Aralık 2026")).toBeTruthy();
+    expect(screen.getByText("Sonraki yenileme: 05.12.2026")).toBeTruthy();
     expect(screen.getByText("Market kategorisine yazılır · 2 gün önce hatırlatılır")).toBeTruthy();
   });
 
@@ -292,7 +292,7 @@ describe("subscriptions (M2)", () => {
     expect(await screen.findByText(/Henüz abonelik yok/)).toBeTruthy();
     await fireEvent.changeText(screen.getByLabelText("Abonelik adı"), "Alan adı");
     await fireEvent.changeText(screen.getByLabelText("Ücret (TL)"), "300");
-    await fireEvent.changeText(screen.getByLabelText("İlk yenileme (YYYY-AA-GG)"), "2027-02-11");
+    await fireEvent.changeText(screen.getByLabelText("İlk yenileme"), "11.02.2027");
     await fireEvent.press(screen.getByRole("button", { name: "Abonelik ekle" }));
     expect(screen.getByText("Bir kategori seç.")).toBeTruthy();
     await fireEvent.changeText(

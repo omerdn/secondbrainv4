@@ -101,16 +101,6 @@ export function weightShares(links: readonly GoalLink[]): Map<string, number> {
   );
 }
 
-/** `day` (`YYYY-MM-DD`) in the language, e.g. "1 Aralık 2026". */
-export function formatDate(day: string, locale: string): string {
-  return new Intl.DateTimeFormat(locale, {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(`${day}T00:00:00Z`));
-}
-
 /** `share` (0 to 1) as a whole percentage. */
 export function percent(share: number): number {
   return Math.round(Math.min(Math.max(share, 0), 10) * 100);

@@ -7,6 +7,7 @@ import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, View } from "react-native";
 
+import { formatInstantDay, useDateFormat } from "@/lib/dates";
 import { Screen } from "@/features/shell";
 
 import { FriendsActivity } from "./FriendsActivity";
@@ -30,13 +31,10 @@ function Section({
   );
 }
 
-function formatDay(iso: string, locale: string): string {
-  return new Date(iso).toLocaleDateString(locale, { dateStyle: "medium" });
-}
-
 /** Friends, requests and blocks (PRD AK1, AK2). */
 export function FriendsScreen() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const dateFormat = useDateFormat();
   const api = useApi();
   const client = useQueryClient();
   const friends = useQuery({
@@ -165,7 +163,7 @@ export function FriendsScreen() {
           >
             <Text>{friend.display_name}</Text>
             <Text variant="caption" tone="muted">
-              {t("friends.since", { date: formatDay(friend.since, i18n.language) })}
+              {t("friends.since", { date: formatInstantDay(friend.since, dateFormat) })}
             </Text>
           </Pressable>
         ))}
@@ -229,7 +227,7 @@ export function FriendsScreen() {
         {profile === null ? null : (
           <View className="gap-3">
             <Text tone="muted">
-              {t("friends.since", { date: formatDay(profile.since, i18n.language) })}
+              {t("friends.since", { date: formatInstantDay(profile.since, dateFormat) })}
             </Text>
             <Text variant="caption" tone="muted">
               {t("friends.profileHint")}

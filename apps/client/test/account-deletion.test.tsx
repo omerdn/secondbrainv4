@@ -1,7 +1,6 @@
 import type { AccountDeletion } from "@secondbrain/api-types";
 import { act, fireEvent, screen, waitFor } from "expo-router/testing-library";
 
-import { longDate } from "@/features/account/AccountDeletionCard";
 import { i18n } from "@/lib/i18n";
 
 import { fakeServer, json, memoryTokenStore, resetCredentials, user } from "./support/api";
@@ -52,10 +51,6 @@ beforeEach(async () => {
 });
 
 describe("account deletion (HS2)", () => {
-  it("formats the deletion day", () => {
-    expect(longDate("2026-12-27T09:00:00Z", "tr")).toContain("2026");
-  });
-
   it("asks for confirmation, shows the shared items and the day, and can be cancelled", async () => {
     const server = account(none);
     await renderApp(server.api, "/settings", { tokenStore: memoryTokenStore("t") });

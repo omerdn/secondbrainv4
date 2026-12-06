@@ -239,6 +239,45 @@ impl AppleNativeRequest {
     }
 }
 
+/// How the user's dates are written and read (UX9, T7.7.10); day first by default.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub enum DateFormat {
+    #[default]
+    #[serde(rename = "dd.mm.yyyy")]
+    DayMonthYear,
+    #[serde(rename = "yyyy.mm.dd")]
+    YearMonthDayDots,
+    #[serde(rename = "mm/dd/yyyy")]
+    MonthDayYear,
+    #[serde(rename = "yyyy-mm-dd")]
+    Iso,
+}
+
+impl DateFormat {
+    /// The stored and serialized name.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::DayMonthYear => "dd.mm.yyyy",
+            Self::YearMonthDayDots => "yyyy.mm.dd",
+            Self::MonthDayYear => "mm/dd/yyyy",
+            Self::Iso => "yyyy-mm-dd",
+        }
+    }
+
+    /// The format with this name; the default for an unknown one.
+    #[must_use]
+    pub fn parse(name: &str) -> Self {
+        match name {
+            "yyyy.mm.dd" => Self::YearMonthDayDots,
+            "mm/dd/yyyy" => Self::MonthDayYear,
+            "yyyy-mm-dd" => Self::Iso,
+            _ => Self::DayMonthYear,
+        }
+    }
+}
+
 /// The signed-in user's own account.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[ts(export)]
@@ -255,6 +294,8 @@ pub struct CurrentUser {
     pub timezone: String,
     /// BCP 47 language tag, e.g. `tr`.
     pub locale: String,
+    /// How dates are written (UX9).
+    pub date_format: DateFormat,
     /// When the account was created.
     pub created_at: DateTime<Utc>,
     /// Whether the current address has been verified (T0.3.3).

@@ -133,7 +133,7 @@ describe("tasks screen", () => {
     await open(server, "/tasks");
     await fireEvent.press(await screen.findByRole("button", { name: "Yeni görev" }));
     await fireEvent.changeText(screen.getByLabelText("Başlık"), "Raporu yaz");
-    await fireEvent.changeText(screen.getByLabelText("Bitiş (YYYY-AA-GG)"), "2026-12-01");
+    await fireEvent.changeText(screen.getByLabelText("Bitiş"), "01.12.2026");
     await fireEvent.press(screen.getByRole("button", { name: "Alt kırılım ekle" }));
     await fireEvent.changeText(screen.getByLabelText("Alt kırılım 1"), "Taslak");
     await fireEvent.press(screen.getByRole("button", { name: "Oluştur" }));
@@ -254,7 +254,7 @@ describe("task detail (G1, G2)", () => {
     });
     await open(server, "/tasks/t1");
     await fireEvent.changeText(await screen.findByLabelText("Başlık"), "Yeni başlık");
-    await fireEvent.changeText(screen.getByLabelText("Başlangıç (YYYY-AA-GG)"), "");
+    await fireEvent.changeText(screen.getByLabelText("Başlangıç"), "");
     await fireEvent.press(saveButton("first"));
     await waitFor(() => {
       expect(mutation(server)).toHaveLength(2);

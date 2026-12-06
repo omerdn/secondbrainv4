@@ -6,24 +6,18 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
+import { formatInstantDay, useDateFormat } from "@/lib/dates";
+
 const DELETION_KEY = ["account", "deletion"] as const;
 const SHARED_KEY = ["account", "shared-items"] as const;
-
-/** A date as the user reads it, e.g. "27 Aralık 2026". */
-export function longDate(iso: string, locale: string): string {
-  return new Date(iso).toLocaleDateString(locale, {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
-}
 
 /**
  * Account deletion (PRD HS2, T4.3.1): ask, see when it happens, cancel; and the guide to hand
  * over shared items first. Whatever is not handed over goes to its oldest member after 30 days.
  */
 export function AccountDeletionCard() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const dateFormat = useDateFormat();
   const api = useApi();
   const client = useQueryClient();
   const [confirming, setConfirming] = useState(false);
@@ -68,7 +62,7 @@ export function AccountDeletionCard() {
       {pending && deletion.data.deletes_at ? (
         <Text tone="danger">
           {t("account.deletion.pending", {
-            date: longDate(deletion.data.deletes_at, i18n.language),
+            date: formatInstantDay(deletion.data.deletes_at, dateFormat),
           })}
         </Text>
       ) : (

@@ -6,6 +6,8 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
+import { DateField } from "@/lib/dates";
+
 import { useSession } from "@/features/auth";
 import { attachTags, TagSelect, useAttachWarning } from "@/lib/tags";
 import { type Placement, TeamPlacementFields, teamField } from "@/lib/teams";
@@ -115,21 +117,19 @@ export function GoalFormSheet({
             <>
               <TeamPlacementFields value={placement} me={me} onChange={setPlacement} />
               <FieldRow>
-                <Input
+                <DateField
                   label={t("goals.fields.startDate")}
-                  placeholder="2026-12-01"
                   value={form.startDate}
                   error={errorOf("startDate")}
-                  onChangeText={(startDate) => {
+                  onChange={(startDate) => {
                     update({ startDate });
                   }}
                 />
-                <Input
+                <DateField
                   label={t("goals.fields.endDate")}
-                  placeholder="2026-12-31"
                   value={form.endDate}
                   error={errorOf("endDate")}
-                  onChangeText={(endDate) => {
+                  onChange={(endDate) => {
                     update({ endDate });
                   }}
                 />

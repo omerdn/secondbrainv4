@@ -6,7 +6,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, View } from "react-native";
 
-import { addDays, todayIn } from "@/lib/dates";
+import { addDays, todayIn, useDateFormat } from "@/lib/dates";
 
 import {
   canMark,
@@ -68,6 +68,7 @@ function HeatCell({
  */
 export function CheckInCard({ routine }: { routine: Routine }) {
   const { t, i18n } = useTranslation();
+  const dateFormat = useDateFormat();
   const api = useApi();
   const client = useQueryClient();
   const id = routine.item.id;
@@ -96,15 +97,16 @@ export function CheckInCard({ routine }: { routine: Routine }) {
   const live = routine.item.deleted_at === null && routine.item.archived_at === null;
   const markable = live && day?.scheduled === true && canMark(selected, today);
   const busy = add.isPending || undo.isPending;
-  const dayName = selected === today ? t("routines.today") : formatDay(selected, i18n.language);
+  const dayName =
+    selected === today ? t("routines.today") : formatDay(selected, i18n.language, dateFormat);
   const describeCell = (cell: RoutineDay) =>
     cell.scheduled
       ? t("routines.cell", {
-          day: formatDay(cell.date, i18n.language),
+          day: formatDay(cell.date, i18n.language, dateFormat),
           done: cell.done,
           target: cell.target,
         })
-      : t("routines.cellOff", { day: formatDay(cell.date, i18n.language) });
+      : t("routines.cellOff", { day: formatDay(cell.date, i18n.language, dateFormat) });
 
   return (
     <Card className="gap-4">

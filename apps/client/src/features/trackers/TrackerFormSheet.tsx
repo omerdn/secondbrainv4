@@ -6,6 +6,8 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
+import { DateField } from "@/lib/dates";
+
 import { useSession } from "@/features/auth";
 import { attachTags, TagSelect, useAttachWarning } from "@/lib/tags";
 import { type Placement, TeamPlacementFields, teamField } from "@/lib/teams";
@@ -177,21 +179,19 @@ export function TrackerFormSheet({
               {form.period === "range" ? (
                 <View className="gap-3">
                   <FieldRow>
-                    <Input
+                    <DateField
                       label={t("trackers.fields.rangeStart")}
-                      placeholder="2026-01-31"
                       value={form.rangeStart}
                       error={errorOf("rangeStart")}
-                      onChangeText={(rangeStart) => {
+                      onChange={(rangeStart) => {
                         update({ rangeStart });
                       }}
                     />
-                    <Input
+                    <DateField
                       label={t("trackers.fields.rangeEnd")}
-                      placeholder="2026-12-31"
                       value={form.rangeEnd}
                       error={errorOf("rangeEnd")}
-                      onChangeText={(rangeEnd) => {
+                      onChange={(rangeEnd) => {
                         update({ rangeEnd });
                       }}
                     />

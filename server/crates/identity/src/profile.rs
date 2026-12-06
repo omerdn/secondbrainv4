@@ -1,5 +1,5 @@
 //! Profile of the signed-in user (T0.3.7, ARCHITECTURE §5.1): display name, avatar URL,
-//! time zone and language.
+//! time zone, language and date format (UX9).
 //!
 //! Validation is pure ([`UpdateProfileRequest::validate`]); [`IdentityService::update_profile`]
 //! applies the result. The avatar is only a link to an image hosted elsewhere: the product has
@@ -12,7 +12,7 @@ use kernel::{AppError, FieldError, FieldErrorCode, ValidationErrors};
 use serde::{Deserialize, Deserializer};
 use ts_rs::TS;
 
-use crate::model::{CurrentUser, MAX_DISPLAY_NAME_CHARS, UserId};
+use crate::model::{CurrentUser, DateFormat, MAX_DISPLAY_NAME_CHARS, UserId};
 use crate::service::{IdentityService, USER_COLUMNS, UserRow, to_user};
 
 /// Longest avatar URL.
@@ -40,6 +40,10 @@ pub struct UpdateProfileRequest {
     #[serde(default)]
     #[ts(optional)]
     pub locale: Option<String>,
+    /// How dates are written (UX9).
+    #[serde(default)]
+    #[ts(optional)]
+    pub date_format: Option<DateFormat>,
 }
 
 /// Distinguishes an absent field (`None`, via `#[serde(default)]`) from an explicit `null`
@@ -60,13 +64,17 @@ pub struct ProfileChanges {
     pub avatar_url: Option<Option<String>>,
     pub timezone: Option<String>,
     pub locale: Option<String>,
+    pub date_format: Option<DateFormat>,
 }
 
 impl UpdateProfileRequest {
     /// Trims and checks every present field; reports all field errors together.
     pub fn validate(self) -> Result<ProfileChanges, ValidationErrors> {
         let mut errors = ValidationErrors::new();
-        let mut changes = ProfileChanges::default();
+        let mut changes = ProfileChanges {
+            date_format: self.date_format,
+            ..ProfileChanges::default()
+        };
 
         if let Some(name) = self.display_name {
             let name = name.trim().to_owned();
@@ -202,7 +210,8 @@ impl IdentityService {
                  display_name = COALESCE($2, display_name),
                  avatar_url   = CASE WHEN $3 THEN $4 ELSE avatar_url END,
                  timezone     = COALESCE($5, timezone),
-                 locale       = COALESCE($6, locale)
+                 locale       = COALESCE($6, locale),
+                 date_format  = COALESCE($7, date_format)
              WHERE id = $1
              RETURNING {USER_COLUMNS}"
         )))
@@ -212,6 +221,7 @@ impl IdentityService {
         .bind(avatar_url)
         .bind(changes.timezone)
         .bind(changes.locale)
+        .bind(changes.date_format.map(DateFormat::as_str))
         .fetch_optional(self.pool())
         .await
         .map_err(AppError::internal)?
@@ -256,7 +266,7 @@ mod tests {
     #[test]
     fn present_fields_are_normalized() {
         let changes = parse(
-            r#"{"display_name":"  Ada  ","avatar_url":"  ","timezone":" Europe/Istanbul ","locale":"en_us"}"#,
+            r#"{"display_name":"  Ada  ","avatar_url":"  ","timezone":" Europe/Istanbul ","locale":"en_us","date_format":"mm/dd/yyyy"}"#,
         )
         .validate()
         .unwrap();
@@ -267,8 +277,23 @@ mod tests {
                 avatar_url: Some(None),
                 timezone: Some("Europe/Istanbul".into()),
                 locale: Some("en-US".into()),
+                date_format: Some(DateFormat::MonthDayYear),
             }
         );
+    }
+
+    #[test]
+    fn ux9_only_the_four_date_formats_are_accepted() {
+        for name in ["dd.mm.yyyy", "yyyy.mm.dd", "mm/dd/yyyy", "yyyy-mm-dd"] {
+            let request = parse(&format!(r#"{{"date_format":"{name}"}}"#));
+            let format = request.validate().unwrap().date_format.unwrap();
+            assert_eq!(format.as_str(), name);
+            assert_eq!(DateFormat::parse(name), format);
+        }
+        assert!(
+            serde_json::from_str::<UpdateProfileRequest>(r#"{"date_format":"dd/mm/yy"}"#).is_err()
+        );
+        assert_eq!(DateFormat::parse("unknown"), DateFormat::DayMonthYear);
     }
 
     #[test]

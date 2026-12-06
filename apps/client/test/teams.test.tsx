@@ -324,7 +324,7 @@ describe("team dashboard (TK6)", () => {
     expect(await screen.findByText("Gerçekleşen %40 · tempo %80")).toBeTruthy();
     expect(screen.getByText("Rutin uyumu (son 7 gün)")).toBeTruthy();
     expect(screen.getByText("5/7 gün tamamlandı")).toBeTruthy();
-    expect(screen.getByText("Son tarih 2026-11-24 · 1/3 alt görev")).toBeTruthy();
+    expect(screen.getByText("Son tarih 24.11.2026 · 1/3 alt görev")).toBeTruthy();
     expect(await screen.findByText("Ayşe, Rapor nesnesini tamamladı")).toBeTruthy();
     const feed = s.calls.find((call) => call.path.startsWith("/activity"));
     const filter = new URL(`http://x${feed?.path ?? ""}`).searchParams.get("filter");

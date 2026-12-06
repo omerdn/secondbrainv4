@@ -204,8 +204,8 @@ describe("goals screens (D1-D3)", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Oluştur" }));
     expect(screen.getAllByText("Bu alan gerekli.")).toHaveLength(2);
     expect(server.calls.some((call) => call.method === "POST")).toBe(false);
-    await fireEvent.changeText(screen.getByLabelText("Başlangıç (YYYY-AA-GG)"), "2026-12-01");
-    await fireEvent.changeText(screen.getByLabelText("Bitiş (YYYY-AA-GG)"), "2026-12-31");
+    await fireEvent.changeText(screen.getByLabelText("Başlangıç"), "01.12.2026");
+    await fireEvent.changeText(screen.getByLabelText("Bitiş"), "31.12.2026");
     await fireEvent.press(screen.getByRole("button", { name: "Oluştur" }));
     expect(await screen.findByRole("header", { name: "Kitap yılı" })).toBeTruthy();
     expect(server.calls.find((call) => call.method === "POST")?.body).toEqual({

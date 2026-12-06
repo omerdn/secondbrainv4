@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Pressable, View } from "react-native";
 
+import { formatMoment, useDateFormat } from "@/lib/dates";
 import { useSession } from "@/features/auth";
 
 import { friendCompletions, REACTIONS, reactionAction, reactionCount } from "./social";
@@ -70,6 +71,7 @@ export function FriendsActivity({
   friends: readonly { user_id: string; display_name: string }[];
 }) {
   const { t, i18n } = useTranslation();
+  const dateFormat = useDateFormat();
   const api = useApi();
   const { state } = useSession();
   const me = state.status === "signedIn" ? state.user.id : null;
@@ -96,10 +98,7 @@ export function FriendsActivity({
             })}
           </Text>
           <Text variant="caption" tone="muted">
-            {new Date(event.created_at).toLocaleString(i18n.language, {
-              dateStyle: "medium",
-              timeStyle: "short",
-            })}
+            {formatMoment(event.created_at, dateFormat, i18n.language)}
           </Text>
           <Reactions event={event} />
         </View>

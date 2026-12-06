@@ -14,7 +14,7 @@ import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
 import { useSession } from "@/features/auth";
-import { addDays, todayIn } from "@/lib/dates";
+import { addDays, todayIn, useDateFormat } from "@/lib/dates";
 
 import { formatDay } from "./describe";
 import { linesOn, movedUp, namesOf, PEOPLE_DAYS, recentDays } from "./shared";
@@ -29,6 +29,7 @@ const TURNS_SHOWN = 8;
  */
 export function SharedRoutineCard({ routine }: { routine: Routine }) {
   const { t, i18n } = useTranslation();
+  const dateFormat = useDateFormat();
   const api = useApi();
   const client = useQueryClient();
   const { state } = useSession();
@@ -105,7 +106,9 @@ export function SharedRoutineCard({ routine }: { routine: Routine }) {
             .map((date) => (
               <View key={date} className="gap-1">
                 <Text variant="caption">
-                  {date === today ? t("routines.today") : formatDay(date, i18n.language)}
+                  {date === today
+                    ? t("routines.today")
+                    : formatDay(date, i18n.language, dateFormat)}
                 </Text>
                 <View className="flex-row flex-wrap gap-2">
                   {linesOn(people.data, date, order).map((line) => (
@@ -238,7 +241,7 @@ export function SharedRoutineCard({ routine }: { routine: Routine }) {
                       day:
                         turn.date === today
                           ? t("routines.today")
-                          : formatDay(turn.date, i18n.language),
+                          : formatDay(turn.date, i18n.language, dateFormat),
                       name: nameOf(turn.user_id),
                     })}
                     selected={picked.includes(turn.date)}

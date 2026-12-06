@@ -263,8 +263,8 @@ describe("tracker detail (K1-K3)", () => {
 
   it("draws the history (K3)", async () => {
     await open(fakeServer(detailRoutes), "/trackers/t1");
-    expect(await screen.findByLabelText("2026-11-23: 30,5 TL")).toBeTruthy();
-    expect(screen.getByLabelText("2026-11-22: kayıt yok")).toBeTruthy();
+    expect(await screen.findByLabelText("23.11.2026: 30,5 TL")).toBeTruthy();
+    expect(screen.getByLabelText("22.11.2026: kayıt yok")).toBeTruthy();
     expect(screen.getByText("Market")).toBeTruthy();
   });
 

@@ -8,7 +8,7 @@ import { useTranslation } from "react-i18next";
 import { Pressable, View } from "react-native";
 
 import { Screen } from "@/features/shell";
-import { deviceTimeZone, todayIn } from "@/lib/dates";
+import { deviceTimeZone, formatDayAs, todayIn, useDateFormat } from "@/lib/dates";
 import { useOpenItem } from "@/lib/detail";
 
 import { ActivityLine } from "./ActivityLine";
@@ -62,6 +62,7 @@ function Row({ item, children }: { item: Item; children: ReactNode }) {
  */
 export function TeamDashboardScreen({ id }: { id: string }) {
   const { t } = useTranslation();
+  const dateFormat = useDateFormat();
   const router = useRouter();
   const api = useApi();
   const today = todayIn(deviceTimeZone());
@@ -141,7 +142,7 @@ export function TeamDashboardScreen({ id }: { id: string }) {
               <Row key={task.item.id} item={task.item}>
                 <Text variant="caption" tone="danger">
                   {t("teams.dashboard.dueLine", {
-                    date: task.due_date,
+                    date: formatDayAs(task.due_date, dateFormat),
                     done: task.done,
                     total: task.total,
                   })}

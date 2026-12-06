@@ -97,6 +97,7 @@ pub(crate) struct UserRow {
     avatar_url: Option<String>,
     timezone: String,
     locale: String,
+    date_format: String,
     created_at: DateTime<Utc>,
     email_verified_at: Option<DateTime<Utc>>,
 }
@@ -109,6 +110,7 @@ pub(crate) fn to_user(row: UserRow) -> CurrentUser {
         avatar_url: row.avatar_url,
         timezone: row.timezone,
         locale: row.locale,
+        date_format: crate::model::DateFormat::parse(&row.date_format),
         created_at: row.created_at,
         email_verified: row.email_verified_at.is_some(),
     }
@@ -121,8 +123,7 @@ struct LoginRow {
     password_hash: Option<String>,
 }
 
-pub(crate) const USER_COLUMNS: &str =
-    "id, email, display_name, avatar_url, timezone, locale, created_at, email_verified_at";
+pub(crate) const USER_COLUMNS: &str = "id, email, display_name, avatar_url, timezone, locale, date_format, created_at, email_verified_at";
 
 pub(crate) async fn blocking<T: Send + 'static>(
     f: impl FnOnce() -> T + Send + 'static,
@@ -269,7 +270,7 @@ impl IdentityService {
         } = credentials;
 
         let found = sqlx::query_as::<_, LoginRow>(
-            "SELECT u.id, u.email, u.display_name, u.avatar_url, u.timezone, u.locale, u.created_at,
+            "SELECT u.id, u.email, u.display_name, u.avatar_url, u.timezone, u.locale, u.date_format, u.created_at,
                     u.email_verified_at, i.password_hash
              FROM users u
              LEFT JOIN auth_identities i ON i.user_id = u.id AND i.provider = 'password'

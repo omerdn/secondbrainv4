@@ -11,7 +11,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { ConnectivityGate, ConnectivityProvider, useOnConnected } from "@/connectivity";
 import { AppTheme } from "@/features/appearance";
-import { LanguageSync, SessionProvider, useSession } from "@/features/auth";
+import { DateFormatSync, LanguageSync, SessionProvider, useSession } from "@/features/auth";
 // Registers the add-on modules with the core (M1, T6.1.2).
 import "@/features/modules";
 import { api, idempotencyKey, queryClient } from "@/lib/api";
@@ -61,6 +61,7 @@ export default function RootLayout() {
           <ApiProvider api={api} queryClient={queryClient} idempotencyKey={idempotencyKey}>
             <SessionProvider>
               <LanguageSync />
+              <DateFormatSync />
               <Connectivity>
                 <AppTheme>
                   <ToastProvider>

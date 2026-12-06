@@ -116,6 +116,7 @@ async fn new_account_has_default_profile() {
     assert_eq!(me["avatar_url"], Value::Null);
     assert_eq!(me["timezone"], "UTC");
     assert_eq!(me["locale"], "tr");
+    assert_eq!(me["date_format"], "dd.mm.yyyy", "UX9: day first by default");
 }
 
 #[tokio::test]
@@ -130,11 +131,13 @@ async fn patch_updates_all_four_fields_and_persists() {
                 "avatar_url": "https://cdn.example.test/ada.png",
                 "timezone": "Europe/Istanbul",
                 "locale": "en-us",
+                "date_format": "yyyy-mm-dd",
             }),
         )
         .await;
     assert_eq!(response.status(), StatusCode::OK);
     let body = json_body(response).await;
+    assert_eq!(body["date_format"], "yyyy-mm-dd");
     assert_eq!(body["display_name"], "Ada Lovelace");
     assert_eq!(body["avatar_url"], "https://cdn.example.test/ada.png");
     assert_eq!(body["timezone"], "Europe/Istanbul");

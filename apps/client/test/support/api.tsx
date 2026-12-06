@@ -37,6 +37,7 @@ export const user = {
   locale: "tr",
   created_at: "2026-01-01T00:00:00Z",
   email_verified: false,
+  date_format: "dd.mm.yyyy" as const,
 };
 
 /**

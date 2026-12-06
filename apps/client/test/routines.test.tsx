@@ -252,7 +252,7 @@ describe("routines screen (R1-R3, R13)", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Pzt" }));
     await fireEvent.press(screen.getByRole("button", { name: "Per" }));
     await fireEvent.changeText(screen.getByLabelText("Günlük hedef (kaç kez)"), "8");
-    await fireEvent.changeText(screen.getByLabelText("Başlangıç (YYYY-AA-GG)"), "2026-11-23");
+    await fireEvent.changeText(screen.getByLabelText("Başlangıç"), "23.11.2026");
     await fireEvent.changeText(screen.getByLabelText("Saat dilimi"), "Europe/Istanbul");
     await fireEvent.changeText(screen.getByLabelText("Hatırlatma saati (SS:DD)"), "8:00");
     await fireEvent.press(screen.getByRole("button", { name: "Saati ekle" }));
