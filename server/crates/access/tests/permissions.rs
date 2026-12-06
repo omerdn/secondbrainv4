@@ -325,6 +325,37 @@ async fn preview_visibility_lists_who_a_wider_mode_lets_in() {
 struct App {
     db: TestDb,
     router: Router,
+    /// Items the labels pretend the caller cannot view, as the items module would (V9).
+    hidden: Arc<std::sync::Mutex<Vec<Uuid>>>,
+}
+
+/// Labels every item the actor may view as `item` with its id as title; the others are left out,
+/// as the items module does (V9).
+struct ViewableLabels(sqlx::PgPool, Arc<std::sync::Mutex<Vec<Uuid>>>);
+
+impl access::http::ItemLabels for ViewableLabels {
+    fn labels<'a>(&'a self, actor: Uuid, ids: &'a [Uuid]) -> access::http::LabelsFuture<'a> {
+        Box::pin(async move {
+            let mut labels = std::collections::HashMap::new();
+            for &item in ids {
+                let viewable = engine()
+                    .permissions()
+                    .check(&self.0, actor, item, Perms::VIEW)
+                    .await
+                    .map_err(|err| kernel::AppError::Internal(Box::new(err)))?;
+                if viewable && !self.1.lock().unwrap().contains(&item) {
+                    labels.insert(
+                        item,
+                        access::http::ItemLabel {
+                            kind: "item".into(),
+                            title: item.to_string(),
+                        },
+                    );
+                }
+            }
+            Ok(labels)
+        })
+    }
 }
 
 impl App {
@@ -339,12 +370,14 @@ impl App {
                 web_url: "https://app.test".into(),
             },
         );
+        let hidden = Arc::new(std::sync::Mutex::new(Vec::new()));
         let router = identity::http::router(identity.clone()).merge(router(AccessHttpState {
             permissions: engine().permissions(),
             identity,
             pool: db.pool().clone(),
+            labels: Arc::new(ViewableLabels(db.pool().clone(), hidden.clone())),
         }));
-        Self { db, router }
+        Self { db, router, hidden }
     }
 
     async fn call(&self, method: Method, uri: &str, token: &str, body: Option<Value>) -> Response {
@@ -453,7 +486,7 @@ async fn preview_endpoint_checks_the_actors_rights() {
     let body = json_body(response).await;
     assert_eq!(
         body["items"],
-        json!([{ "item_id": page, "new_viewers": [ayse] }])
+        json!([{ "item_id": page, "kind": "item", "title": page.to_string(), "new_viewers": [ayse] }])
     );
     // V7: the dialog can name the person.
     assert_eq!(body["people"].as_array().unwrap().len(), 1);
@@ -483,21 +516,34 @@ async fn preview_endpoint_checks_the_actors_rights() {
         .call(Method::POST, "/access/preview", &ali_token, Some(add))
         .await;
     assert_eq!(response.status(), StatusCode::OK);
-    let body = json_body(response).await;
-    assert_eq!(body["items"].as_array().unwrap().len(), 1);
-    // An id without an account has no name to show.
-    assert!(body["people"][0]["display_name"].is_null());
+    // T7.7.4: the task itself is not listed; with nothing else to see, no warning is needed.
+    assert_eq!(
+        json_body(response).await,
+        json!({ "items": [], "people": [] })
+    );
 
-    // A real stranger's name cannot be looked up by adding them to a preview (V1).
+    // A linked page the new member would see is listed by name. An id without an account has
+    // no name to show; neither has a real stranger, whose name cannot be looked up this way (V1).
+    setup(app.db.pool(), &[t(page, R::LinkedTo, task)]).await;
     let (stranger, _) = app.user("stranger@example.test").await;
-    let add =
-        json!({ "action": "add_member", "item_id": task, "user_id": stranger, "role": "watcher" });
-    let response = app
-        .call(Method::POST, "/access/preview", &ali_token, Some(add))
-        .await;
-    let body = json_body(response).await;
-    assert_eq!(body["people"][0]["id"], json!(stranger));
-    assert!(body["people"][0]["display_name"].is_null());
+    for someone in [id(), stranger] {
+        let add = json!({
+            "action": "add_member", "item_id": task, "user_id": someone, "role": "watcher"
+        });
+        let response = app
+            .call(Method::POST, "/access/preview", &ali_token, Some(add))
+            .await;
+        let body = json_body(response).await;
+        assert_eq!(
+            body["items"],
+            json!([{
+                "item_id": page, "kind": "item", "title": page.to_string(),
+                "new_viewers": [someone]
+            }])
+        );
+        assert_eq!(body["people"][0]["id"], json!(someone));
+        assert!(body["people"][0]["display_name"].is_null());
+    }
 
     // V12: changing the mode needs MANAGE. Ayşe (assignee) may not; Ali (owner) may. A personal
     // item's mode changes nothing, so nobody is listed.
@@ -524,4 +570,39 @@ async fn preview_endpoint_checks_the_actors_rights() {
         .call(Method::POST, "/access/preview", &ali_token, Some(hidden))
         .await;
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
+}
+
+/// V7, V9 (T7.7.4): an item the caller cannot view is not named, nor listed at all.
+#[tokio::test]
+async fn preview_endpoint_never_names_what_the_caller_cannot_see() {
+    let app = App::new().await;
+    let (ali, ali_token) = app.user("ali@example.test").await;
+    let (task, shown, hidden) = (id(), id(), id());
+    setup(
+        app.db.pool(),
+        &[
+            t(task, R::Owner, ali),
+            t(shown, R::Owner, ali),
+            t(shown, R::LinkedTo, task),
+            t(hidden, R::Owner, ali),
+            t(hidden, R::LinkedTo, task),
+        ],
+    )
+    .await;
+    app.hidden.lock().unwrap().push(hidden);
+    let add =
+        json!({ "action": "add_member", "item_id": task, "user_id": id(), "role": "watcher" });
+    let body = json_body(
+        app.call(Method::POST, "/access/preview", &ali_token, Some(add))
+            .await,
+    )
+    .await;
+    let listed: Vec<&str> = body["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|item| item["item_id"].as_str().unwrap())
+        .collect();
+    assert_eq!(listed, [shown.to_string()]);
+    assert!(!body.to_string().contains(&hidden.to_string()));
 }
