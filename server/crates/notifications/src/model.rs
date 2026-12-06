@@ -112,6 +112,19 @@ pub enum NotificationPayload {
         from_user: Uuid,
         from_name: String,
         role: InvitationRole,
+        /// Set once the user answered: the center shows it instead of the buttons (BL4).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        answer: Option<InvitationAnswer>,
+    },
+    /// Someone declined the user's invitation to an item (BL2, T7.7.2). Only while the user
+    /// still sees the item (V9).
+    InvitationDeclined {
+        item_id: Uuid,
+        item_kind: String,
+        item_title: String,
+        from_user: Uuid,
+        from_name: String,
     },
     /// A routine's reminder time came (R13).
     RoutineReminder {
@@ -181,9 +194,43 @@ pub enum NotificationPayload {
         role: teams::TeamRole,
         from_user: Uuid,
         from_name: String,
+        /// Set once the user answered (BL4).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        answer: Option<InvitationAnswer>,
+    },
+    /// Someone declined the user's invitation to a team (BL2, T7.7.2), while the user is
+    /// still in it.
+    TeamInvitationDeclined {
+        team_id: Uuid,
+        team_name: String,
+        from_user: Uuid,
+        from_name: String,
     },
     /// The weekly summary (OZ1).
     WeeklySummary(WeeklySummary),
+}
+
+/// How an invitation was answered (BL4, T7.7.2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum InvitationAnswer {
+    Accepted,
+    Declined,
+    /// It was no longer valid when the user accepted it.
+    Expired,
+}
+
+impl InvitationAnswer {
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Accepted => "accepted",
+            Self::Declined => "declined",
+            Self::Expired => "expired",
+        }
+    }
 }
 
 /// How the user's access changed (T4.3.8).
@@ -266,8 +313,10 @@ impl NotificationPayload {
             Self::Assignment { .. } => NotificationKind::Assignment,
             Self::SharingChange { .. } => NotificationKind::SharingChange,
             Self::ForgottenReminder { .. } => NotificationKind::ForgottenReminder,
-            Self::TeamInvitation { .. } => NotificationKind::Invitation,
-            Self::Invitation { .. } => NotificationKind::Invitation,
+            Self::TeamInvitation { .. }
+            | Self::Invitation { .. }
+            | Self::InvitationDeclined { .. }
+            | Self::TeamInvitationDeclined { .. } => NotificationKind::Invitation,
             Self::RoutineReminder { .. } => NotificationKind::RoutineReminder,
             Self::SubscriptionReminder { .. } => NotificationKind::SubscriptionReminder,
             Self::Nudge { .. } => NotificationKind::Nudge,

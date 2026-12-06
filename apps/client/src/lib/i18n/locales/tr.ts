@@ -874,6 +874,13 @@ export const tr = {
     teamInvitation: '{{from}} seni "{{team}}" takımına {{role}} olarak davet etti',
     teamJoined: "Takıma katıldın.",
     teamDeclined: "Daveti reddettin.",
+    answered: {
+      accepted: "Daveti kabul ettin.",
+      declined: "Daveti reddettin.",
+      expired: "Davet artık geçerli değil.",
+    },
+    invitationDeclined: '{{from}} "{{title}}" davetini reddetti.',
+    teamInvitationDeclined: "{{from}} {{team}} takımına davetini reddetti.",
     teamRoles: { admin: "admin", manager: "yönetici", member: "üye", guest: "misafir" },
     subscriptionReminder: '"{{title}}" aboneliğin {{date}} tarihinde yenileniyor ({{amount}})',
     weeklySummary: "Haftalık özetin: {{from}} – {{to}}",

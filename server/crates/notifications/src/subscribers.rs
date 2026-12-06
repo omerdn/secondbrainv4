@@ -5,13 +5,16 @@
 use db::outbox::{Dispatcher, HandlerError};
 use finance::SubscriptionRenewalDue;
 use identity::IdentityService;
-use items::{InvitationCreated, ItemsService, MemberRemoved, OwnershipTransferred, ReactionAdded};
+use items::{
+    InvitationAnswered, InvitationCreated, InvitationStatus, ItemsService, MemberRemoved,
+    OwnershipTransferred, ReactionAdded,
+};
 use routines::reminders::RoutineReminderDue;
 use social::{FriendRequestSent, Nudged};
 use tasks::SubtaskAssigned;
 
-use crate::model::{NotificationPayload, SharingChangeKind};
-use crate::service::Notifications;
+use crate::model::{InvitationAnswer, NotificationPayload, SharingChangeKind};
+use crate::service::{AnsweredInvitation, Notifications};
 
 /// Subscribes the notification center to the events it turns into notifications (call from
 /// `app::run`).
@@ -22,6 +25,8 @@ pub fn register(
     identity: IdentityService,
 ) {
     let reminders = notifications.clone();
+    let (answers, answer_items, answer_names) =
+        (notifications.clone(), items.clone(), identity.clone());
     let renewals = notifications.clone();
     let (nudges, nudge_names) = (notifications.clone(), identity.clone());
     let (requests, request_names) = (notifications.clone(), identity.clone());
@@ -70,6 +75,7 @@ pub fn register(
                     from_user: invitation.from_user,
                     from_name,
                     role: invitation.role,
+                    answer: None,
                 };
                 notifications
                     .deliver(event.to_user, &payload, stored.id)
@@ -83,6 +89,58 @@ pub fn register(
                         template,
                         stored.id,
                     )
+                    .await
+                    .map_err(boxed)?;
+                Ok(())
+            }
+        },
+    );
+    // BL2, BL4 (T7.7.2): the answer replaces the invitee's buttons; a decline tells the inviter,
+    // while they still see the item (V9).
+    dispatcher.subscribe(
+        "notifications.invitation-answered",
+        move |event: InvitationAnswered, stored| {
+            let (notifications, items, identity) =
+                (answers.clone(), answer_items.clone(), answer_names.clone());
+            async move {
+                let boxed = |err: kernel::AppError| Box::new(err) as HandlerError;
+                let answer = match event.status {
+                    InvitationStatus::Accepted => InvitationAnswer::Accepted,
+                    InvitationStatus::Declined => InvitationAnswer::Declined,
+                    InvitationStatus::Expired => InvitationAnswer::Expired,
+                    InvitationStatus::Pending => return Ok(()),
+                };
+                notifications
+                    .mark_answered(
+                        event.to_user,
+                        AnsweredInvitation::Item(event.invitation_id),
+                        answer,
+                    )
+                    .await
+                    .map_err(boxed)?;
+                if answer != InvitationAnswer::Declined {
+                    return Ok(());
+                }
+                let item = match items.get(event.from_user, event.item_id).await {
+                    Ok(item) => item,
+                    Err(kernel::AppError::NotFound) => return Ok(()),
+                    Err(err) => return Err(boxed(err)),
+                };
+                let from_name = identity
+                    .display_names(&[event.to_user])
+                    .await
+                    .map_err(boxed)?
+                    .remove(&event.to_user)
+                    .unwrap_or_default();
+                let payload = NotificationPayload::InvitationDeclined {
+                    item_id: item.id,
+                    item_kind: item.kind,
+                    item_title: item.title,
+                    from_user: event.to_user,
+                    from_name,
+                };
+                notifications
+                    .deliver(event.from_user, &payload, stored.id)
                     .await
                     .map_err(boxed)?;
                 Ok(())
@@ -370,6 +428,8 @@ pub fn register_teams(
     teams: teams::TeamsService,
     identity: IdentityService,
 ) {
+    let (answers, answer_teams, answer_names) =
+        (notifications.clone(), teams.clone(), identity.clone());
     dispatcher.subscribe(
         "notifications.team-invitation",
         move |event: teams::TeamInvitationCreated, stored| {
@@ -395,9 +455,60 @@ pub fn register_teams(
                     role: invitation.role,
                     from_user: event.from_user,
                     from_name,
+                    answer: None,
                 };
                 notifications
                     .deliver(event.to_user, &payload, stored.id)
+                    .await
+                    .map_err(boxed)?;
+                Ok(())
+            }
+        },
+    );
+    // BL2, BL4 (T7.7.2): the answer replaces the buttons; a decline tells the inviter while they
+    // are still in the team.
+    dispatcher.subscribe(
+        "notifications.team-invitation-answered",
+        move |event: teams::TeamInvitationAnswered, stored| {
+            let (notifications, teams, identity) =
+                (answers.clone(), answer_teams.clone(), answer_names.clone());
+            async move {
+                let boxed = |err: kernel::AppError| Box::new(err) as HandlerError;
+                let answer = if event.joined {
+                    InvitationAnswer::Accepted
+                } else {
+                    InvitationAnswer::Declined
+                };
+                notifications
+                    .mark_answered(
+                        event.user_id,
+                        AnsweredInvitation::Team(event.team_id),
+                        answer,
+                    )
+                    .await
+                    .map_err(boxed)?;
+                let Some(inviter) = event.invited_by.filter(|_| !event.joined) else {
+                    return Ok(());
+                };
+                let team_name = match teams.name_for(inviter, event.team_id).await {
+                    Ok(name) => name,
+                    Err(kernel::AppError::NotFound) => return Ok(()),
+                    Err(err) => return Err(boxed(err)),
+                };
+                let from_name = identity
+                    .display_names(&[event.user_id])
+                    .await
+                    .map_err(boxed)?
+                    .remove(&event.user_id)
+                    .unwrap_or_default();
+                let payload = NotificationPayload::TeamInvitationDeclined {
+                    team_id: event.team_id,
+                    team_name,
+                    from_user: event.user_id,
+                    from_name,
+                };
+                notifications
+                    .deliver(inviter, &payload, stored.id)
                     .await
                     .map_err(boxed)?;
                 Ok(())

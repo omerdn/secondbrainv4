@@ -79,6 +79,22 @@ impl DomainEvent for InvitationCreated {
     const EVENT_TYPE: &'static str = "invitation.created";
 }
 
+/// Published in the answer's transaction (BL2, BL4, T7.7.2): the invitee's notification shows
+/// the answer instead of its buttons, and a decline tells the inviter.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct InvitationAnswered {
+    pub invitation_id: Uuid,
+    pub item_id: Uuid,
+    pub from_user: Uuid,
+    pub to_user: Uuid,
+    /// `Accepted`, `Declined` or `Expired`; never `Pending`.
+    pub status: InvitationStatus,
+}
+
+impl DomainEvent for InvitationAnswered {
+    const EVENT_TYPE: &'static str = "invitation.answered";
+}
+
 /// The membership an invitation offers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
@@ -125,7 +141,7 @@ impl InvitationRole {
 }
 
 /// Where an invitation stands.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
 pub enum InvitationStatus {
@@ -396,6 +412,22 @@ impl ItemsService {
         let valid =
             !in_trash && inviter_can_share && self.sharing.can_share(from_user, actor).await?;
         set_status(&mut tx, id, if valid { "accepted" } else { "expired" }, now).await?;
+        db::outbox::publish(
+            &mut tx,
+            &InvitationAnswered {
+                invitation_id: id,
+                item_id,
+                from_user,
+                to_user: actor,
+                status: if valid {
+                    InvitationStatus::Accepted
+                } else {
+                    InvitationStatus::Expired
+                },
+            },
+        )
+        .await
+        .map_err(internal)?;
         if valid {
             self.access
                 .grant(&mut tx, RelationTuple::new(item_id, role.relation(), actor))
@@ -421,15 +453,15 @@ impl ItemsService {
         self.load_invitation(id).await
     }
 
-    /// Declines an invitation; nothing else changes (G5).
+    /// Declines an invitation; nothing else changes (G5). The inviter is told (BL2, T7.7.2).
     ///
     /// # Errors
     /// [`AppError::NotFound`] if it is not `actor`'s, [`AppError::Conflict`] if it was already
     /// answered, or [`AppError::Internal`].
     pub async fn decline_invitation(&self, actor: Uuid, id: Uuid) -> Result<Invitation, AppError> {
         let mut tx = self.pool.begin().await.map_err(internal)?;
-        let status: Option<String> = sqlx::query_scalar(
-            "SELECT status FROM invitations
+        let row: Option<(Uuid, Uuid, String)> = sqlx::query_as(
+            "SELECT object_id, from_user, status FROM invitations
              WHERE id = $1 AND to_user = $2 AND kind = 'item_member' FOR UPDATE",
         )
         .bind(id)
@@ -437,12 +469,25 @@ impl ItemsService {
         .fetch_optional(&mut *tx)
         .await
         .map_err(internal)?;
-        if status.ok_or(AppError::NotFound)? != "pending" {
+        let (item_id, from_user, status) = row.ok_or(AppError::NotFound)?;
+        if status != "pending" {
             return Err(AppError::Conflict(
                 "this invitation was already answered".into(),
             ));
         }
         set_status(&mut tx, id, "declined", self.clock.now()).await?;
+        db::outbox::publish(
+            &mut tx,
+            &InvitationAnswered {
+                invitation_id: id,
+                item_id,
+                from_user,
+                to_user: actor,
+                status: InvitationStatus::Declined,
+            },
+        )
+        .await
+        .map_err(internal)?;
         tx.commit().await.map_err(internal)?;
         self.load_invitation(id).await
     }

@@ -18,7 +18,9 @@ use items::{
 };
 use kernel::email::RecordingEmailSender;
 use kernel::{AppError, FixedClock};
-use notifications::{Channel, NotificationKind, NotificationPayload, Notifications};
+use notifications::{
+    Channel, InvitationAnswer, NotificationKind, NotificationPayload, Notifications,
+};
 use routines::{CompleteRoutineRequest, CreateRoutineRequest, RoutinesService};
 use uuid::Uuid;
 
@@ -194,6 +196,7 @@ async fn an_invitation_becomes_the_invitees_notification() {
             from_user: ada,
             from_name: "Ada".into(),
             role: InvitationRole::Watcher,
+            answer: None,
         }
     );
     // The inviter gets nothing.
@@ -224,6 +227,7 @@ async fn the_same_event_never_makes_two_notifications() {
         from_user: ada,
         from_name: "Ada".into(),
         role: InvitationRole::Watcher,
+        answer: None,
     };
     let event = Uuid::now_v7();
     assert!(
@@ -266,6 +270,118 @@ async fn an_answered_invitation_makes_no_notification() {
             .unwrap()
             .notifications
             .is_empty()
+    );
+}
+
+/// The answer written into the invitee's invitation notification, if any.
+async fn answer_of(w: &World, user: Uuid) -> Option<InvitationAnswer> {
+    let list = w
+        .notifications
+        .list(user, None)
+        .await
+        .unwrap()
+        .notifications;
+    list.iter().find_map(|n| match &n.payload {
+        NotificationPayload::Invitation { answer, .. }
+        | NotificationPayload::TeamInvitation { answer, .. } => Some(*answer),
+        _ => None,
+    })?
+}
+
+#[tokio::test]
+async fn bl2_bl4_a_declined_invitation_shows_the_answer_and_tells_the_inviter() {
+    let w = World::new().await;
+    let ada = w.user("ada@example.com", "Ada").await;
+    let bob = w.user("bob@example.com", "Bob").await;
+    let (item, invitation) = w.invite(ada, bob, "Ortak liste").await;
+    w.deliver().await;
+    assert_eq!(answer_of(&w, bob).await, None);
+
+    w.items.decline_invitation(bob, invitation).await.unwrap();
+    w.deliver().await;
+    // BL4: the invitee's notification carries the answer and counts as read.
+    assert_eq!(answer_of(&w, bob).await, Some(InvitationAnswer::Declined));
+    assert_eq!(w.notifications.list(bob, None).await.unwrap().unread, 0);
+    // BL2: the inviter learns who declined what.
+    let adas = w.notifications.list(ada, None).await.unwrap().notifications;
+    assert_eq!(adas.len(), 1);
+    assert_eq!(
+        adas[0].payload,
+        NotificationPayload::InvitationDeclined {
+            item_id: item,
+            item_kind: "task".into(),
+            item_title: "Ortak liste".into(),
+            from_user: bob,
+            from_name: "Bob".into(),
+        }
+    );
+    // A redelivery changes nothing.
+    w.redeliver_all().await;
+    assert_eq!(
+        w.notifications
+            .list(ada, None)
+            .await
+            .unwrap()
+            .notifications
+            .len(),
+        1
+    );
+}
+
+#[tokio::test]
+async fn bl4_an_accepted_invitation_shows_the_answer_and_tells_nobody() {
+    let w = World::new().await;
+    let ada = w.user("ada@example.com", "Ada").await;
+    let bob = w.user("bob@example.com", "Bob").await;
+    let (_, invitation) = w.invite(ada, bob, "Ortak liste").await;
+    w.deliver().await;
+    w.items.accept_invitation(bob, invitation).await.unwrap();
+    w.deliver().await;
+    assert_eq!(answer_of(&w, bob).await, Some(InvitationAnswer::Accepted));
+    assert!(
+        w.notifications
+            .list(ada, None)
+            .await
+            .unwrap()
+            .notifications
+            .is_empty()
+    );
+}
+
+#[tokio::test]
+async fn bl2_v9_no_decline_notification_about_an_item_the_inviter_no_longer_sees() {
+    let w = World::new().await;
+    let ada = w.user("ada@example.com", "Ada").await;
+    let bob = w.user("bob@example.com", "Bob").await;
+    let can = w.user("can@example.com", "Can").await;
+    let (item, invitation) = w.invite(ada, bob, "Gizli").await;
+    let to_can = w
+        .items
+        .invite(
+            ada,
+            item,
+            CreateInvitationRequest {
+                to_user: can,
+                role: InvitationRole::Watcher,
+            },
+        )
+        .await
+        .unwrap()
+        .id;
+    w.items.accept_invitation(can, to_can).await.unwrap();
+    // Ada hands the task to Can and keeps no role; Bob declines afterwards.
+    w.items.transfer_ownership(ada, item, can).await.unwrap();
+    w.deliver().await;
+    w.items.decline_invitation(bob, invitation).await.unwrap();
+    w.deliver().await;
+    assert!(
+        w.notifications
+            .list(ada, None)
+            .await
+            .unwrap()
+            .notifications
+            .iter()
+            .all(|n| !matches!(n.payload, NotificationPayload::InvitationDeclined { .. }))
     );
 }
 
@@ -983,6 +1099,26 @@ async fn bl1_a_friend_request_to_an_account_is_mailed_and_a_silenced_one_is_not(
     assert_eq!(sent[0].kind, kernel::email::EmailKind::FriendRequest);
     assert_eq!(sent[0].subject, "Ada seninle arkadaş olmak istiyor");
     assert!(sent[0].text.contains("http://localhost:8081/friends"));
+}
+
+#[tokio::test]
+async fn bl2_a_declined_friend_request_tells_nobody() {
+    let w = World::new().await;
+    let ada = w.user("ada@example.com", "Ada").await;
+    let bob = w.user("bob@example.com", "Bob").await;
+    let social = social::Friendships::new(w.db.pool().clone(), w.clock.clone(), w.identity.clone());
+    social.send(ada, "bob@example.com").await.unwrap();
+    let request = social.incoming(bob).await.unwrap().remove(0).id;
+    social.decline(bob, request).await.unwrap();
+    w.deliver().await;
+    assert!(
+        w.notifications
+            .list(ada, None)
+            .await
+            .unwrap()
+            .notifications
+            .is_empty()
+    );
 }
 
 // --- T4.2.4: Web Push ------------------------------------------------------------------------
@@ -1736,6 +1872,7 @@ mod team_invitations {
                 role: TeamRole::Manager,
                 from_user: ada,
                 from_name: "Ada".into(),
+                answer: None,
             }
         );
         assert!(
@@ -1745,6 +1882,45 @@ mod team_invitations {
                 .unwrap()
                 .notifications
                 .is_empty()
+        );
+    }
+
+    #[tokio::test]
+    async fn bl2_bl4_a_declined_team_invitation_tells_the_inviter() {
+        let w = World::new().await;
+        let ada = w.user("ada@example.com", "Ada").await;
+        let bob = w.user("bob@example.com", "Bob").await;
+        let can = w.user("can@example.com", "Can").await;
+        let team = w.team_of(ada).await;
+        for to in [bob, can] {
+            w.teams()
+                .invite(
+                    ada,
+                    team,
+                    InviteToTeamRequest {
+                        user_id: to,
+                        role: TeamRole::Member,
+                    },
+                )
+                .await
+                .unwrap();
+        }
+        w.deliver_teams().await;
+        w.teams().decline(bob, team).await.unwrap();
+        w.teams().accept(can, team).await.unwrap();
+        w.deliver_teams().await;
+        assert_eq!(answer_of(&w, bob).await, Some(InvitationAnswer::Declined));
+        assert_eq!(answer_of(&w, can).await, Some(InvitationAnswer::Accepted));
+        let adas = w.notifications.list(ada, None).await.unwrap().notifications;
+        assert_eq!(adas.len(), 1, "only the decline is told");
+        assert_eq!(
+            adas[0].payload,
+            NotificationPayload::TeamInvitationDeclined {
+                team_id: team,
+                team_name: "Ofis".into(),
+                from_user: bob,
+                from_name: "Bob".into(),
+            }
         );
     }
 }

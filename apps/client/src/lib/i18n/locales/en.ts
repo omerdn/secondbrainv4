@@ -871,6 +871,13 @@ export const en: Catalog = {
     teamInvitation: '{{from}} invited you to the team "{{team}}" as {{role}}',
     teamJoined: "You joined the team.",
     teamDeclined: "You declined the invitation.",
+    answered: {
+      accepted: "You accepted the invitation.",
+      declined: "You declined the invitation.",
+      expired: "The invitation is no longer valid.",
+    },
+    invitationDeclined: '{{from}} declined your invitation to "{{title}}".',
+    teamInvitationDeclined: "{{from}} declined your invitation to {{team}}.",
     teamRoles: { admin: "an admin", manager: "a manager", member: "a member", guest: "a guest" },
     subscriptionReminder: 'Your "{{title}}" subscription renews on {{date}} ({{amount}})',
     weeklySummary: "Your weekly summary: {{from}} – {{to}}",

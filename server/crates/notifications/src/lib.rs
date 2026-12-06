@@ -20,10 +20,10 @@ mod subscribers;
 mod summary;
 
 pub use model::{
-    Channel, NOTIFICATION_PAGE, Notification, NotificationKind, NotificationList,
+    Channel, InvitationAnswer, NOTIFICATION_PAGE, Notification, NotificationKind, NotificationList,
     NotificationPayload, NotificationPreference, NotificationsQuery, SharingChangeKind,
     SummaryGoal, SummaryRoutine, SummarySession, UpdatePreferenceRequest, WeeklySummary,
 };
-pub use service::{NEW_EVENT, Notifications};
+pub use service::{AnsweredInvitation, NEW_EVENT, Notifications, UPDATED_EVENT};
 pub use subscribers::{register, register_teams};
 pub use summary::summary_text;

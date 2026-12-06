@@ -81,6 +81,33 @@ pub(crate) async fn mark_read(
     .await
 }
 
+/// The user's not yet answered notifications whose payload `type` is `payload_type` and whose
+/// `key` is `id`: the answer is written in and they are marked read.
+pub(crate) async fn mark_answered(
+    conn: impl PgExecutor<'_>,
+    user: Uuid,
+    (payload_type, key, id): (&str, &str, Uuid),
+    answer: &str,
+    now: DateTime<Utc>,
+) -> sqlx::Result<u64> {
+    Ok(sqlx::query(
+        "UPDATE notifications
+         SET payload = payload || jsonb_build_object('answer', $5::text),
+             read_at = COALESCE(read_at, $6)
+         WHERE user_id = $1 AND type = 'invitation' AND payload->>'type' = $2
+           AND payload->>$3 = $4::text AND NOT payload ? 'answer'",
+    )
+    .bind(user)
+    .bind(payload_type)
+    .bind(key)
+    .bind(id.to_string())
+    .bind(answer)
+    .bind(now)
+    .execute(conn)
+    .await?
+    .rows_affected())
+}
+
 pub(crate) async fn mark_all_read(
     conn: impl PgExecutor<'_>,
     user: Uuid,
