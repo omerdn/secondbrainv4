@@ -123,8 +123,7 @@ struct LoginRow {
     password_hash: Option<String>,
 }
 
-pub(crate) const USER_COLUMNS: &str =
-    "id, email, display_name, avatar_url, timezone, locale, date_format, created_at, email_verified_at";
+pub(crate) const USER_COLUMNS: &str = "id, email, display_name, avatar_url, timezone, locale, date_format, created_at, email_verified_at";
 
 pub(crate) async fn blocking<T: Send + 'static>(
     f: impl FnOnce() -> T + Send + 'static,

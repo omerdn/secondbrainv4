@@ -290,7 +290,9 @@ mod tests {
             assert_eq!(format.as_str(), name);
             assert_eq!(DateFormat::parse(name), format);
         }
-        assert!(serde_json::from_str::<UpdateProfileRequest>(r#"{"date_format":"dd/mm/yy"}"#).is_err());
+        assert!(
+            serde_json::from_str::<UpdateProfileRequest>(r#"{"date_format":"dd/mm/yy"}"#).is_err()
+        );
         assert_eq!(DateFormat::parse("unknown"), DateFormat::DayMonthYear);
     }
 
