@@ -643,6 +643,7 @@ export const en: Catalog = {
     },
   },
   notebooks: {
+    ownerOnly: "Only the owner can delete this.",
     links: {
       title: "Linked items",
       none: "This page is not linked to anything.",

@@ -9,6 +9,7 @@ import { Pressable, View } from "react-native";
 
 import { Screen } from "@/features/shell";
 import { useOpenItem } from "@/lib/detail";
+import { isOwnerOnly, useItemPermissions } from "@/lib/items";
 import { TagFilterEmpty, useTagFiltered } from "@/lib/tag-filter";
 
 import { useNotebookNaming } from "./naming";
@@ -149,6 +150,8 @@ function NotebookNode({
     (id, idempotencyKey) => api.items.trash(id, { idempotencyKey }),
     { onSuccess: onDeleted },
   );
+  // V6: only the owner deletes (T7.7.5).
+  const canDelete = useItemPermissions(item.id)?.includes("delete") ?? false;
 
   return (
     <Card className="gap-2">
@@ -220,7 +223,7 @@ function NotebookNode({
           accessibilityLabel={t("notebooks.shareOf", { title: item.title })}
           onPress={onShare}
         />
-        {notebook.is_default ? null : confirming ? (
+        {notebook.is_default || !canDelete ? null : confirming ? (
           <>
             <Button
               title={t("notebooks.confirmDelete")}
@@ -253,7 +256,7 @@ function NotebookNode({
       </View>
       {remove.isError ? (
         <Text tone="danger" accessibilityRole="alert">
-          {t("notebooks.saveFailed")}
+          {isOwnerOnly(remove.error) ? t("notebooks.ownerOnly") : t("notebooks.saveFailed")}
         </Text>
       ) : null}
     </Card>

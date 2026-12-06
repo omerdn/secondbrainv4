@@ -647,6 +647,7 @@ export const tr = {
     },
   },
   notebooks: {
+    ownerOnly: "Yalnız sahibi silebilir.",
     links: {
       title: "Bağlı nesneler",
       none: "Bu sayfa bir nesneye bağlı değil.",
