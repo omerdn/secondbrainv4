@@ -7,11 +7,11 @@ import type { GoalItemProgress } from "./GoalItemProgress";
  */
 export type GoalProgress = { today: string, 
 /**
- * Weighted actual over the whole range, 0 to 1 ("%30").
+ * Average actual over the whole range, 0 to 1 ("%30").
  */
 actual: number, 
 /**
- * Weighted share expected by today, 0 to 1.
+ * Average share expected by today, 0 to 1.
  */
 expected: number, 
 /**

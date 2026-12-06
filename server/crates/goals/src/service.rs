@@ -8,13 +8,12 @@ use std::sync::Arc;
 use access::{PermissionService, Perms};
 use items::{CreateItemRequest, ItemsAccessContext, ItemsService, LinkDirection, TouchAction};
 use kernel::{AppError, FieldErrorCode, SharedClock};
-use rust_decimal::Decimal;
 use sqlx::PgPool;
 use uuid::Uuid;
 
 use crate::model::{
-    CreateGoalRequest, Goal, GoalLink, LINKABLE_KINDS, LinkGoalRequest, UpdateGoalRequest,
-    check_dates, check_weight, contributes, invalid,
+    CreateGoalRequest, Goal, GoalLink, LINKABLE_KINDS, UpdateGoalRequest, check_dates, contributes,
+    invalid,
 };
 use crate::progress::Providers;
 use crate::repo::{self, GoalRow};
@@ -99,12 +98,6 @@ impl GoalsService {
             .await
             .map_err(internal)?
             .ok_or(AppError::NotFound)?;
-        let weights: HashMap<Uuid, Decimal> = repo::weights(&self.pool, id)
-            .await
-            .map_err(internal)?
-            .into_iter()
-            .map(|(item, weight)| (item, weight.normalize()))
-            .collect();
         let links = self
             .items
             .links(actor, id)
@@ -115,7 +108,6 @@ impl GoalsService {
                     && LINKABLE_KINDS.contains(&link.item.kind.as_str())
             })
             .map(|link| GoalLink {
-                weight: weights.get(&link.item.id).copied().unwrap_or(Decimal::ONE),
                 contributes: contributes(&link.item.kind),
                 item: link.item,
             })
@@ -169,21 +161,15 @@ impl GoalsService {
         self.goal(actor, id).await
     }
 
-    /// Links `item` to the goal, or changes the weight of an existing link (D2, D3). Needs EDIT
+    /// Links `item` to the goal (D2); every linked item weighs the same (D3). Needs EDIT
     /// on the goal, and the item rules for a link: LINK on the item (V4). Repeating it is
     /// harmless.
     ///
     /// # Errors
     /// [`AppError::NotFound`] for a goal or item the caller cannot see (V9),
-    /// [`AppError::Forbidden`], [`AppError::Validation`] for a kind that cannot be linked or a
-    /// bad weight, [`AppError::Conflict`] for an item in the trash, or [`AppError::Internal`].
-    pub async fn link(
-        &self,
-        actor: Uuid,
-        goal: Uuid,
-        item_id: Uuid,
-        request: LinkGoalRequest,
-    ) -> Result<Goal, AppError> {
+    /// [`AppError::Forbidden`], [`AppError::Validation`] for a kind that cannot be linked,
+    /// [`AppError::Conflict`] for an item in the trash, or [`AppError::Internal`].
+    pub async fn link(&self, actor: Uuid, goal: Uuid, item_id: Uuid) -> Result<Goal, AppError> {
         self.require_live(actor, goal).await?;
         let item = self.items.get(actor, item_id).await?;
         if !LINKABLE_KINDS.contains(&item.kind.as_str()) {
@@ -193,29 +179,7 @@ impl GoalsService {
                 "only tasks, routines, trackers and pages can be linked to a goal",
             ));
         }
-        let weight = match request.weight {
-            Some(_) if !contributes(&item.kind) => {
-                return Err(invalid(
-                    "weight",
-                    FieldErrorCode::Invalid,
-                    "a page does not count towards the goal",
-                ));
-            }
-            Some(weight) => Some(check_weight(weight)?),
-            None => None,
-        };
         self.items.link(actor, item_id, goal).await?;
-        if let Some(weight) = weight {
-            let mut tx = self.pool.begin().await.map_err(internal)?;
-            repo::set_weight(&mut tx, (goal, item_id), weight, self.clock.now())
-                .await
-                .map_err(internal)?;
-            self.items
-                .touch(&mut tx, goal, TouchAction::Edited)
-                .await
-                .map_err(internal)?;
-            tx.commit().await.map_err(internal)?;
-        }
         self.goal(actor, goal).await
     }
 
@@ -227,11 +191,6 @@ impl GoalsService {
     pub async fn unlink(&self, actor: Uuid, goal: Uuid, item_id: Uuid) -> Result<Goal, AppError> {
         self.require_live(actor, goal).await?;
         self.items.unlink(actor, item_id, goal).await?;
-        let mut tx = self.pool.begin().await.map_err(internal)?;
-        repo::delete_weight(&mut tx, (goal, item_id))
-            .await
-            .map_err(internal)?;
-        tx.commit().await.map_err(internal)?;
         self.goal(actor, goal).await
     }
 

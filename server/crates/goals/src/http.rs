@@ -8,7 +8,7 @@
 //! | GET   | `/goals/{id}` | 200 [`Goal`]; VIEW; only visible links (V9) |
 //! | PATCH | `/goals/{id}` | 200 [`Goal`]; dates; EDIT |
 //! | GET   | `/goals/{id}/progress?today=` | 200 [`GoalProgress`]; D3-D6; VIEW |
-//! | PUT   | `/goals/{id}/links/{item_id}` | 200 [`Goal`]; link or reweigh (D2, D3); EDIT + LINK |
+//! | PUT   | `/goals/{id}/links/{item_id}` | 200 [`Goal`]; link (D2); EDIT + LINK |
 //! | DELETE | `/goals/{id}/links/{item_id}` | 200 [`Goal`]; EDIT + LINK |
 
 use axum::extract::{FromRef, Path, Query, State};
@@ -20,7 +20,7 @@ use identity::http::Authenticated;
 use kernel::AppError;
 use uuid::Uuid;
 
-use crate::model::{CreateGoalRequest, Goal, LinkGoalRequest, UpdateGoalRequest};
+use crate::model::{CreateGoalRequest, Goal, UpdateGoalRequest};
 use crate::progress::{GoalProgress, GoalProgressQuery};
 use crate::service::GoalsService;
 
@@ -81,11 +81,10 @@ async fn link(
     State(state): State<GoalsHttpState>,
     Authenticated(auth): Authenticated,
     Path((id, item_id)): Path<(Uuid, Uuid)>,
-    Json(request): Json<LinkGoalRequest>,
 ) -> Result<Json<Goal>, AppError> {
     state
         .goals
-        .link(auth.user_id.as_uuid(), id, item_id, request)
+        .link(auth.user_id.as_uuid(), id, item_id)
         .await
         .map(Json)
 }

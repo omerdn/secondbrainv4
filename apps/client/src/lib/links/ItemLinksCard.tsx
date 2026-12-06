@@ -112,7 +112,7 @@ function GoalPicker({
 /**
  * The objects linked to an item, under its tags (PRD UX12): kind icon and name, pressed to open.
  * Only links whose other end the viewer can see arrive from the server (V9). A task, routine or
- * tracker links to and unlinks from goals here; a goal's own links, with their weights, are
+ * tracker links to and unlinks from goals here; a goal's own links, with their shares, are
  * edited in its main column (D2, D3), and a page is linked from the page (V7).
  */
 export function ItemLinksCard({
@@ -144,7 +144,7 @@ export function ItemLinksCard({
     ]);
   };
   const link = useIdempotentMutation<Goal, string>(
-    (goalId, idempotencyKey) => api.goals.link(goalId, itemId, {}, { idempotencyKey }),
+    (goalId, idempotencyKey) => api.goals.link(goalId, itemId, { idempotencyKey }),
     { onSuccess: settle },
   );
   const unlink = useIdempotentMutation<Goal, string>(

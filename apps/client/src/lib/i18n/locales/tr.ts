@@ -1338,9 +1338,6 @@ export const tr = {
     pickerTitle: "Hedefe bağla",
     search: "Ara",
     noCandidates: "Bağlanabilecek görev, rutin, takip veya sayfa yok.",
-    weight: "Ağırlık",
-    weightOf: "{{title}} ağırlığı",
-    saveWeight: "Kaydet",
     remove: "Kaldır",
     removeOf: "{{title}} bağlantısını kaldır",
     share: "Payı: %{{percent}}",
@@ -1356,7 +1353,6 @@ export const tr = {
       required: "Bu alan gerekli.",
       invalidDay: "Geçerli bir tarih yaz.",
       endBeforeStart: "Bitiş, başlangıçtan önce olamaz.",
-      weight: "0'dan büyük, en fazla 100 ve en fazla 2 ondalık olmalı.",
     },
   },
   routines: {

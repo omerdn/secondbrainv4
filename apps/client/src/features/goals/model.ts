@@ -6,8 +6,6 @@ import { isDay } from "@/lib/dates";
 /** Kinds that can be linked to a goal; pages are shown but never count (D2). */
 export const LINKABLE_KINDS = ["task", "routine", "tracker", "page"] as const;
 export const CONTRIBUTING_KINDS: readonly string[] = ["task", "routine", "tracker"];
-/** Highest weight of one link (D3). */
-export const WEIGHT_MAX = 100;
 
 export interface GoalForm {
   title: string;
@@ -59,22 +57,6 @@ export function goalRequest(form: GoalForm): CreateGoalRequest | null {
   };
 }
 
-/**
- * A weight as the server reads it: more than 0, at most 100, two decimals at most; a comma
- * works as the decimal mark. `null` otherwise (D3).
- */
-export function normalizeWeight(raw: string): string | null {
-  const text = raw.trim().replace(",", ".");
-  if (!/^\d{1,3}(\.\d{1,2})?$/.test(text)) {
-    return null;
-  }
-  const value = Number(text);
-  if (value <= 0 || value > WEIGHT_MAX) {
-    return null;
-  }
-  return String(value);
-}
-
 /** Items that could still be linked: linkable kinds, not in the trash or linked, matching `query`. */
 export function linkCandidates(
   items: readonly Item[],
@@ -92,13 +74,13 @@ export function linkCandidates(
   );
 }
 
-/** The share of each counting link's weight, for the "what weighs how much" hint (D3). */
-export function weightShares(links: readonly GoalLink[]): Map<string, number> {
+/**
+ * Each counting link's share of the goal: every item weighs the same (D3), so it is `1 / n` over
+ * the `n` items that count. Pages take none (D2).
+ */
+export function equalShares(links: readonly GoalLink[]): Map<string, number> {
   const counting = links.filter((link) => link.contributes);
-  const total = counting.reduce((sum, link) => sum + Number(link.weight), 0);
-  return new Map(
-    counting.map((link) => [link.item.id, total > 0 ? Number(link.weight) / total : 0]),
-  );
+  return new Map(counting.map((link) => [link.item.id, 1 / counting.length]));
 }
 
 /** `share` (0 to 1) as a whole percentage. */

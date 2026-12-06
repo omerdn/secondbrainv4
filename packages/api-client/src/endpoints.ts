@@ -85,7 +85,6 @@ import type {
   ItemListState,
   ItemStatusLine,
   JoinSessionRequest,
-  LinkGoalRequest,
   LinkPreview,
   LoginRequest,
   MoveBoardTaskRequest,
@@ -641,11 +640,11 @@ export function endpoints(api: ApiClient) {
       get: (id: string) => api.get<Goal>(`/goals/${encodeURIComponent(id)}`),
       update: (id: string, body: UpdateGoalRequest, options?: MutationOptions) =>
         api.patch<Goal>(`/goals/${encodeURIComponent(id)}`, body, options),
-      /** Links an item, or changes its weight (PRD D2, D3). */
-      link: (id: string, itemId: string, body: LinkGoalRequest, options?: MutationOptions) =>
+      /** Links an item; every linked item weighs the same (PRD D2, D3). */
+      link: (id: string, itemId: string, options?: MutationOptions) =>
         api.put<Goal>(
           `/goals/${encodeURIComponent(id)}/links/${encodeURIComponent(itemId)}`,
-          body,
+          undefined,
           options,
         ),
       unlink: (id: string, itemId: string, options?: MutationOptions) =>

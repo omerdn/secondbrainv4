@@ -158,7 +158,7 @@ describe("linked objects box (UX12, V9)", () => {
     }
   });
 
-  it("only lists a goal's links; their weights are edited in the goal itself", async () => {
+  it("only lists a goal's links; they are edited in the goal itself", async () => {
     const server = backend(["view"], []);
     await open(server, "/goal-links");
     expect(await screen.findByRole("button", { name: "Görev: Rapor yaz" })).toBeTruthy();

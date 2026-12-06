@@ -174,7 +174,8 @@ async fn goals_are_created_read_moved_and_linked_over_http() {
         )
         .await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(linked["links"][0]["weight"], "2.5");
+    // An old client's weight is ignored and none is returned (D3).
+    assert!(linked["links"][0].get("weight").is_none());
     assert_eq!(linked["links"][0]["contributes"], true);
     let (status, progress) = w
         .send(
@@ -188,6 +189,7 @@ async fn goals_are_created_read_moved_and_linked_over_http() {
     assert_eq!(progress["today"], "2026-11-26");
     assert_eq!(progress["pace"], 1.0);
     assert_eq!(progress["items"][0]["not_started"], true);
+    assert!(progress["items"][0].get("weight").is_none());
     let (status, unlinked) = w.send(Method::DELETE, &link, Some(&token), None).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(unlinked["links"], json!([]));

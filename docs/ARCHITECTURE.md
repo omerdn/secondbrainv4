@@ -82,7 +82,7 @@
 │  │  ├─ recurrence/     # RRULE, tekrar üretimi, plan sürümleri (saf kütüphane)
 │  │  ├─ tasks/          # görevler, alt kırılımlar, kişisel kanban
 │  │  ├─ routines/       # rutinler, tamamlama modları, rotasyon, streak
-│  │  ├─ goals/          # hedefler, ağırlıklar, ilerleme hesabı
+│  │  ├─ goals/          # hedefler, ilerleme hesabı
 │  │  ├─ finance/        # ek modül paketi: bütçe ve abonelik takibi (M2, ADR-0025)
 │  │  ├─ lifestyle/      # ek modül paketi: dizi/film, kitap/kurs, kalori, eşya (M3, ADR-0025)
 │  │  ├─ notebooks/      # defterler, sayfalar, collab sunucusu (yrs)
@@ -176,7 +176,7 @@ Her türün kendi detay tablosu vardır: `tasks`, `routines`, `goals`, `trackers
 
 ### 5.7 Hedefler
 - `goals(item_id, start_date, end_date)`
-- `goal_links(goal_id, item_id, weight numeric default 1)`: Sadece bağlantının ağırlığını (D3) tutar. Bağlantının kendisi `item_links`'tedir (B1); `goals` onu `ItemsService` üzerinden okur, böylece görünmeyen bağlantılar (V9) hedefte de görünmez. Satırı olmayan bağlantının ağırlığı 1'dir.
+- `goal_links(goal_id, item_id, weight numeric default 1)`: Emekli. Eskiden bağlantının elle verilen ağırlığını tutuyordu; D3 eşit ağırlığa geçtiğinden (T7.7.20) okunmaz ve yazılmaz, T7.7.46'da kaldırılır. Bağlantının kendisi `item_links`'tedir (B1); `goals` onu `ItemsService` üzerinden okur, böylece görünmeyen bağlantılar (V9) hedefte de görünmez.
 
 ### 5.8 Defterler
 - `notebooks(item_id, is_default)`: Sahibi, `items` tablosundan gelir (kişi veya takım).

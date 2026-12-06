@@ -3,13 +3,12 @@ import { act, fireEvent, screen, waitFor } from "expo-router/testing-library";
 
 import {
   emptyGoalForm,
+  equalShares,
   goalErrors,
   goalRequest,
   linkCandidates,
-  normalizeWeight,
   paceTone,
   percent,
-  weightShares,
 } from "@/features/goals/model";
 import { i18n } from "@/lib/i18n";
 
@@ -45,9 +44,8 @@ const goal = (links: Goal["links"] = []): Goal => ({
   links,
 });
 
-const link = (target: Item, weight = "1") => ({
+const link = (target: Item) => ({
   item: target,
-  weight,
   contributes: target.kind !== "page",
 });
 
@@ -89,15 +87,6 @@ describe("goal model (D1-D3)", () => {
     ).toEqual({ title: "Kitap", start_date: "2026-12-01", end_date: "2026-12-01" });
   });
 
-  it("reads weights as the server does (D3)", () => {
-    expect(normalizeWeight("2,5")).toBe("2.5");
-    expect(normalizeWeight(" 100 ")).toBe("100");
-    expect(normalizeWeight("1.50")).toBe("1.5");
-    for (const bad of ["0", "-1", "100.01", "1.005", "abc", ""]) {
-      expect(normalizeWeight(bad)).toBeNull();
-    }
-  });
-
   it("offers only items that can still be linked (D2)", () => {
     const goalLike = item("g2", "goal", "Başka hedef");
     const trashed = { ...item("t2", "task", "Silinen"), deleted_at: at };
@@ -106,11 +95,12 @@ describe("goal model (D1-D3)", () => {
     expect(linkCandidates(all, [], "OKU").map((i) => i.id)).toEqual(["r1"]);
   });
 
-  it("shares weights only among the items that count", () => {
-    const shares = weightShares([link(task, "1"), link(routine, "3"), link(page)]);
-    expect(shares.get("t1")).toBe(0.25);
-    expect(shares.get("r1")).toBe(0.75);
+  it("gives every item that counts the same share (D3)", () => {
+    const shares = equalShares([link(task), link(routine), link(page)]);
+    expect(shares.get("t1")).toBe(0.5);
+    expect(shares.get("r1")).toBe(0.5);
     expect(shares.has("p1")).toBe(false);
+    expect(equalShares([link(page)]).size).toBe(0);
   });
 });
 
@@ -134,7 +124,6 @@ describe("goal progress display (D4, D6)", () => {
       items: [
         {
           item: routine,
-          weight: "3",
           done: 6,
           total: 15,
           expected_to_date: 8,
@@ -146,7 +135,6 @@ describe("goal progress display (D4, D6)", () => {
         },
         {
           item: task,
-          weight: "1",
           done: 0,
           total: 0,
           expected_to_date: 0,
@@ -160,7 +148,7 @@ describe("goal progress display (D4, D6)", () => {
     };
     const server = fakeServer({
       "GET /me": () => json(200, user),
-      "GET /goals/g1": () => json(200, goal([link(routine, "3"), link(task)])),
+      "GET /goals/g1": () => json(200, goal([link(routine), link(task)])),
       "GET /goals/g1/progress": () => json(200, progress),
     });
     await open(server, "/goals/g1");
@@ -215,7 +203,7 @@ describe("goals screens (D1-D3)", () => {
     });
   });
 
-  it("links an item, changes its weight and removes it", async () => {
+  it("links an item with an equal share and removes it (D3)", async () => {
     let current = goal([link(page)]);
     const server = fakeServer({
       "GET /me": () => json(200, user),
@@ -227,9 +215,8 @@ describe("goals screens (D1-D3)", () => {
           items: call.path.includes("goal") ? [] : [task, routine, page],
           next_cursor: null,
         }),
-      "PUT /goals/g1/links/t1": (call) => {
-        const weight = (call.body as { weight?: string }).weight ?? "1";
-        current = goal([link(page), link(task, weight)]);
+      "PUT /goals/g1/links/t1": () => {
+        current = goal([link(page), link(routine), link(task)]);
         return json(200, current);
       },
       "DELETE /goals/g1/links/t1": () => {
@@ -240,33 +227,22 @@ describe("goals screens (D1-D3)", () => {
     await open(server, "/goals/g1");
     expect(await screen.findByRole("header", { name: "Kitap yılı" })).toBeTruthy();
     expect(screen.getByText("Sayfalar ilerlemeye etki etmez.")).toBeTruthy();
-    // A page takes no weight (D2).
-    expect(screen.queryByLabelText("Notlar ağırlığı")).toBeNull();
 
     await fireEvent.press(screen.getByRole("button", { name: "Nesne bağla" }));
     // Already linked items are not offered again.
     expect(await screen.findByRole("button", { name: "Görev: Rapor yaz" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Sayfa: Notlar" })).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: "Görev: Rapor yaz" }));
-    expect(await screen.findByLabelText("Rapor yaz ağırlığı")).toBeTruthy();
-    expect(screen.getByText("Payı: %100")).toBeTruthy();
-
-    await fireEvent.changeText(screen.getByLabelText("Rapor yaz ağırlığı"), "0");
-    await fireEvent.press(screen.getByRole("button", { name: "Kaydet" }));
-    expect(
-      screen.getByText("0'dan büyük, en fazla 100 ve en fazla 2 ondalık olmalı."),
-    ).toBeTruthy();
-    await fireEvent.changeText(screen.getByLabelText("Rapor yaz ağırlığı"), "2,5");
-    await fireEvent.press(screen.getByRole("button", { name: "Kaydet" }));
-    await waitFor(() => {
-      expect(server.calls.filter((call) => call.method === "PUT").map((call) => call.body)).toEqual(
-        [{}, { weight: "2.5" }],
-      );
-    });
+    // Every item that counts has the same share; there is no weight to set.
+    expect(await screen.findAllByText("Payı: %50")).toHaveLength(2);
+    expect(screen.queryByLabelText(/ağırlığı$/)).toBeNull();
+    const puts = server.calls.filter((call) => call.method === "PUT");
+    expect(puts).toHaveLength(1);
+    expect(puts[0]?.body).toBeUndefined();
 
     await fireEvent.press(screen.getByRole("button", { name: "Rapor yaz bağlantısını kaldır" }));
     await waitFor(() => {
-      expect(screen.queryByLabelText("Rapor yaz ağırlığı")).toBeNull();
+      expect(screen.queryByText("Payı: %50")).toBeNull();
     });
     expect(server.calls.some((call) => call.method === "DELETE")).toBe(true);
   });
