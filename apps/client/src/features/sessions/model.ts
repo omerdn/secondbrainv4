@@ -30,16 +30,25 @@ export interface ClockFace {
   /** Milliseconds to show, never negative. */
   ms: number;
   countdown: boolean;
-  /** A countdown that has run out; the segment goes on until it is stopped (W5). */
+  /** A countdown that has run out (W8). */
   overtime: boolean;
+  /** How far past zero a countdown is, when it keeps counting (W8). */
+  overMs: number;
 }
 
 /** `planned - (accumulated + (now_server - started_at))` for countdowns (ARCHITECTURE §11). */
 export function clockFace(timer: SessionTimer, serverNow: number): ClockFace {
   const elapsed = elapsedMs(timer, serverNow);
-  if (timer.planned_ms === null) return { ms: elapsed, countdown: false, overtime: false };
+  if (timer.planned_ms === null) {
+    return { ms: elapsed, countdown: false, overtime: false, overMs: 0 };
+  }
   const left = timer.planned_ms - elapsed;
-  return { ms: Math.max(0, left), countdown: true, overtime: left <= 0 };
+  return {
+    ms: Math.max(0, left),
+    countdown: true,
+    overtime: left <= 0,
+    overMs: Math.max(0, -left),
+  };
 }
 
 /** `mm:ss`, or `h:mm:ss` from an hour; partial seconds round up on a countdown. */

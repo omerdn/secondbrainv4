@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 use uuid::Uuid;
 
-use crate::timer::{Mode, State, Timer};
+use crate::timer::{Mode, OnEnd, State, Timer};
 
 /// Pomodoro lengths of a session (W2).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -17,6 +17,10 @@ pub struct PomodoroConfig {
     pub short_break_ms: i64,
     #[ts(type = "number")]
     pub long_break_ms: i64,
+    /// What a countdown does at zero (W8); sessions stored before it stop.
+    #[serde(default)]
+    #[ts(as = "Option<OnEnd>", optional)]
+    pub on_end: OnEnd,
 }
 
 impl Default for PomodoroConfig {
@@ -25,6 +29,7 @@ impl Default for PomodoroConfig {
             work_ms: 25 * 60_000,
             short_break_ms: 5 * 60_000,
             long_break_ms: 15 * 60_000,
+            on_end: OnEnd::Stop,
         }
     }
 }
@@ -49,6 +54,15 @@ pub struct OpenRequest {
     #[serde(default)]
     #[ts(optional)]
     pub pomodoro: Option<PomodoroConfig>,
+}
+
+/// `PATCH /sessions/{id}` body: the session's settings, changed mid-session (W2, W8). New
+/// lengths apply from the next start; a countdown already running keeps its plan.
+#[derive(Debug, Clone, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export, rename = "UpdateSessionRequest")]
+pub struct UpdateRequest {
+    pub pomodoro: PomodoroConfig,
 }
 
 /// The timer as clients see it; they compute the remaining time from `server_time`

@@ -14,11 +14,11 @@ use chrono_tz::Tz;
 
 use crate::model::{
     InviteRequest, JoinRequest, OpenRequest, PomodoroConfig, SessionInvitation, SessionSummary,
-    WorkSession,
+    UpdateRequest, WorkSession,
 };
 use crate::repo::{self, SessionRow};
 use crate::stats::{self, SessionStats};
-use crate::timer::{self, Command, LogChange, Timer, TimerError};
+use crate::timer::{self, Command, LogChange, OnEnd, Timer, TimerError};
 
 /// Name of the realtime event carrying a session's timer (ARCHITECTURE §11).
 pub const TIMER_EVENT: &str = "session.timer";
@@ -156,7 +156,7 @@ impl WorkSessions {
             .await
             .map_err(internal)?
             .ok_or(AppError::NotFound)?;
-        self.view(&row, actor).await
+        self.get(actor, row.id).await
     }
 
     /// A session the caller takes part in.
@@ -164,11 +164,128 @@ impl WorkSessions {
     /// # Errors
     /// [`AppError::NotFound`] for anyone else's, or [`AppError::Internal`].
     pub async fn get(&self, actor: Uuid, id: Uuid) -> Result<WorkSession, AppError> {
+        self.settle_by_id(actor, id).await?;
         let row = repo::get(&self.pool, id, actor, false)
             .await
             .map_err(internal)?
             .ok_or(AppError::NotFound)?;
         self.view(&row, actor).await
+    }
+
+    /// Settles a countdown that ran out (W8) before the session is read.
+    async fn settle_by_id(&self, actor: Uuid, id: Uuid) -> Result<(), AppError> {
+        let peek = repo::get(&self.pool, id, actor, false)
+            .await
+            .map_err(internal)?;
+        let due = peek.is_some_and(|row| {
+            row.status == "open"
+                && row.timer().is_ok_and(|t| {
+                    timer::ended_at(&t, self.clock.now(), row.pomodoro_config.0.on_end).is_some()
+                })
+        });
+        if !due {
+            return Ok(());
+        }
+        let mut tx = self.pool.begin().await.map_err(internal)?;
+        if let Some(row) = repo::get(&mut *tx, id, actor, true)
+            .await
+            .map_err(internal)?
+            && row.status == "open"
+        {
+            self.settle(&mut tx, &row, row.pomodoro_config.0.on_end, None)
+                .await?;
+        }
+        tx.commit().await.map_err(internal)?;
+        Ok(())
+    }
+
+    /// Stops a running countdown that reached zero when the session stops there (W8): at the
+    /// instant it reached zero, so exactly its planned time is logged, or at `stop_at` when
+    /// given. Returns whether anything changed; the caller holds the row lock.
+    async fn settle(
+        &self,
+        conn: &mut PgConnection,
+        row: &SessionRow,
+        on_end: OnEnd,
+        stop_at: Option<chrono::DateTime<chrono::Utc>>,
+    ) -> Result<bool, AppError> {
+        let current = row.timer().map_err(internal)?;
+        let Some(end) = timer::ended_at(&current, self.clock.now(), on_end) else {
+            return Ok(false);
+        };
+        let at = stop_at.unwrap_or(end);
+        let work_ms = row.pomodoro_config.0.work_ms;
+        if row.is_shared {
+            let participants = repo::participants(&mut *conn, row.id)
+                .await
+                .map_err(internal)?;
+            let outcome = crate::shared::apply(
+                &current,
+                Command::Stop,
+                row.created_by,
+                &participants,
+                at,
+                work_ms,
+            )
+            .map_err(timer_error)?;
+            self.apply_ops(conn, row.id, &outcome.ops, at).await?;
+            repo::save_timer(conn, row.id, &outcome.timer, None)
+                .await
+                .map_err(internal)?;
+            self.announce(conn, row, &outcome.timer, false).await?;
+        } else {
+            let (next, log) =
+                timer::apply(&current, Command::Stop, at, work_ms).map_err(timer_error)?;
+            self.write(conn, (row, row.created_by), &next, log, false, at)
+                .await?;
+        }
+        Ok(true)
+    }
+
+    /// Changes the session's settings mid-session (W2, W8): the pomodoro lengths, from the next
+    /// start, and what a countdown does at zero. Anyone in the session may change them.
+    /// Switching to "stop" after a countdown already ran past zero stops it now, keeping the
+    /// time counted so far.
+    ///
+    /// # Errors
+    /// [`AppError::Validation`] for lengths outside a minute to four hours,
+    /// [`AppError::NotFound`], [`AppError::Conflict`] for a closed session, or
+    /// [`AppError::Internal`].
+    pub async fn update(
+        &self,
+        actor: Uuid,
+        id: Uuid,
+        request: UpdateRequest,
+    ) -> Result<WorkSession, AppError> {
+        let pomodoro = request.pomodoro;
+        if !pomodoro.is_valid() {
+            return Err(ValidationErrors::from(FieldError::new(
+                "pomodoro",
+                FieldErrorCode::OutOfRange,
+                "every length is between 1 minute and 4 hours",
+            ))
+            .into());
+        }
+        let mut tx = self.pool.begin().await.map_err(internal)?;
+        let mut row = self.locked(&mut tx, actor, id).await?;
+        if self
+            .settle(&mut tx, &row, row.pomodoro_config.0.on_end, None)
+            .await?
+        {
+            row = self.locked(&mut tx, actor, id).await?;
+        }
+        if row.pomodoro_config.0 != pomodoro {
+            repo::set_pomodoro(&mut tx, id, pomodoro)
+                .await
+                .map_err(internal)?;
+            self.settle(&mut tx, &row, pomodoro.on_end, Some(self.clock.now()))
+                .await?;
+            let row = self.locked(&mut tx, actor, id).await?;
+            self.announce(&mut tx, &row, &row.timer().map_err(internal)?, false)
+                .await?;
+        }
+        tx.commit().await.map_err(internal)?;
+        self.get(actor, id).await
     }
 
     async fn locked(
@@ -194,8 +311,8 @@ impl WorkSessions {
         timer: &Timer,
         log: LogChange,
         closed: bool,
+        now: chrono::DateTime<chrono::Utc>,
     ) -> Result<(), AppError> {
-        let now = self.clock.now();
         let key = (row.id, actor);
         match log {
             LogChange::None => {}
@@ -279,8 +396,8 @@ impl WorkSessions {
         conn: &mut PgConnection,
         session: Uuid,
         ops: &[crate::shared::SegmentOp],
+        now: chrono::DateTime<chrono::Utc>,
     ) -> Result<(), AppError> {
-        let now = self.clock.now();
         for op in ops {
             match *op {
                 crate::shared::SegmentOp::Open {
@@ -324,7 +441,14 @@ impl WorkSessions {
                 .await?;
         }
         let mut tx = self.pool.begin().await.map_err(internal)?;
-        let row = self.locked(&mut tx, actor, id).await?;
+        let mut row = self.locked(&mut tx, actor, id).await?;
+        // A countdown that ran out stops first (W8); the command then applies to that.
+        if self
+            .settle(&mut tx, &row, row.pomodoro_config.0.on_end, None)
+            .await?
+        {
+            row = self.locked(&mut tx, actor, id).await?;
+        }
         let current = row.timer().map_err(internal)?;
         if row.is_shared {
             let participants = repo::participants(&mut *tx, id).await.map_err(internal)?;
@@ -342,7 +466,8 @@ impl WorkSessions {
                     .await
                     .map_err(internal)?;
             }
-            self.apply_ops(&mut tx, id, &outcome.ops).await?;
+            self.apply_ops(&mut tx, id, &outcome.ops, self.clock.now())
+                .await?;
             if outcome.timer != current {
                 repo::save_timer(&mut tx, id, &outcome.timer, None)
                     .await
@@ -362,7 +487,7 @@ impl WorkSessions {
         )
         .map_err(timer_error)?;
         if (next, log) != (current, LogChange::None) {
-            self.write(&mut tx, (&row, actor), &next, log, false)
+            self.write(&mut tx, (&row, actor), &next, log, false, self.clock.now())
                 .await?;
         }
         tx.commit().await.map_err(internal)?;
@@ -376,10 +501,17 @@ impl WorkSessions {
     /// [`AppError::NotFound`] or [`AppError::Internal`].
     pub async fn close(&self, actor: Uuid, id: Uuid) -> Result<WorkSession, AppError> {
         let mut tx = self.pool.begin().await.map_err(internal)?;
-        let row = repo::get(&mut *tx, id, actor, true)
+        let mut row = repo::get(&mut *tx, id, actor, true)
             .await
             .map_err(internal)?
             .ok_or(AppError::NotFound)?;
+        if row.status == "open"
+            && self
+                .settle(&mut tx, &row, row.pomodoro_config.0.on_end, None)
+                .await?
+        {
+            row = self.locked(&mut tx, actor, id).await?;
+        }
         if row.is_shared && row.status == "open" {
             // W6: closing ends it for everyone; each open segment ends with its own time.
             let current = row.timer().map_err(internal)?;
@@ -390,7 +522,7 @@ impl WorkSessions {
                 .iter()
                 .flat_map(|p| crate::shared::leave(&current, p, now))
                 .collect();
-            self.apply_ops(&mut tx, id, &ops).await?;
+            self.apply_ops(&mut tx, id, &ops, now).await?;
             repo::save_timer(&mut tx, id, &next, Some(now))
                 .await
                 .map_err(internal)?;
@@ -400,7 +532,8 @@ impl WorkSessions {
         }
         if row.status == "open" {
             let (next, log) = timer::close(&row.timer().map_err(internal)?, self.clock.now());
-            self.write(&mut tx, (&row, actor), &next, log, true).await?;
+            self.write(&mut tx, (&row, actor), &next, log, true, self.clock.now())
+                .await?;
         }
         tx.commit().await.map_err(internal)?;
         self.get(actor, id).await
@@ -571,7 +704,7 @@ impl WorkSessions {
             .map_err(internal)?;
         let current = row.timer().map_err(internal)?;
         let ops = crate::shared::join(&current, actor, request.item_id, now);
-        self.apply_ops(&mut tx, id, &ops).await?;
+        self.apply_ops(&mut tx, id, &ops, now).await?;
         self.announce(&mut tx, &row, &current, false).await?;
         tx.commit().await.map_err(internal)?;
         self.get(actor, id).await
@@ -596,7 +729,7 @@ impl WorkSessions {
         let now = self.clock.now();
         if let Some(me) = participants.iter().find(|p| p.user == actor) {
             let ops = crate::shared::leave(&current, me, now);
-            self.apply_ops(&mut tx, id, &ops).await?;
+            self.apply_ops(&mut tx, id, &ops, now).await?;
         }
         repo::leave(&mut tx, (id, actor), now)
             .await

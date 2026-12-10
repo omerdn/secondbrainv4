@@ -135,6 +135,20 @@ pub(crate) async fn insert(
     Ok(done.rows_affected() == 1)
 }
 
+/// Replaces a session's settings (W2, W8).
+pub(crate) async fn set_pomodoro(
+    conn: &mut PgConnection,
+    id: Uuid,
+    pomodoro: PomodoroConfig,
+) -> sqlx::Result<()> {
+    sqlx::query("UPDATE work_sessions SET pomodoro_config = $2 WHERE id = $1")
+        .bind(id)
+        .bind(Json(pomodoro))
+        .execute(conn)
+        .await?;
+    Ok(())
+}
+
 pub(crate) async fn save_timer(
     conn: &mut PgConnection,
     id: Uuid,
