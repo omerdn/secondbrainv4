@@ -23,15 +23,28 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 const nonEmpty = (value: unknown): value is string => typeof value === "string" && value !== "";
 
+/** Screens that show several kinds at once and so follow every object change. */
+const ACROSS_KINDS = ["today", "calendar", "board", "activity", "links", "access"] as const;
+
 /**
  * Built-in rules. Features add theirs as they arrive (`session.timer` carries timer state and
  * is handled by the sessions feature, not here).
  */
 export const defaultRules: InvalidationRules = {
-  /** `{ id, kind }`: an object of `kind` was created, changed or deleted. */
+  /**
+   * `{ id, kind }`: an object of `kind` was created, changed or deleted, by anyone who can see
+   * it (T7.7.50). Besides the kind's own keys this covers its plural lists (`["tasks"]`) and the
+   * screens that gather several kinds; only active queries refetch, so the breadth is cheap.
+   */
   "item.changed": (data) =>
     isRecord(data) && nonEmpty(data.kind) && nonEmpty(data.id)
-      ? [[data.kind], ["item", data.id], ["items"]]
+      ? [
+          [data.kind],
+          [`${data.kind}s`],
+          ["item", data.id],
+          ["items"],
+          ...ACROSS_KINDS.map((key) => [key]),
+        ]
       : [],
   "notification.new": () => [["notifications"]],
   "notification.updated": () => [["notifications"]],

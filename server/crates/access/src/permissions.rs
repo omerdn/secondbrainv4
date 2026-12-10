@@ -141,6 +141,14 @@ impl<C: AccessContext> PermissionService<C> {
         repo::accessible_item_ids(conn, user, required).await
     }
 
+    /// Users who can view `item` now, sorted: who a "something changed" event may go to.
+    ///
+    /// # Errors
+    /// Database errors.
+    pub async fn viewers(&self, conn: impl PgExecutor<'_>, item: Uuid) -> sqlx::Result<Vec<Uuid>> {
+        repo::viewers(conn, item).await
+    }
+
     /// Items `user` is an editor or viewer of in their own right, sorted: the notebooks and pages
     /// shared with them directly (V2, Y7), not what they reach through those.
     ///

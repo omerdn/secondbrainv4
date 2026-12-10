@@ -275,7 +275,7 @@ impl ItemsService {
             crate::activity::record(&mut tx, now, event)
                 .await
                 .map_err(internal)?;
-            crate::touch::apply(&mut tx, item, crate::touch::TouchAction::MemberJoined, now)
+            self.touched(&mut tx, item, crate::touch::TouchAction::MemberJoined)
                 .await
                 .map_err(internal)?;
         }
@@ -344,6 +344,9 @@ impl ItemsService {
         self.revoke_on_synced(&mut tx, item, member)
             .await
             .map_err(internal)?;
+        // The others see the member list change (T7.7.50); the one who left gets
+        // `access.revoked` instead, as they can no longer view it.
+        self.announce(&mut tx, item).await.map_err(internal)?;
         if actor != member {
             let title: String = sqlx::query_scalar("SELECT title FROM items WHERE id = $1")
                 .bind(item)

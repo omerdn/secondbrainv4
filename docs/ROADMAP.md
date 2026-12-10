@@ -852,6 +852,8 @@ Her spike'ın sonucu bir ADR olarak yazılır.
   - `AK6`
 - **T7.7.49** · Geniş ekranda yalnız bağlantıyla görülen sayfanın, kişinin göremediği deftere yönlendirilmeden açılması (V3) · client · S (#601)
   - `V3`
+- **T7.7.50** · Paylaşılan bir nesne değişince onu gören herkese `item.changed` gönderilmesi; ekranlar yeniden yüklemeden yenilenir (ARCHITECTURE §10.1) · backend · L (#611)
+  - Olay yalnız id ve kind taşır; nesneyi göremeyen kişiye gitmez. Etiket, bağlantı ve davet gibi diğer üyelerin fark etmemesi gereken değişiklikler olay üretmez (V9, E2, G5).
 
 ### Faz içi düzenlemeler (sonradan açılan)
 - **T7.0.1** · F7'nin sürüm işlerinin "release" sütununa alınması · docs · S (#405)
