@@ -495,6 +495,7 @@ where
                         permissions: access_engine.permissions(),
                         items: items.clone(),
                         friendships: friendships.clone(),
+                        identity: identity.clone(),
                         modules: templates::Modules {
                             tasks: tasks_service.clone(),
                             routines: routines_service.clone(),

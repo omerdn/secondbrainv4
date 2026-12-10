@@ -15,12 +15,22 @@ import {
 } from "./support/api";
 import { renderApp } from "./support/router";
 
+const goal = (parts: Partial<Extract<Template["body"], { kind: "goal" }>> = {}) => ({
+  kind: "goal" as const,
+  duration_days: 29,
+  tasks: [],
+  routines: [],
+  trackers: [],
+  pages: [],
+  ...parts,
+});
+
 const system: Template = {
   id: "s1",
-  kind: "notebook",
-  title: "Proje defteri",
+  kind: "goal",
+  title: "Proje",
   description: "Sayfalar",
-  body: { kind: "notebook", pages: ["Amaç", "Kapsam"] },
+  body: goal({ duration_days: 89, pages: ["Amaç", "Kapsam"] }),
   visibility: "public",
   source: "system",
   author: null,
@@ -29,10 +39,22 @@ const system: Template = {
 
 const mine: Template = {
   id: "m1",
-  kind: "task",
+  kind: "goal",
   title: "Taşınma",
   description: null,
-  body: { kind: "task", subtasks: ["Koli", "Nakliye", "Teslim"], duration_days: 14 },
+  body: goal({
+    tasks: [{ title: "Hazırlık", subtasks: ["Koli", "Nakliye"], start_day: 0, due_day: 14 }],
+    routines: [
+      {
+        title: "Paketle",
+        rrule: "FREQ=DAILY",
+        daily_target: 1,
+        reminder_times: [],
+        completion_mode: "pool",
+        start_day: 0,
+      },
+    ],
+  }),
   visibility: "private",
   source: "mine",
   author: null,
@@ -41,17 +63,22 @@ const mine: Template = {
 
 const friends: Template = {
   id: "f1",
-  kind: "tracker",
+  kind: "goal",
   title: "Su",
   description: null,
-  body: {
-    kind: "tracker",
-    unit: "bardak",
-    target_value: "8",
-    period: { type: "day" },
-    aggregation: "sum",
-    direction: "increase",
-  },
+  body: goal({
+    trackers: [
+      {
+        title: "Su",
+        unit: "bardak",
+        target_value: "8",
+        period: { type: "day" },
+        aggregation: "sum",
+        direction: "increase",
+        start_day: 0,
+      },
+    ],
+  }),
   visibility: "friends",
   source: "friend",
   author: "Bora",
@@ -66,7 +93,7 @@ function server() {
     "GET /me": () => json(200, user),
     "GET /modules": () => json(200, []),
     "GET /templates": () => json(200, [system, mine, friends]),
-    "POST /templates/m1/use": () => json(201, { kind: "task", item_id: "t9" }),
+    "POST /templates/m1/use": () => json(201, { kind: "goal", item_id: "g9" }),
     "PATCH /templates/m1": () => json(200, { ...mine, visibility: "friends" }),
     "DELETE /templates/m1": () => new Response(null, { status: 204 }),
   });
@@ -86,8 +113,9 @@ beforeEach(async () => {
 });
 
 describe("template model (T7.3.3)", () => {
-  it("knows which kinds can become a template", () => {
-    expect(canBeTemplate("task")).toBe(true);
+  it("knows that only a goal becomes a template (ŞB1)", () => {
+    expect(canBeTemplate("goal")).toBe(true);
+    expect(canBeTemplate("task")).toBe(false);
     expect(canBeTemplate("page")).toBe(false);
     expect(canBeTemplate("module:books")).toBe(false);
   });
@@ -115,24 +143,25 @@ describe("template gallery (T7.3.3)", () => {
     expect(await screen.findByText("Hazır şablonlar")).toBeTruthy();
     expect(screen.getByText("Şablonlarım")).toBeTruthy();
     expect(screen.getByText("Arkadaşlarımın şablonları")).toBeTruthy();
-    expect(screen.getByText("2 sayfa")).toBeTruthy();
-    expect(screen.getByText("3 alt görev · 14 gün")).toBeTruthy();
-    expect(screen.getByText("Günlük 8 bardak")).toBeTruthy();
-    expect(screen.getByText("Takip · Bora paylaştı")).toBeTruthy();
+    // ŞB2: the goal's length and what it brings.
+    expect(screen.getByText("90 günlük hedef · 2 sayfa")).toBeTruthy();
+    expect(screen.getByText("30 günlük hedef · 1 görev · 1 rutin")).toBeTruthy();
+    expect(screen.getByText("30 günlük hedef · 1 takip")).toBeTruthy();
+    expect(screen.getByText("Bora paylaştı")).toBeTruthy();
   });
 
-  it("filters by kind and searches on the server", async () => {
+  it("searches on the server, with no kind filter (ŞB1)", async () => {
     const s = server();
     await open(s);
     await screen.findByText("Hazır şablonlar");
-    await fireEvent.press(screen.getByRole("button", { name: "Defter" }));
+    expect(screen.queryByRole("button", { name: "Defter" })).toBeNull();
     await fireEvent.changeText(screen.getByLabelText("Şablonlarda ara"), "proje");
     await waitFor(() => {
-      expect(s.calls.some((c) => c.path === "/templates?kind=notebook&q=proje")).toBe(true);
+      expect(s.calls.some((c) => c.path === "/templates?q=proje")).toBe(true);
     });
   });
 
-  it("makes an object from a template", async () => {
+  it("makes a goal from a template", async () => {
     const s = server();
     await open(s);
     await fireEvent.press(await screen.findByRole("button", { name: "Taşınma şablonunu kullan" }));

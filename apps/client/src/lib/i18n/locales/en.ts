@@ -1387,12 +1387,11 @@ export const en: Catalog = {
   },
   templates: {
     intro:
-      "Templates keep an object's structure: subtasks, a routine's plan, tracker settings, notebook pages. Entries, members and links are not kept.",
+      "Templates are goal templates: they keep a goal and the tasks (with subtasks), routines, trackers and page titles linked to it, dated from the goal's start. Entries, members and page contents stay out.",
     search: "Search templates",
-    allKinds: "All",
     loadFailed: "Couldn't load templates",
     emptyTitle: "No templates found",
-    emptyHint: 'Change the search, or use "Save as template" on an object\'s details.',
+    emptyHint: 'Change the search, or use "Save this goal as a template" on a goal.',
     sources: { system: "Ready-made", mine: "My templates", friend: "Friends' templates" },
     by: "Shared by {{name}}",
     private: "Only you",
@@ -1406,8 +1405,9 @@ export const en: Catalog = {
     useTitle: "Create from template",
     create: "Create",
     saveFailed: "Couldn't save. Try again.",
-    saveAs: "Save as template",
-    saveAsHint: "Its structure is saved; entries, members and links are not.",
+    saveAs: "Save this goal as a template",
+    saveAsHint:
+      "The goal and the linked tasks, routines, trackers and page titles you can edit are saved with their dates; entries, members and contents are not.",
     saved: "Template saved. You can share it with friends from the gallery.",
     openGallery: "Open gallery",
     fields: { title: "Name", start: "Start" },
@@ -1417,6 +1417,16 @@ export const en: Catalog = {
       taskDays: "{{n}} subtasks · {{days}} days",
       routine: "{{n}} times a day",
       goal: "{{days}}-day goal",
+      parts: {
+        tasks_one: "{{count}} task",
+        tasks_other: "{{count}} tasks",
+        routines_one: "{{count}} routine",
+        routines_other: "{{count}} routines",
+        trackers_one: "{{count}} tracker",
+        trackers_other: "{{count}} trackers",
+        pages_one: "{{count}} page",
+        pages_other: "{{count}} pages",
+      },
       notebook: "{{n}} pages",
       tracker: {
         day: "{{target}} {{unit}} a day",
