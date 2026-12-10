@@ -6,7 +6,7 @@
 //! | GET  | `/teams` | 200 [`Team`]`[]`: the caller's teams |
 //! | GET  | `/teams/{id}` | 200 [`TeamDetail`]; members only, else 404 |
 //! | POST | `/teams/{id}/invitations` | 204; body [`InviteToTeamRequest`]; admin or manager (TK2) |
-//! | POST | `/teams/{id}/invitations/by-email` | 204; body [`InviteToTeamByEmailRequest`]; the same answer whether the address has an account (T5.2.6) |
+//! | POST | `/teams/{id}/invitations/by-username` | 204; body [`InviteToTeamByUsernameRequest`]; the same answer whether the name has an account (T7.7.48, AK6) |
 //! | GET  | `/team-invitations` | 200 [`TeamInvitation`]`[]`: waiting for the caller |
 //! | POST | `/teams/{id}/join` | 200 [`Team`]: accepts the caller's invitation |
 //! | POST | `/teams/{id}/decline` | 204: declines it |
@@ -27,7 +27,7 @@ use uuid::Uuid;
 
 use crate::matrix::TeamMatrix;
 use crate::model::{
-    CreateTeamRequest, InviteToTeamByEmailRequest, InviteToTeamRequest, SetRoleRequest, Team,
+    CreateTeamRequest, InviteToTeamByUsernameRequest, InviteToTeamRequest, SetRoleRequest, Team,
     TeamDetail, TeamInvitation,
 };
 use crate::service::TeamsService;
@@ -49,7 +49,10 @@ pub fn router(state: TeamsHttpState) -> Router {
         .route("/teams", post(create).get(list))
         .route("/teams/{id}", get(detail))
         .route("/teams/{id}/invitations", post(invite))
-        .route("/teams/{id}/invitations/by-email", post(invite_by_email))
+        .route(
+            "/teams/{id}/invitations/by-username",
+            post(invite_by_username),
+        )
         .route("/teams/{id}/join", post(join))
         .route("/teams/{id}/decline", post(decline))
         .route("/team-invitations", get(invitations))
@@ -188,15 +191,15 @@ async fn remove_member(
     Ok(StatusCode::NO_CONTENT)
 }
 
-async fn invite_by_email(
+async fn invite_by_username(
     State(state): State<TeamsHttpState>,
     Authenticated(auth): Authenticated,
     Path(id): Path<Uuid>,
-    Json(request): Json<InviteToTeamByEmailRequest>,
+    Json(request): Json<InviteToTeamByUsernameRequest>,
 ) -> Result<StatusCode, AppError> {
     state
         .teams
-        .invite_by_email(auth.user_id.as_uuid(), id, request)
+        .invite_by_username(auth.user_id.as_uuid(), id, request)
         .await?;
     Ok(StatusCode::NO_CONTENT)
 }
