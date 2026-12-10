@@ -248,11 +248,24 @@ export function PageRoute({ id }: { id: string }) {
     queryFn: () => api.notebooks.page(id),
     enabled: !compact,
   });
-  if (!compact && page.isSuccess) {
-    const href =
-      `/notebooks?nb=${encodeURIComponent(page.data.placed_in ?? page.data.notebook_id)}&page=${encodeURIComponent(id)}` as Href;
-    return <Redirect href={href} />;
+  const notebooks = useQuery({
+    queryKey: ["notebooks"],
+    queryFn: () => api.notebooks.list(),
+    enabled: !compact,
+  });
+  if (!compact && page.isSuccess && notebooks.isSuccess) {
+    const notebook = page.data.placed_in ?? page.data.notebook_id;
+    // A page seen only through a link (V3) has a notebook the person cannot see: the workspace
+    // would fall back to another notebook, so it opens on its own instead (T7.7.49).
+    if (notebooks.data.some((entry) => entry.item.id === notebook)) {
+      const href =
+        `/notebooks?nb=${encodeURIComponent(notebook)}&page=${encodeURIComponent(id)}` as Href;
+      return <Redirect href={href} />;
+    }
+    return <PageScreen key={id} id={id} />;
   }
-  if (!compact && page.isPending) return <Screen title={t("common.loading")}>{null}</Screen>;
+  if (!compact && (page.isPending || notebooks.isPending)) {
+    return <Screen title={t("common.loading")}>{null}</Screen>;
+  }
   return <PageScreen key={id} id={id} />;
 }
