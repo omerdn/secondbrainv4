@@ -170,6 +170,7 @@ export const tr = {
   },
   share: {
     title: "Paylaşımı onayla",
+    losingPeople: "Erişimini kaybedecek kişiler:",
     checking: "Kimlerin erişeceği kontrol ediliyor…",
     failed: "Kimlerin erişeceği görülemedi.",
     retry: "Tekrar dene",
@@ -776,6 +777,13 @@ export const tr = {
     },
   },
   notebooks: {
+    move: "Taşı",
+    moveOf: "{{title}} sayfasını taşı",
+    moveTitle: "Sayfayı taşı",
+    moveHintOwner: "Ortak bir deftere taşırsan o defterin üyeleri de sayfayı görür.",
+    moveHintPlacement: "Sayfa yalnız senin için yer değiştirir; kimseye açılmaz.",
+    noMoveTargets: "Taşınabilecek başka defter yok.",
+    sharePage: "{{title}} sayfasını paylaş",
     bar: { you: "{{name}} (sen)", here: "{{name}}, şu an sayfada" },
     ownerOnly: "Yalnız sahibi silebilir.",
     links: {

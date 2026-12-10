@@ -70,7 +70,9 @@ export function ShareConfirmDialog({
   });
   // Refetching old data must not count as an answer for the current state.
   const ready = preview.isSuccess && !preview.isFetching;
-  const nothingToWarn = ready && preview.data.items.length === 0;
+  // Moving a page out of a shared notebook warns about who loses it, too (Y8).
+  const nothingToWarn =
+    ready && preview.data.items.length === 0 && (preview.data.losing ?? []).length === 0;
   // Runs the action once per request when there is nothing to warn about. Callers often build
   // the request inline, so it is compared by content, not identity; closing forgets it, so the
   // same action asked for again later runs again.
@@ -116,25 +118,47 @@ export function ShareConfirmDialog({
         <Text tone="muted">{t("share.checking")}</Text>
       ) : nothingToWarn ? null : (
         <View className="gap-3">
-          <View className="gap-1">
-            <Text>{t("share.people")}</Text>
-            {preview.data.people.map((person) => (
-              <Text key={person.id} className="font-semibold">
-                {person.display_name ?? knownNames[person.id] ?? t("share.unknownPerson")}
-              </Text>
-            ))}
-          </View>
-          <View className="gap-1">
-            <Text>{t("share.objects", { count: preview.data.items.length })}</Text>
-            {preview.data.items.map((item) => (
-              <Text key={item.item_id}>
-                {t("share.object", {
-                  kind: t(`items.kinds.${kindLabel(item.kind)}`),
-                  title: item.title,
-                })}
-              </Text>
-            ))}
-          </View>
+          {preview.data.items.length > 0 ? (
+            <>
+              <View className="gap-1">
+                <Text>{t("share.people")}</Text>
+                {preview.data.people.map((person) => (
+                  <Text key={person.id} className="font-semibold">
+                    {person.display_name ?? knownNames[person.id] ?? t("share.unknownPerson")}
+                  </Text>
+                ))}
+              </View>
+              <View className="gap-1">
+                <Text>{t("share.objects", { count: preview.data.items.length })}</Text>
+                {preview.data.items.map((item) => (
+                  <Text key={item.item_id}>
+                    {t("share.object", {
+                      kind: t(`items.kinds.${kindLabel(item.kind)}`),
+                      title: item.title,
+                    })}
+                  </Text>
+                ))}
+              </View>
+            </>
+          ) : null}
+          {(preview.data.losing ?? []).length > 0 ? (
+            <View className="gap-1">
+              <Text>{t("share.losingPeople")}</Text>
+              {(preview.data.losing_people ?? []).map((person) => (
+                <Text key={person.id} className="font-semibold">
+                  {person.display_name ?? knownNames[person.id] ?? t("share.unknownPerson")}
+                </Text>
+              ))}
+              {(preview.data.losing ?? []).map((item) => (
+                <Text key={item.item_id}>
+                  {t("share.object", {
+                    kind: t(`items.kinds.${kindLabel(item.kind)}`),
+                    title: item.title,
+                  })}
+                </Text>
+              ))}
+            </View>
+          ) : null}
         </View>
       )}
     </Sheet>

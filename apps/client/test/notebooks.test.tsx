@@ -5,6 +5,7 @@ import { useWindowDimensions } from "react-native";
 
 import { TITLE_MAX_CHARS, titleError } from "@/features/notebooks/model";
 import { parseLastOpened } from "@/features/notebooks/NotebookWorkspace";
+import { moveTargets } from "@/features/notebooks/MovePage";
 import { pagePeople } from "@/features/notebooks/PagePeople";
 import { i18n } from "@/lib/i18n";
 
@@ -300,6 +301,123 @@ describe("page screen", () => {
   });
 });
 
+describe("page sharing and moves (Y7, Y8)", () => {
+  const owned = ["view", "edit", "share", "link", "manage", "delete"];
+  const shared = (title: string, placedIn: string | null): NotebookPage => ({
+    item: { ...item("p9", "page", title), owner: { type: "user", user_id: "u9" } },
+    notebook_id: "n9",
+    process_of_item_id: null,
+    placed_in: placedIn,
+  });
+
+  it("offers notebooks the page can go to: the owner's, or the reader's private ones", () => {
+    const work = { item: item("n2", "notebook", "İş"), is_default: false, shared: true };
+    const theirs = {
+      item: { ...item("n7", "notebook", "Onun"), owner: { type: "user" as const, user_id: "u9" } },
+      is_default: false,
+      shared: false,
+    };
+    const all = [...summaries(), work, theirs];
+    const ids = (list: NotebookSummary[]) => list.map((n) => n.item.id);
+    expect(ids(moveTargets(all, pageOf("p1", "Not"), true, "u1"))).toEqual(["n2"]);
+    // Someone it was shared with: only their own notebooks nobody else is in, not where it is.
+    expect(ids(moveTargets(all, shared("Not", "n1"), false, "u1"))).toEqual([]);
+    const reading = { item: item("n3", "notebook", "Okuma"), is_default: false, shared: false };
+    expect(ids(moveTargets([...all, reading], shared("Not", "n1"), false, "u1"))).toEqual(["n3"]);
+  });
+
+  it("warns before the owner moves a page into a shared notebook and out of one", async () => {
+    let current = pageOf("p1", "Plan");
+    let preview: unknown = {
+      items: [{ item_id: "p1", kind: "page", title: "Plan", new_viewers: ["u2"] }],
+      people: [{ id: "u2", display_name: "Ayşe" }],
+    };
+    const server = fakeServer({
+      "GET /me": () => json(200, user),
+      "GET /pages/p1": () => json(200, current),
+      "GET /items/p1/links": () => json(200, []),
+      "GET /access/items/p1/explanation": () => json(200, { permissions: owned, reasons: [] }),
+      "GET /notebooks": () =>
+        json(200, [
+          ...summaries(),
+          { item: item("n2", "notebook", "Ekip"), is_default: false, shared: true },
+        ]),
+      "POST /access/preview": () => json(200, preview),
+      "PUT /pages/p1/notebook": (call) => {
+        current = pageOf("p1", "Plan", (call.body as { notebook_id: string }).notebook_id);
+        return json(200, current);
+      },
+    });
+    await open(server, "/pages/p1");
+    expect(await screen.findByRole("button", { name: "Plan sayfasını paylaş" })).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Plan sayfasını taşı" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Ekip" }));
+    // V7: who gains the page, before anything moves.
+    expect(await screen.findByText("Ayşe")).toBeTruthy();
+    expect(server.calls.find((call) => call.path === "/access/preview")?.body).toEqual({
+      action: "move_page",
+      page_id: "p1",
+      notebook_id: "n2",
+    });
+    expect(server.calls.some((call) => call.method === "PUT")).toBe(false);
+    await fireEvent.press(screen.getByRole("button", { name: "Taşı" }));
+    await waitFor(() => {
+      expect(server.calls.find((call) => call.method === "PUT")?.body).toEqual({
+        notebook_id: "n2",
+      });
+    });
+
+    // Out again: who loses it is named (Y8).
+    preview = {
+      items: [],
+      people: [],
+      losing: [{ item_id: "p1", kind: "page", title: "Plan", new_viewers: ["u2"] }],
+      losing_people: [{ id: "u2", display_name: "Ayşe" }],
+    };
+    await fireEvent.press(await screen.findByRole("button", { name: "Plan sayfasını taşı" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Defterim" }));
+    expect(await screen.findByText(i18n.t("share.losingPeople"))).toBeTruthy();
+    expect(screen.getByText("Ayşe")).toBeTruthy();
+  });
+
+  it("lets someone a page was shared with move it among their private notebooks, unasked", async () => {
+    let current = shared("Paylaşılan", "n1");
+    const server = fakeServer({
+      "GET /me": () => json(200, user),
+      "GET /pages/p9": () => json(200, current),
+      "GET /items/p9/links": () => json(200, []),
+      "GET /items/p9/members": () =>
+        json(200, { members: [], pending: [], can_manage: false, synced_with: [] }),
+      "GET /access/items/p9/explanation": () =>
+        json(200, { permissions: ["view", "edit"], reasons: [{ kind: "editor" }] }),
+      "GET /notebooks": () =>
+        json(200, [
+          ...summaries(),
+          { item: item("n3", "notebook", "Okuma"), is_default: false, shared: false },
+          { item: item("n4", "notebook", "Ortak"), is_default: false, shared: true },
+        ]),
+      // A placement opens nothing, so there is nothing to warn about.
+      "POST /access/preview": () => json(200, { items: [], people: [] }),
+      "PUT /pages/p9/notebook": () => {
+        current = shared("Paylaşılan", "n3");
+        return json(200, current);
+      },
+    });
+    await open(server, "/pages/p9");
+    await fireEvent.press(await screen.findByRole("button", { name: "Paylaşılan sayfasını taşı" }));
+    expect(await screen.findByRole("button", { name: "Okuma" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Ortak" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Paylaşılan sayfasını paylaş" })).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Okuma" }));
+    await waitFor(() => {
+      expect(server.calls.find((call) => call.method === "PUT")?.body).toEqual({
+        notebook_id: "n3",
+      });
+    });
+    expect(screen.queryByText(i18n.t("share.title"))).toBeNull();
+  });
+});
+
 describe("page links (B1, V4, V7)", () => {
   const task = item("t1", "task", "Taşınma");
   const explanation = (permissions: string[]) => ({ permissions, reasons: [] });
@@ -414,6 +532,11 @@ describe("page links (B1, V4, V7)", () => {
     await waitFor(() => {
       expect(server.calls.some((call) => call.path === "/goals/g1")).toBe(true);
     });
+  });
+
+  it("lists someone in both the notebook and the page once (Y7)", () => {
+    const ayse = { user_id: "u2", display_name: "Ayşe" };
+    expect(pagePeople([ayse, ayse], [], "u1").map((p) => p.id)).toEqual(["u2"]);
   });
 
   it("marks a member who has the page open and lists a visitor through a link (Y3)", () => {

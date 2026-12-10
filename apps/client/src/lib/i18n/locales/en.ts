@@ -169,6 +169,7 @@ export const en: Catalog = {
   },
   share: {
     title: "Confirm sharing",
+    losingPeople: "People who will lose access:",
     checking: "Checking who would get access…",
     failed: "Could not check who would get access.",
     retry: "Try again",
@@ -772,6 +773,13 @@ export const en: Catalog = {
     },
   },
   notebooks: {
+    move: "Move",
+    moveOf: "Move {{title}}",
+    moveTitle: "Move page",
+    moveHintOwner: "Moving it to a shared notebook lets that notebook's members see it too.",
+    moveHintPlacement: "The page moves for you only; it is not shared with anyone.",
+    noMoveTargets: "There is no other notebook to move it to.",
+    sharePage: "Share {{title}}",
     bar: { you: "{{name}} (you)", here: "{{name}}, on the page now" },
     ownerOnly: "Only the owner can delete this.",
     links: {

@@ -2,8 +2,8 @@ import type { AccessPreview, InvitationRole } from "@secondbrain/api-types";
 
 /** The roles an invitation may offer on an item of `kind` (mirrors the server's `role_allowed`). */
 export function rolesFor(kind: string): InvitationRole[] {
-  if (kind === "page") return [];
-  return kind === "notebook" ? ["editor", "viewer"] : ["assignee", "watcher"];
+  // Notebooks and pages have editors and viewers (Y7).
+  return kind === "notebook" || kind === "page" ? ["editor", "viewer"] : ["assignee", "watcher"];
 }
 
 /** A friend as the picker shows them. */
@@ -50,5 +50,13 @@ export function mergePreviews(previews: readonly AccessPreview[]): AccessPreview
       if (known === undefined || known.display_name === null) people.set(person.id, person);
     }
   }
-  return { items: [...items.values()], people: [...people.values()] };
+  const losing = previews.flatMap((preview) => preview.losing ?? []);
+  const losingPeople = new Map(
+    previews.flatMap((preview) => preview.losing_people ?? []).map((p) => [p.id, p]),
+  );
+  return {
+    items: [...items.values()],
+    people: [...people.values()],
+    ...(losing.length > 0 ? { losing, losing_people: [...losingPeople.values()] } : {}),
+  };
 }

@@ -13,6 +13,9 @@ import { Screen } from "@/features/shell";
 import type { Presence } from "@/lib/editor/collab";
 import { isOwnerOnly, useItemPermissions } from "@/lib/items";
 
+import { useOpenItem } from "@/lib/detail";
+
+import { MovePageSheet } from "./MovePage";
 import { NameSheet } from "./NameSheet";
 import { PageEditor } from "./PageEditor";
 import { PageLinks } from "./PageLinks";
@@ -21,7 +24,16 @@ import { PagePeople } from "./PagePeople";
 /** A page of a notebook: its collaborative editor (web, T2.5.7), rename and delete. The mobile
  * editor comes with T4.2.2 (ADR-0024). In the notebook workspace (T7.6.13) it is the right-hand
  * pane, drawn without its own title; `onDeleted` then says where to go. */
-export function PageScreen({ id, onDeleted }: { id: string; onDeleted?: () => void }) {
+export function PageScreen({
+  id,
+  onDeleted,
+  onMoved,
+}: {
+  id: string;
+  onDeleted?: () => void;
+  /** The notebook the page now shows in, after a move (Y8); the workspace follows it. */
+  onMoved?: (notebookId: string) => void;
+}) {
   const { t } = useTranslation();
   const api = useApi();
   const client = useQueryClient();
@@ -30,9 +42,15 @@ export function PageScreen({ id, onDeleted }: { id: string; onDeleted?: () => vo
   const [renaming, setRenaming] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [present, setPresent] = useState<Presence[]>([]);
+  const [moving, setMoving] = useState(false);
+  const openItem = useOpenItem();
   const page = useQuery({ queryKey: ["page", id], queryFn: () => api.notebooks.page(id) });
   // V6: only the page's owner (the notebook's owner, Y5) deletes it (T7.7.5).
-  const canDelete = useItemPermissions(id)?.includes("delete") ?? false;
+  const permissions = useItemPermissions(id);
+  const canDelete = permissions?.includes("delete") ?? false;
+  // V5: only the owner adds people to the page (Y7).
+  const canShare = permissions?.includes("share") ?? false;
+  const me = session.status === "signedIn" ? session.user.id : null;
   const refresh = async (notebook: string) => {
     await client.invalidateQueries({ queryKey: ["page", id] });
     await client.invalidateQueries({ queryKey: ["notebook", notebook] });
@@ -89,6 +107,8 @@ export function PageScreen({ id, onDeleted }: { id: string; onDeleted?: () => vo
   }
 
   const { item } = page.data;
+  // The owner moves the page; someone it was shared with moves where it shows for them (Y8).
+  const canMove = canDelete || page.data.placed_in !== null;
   return (
     <Screen title={item.title}>
       <View className="gap-4">
@@ -101,6 +121,25 @@ export function PageScreen({ id, onDeleted }: { id: string; onDeleted?: () => vo
               setRenaming(true);
             }}
           />
+          {canShare ? (
+            <IconButton
+              icon="share"
+              label={t("notebooks.sharePage", { title: item.title })}
+              onPress={() => {
+                // The item details hold members, roles and the V7 preview (T3.2.5).
+                openItem("item", item.id, "people");
+              }}
+            />
+          ) : null}
+          {canMove ? (
+            <IconButton
+              icon="move"
+              label={t("notebooks.moveOf", { title: item.title })}
+              onPress={() => {
+                setMoving(true);
+              }}
+            />
+          ) : null}
           {!canDelete ? null : confirming ? (
             <>
               <Button
@@ -145,8 +184,9 @@ export function PageScreen({ id, onDeleted }: { id: string; onDeleted?: () => vo
           <View className="flex-1" />
           <PagePeople
             notebookId={page.data.notebook_id}
+            pageId={item.id}
             present={present}
-            me={session.status === "signedIn" ? session.user.id : null}
+            me={me}
           />
         </View>
         {session.status === "signedIn" ? (
@@ -158,6 +198,19 @@ export function PageScreen({ id, onDeleted }: { id: string; onDeleted?: () => vo
           />
         ) : null}
       </View>
+      <MovePageSheet
+        page={page.data}
+        ownsPage={canDelete}
+        me={me}
+        visible={moving}
+        onClose={() => {
+          setMoving(false);
+        }}
+        onMoved={(moved) => {
+          setMoving(false);
+          onMoved?.(moved.placed_in ?? moved.notebook_id);
+        }}
+      />
       <NameSheet
         visible={renaming}
         title={t("notebooks.rename")}
@@ -191,7 +244,7 @@ export function PageRoute({ id }: { id: string }) {
   });
   if (!compact && page.isSuccess) {
     const href =
-      `/notebooks?nb=${encodeURIComponent(page.data.notebook_id)}&page=${encodeURIComponent(id)}` as Href;
+      `/notebooks?nb=${encodeURIComponent(page.data.placed_in ?? page.data.notebook_id)}&page=${encodeURIComponent(id)}` as Href;
     return <Redirect href={href} />;
   }
   if (!compact && page.isPending) return <Screen title={t("common.loading")}>{null}</Screen>;

@@ -88,6 +88,7 @@ import type {
   LinkPreview,
   LoginRequest,
   MoveBoardTaskRequest,
+  MovePageRequest,
   Notebook,
   NotebookPage,
   NotebookSummary,
@@ -478,6 +479,12 @@ export function endpoints(api: ApiClient) {
       createPage: (id: string, body: CreatePageRequest, options?: MutationOptions) =>
         api.post<NotebookPage>(`/notebooks/${encodeURIComponent(id)}/pages`, body, options),
       page: (id: string) => api.get<NotebookPage>(`/pages/${encodeURIComponent(id)}`),
+      /**
+       * Moves a page (PRD Y8): its owner moves the page itself, which changes who sees it, so
+       * preview `move_page` first (V7); anyone else only where it shows for them (Y7).
+       */
+      movePage: (id: string, body: MovePageRequest, options?: MutationOptions) =>
+        api.put<NotebookPage>(`/pages/${encodeURIComponent(id)}/notebook`, body, options),
       /** Latest process page lines of the visible items among `ids`, at most 100 (PRD S3). */
       processLines: (ids: readonly string[]) =>
         api.get<ItemStatusLine[]>("/process-lines", { query: { ids: ids.join(",") } }),

@@ -312,6 +312,9 @@ export function NotebookWorkspace({
                 onDeleted={() => {
                   go(item.id);
                 }}
+                onMoved={(notebookId) => {
+                  go(notebookId, openPage.item.id);
+                }}
               />
             </ScreenFrameContext.Provider>
           </ScrollView>
