@@ -522,6 +522,86 @@ describe("page links (B1, V4, V7)", () => {
     ).toBe(true);
   });
 
+  it("says who will not see the linked item, and offers the owner to add them (V3)", async () => {
+    let links: unknown[] = [];
+    const server = fakeServer({
+      "GET /me": () => json(200, user),
+      "GET /pages/p1": () => json(200, pageOf("p1", "Okuma notları")),
+      "GET /items/p1/links": () => json(200, links),
+      "GET /access/items/p1/explanation": () =>
+        json(200, explanation(["view", "edit", "share", "link", "manage", "delete"])),
+      "GET /access/items/t1/explanation": () =>
+        json(200, explanation(["view", "edit", "share", "link", "manage", "delete"])),
+      "GET /items/filter": () => json(200, { items: [task], next_cursor: null }),
+      "POST /access/preview": () =>
+        json(200, { items: [], people: [], not_seeing: [{ id: "u2", display_name: "Ayşe" }] }),
+      "PUT /items/p1/links/t1": () => {
+        links = [{ id: "l1", direction: "outgoing", item: task, created_at: at }];
+        return json(200, links[0]);
+      },
+    });
+    await open(server, "/pages/p1");
+    await fireEvent.press(await screen.findByRole("button", { name: "Nesneye bağla" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Görev bağla: Taşınma" }));
+    // Nobody gains access, but the dialog still opens: Ayşe will not see the task.
+    expect(
+      await screen.findByText(
+        "Bu kişiler sayfayı görüyor ama bağlanan Görev · Taşınma nesnesini göremeyecek:",
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText("Ayşe")).toBeTruthy();
+    expect(server.calls.some((call) => call.method === "PUT")).toBe(false);
+    // The task's owner may add her: it links, then opens the task.
+    await fireEvent.press(await screen.findByRole("button", { name: "Göreve ekle" }));
+    await waitFor(() => {
+      expect(
+        server.calls.some((call) => call.method === "PUT" && call.path === "/items/p1/links/t1"),
+      ).toBe(true);
+    });
+    await waitFor(() => {
+      expect(server.calls.some((call) => call.path.endsWith("/t1") && call.method === "GET")).toBe(
+        true,
+      );
+    });
+  });
+
+  it("does not offer adding to an item the person linking does not own (V3, V5)", async () => {
+    const server = fakeServer({
+      "GET /me": () => json(200, user),
+      "GET /pages/p1": () => json(200, pageOf("p1", "Okuma notları")),
+      "GET /items/p1/links": () => json(200, []),
+      "GET /access/items/p1/explanation": () =>
+        json(200, explanation(["view", "edit", "share", "link", "manage", "delete"])),
+      "GET /access/items/t1/explanation": () => json(200, explanation(["view", "edit"])),
+      "GET /items/filter": () => json(200, { items: [task], next_cursor: null }),
+      "POST /access/preview": () =>
+        json(200, { items: [], people: [], not_seeing: [{ id: "u2", display_name: "Ayşe" }] }),
+    });
+    await open(server, "/pages/p1");
+    await fireEvent.press(await screen.findByRole("button", { name: "Nesneye bağla" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Görev bağla: Taşınma" }));
+    expect(await screen.findByText("Ayşe")).toBeTruthy();
+    await waitFor(() => {
+      expect(server.calls.some((call) => call.path === "/access/items/t1/explanation")).toBe(true);
+    });
+    expect(screen.queryByRole("button", { name: "Göreve ekle" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Bağla" })).toBeTruthy();
+  });
+
+  it("tells an editor that only the owner links the page (V4)", async () => {
+    const server = fakeServer({
+      "GET /me": () => json(200, user),
+      "GET /pages/p1": () => json(200, pageOf("p1", "Okuma notları")),
+      "GET /items/p1/links": () => json(200, []),
+      "GET /access/items/p1/explanation": () => json(200, explanation(["view", "edit"])),
+    });
+    await open(server, "/pages/p1");
+    await fireEvent.press(await screen.findByRole("button", { name: "Nesneye bağla" }));
+    expect(await screen.findByText("Yalnız sayfanın sahibi bağlayabilir.")).toBeTruthy();
+    expect(screen.queryByText("Sayfayı bağla")).toBeNull();
+    expect(server.calls.some((call) => call.path === "/items/filter")).toBe(false);
+  });
+
   it("puts linked items, members and who is here in one bar above the editor (Y9)", async () => {
     const goal = item("g1", "goal", "Ev");
     const server = fakeServer({
@@ -587,13 +667,13 @@ describe("page links (B1, V4, V7)", () => {
     ]);
   });
 
-  it("offers no linking without LINK on the page (V4)", async () => {
+  it("offers a viewer no linking and nobody without LINK unlinking (V4)", async () => {
     const server = fakeServer({
       "GET /me": () => json(200, user),
       "GET /pages/p1": () => json(200, pageOf("p1", "Ortak sayfa")),
       "GET /items/p1/links": () =>
         json(200, [{ id: "l1", direction: "outgoing", item: task, created_at: at }]),
-      "GET /access/items/p1/explanation": () => json(200, explanation(["view", "edit"])),
+      "GET /access/items/p1/explanation": () => json(200, explanation(["view"])),
     });
     await open(server, "/pages/p1");
     expect(await screen.findByText("Taşınma")).toBeTruthy();

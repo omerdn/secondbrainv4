@@ -796,6 +796,15 @@ export const tr = {
       confirm: "Bağla",
       remove: "Kaldır",
       removeOf: "{{title}} bağlantısını kaldır",
+      ownerOnly: "Yalnız sayfanın sahibi bağlayabilir.",
+      notSeeing:
+        "Bu kişiler sayfayı görüyor ama bağlanan {{kind}} · {{title}} nesnesini göremeyecek:",
+      addTo: {
+        task: "Göreve ekle",
+        routine: "Rutine ekle",
+        goal: "Hedefe ekle",
+        tracker: "Takibe ekle",
+      },
     },
     switcher: "Defter değiştir: {{notebook}}",
     settingsOf: "{{title}} ayarları ve etiketleri",
