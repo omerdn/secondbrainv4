@@ -405,6 +405,9 @@ export function TrackerDetailScreen({ id }: { id: string }) {
       <SplitLayout
         main={
           <>
+            {item.description === null || item.description.trim() === "" ? null : (
+              <Text tone="muted">{item.description}</Text>
+            )}
             {item.deleted_at === null ? <EntryForm id={id} unit={unit} /> : null}
             <Card className="gap-3">
               <Text variant="label">{t("trackers.history")}</Text>
