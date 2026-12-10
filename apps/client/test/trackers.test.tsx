@@ -9,6 +9,9 @@ import {
   formatAmount,
   isDay,
   normalizeDecimal,
+  PRESETS,
+  presetOf,
+  presetSettings,
   progressShare,
   sideBySide,
   validateForm,
@@ -129,6 +132,25 @@ describe("tracker model (K1-K3)", () => {
     });
   });
 
+  it("sends a description only when one is written (T1)", () => {
+    const filled = { ...emptyForm, title: "Kitap", unit: "sayfa", target: "10" };
+    expect(validateForm({ ...filled, description: "  " })).not.toHaveProperty(
+      "request.description",
+    );
+    expect(validateForm({ ...filled, description: " Yılda 20 kitap " })).toMatchObject({
+      request: { description: "Yılda 20 kitap" },
+    });
+  });
+
+  it("maps each preset to its own settings and back (K5)", () => {
+    const shapes = PRESETS.map((preset) => presetSettings(preset));
+    expect(new Set(shapes.map((s) => `${s.direction}/${s.aggregation}`)).size).toBe(PRESETS.length);
+    for (const preset of PRESETS) {
+      expect(presetOf(presetSettings(preset))).toBe(preset);
+    }
+    expect(presetOf({ direction: "limit", aggregation: "max" })).toBeNull();
+  });
+
   it("says what is wrong with each field", () => {
     expect(validateForm(emptyForm).errors).toEqual({
       title: "required",
@@ -209,7 +231,8 @@ describe("trackers screen (K1)", () => {
     await fireEvent.changeText(screen.getByLabelText("Ad"), "Bütçe");
     await fireEvent.changeText(screen.getByLabelText("Birim"), "TL");
     await fireEvent.changeText(screen.getByLabelText("Hedef değer"), "100");
-    await fireEvent.press(screen.getByRole("button", { name: "Sınırın altında kalmalı" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Sınırda kal" }));
+    expect(screen.getByText("Her ay en fazla 100 TL")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Oluştur" }));
     expect(await screen.findByRole("header", { name: "Bütçe" })).toBeTruthy();
     const post = server.calls.find((call) => call.method === "POST");
@@ -220,6 +243,37 @@ describe("trackers screen (K1)", () => {
       period: { type: "month" },
       aggregation: "sum",
       direction: "limit",
+    });
+  });
+
+  it("fills the sentence from a preset and keeps technical options under Advanced (K5)", async () => {
+    const server = fakeServer({
+      ...detailRoutes,
+      "GET /items/filter": () => json(200, { items: [], next_cursor: null }),
+      "POST /trackers": () => json(201, tracker),
+    });
+    await open(server, "/trackers");
+    await fireEvent.press(await screen.findByRole("button", { name: "Yeni takip" }));
+    expect(screen.queryByText("Toplama yöntemi")).toBeNull();
+    await fireEvent.changeText(screen.getByLabelText("Ad"), "Spor");
+    await fireEvent.changeText(screen.getByLabelText("Açıklama (isteğe bağlı)"), "Salon günleri");
+    await fireEvent.press(screen.getByRole("button", { name: "Kaç kez yaptım" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Her hafta" }));
+    await fireEvent.changeText(screen.getByLabelText("Hedef değer"), "3");
+    expect(screen.getByText("Her hafta en az 3 kez")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Gelişmiş" }));
+    expect(screen.getByText("Toplama yöntemi")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Oluştur" }));
+    await screen.findByRole("header", { name: "Bütçe" });
+    const post = server.calls.find((call) => call.method === "POST");
+    expect(post?.body).toEqual({
+      title: "Spor",
+      description: "Salon günleri",
+      unit: "kez",
+      target_value: "3",
+      period: { type: "week" },
+      aggregation: "count",
+      direction: "increase",
     });
   });
 

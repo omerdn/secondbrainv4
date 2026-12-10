@@ -493,6 +493,20 @@ async fn a_tracker_is_created_with_its_item_and_takes_entries() {
 }
 
 #[tokio::test]
+async fn t1_a_tracker_keeps_its_description() {
+    let w = World::new().await;
+    let (_, token) = w.user("described@example.com").await;
+    let mut body = definition();
+    body["description"] = json!("Yılda 20 kitap");
+    let created = json_body(send(&w, Method::POST, "/trackers", &token, body).await).await;
+    assert_eq!(created["item"]["description"], "Yılda 20 kitap");
+    let id = created["item"]["id"].as_str().unwrap();
+    let uri = format!("/trackers/{id}");
+    let read = json_body(w.call(Method::GET, &uri, &token, None, None).await).await;
+    assert_eq!(read["item"]["description"], "Yılda 20 kitap");
+}
+
+#[tokio::test]
 async fn a_failed_definition_leaves_no_item_behind() {
     let w = World::new().await;
     let (_, token) = w.user("atomic@example.com").await;

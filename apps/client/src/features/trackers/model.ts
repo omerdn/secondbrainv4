@@ -17,11 +17,45 @@ export const DIRECTIONS = ["increase", "limit"] as const;
 
 export type PeriodType = (typeof PERIODS)[number];
 
+/** The ready-made shapes a tracker starts from (PRD K5). */
+export const PRESETS = ["accumulate", "limit", "count", "last", "best"] as const;
+export type Preset = (typeof PRESETS)[number];
+
+const PRESET_SETTINGS: Record<
+  Preset,
+  { direction: TrackerDirection; aggregation: TrackerAggregation }
+> = {
+  accumulate: { direction: "increase", aggregation: "sum" },
+  limit: { direction: "limit", aggregation: "sum" },
+  count: { direction: "increase", aggregation: "count" },
+  last: { direction: "increase", aggregation: "last" },
+  best: { direction: "increase", aggregation: "max" },
+};
+
+/** The direction and aggregation a preset sets (PRD K5). */
+export function presetSettings(preset: Preset): {
+  direction: TrackerDirection;
+  aggregation: TrackerAggregation;
+} {
+  return PRESET_SETTINGS[preset];
+}
+
+/** The preset the form's settings match, or `null` after a change under "Advanced". */
+export function presetOf(form: Pick<TrackerForm, "direction" | "aggregation">): Preset | null {
+  return (
+    PRESETS.find((preset) => {
+      const settings = PRESET_SETTINGS[preset];
+      return settings.direction === form.direction && settings.aggregation === form.aggregation;
+    }) ?? null
+  );
+}
+
 /** Days the history chart covers (PRD K3). */
 export const HISTORY_DAYS = 14;
 
 export interface TrackerForm {
   title: string;
+  description: string;
   unit: string;
   target: string;
   period: PeriodType;
@@ -37,6 +71,7 @@ export type FormErrors = Partial<Record<FormField, FormError>>;
 
 export const emptyForm: TrackerForm = {
   title: "",
+  description: "",
   unit: "",
   target: "",
   period: "month",
@@ -84,9 +119,11 @@ export function validateForm(
   if (Object.keys(errors).length > 0 || target === null) {
     return { errors };
   }
+  const description = form.description.trim();
   return {
     request: {
       title: form.title.trim(),
+      ...(description === "" ? {} : { description }),
       unit: form.unit.trim(),
       target_value: target,
       period: periodOf(form),

@@ -6,7 +6,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
-import { DateField } from "@/lib/dates";
+import { DateField, formatDay, isDay } from "@/lib/dates";
 
 import { useSession } from "@/features/auth";
 import { attachTags, TagSelect, useAttachWarning } from "@/lib/tags";
@@ -19,6 +19,10 @@ import {
   type FormErrors,
   type FormField,
   PERIODS,
+  type Preset,
+  PRESETS,
+  presetOf,
+  presetSettings,
   type TrackerForm,
   validateForm,
 } from "./model";
@@ -32,7 +36,7 @@ function Choice<T extends string>({
 }: {
   label: string;
   options: readonly T[];
-  value: T;
+  value: T | null;
   optionLabel: (option: T) => string;
   onChange: (option: T) => void;
 }) {
@@ -55,7 +59,11 @@ function Choice<T extends string>({
   );
 }
 
-/** Creates a tracker (PRD K1, T1). What was typed stays in the form if saving fails. */
+/**
+ * Creates a tracker on one screen (PRD K1, K5, T1): a preset first, then a sentence such as
+ * "Every week at least 3 times"; direction and aggregation sit under "Advanced". What was typed
+ * stays in the form if saving fails.
+ */
 export function TrackerFormSheet({
   visible,
   onClose,
@@ -88,13 +96,34 @@ export function TrackerFormSheet({
         setForm(emptyForm);
         setErrors({});
         setTagIds([]);
+        setAdvanced(false);
         onCreated(tracker);
       },
     },
   );
+  const [advanced, setAdvanced] = useState(false);
   const update = (changes: Partial<TrackerForm>) => {
     setForm((current) => ({ ...current, ...changes }));
   };
+  const preset = presetOf(form);
+  const choosePreset = (next: Preset) => {
+    // A count is "times" unless the person already named the unit.
+    const unit = next === "count" && form.unit.trim() === "" ? t("trackers.countUnit") : form.unit;
+    update({ ...presetSettings(next), unit });
+  };
+  const period =
+    form.period === "range" && isDay(form.rangeStart) && isDay(form.rangeEnd)
+      ? t("trackers.rangePhrase", {
+          start: formatDay(form.rangeStart),
+          end: formatDay(form.rangeEnd),
+        })
+      : t(`trackers.periodPhrase.${form.period}`);
+  const sentence = t(`trackers.sentence.${form.aggregation}`, {
+    period,
+    compare: form.direction === "limit" ? t("trackers.atMost") : t("trackers.atLeast"),
+    target: form.target.trim() === "" ? "…" : form.target.trim(),
+    unit: form.unit.trim(),
+  }).trim();
   const errorOf = (field: FormField) => {
     const error = errors[field];
     return error === undefined ? undefined : t(`trackers.errors.${error}`);
@@ -137,76 +166,120 @@ export function TrackerFormSheet({
                   update({ title });
                 }}
               />
-              <FieldRow>
-                <Input
-                  label={t("trackers.fields.unit")}
-                  hint={t("trackers.fields.unitHint")}
-                  value={form.unit}
-                  maxLength={30}
-                  error={errorOf("unit")}
-                  onChangeText={(unit) => {
-                    update({ unit });
-                  }}
-                />
-                <Input
-                  label={t("trackers.fields.target")}
-                  value={form.target}
-                  keyboardType="decimal-pad"
-                  error={errorOf("target")}
-                  onChangeText={(target) => {
-                    update({ target });
-                  }}
-                />
-              </FieldRow>
-              <Choice
-                label={t("trackers.fields.direction")}
-                options={DIRECTIONS}
-                value={form.direction}
-                optionLabel={(option) => t(`trackers.direction.${option}`)}
-                onChange={(direction) => {
-                  update({ direction });
+              <Input
+                label={t("trackers.fields.description")}
+                value={form.description}
+                multiline
+                maxLength={2000}
+                onChangeText={(description) => {
+                  update({ description });
                 }}
               />
+              <View className="gap-1.5">
+                <Choice
+                  label={t("trackers.presetQuestion")}
+                  options={PRESETS}
+                  value={preset}
+                  optionLabel={(option) => t(`trackers.preset.${option}`)}
+                  onChange={choosePreset}
+                />
+                {preset === null ? null : (
+                  <Text tone="muted">{t(`trackers.presetHint.${preset}`)}</Text>
+                )}
+              </View>
               <Choice
-                label={t("trackers.fields.period")}
+                label={t("trackers.when")}
                 options={PERIODS}
                 value={form.period}
-                optionLabel={(option) => t(`trackers.period.${option}`)}
+                optionLabel={(option) => t(`trackers.periodPhrase.${option}`)}
                 onChange={(period) => {
                   update({ period });
                 }}
               />
               {form.period === "range" ? (
-                <View className="gap-3">
-                  <FieldRow>
-                    <DateField
-                      label={t("trackers.fields.rangeStart")}
-                      value={form.rangeStart}
-                      error={errorOf("rangeStart")}
-                      onChange={(rangeStart) => {
-                        update({ rangeStart });
-                      }}
-                    />
-                    <DateField
-                      label={t("trackers.fields.rangeEnd")}
-                      value={form.rangeEnd}
-                      error={errorOf("rangeEnd")}
-                      onChange={(rangeEnd) => {
-                        update({ rangeEnd });
-                      }}
-                    />
-                  </FieldRow>
-                </View>
+                <FieldRow>
+                  <DateField
+                    label={t("trackers.fields.rangeStart")}
+                    value={form.rangeStart}
+                    error={errorOf("rangeStart")}
+                    onChange={(rangeStart) => {
+                      update({ rangeStart });
+                    }}
+                  />
+                  <DateField
+                    label={t("trackers.fields.rangeEnd")}
+                    value={form.rangeEnd}
+                    error={errorOf("rangeEnd")}
+                    onChange={(rangeEnd) => {
+                      update({ rangeEnd });
+                    }}
+                  />
+                </FieldRow>
               ) : null}
-              <Choice
-                label={t("trackers.fields.aggregation")}
-                options={AGGREGATIONS}
-                value={form.aggregation}
-                optionLabel={(option) => t(`trackers.aggregation.${option}`)}
-                onChange={(aggregation) => {
-                  update({ aggregation });
+              <View className="flex-row flex-wrap items-start gap-2">
+                <Text className="pt-8">
+                  {form.direction === "limit" ? t("trackers.atMost") : t("trackers.atLeast")}
+                </Text>
+                <View className="min-w-24 flex-1">
+                  <Input
+                    label={t("trackers.fields.target")}
+                    value={form.target}
+                    keyboardType="decimal-pad"
+                    error={errorOf("target")}
+                    onChangeText={(target) => {
+                      update({ target });
+                    }}
+                  />
+                </View>
+                <View className="min-w-32 flex-1">
+                  <Input
+                    label={t("trackers.fields.unit")}
+                    hint={t("trackers.fields.unitHint")}
+                    value={form.unit}
+                    maxLength={30}
+                    error={errorOf("unit")}
+                    onChangeText={(unit) => {
+                      update({ unit });
+                    }}
+                  />
+                </View>
+              </View>
+              <View className="gap-1 rounded-md bg-surface-raised p-3">
+                <Text variant="label">{t("trackers.summary")}</Text>
+                <Text accessibilityLiveRegion="polite">{sentence}</Text>
+              </View>
+              <Button
+                title={t("trackers.advanced")}
+                variant="ghost"
+                size="sm"
+                className="self-start"
+                accessibilityState={{ expanded: advanced }}
+                onPress={() => {
+                  setAdvanced((open) => !open);
                 }}
               />
+              {advanced ? (
+                <View className="gap-3">
+                  <Choice
+                    label={t("trackers.fields.direction")}
+                    options={DIRECTIONS}
+                    value={form.direction}
+                    optionLabel={(option) => t(`trackers.direction.${option}`)}
+                    onChange={(direction) => {
+                      update({ direction });
+                    }}
+                  />
+                  <Choice
+                    label={t("trackers.fields.aggregation")}
+                    options={AGGREGATIONS}
+                    value={form.aggregation}
+                    optionLabel={(option) => t(`trackers.aggregation.${option}`)}
+                    onChange={(aggregation) => {
+                      update({ aggregation });
+                    }}
+                  />
+                </View>
+              ) : null}
             </>
           }
           aside={
