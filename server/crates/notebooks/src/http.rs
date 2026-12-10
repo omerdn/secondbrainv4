@@ -10,6 +10,7 @@
 //! | GET  | `/notebooks/{id}` | 200 [`Notebook`]; VIEW; visible pages only |
 //! | POST | `/notebooks/{id}/pages` | 201 [`Page`]; EDIT; owned by the notebook's owner (Y5) |
 //! | GET  | `/pages/{id}` | 200 [`Page`]; VIEW |
+//! | PUT  | `/pages/{id}/notebook` | 200 [`Page`]; body [`MovePageRequest`]: the owner moves the page, anyone else their placement (Y8) |
 //! | GET  | `/embeds/preview?url=` | 200 [`Preview`]: an allowed embed or a link card (Y4) |
 //! | GET  | `/process-lines?ids=a,b` | 200 [`ItemStatusLine`]`[]`: latest lines of visible items (S3) |
 //! | GET  | `/items/{id}/process-page` | 200 [`ProcessPage`] with the latest line; VIEW on the item (S3) |
@@ -20,7 +21,7 @@
 
 use axum::extract::{FromRef, Path, Query, State};
 use axum::http::StatusCode;
-use axum::routing::{get, post};
+use axum::routing::{get, post, put};
 use axum::{Json, Router};
 use identity::IdentityService;
 use identity::http::Authenticated;
@@ -30,8 +31,8 @@ use uuid::Uuid;
 use crate::collab::Collab;
 use crate::embeds::{self, FetchPolicy, Preview, PreviewError, PreviewQuery};
 use crate::model::{
-    CreateNotebookRequest, CreatePageRequest, CreateTeamNotebookRequest, Notebook, NotebookSummary,
-    Page, PageVersion, PageVersionContent, VersionsQuery, default_title,
+    CreateNotebookRequest, CreatePageRequest, CreateTeamNotebookRequest, MovePageRequest, Notebook,
+    NotebookSummary, Page, PageVersion, PageVersionContent, VersionsQuery, default_title,
 };
 use crate::process::{ItemStatusLine, ProcessPage, ProcessPages};
 use crate::service::NotebooksService;
@@ -60,6 +61,7 @@ pub fn router(state: NotebooksHttpState) -> Router {
         .route("/notebooks/{id}", get(read_notebook))
         .route("/notebooks/{id}/pages", post(create_page))
         .route("/pages/{id}", get(read_page))
+        .route("/pages/{id}/notebook", put(move_page))
         .route("/embeds/preview", get(preview_link))
         .route("/process-lines", get(process_lines))
         .route(
@@ -121,6 +123,19 @@ async fn read_notebook(
     state
         .notebooks
         .notebook(auth.user_id.as_uuid(), id)
+        .await
+        .map(Json)
+}
+
+async fn move_page(
+    State(state): State<NotebooksHttpState>,
+    Authenticated(auth): Authenticated,
+    Path(id): Path<Uuid>,
+    Json(request): Json<MovePageRequest>,
+) -> Result<Json<Page>, AppError> {
+    state
+        .notebooks
+        .move_page(auth.user_id.as_uuid(), id, request)
         .await
         .map(Json)
 }

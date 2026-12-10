@@ -11,4 +11,13 @@ export type AccessPreview = { items: Array<AccessPreviewObject>,
 /**
  * Everyone in `items`, once, by name: what the confirmation dialog lists (V7).
  */
-people: Array<AccessPreviewPerson>, };
+people: Array<AccessPreviewPerson>, 
+/**
+ * Items whose viewers would shrink, with those who would lose access (Y8: moving a page
+ * out of a shared notebook). Left out when nobody loses anything.
+ */
+losing?: Array<AccessPreviewObject>, 
+/**
+ * Everyone in `losing`, once, by name.
+ */
+losing_people?: Array<AccessPreviewPerson>, };
