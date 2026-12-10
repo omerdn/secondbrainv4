@@ -82,7 +82,8 @@ export function PageLinks({ pageId }: { pageId: string }) {
               title: l.item.title,
             })}
             onPress={() => {
-              router.push(itemPath(l.item.kind, l.item.id) as Href);
+              const href = itemPath(l.item.kind, l.item.id) as Href;
+              router.push(href);
             }}
             className="flex-row items-center gap-1 active:opacity-70"
           >
