@@ -25,7 +25,7 @@ import { kindLabel } from "@/lib/items";
 
 import { useItemTitles } from "./itemTitles";
 import { SessionWidgets } from "./SessionWidgets";
-import { Participants, SHARED_KEY, SharedSessions } from "./SharedSessions";
+import { listHref, Participants, SessionList, SHARED_KEY } from "./SharedSessions";
 import {
   clockFace,
   clockOffset,
@@ -72,14 +72,23 @@ function useNow(ticking: boolean, changed: unknown): number {
 }
 
 /**
- * Work session timer (PRD W1-W4, W6, ARCHITECTURE §11): the server owns the timer. With
- * `sharedId`, a session shared with friends: the same timer for everyone, one's own item and log.
+ * Work session (PRD W1-W4, W6, W10, ARCHITECTURE §11): the server owns the timer. The entry
+ * screen lists the caller's open sessions (W10); `personal` opens the personal one (or the form
+ * that starts it), `sharedId` a session shared with friends: the same timer for everyone, one's
+ * own item and log.
  */
-export function SessionScreen({ sharedId }: { sharedId?: string | undefined }) {
+export function SessionScreen({
+  sharedId,
+  personal = false,
+}: {
+  sharedId?: string | undefined;
+  personal?: boolean;
+}) {
   const { t } = useTranslation();
   const api = useApi();
   const client = useQueryClient();
   const shared = sharedId !== undefined && sharedId !== "";
+  const list = !shared && !personal;
   const key = shared ? (["session", sharedId] as const) : SESSION_KEY;
   const session = useQuery({
     queryKey: key,
@@ -91,6 +100,7 @@ export function SessionScreen({ sharedId }: { sharedId?: string | undefined }) {
         throw error;
       }
     },
+    enabled: !list,
   });
   // Another device, tab or participant changed the timer: read it again.
   useServerEvent("session.timer", () => {
@@ -104,17 +114,29 @@ export function SessionScreen({ sharedId }: { sharedId?: string | undefined }) {
   const settle = (next: WorkSession) => {
     client.setQueryData(key, loaded(next));
   };
-  const backToPersonal = () => {
+  const backToList = () => {
     void client.invalidateQueries({ queryKey: ["sessions"] });
-    router.replace("/session");
+    router.replace(listHref);
   };
   const open = useIdempotentMutation<WorkSession, PomodoroConfig>(
     (pomodoro, idempotencyKey) => api.sessions.open({ pomodoro }, { idempotencyKey }),
     { onSuccess: settle },
   );
 
-  const main = (
+  const main = list ? (
+    <SessionList />
+  ) : (
     <>
+      {shared && session.data === null ? null : (
+        <View className="self-start">
+          <Button
+            title={t("sessions.shared.back")}
+            variant="ghost"
+            size="sm"
+            onPress={backToList}
+          />
+        </View>
+      )}
       {session.isPending ? (
         <Text tone="muted">{t("common.loading")}</Text>
       ) : session.isError ? (
@@ -131,7 +153,7 @@ export function SessionScreen({ sharedId }: { sharedId?: string | undefined }) {
         shared ? (
           <EmptyState
             title={t("sessions.shared.gone")}
-            action={{ title: t("sessions.shared.back"), onPress: backToPersonal }}
+            action={{ title: t("sessions.shared.back"), onPress: backToList }}
           />
         ) : (
           <OpenForm
@@ -147,19 +169,14 @@ export function SessionScreen({ sharedId }: { sharedId?: string | undefined }) {
           loaded={session.data}
           onChange={settle}
           onClosed={() => {
-            if (shared) {
-              backToPersonal();
-              return;
-            }
-            client.setQueryData(SESSION_KEY, null);
-            void client.invalidateQueries({ queryKey: ["sessions"] });
+            if (!shared) client.setQueryData(SESSION_KEY, null);
+            backToList();
           }}
           onConflict={() => {
             void session.refetch();
           }}
         />
       )}
-      {shared ? null : <SharedSessions />}
     </>
   );
 
