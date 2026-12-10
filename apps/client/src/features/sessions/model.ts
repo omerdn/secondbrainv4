@@ -109,14 +109,31 @@ export function parseMinutes(text: string): number | null {
   return value >= MIN_MINUTES && value <= MAX_MINUTES ? value : null;
 }
 
+/** A moment in a segment's life, for the log (W4). */
+export interface LogEvent {
+  kind: "start" | "pause" | "resume" | "stop";
+  at: string;
+}
+
 /** One entry of the segment log (W4): "45 dk · Gitar kursu", "5 dk mola". */
 export interface LogEntry {
   id: string;
   mode: SessionMode;
   itemId: string | null;
   minutes: number;
+  /** Minutes it stood paused (W4). */
+  pausedMinutes: number;
+  /** Start, each pause and resume, and the stop, in order (W4). */
+  events: LogEvent[];
   /** Still going: its time is as of now. */
   current: boolean;
+}
+
+/** The device's `HH:mm` of an instant. */
+export function clockTime(instant: string): string {
+  const date = new Date(instant);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
 /**
@@ -132,11 +149,21 @@ export function segmentLog(
   return segments.map((segment) => {
     const current = segment.ended_at === null && timer.state !== "stopped";
     const ms = current ? elapsedMs(timer, serverNow) : segment.active_ms;
+    const end = segment.ended_at === null ? serverNow : Date.parse(segment.ended_at);
+    const pausedMs = Math.max(0, end - Date.parse(segment.started_at) - ms);
+    const events: LogEvent[] = [{ kind: "start", at: segment.started_at }];
+    for (const pause of segment.pauses) {
+      events.push({ kind: "pause", at: pause.paused_at });
+      if (pause.resumed_at !== null) events.push({ kind: "resume", at: pause.resumed_at });
+    }
+    if (segment.ended_at !== null) events.push({ kind: "stop", at: segment.ended_at });
     return {
       id: segment.id,
       mode: segment.mode,
       itemId: segment.item_id,
       minutes: minutes(ms),
+      pausedMinutes: pausedMs < 60_000 ? 0 : minutes(pausedMs),
+      events,
       current,
     };
   });

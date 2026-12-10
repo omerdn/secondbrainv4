@@ -1308,6 +1308,13 @@ export const tr = {
     logItem: "{{minutes}} dk · {{title}}",
     logWork: "{{minutes}} dk çalışma",
     logBreak: "{{minutes}} dk mola",
+    logPaused: "{{minutes}} dk duraklatıldı",
+    events: {
+      start: "{{time}} başladı",
+      pause: "{{time}} duraklatıldı",
+      resume: "{{time}} devam",
+      stop: "{{time}} durdu",
+    },
     now: "sürüyor",
     widgets: {
       totals: "Toplamlar",

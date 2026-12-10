@@ -1301,6 +1301,13 @@ export const en: Catalog = {
     logItem: "{{minutes}} min · {{title}}",
     logWork: "{{minutes}} min of work",
     logBreak: "{{minutes}} min break",
+    logPaused: "{{minutes}} min paused",
+    events: {
+      start: "started {{time}}",
+      pause: "paused {{time}}",
+      resume: "resumed {{time}}",
+      stop: "stopped {{time}}",
+    },
     now: "ongoing",
     widgets: {
       totals: "Totals",

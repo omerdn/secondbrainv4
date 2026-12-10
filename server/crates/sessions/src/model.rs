@@ -108,6 +108,19 @@ pub struct Segment {
     /// Active time; for the open segment, as of its last pause or stop.
     #[ts(type = "number")]
     pub active_ms: i64,
+    /// When it was paused and resumed, oldest first (W4). A pause without a resume lasted
+    /// until the segment ended, or still goes on.
+    pub pauses: Vec<SegmentPause>,
+}
+
+/// One pause of a segment (W4).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export, rename = "SessionSegmentPause")]
+pub struct SegmentPause {
+    #[ts(type = "string")]
+    pub paused_at: DateTime<Utc>,
+    #[ts(type = "string | null")]
+    pub resumed_at: Option<DateTime<Utc>>,
 }
 
 /// A work session with its timer and the caller's segments, oldest first.

@@ -20,6 +20,7 @@ import {
   presetStart,
   rangeOf,
   segmentLog,
+  clockTime,
 } from "@/features/sessions/model";
 import { i18n } from "@/lib/i18n";
 
@@ -120,6 +121,45 @@ describe("timer arithmetic (ARCHITECTURE §11)", () => {
     expect(parseMinutes("2.5")).toBeNull();
   });
 
+  it("lists each segment's start, pause, resume and stop times and its paused minutes (W4)", () => {
+    const stopped: SessionTimer = {
+      state: "stopped",
+      mode: "stopwatch",
+      item_id: null,
+      started_at: null,
+      accumulated_ms: 0,
+      planned_ms: null,
+    };
+    const [entry] = segmentLog(
+      [
+        {
+          id: "a",
+          mode: "stopwatch",
+          item_id: null,
+          started_at: iso(T0),
+          ended_at: iso(T0 + 30 * MIN),
+          active_ms: 15 * MIN,
+          pauses: [
+            { paused_at: iso(T0 + 10 * MIN), resumed_at: iso(T0 + 15 * MIN) },
+            { paused_at: iso(T0 + 20 * MIN), resumed_at: null },
+          ],
+        },
+      ],
+      stopped,
+      T0 + 60 * MIN,
+    );
+    expect(entry?.minutes).toBe(15);
+    expect(entry?.pausedMinutes).toBe(15);
+    expect(entry?.events.map((e) => [e.kind, e.at])).toEqual([
+      ["start", iso(T0)],
+      ["pause", iso(T0 + 10 * MIN)],
+      ["resume", iso(T0 + 15 * MIN)],
+      ["pause", iso(T0 + 20 * MIN)],
+      ["stop", iso(T0 + 30 * MIN)],
+    ]);
+    expect(clockTime("2026-12-10T09:05:00")).toBe("09:05");
+  });
+
   it("logs segments with the open one as of now (W4)", () => {
     const timer: SessionTimer = {
       state: "running",
@@ -138,6 +178,7 @@ describe("timer arithmetic (ARCHITECTURE §11)", () => {
           started_at: iso(T0),
           ended_at: iso(T0 + 45 * MIN),
           active_ms: 45 * MIN,
+          pauses: [],
         },
         {
           id: "b",
@@ -146,6 +187,7 @@ describe("timer arithmetic (ARCHITECTURE §11)", () => {
           started_at: iso(T0 + 45 * MIN),
           ended_at: iso(T0 + 50 * MIN),
           active_ms: 5 * MIN,
+          pauses: [],
         },
         {
           id: "c",
@@ -154,6 +196,7 @@ describe("timer arithmetic (ARCHITECTURE §11)", () => {
           started_at: iso(T0 + 50 * MIN),
           ended_at: null,
           active_ms: 0,
+          pauses: [],
         },
       ],
       timer,
@@ -231,6 +274,7 @@ describe("session screen (W1-W4)", () => {
                 started_at: iso(now - 15 * MIN),
                 ended_at: iso(now - 10 * MIN),
                 active_ms: 5 * MIN,
+                pauses: [],
               },
               {
                 id: "b",
@@ -239,6 +283,7 @@ describe("session screen (W1-W4)", () => {
                 started_at: iso(now - 10 * MIN),
                 ended_at: null,
                 active_ms: 0,
+                pauses: [],
               },
             ],
           }),

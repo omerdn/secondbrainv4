@@ -5,7 +5,7 @@ use sqlx::types::Json;
 use sqlx::{FromRow, PgConnection, PgExecutor};
 use uuid::Uuid;
 
-use crate::model::{PomodoroConfig, Segment};
+use crate::model::{PomodoroConfig, Segment, SegmentPause};
 use crate::timer::{Mode, State, Timer};
 
 type SegmentRow = (
@@ -218,7 +218,7 @@ pub(crate) async fn close_segment(
 }
 
 pub(crate) async fn segments(
-    conn: impl PgExecutor<'_>,
+    conn: &sqlx::PgPool,
     session: Uuid,
     user: Uuid,
 ) -> sqlx::Result<Vec<Segment>> {
@@ -228,6 +228,14 @@ pub(crate) async fn segments(
     )
     .bind(session)
     .bind(user)
+    .fetch_all(conn)
+    .await?;
+    let ids: Vec<Uuid> = rows.iter().map(|row| row.0).collect();
+    let pauses: Vec<(Uuid, DateTime<Utc>, Option<DateTime<Utc>>)> = sqlx::query_as(
+        "SELECT segment_id, paused_at, resumed_at FROM work_session_segment_pauses
+             WHERE segment_id = ANY($1) ORDER BY paused_at",
+    )
+    .bind(&ids)
     .fetch_all(conn)
     .await?;
     rows.into_iter()
@@ -240,9 +248,54 @@ pub(crate) async fn segments(
                 started_at,
                 ended_at,
                 active_ms,
+                pauses: pauses
+                    .iter()
+                    .filter(|pause| pause.0 == id)
+                    .map(|pause| SegmentPause {
+                        paused_at: pause.1,
+                        resumed_at: pause.2,
+                    })
+                    .collect(),
             })
         })
         .collect()
+}
+
+/// Every open segment of the session pauses at `at` (W4): the timer is the session's, so a
+/// shared one pauses everyone's.
+pub(crate) async fn pause_segments(
+    conn: &mut PgConnection,
+    session: Uuid,
+    at: DateTime<Utc>,
+) -> sqlx::Result<()> {
+    sqlx::query(
+        "INSERT INTO work_session_segment_pauses (segment_id, paused_at)
+         SELECT id, $2 FROM work_session_segments WHERE session_id = $1 AND ended_at IS NULL
+         ON CONFLICT DO NOTHING",
+    )
+    .bind(session)
+    .bind(at)
+    .execute(conn)
+    .await?;
+    Ok(())
+}
+
+/// Every open segment's running pause ends at `at` (W4).
+pub(crate) async fn resume_segments(
+    conn: &mut PgConnection,
+    session: Uuid,
+    at: DateTime<Utc>,
+) -> sqlx::Result<()> {
+    sqlx::query(
+        "UPDATE work_session_segment_pauses SET resumed_at = $2
+         WHERE resumed_at IS NULL AND segment_id IN (
+             SELECT id FROM work_session_segments WHERE session_id = $1 AND ended_at IS NULL)",
+    )
+    .bind(session)
+    .bind(at)
+    .execute(conn)
+    .await?;
+    Ok(())
 }
 
 /// The user's segments that started in `[from, to)`, with the live active time of the one

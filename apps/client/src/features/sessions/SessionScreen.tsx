@@ -33,6 +33,7 @@ import { SessionWidgets } from "./SessionWidgets";
 import { listHref, Participants, SessionList, SHARED_KEY } from "./SharedSessions";
 import {
   clockFace,
+  clockTime,
   clockOffset,
   formatClock,
   loggedItems,
@@ -513,10 +514,24 @@ function Timer({
                 : title === null
                   ? t("sessions.logWork", { minutes: entry.minutes })
                   : t("sessions.logItem", { minutes: entry.minutes, title });
+            // W4: the times it started, paused, resumed and stopped, and how long it stood.
+            const times = entry.events
+              .map((event) => t(`sessions.events.${event.kind}`, { time: clockTime(event.at) }))
+              .join(" · ");
+            const paused =
+              entry.pausedMinutes > 0
+                ? ` · ${t("sessions.logPaused", { minutes: entry.pausedMinutes })}`
+                : "";
             return (
-              <Text key={entry.id} tone={entry.current ? "default" : "muted"}>
-                {entry.current ? `${what} · ${t("sessions.now")}` : what}
-              </Text>
+              <View key={entry.id} className="gap-0.5">
+                <Text tone={entry.current ? "default" : "muted"}>
+                  {entry.current ? `${what} · ${t("sessions.now")}` : what}
+                  {paused}
+                </Text>
+                <Text variant="caption" tone="muted">
+                  {times}
+                </Text>
+              </View>
             );
           })
         )}
