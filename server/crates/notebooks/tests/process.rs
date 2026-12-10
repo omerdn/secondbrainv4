@@ -15,7 +15,7 @@ use items::{CreateItemRequest, ItemsAccessContext, ItemsService};
 use kernel::email::RecordingEmailSender;
 use kernel::{AppError, FixedClock, PageRequest};
 use notebooks::collab::Collab;
-use notebooks::process::{ProcessPages, StatusLine};
+use notebooks::process::ProcessPages;
 use notebooks::{NotebooksService, snapshots};
 use rust_decimal::Decimal;
 use tracking::{
@@ -138,24 +138,25 @@ impl World {
             .id
     }
 
-    /// The `tracking.entry_noted` events published so far, as the dispatcher would deliver them.
-    async fn noted(&self) -> Vec<EntryNoted> {
-        let payloads: Vec<serde_json::Value> = sqlx::query_scalar(
-            "SELECT payload FROM outbox WHERE event_type = 'tracking.entry_noted' ORDER BY id",
-        )
-        .fetch_all(self.db.pool())
-        .await
-        .unwrap();
-        payloads
-            .into_iter()
-            .map(|p| serde_json::from_value(p).unwrap())
-            .collect()
+    /// How many `tracking.entry_noted` events have been published.
+    async fn noted(&self) -> i64 {
+        sqlx::query_scalar("SELECT count(*) FROM outbox WHERE event_type = 'tracking.entry_noted'")
+            .fetch_one(self.db.pool())
+            .await
+            .unwrap()
     }
 
-    async fn deliver(&self) {
-        for event in self.noted().await {
-            self.process.add_note(&event, &self.entries).await.unwrap();
-        }
+    /// Delivers the event the server published for a noted entry before T3 changed (T7.7.27),
+    /// as one still waiting in the outbox at the deploy would be.
+    async fn deliver_legacy(&self, user: Uuid, tracker: Uuid, entry: Uuid, note: &str) {
+        let event = EntryNoted {
+            entry_id: entry,
+            item_id: tracker,
+            user_id: user,
+            local_date: chrono::NaiveDate::from_ymd_opt(2026, 11, 26).unwrap(),
+            note: note.into(),
+        };
+        self.process.add_note(&event, &self.entries).await.unwrap();
     }
 
     async fn notes(&self, user: Uuid, tracker: Uuid) -> Vec<Option<String>> {
@@ -172,56 +173,43 @@ impl World {
 }
 
 #[tokio::test]
-async fn s1_t3_the_first_entry_note_creates_the_page_with_a_dated_line() {
+async fn t3_an_entry_note_stays_on_the_entry_and_opens_no_page() {
     let w = World::new().await;
     let ada = w.user("ada@example.com").await;
     let tracker = w.tracker(ada).await;
     w.add(ada, tracker, None).await;
-    // No note, no page.
-    assert!(w.noted().await.is_empty());
+    w.add(ada, tracker, Some("Barre'da kaldım")).await;
+    // T3, S1 (2026-12-06): no event, no page, no line; the note lives on the entry.
+    assert_eq!(w.noted().await, 0);
     assert!(matches!(
         w.process.get(ada, tracker).await,
         Err(AppError::NotFound)
     ));
+    let mut notes = w.notes(ada, tracker).await;
+    notes.sort();
+    assert_eq!(notes, vec![None, Some("Barre'da kaldım".into())]);
+}
 
-    w.add(ada, tracker, Some("Barre'da kaldım")).await;
-    w.deliver().await;
-    // Delivered twice (a retry): still one line.
-    w.deliver().await;
+#[tokio::test]
+async fn t3_a_note_left_in_the_outbox_still_lands_once() {
+    let w = World::new().await;
+    let ada = w.user("ada@example.com").await;
+    let tracker = w.tracker(ada).await;
+    let entry = w.add(ada, tracker, Some("Barre'da kaldım")).await;
+    // Delivered twice (a retry): still one line, and the entry reads it from the page.
+    w.deliver_legacy(ada, tracker, entry, "Barre'da kaldım")
+        .await;
+    w.deliver_legacy(ada, tracker, entry, "Barre'da kaldım")
+        .await;
     let process = w.process.get(ada, tracker).await.unwrap();
-    assert_eq!(process.page.item.title, "Gitar");
     assert_eq!(process.page.process_of_item_id, Some(tracker));
-    assert_eq!(
-        process.latest,
-        Some(StatusLine {
-            text: "Barre'da kaldım".into(),
-            date: chrono::NaiveDate::from_ymd_opt(2026, 11, 26),
-        })
-    );
-    // S2: in the owner's default notebook.
-    let notebooks = w.notebooks.notebooks(ada).await.unwrap();
-    let default = notebooks.iter().find(|n| n.is_default).unwrap();
-    assert_eq!(process.page.notebook_id, default.item.id);
     let doc = snapshots::load(w.db.pool(), process.page.item.id)
         .await
         .unwrap();
     assert_eq!(snapshots::plain_text(&doc), "26.11.2026 · Barre'da kaldım");
-    // A second note is a second line on the same page.
-    w.add(ada, tracker, Some("Akorlar oturdu")).await;
-    w.deliver().await;
-    let again = w.process.get(ada, tracker).await.unwrap();
-    assert_eq!(again.page.item.id, process.page.item.id);
-    assert_eq!(again.latest.unwrap().text, "Akorlar oturdu");
-    // Same clock, so the order of the entries is arbitrary.
-    let mut notes = w.notes(ada, tracker).await;
-    notes.sort();
     assert_eq!(
-        notes,
-        vec![
-            None,
-            Some("Akorlar oturdu".into()),
-            Some("Barre'da kaldım".into()),
-        ]
+        w.notes(ada, tracker).await,
+        vec![Some("Barre'da kaldım".into())]
     );
 }
 
@@ -230,8 +218,10 @@ async fn t3_a_note_corrected_on_the_page_is_corrected_on_the_entry() {
     let w = World::new().await;
     let ada = w.user("ada@example.com").await;
     let tracker = w.tracker(ada).await;
-    w.add(ada, tracker, Some("Barre da kaldim")).await;
-    w.deliver().await;
+    // An older note, already on the page before T3 changed: the page line stays its copy.
+    let entry = w.add(ada, tracker, Some("Barre da kaldim")).await;
+    w.deliver_legacy(ada, tracker, entry, "Barre da kaldim")
+        .await;
     let page = w.process.get(ada, tracker).await.unwrap().page.item.id;
 
     // Someone fixes the line in the editor (here: the server applies the same change).
@@ -311,28 +301,13 @@ async fn s1_writing_a_first_note_opens_the_page_once() {
 }
 
 #[tokio::test]
-async fn older_notes_reach_the_page_by_the_sweep() {
-    let w = World::new().await;
-    let ada = w.user("ada@example.com").await;
-    let tracker = w.tracker(ada).await;
-    w.add(ada, tracker, Some("eski not")).await;
-    // Not delivered (an entry from before process pages, or a failed attempt).
-    assert_eq!(w.notes(ada, tracker).await, vec![Some("eski not".into())]);
-    assert_eq!(w.process.add_pending_notes(&w.entries).await.unwrap(), 1);
-    assert_eq!(w.process.add_pending_notes(&w.entries).await.unwrap(), 0);
-    let latest = w.process.get(ada, tracker).await.unwrap().latest.unwrap();
-    assert_eq!(latest.text, "eski not");
-    assert_eq!(w.notes(ada, tracker).await, vec![Some("eski not".into())]);
-}
-
-#[tokio::test]
 async fn v2_the_page_follows_the_item_and_others_learn_nothing() {
     let w = World::new().await;
     let ada = w.user("ada@example.com").await;
     let bob = w.user("bob@example.com").await;
     let tracker = w.tracker(ada).await;
-    w.add(ada, tracker, Some("gizli not")).await;
-    w.deliver().await;
+    let entry = w.add(ada, tracker, Some("gizli not")).await;
+    w.deliver_legacy(ada, tracker, entry, "gizli not").await;
     let page = w.process.get(ada, tracker).await.unwrap().page.item.id;
 
     // Bob cannot see the item: no page, no latest line, no way to open one, not the page itself.
@@ -366,8 +341,8 @@ async fn s3_cards_get_latest_lines_only_for_what_the_caller_sees() {
     let bob = w.user("bob@example.com").await;
     let noted = w.tracker(ada).await;
     let silent = w.tracker(ada).await;
-    w.add(ada, noted, Some("Barre'da kaldım")).await;
-    w.deliver().await;
+    let entry = w.add(ada, noted, Some("Barre'da kaldım")).await;
+    w.deliver_legacy(ada, noted, entry, "Barre'da kaldım").await;
 
     let lines = w.process.latest_lines(ada, &[noted, silent]).await.unwrap();
     assert_eq!(lines.len(), 1);

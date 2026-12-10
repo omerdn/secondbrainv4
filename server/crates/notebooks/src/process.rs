@@ -39,8 +39,6 @@ use crate::snapshots::{self, PROSEMIRROR_ROOT};
 pub const BLOCK_ID: &str = "blockId";
 /// Attribute holding a server-written line's day (`YYYY-MM-DD`).
 pub const LINE_DATE: &str = "date";
-/// Cron of the sweep that moves notes not yet on a process page (every 10 minutes).
-pub const LINK_NOTES_CRON: &str = "30 */10 * * * *";
 
 /// The latest line of a process page (S3): "Barre'da kaldım · 3 gün önce".
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
@@ -368,12 +366,12 @@ impl ProcessPages {
         self.view(actor, page).await
     }
 
-    /// Puts an entry's note on the item's process page as a dated line (S1, T3) and links the
-    /// entry to it. Repeating it changes nothing.
+    /// Puts an entry's note on the item's process page as a dated line and links the entry to
+    /// it. Repeating it changes nothing. Since T3 changed (T7.7.27) no new event asks for this;
+    /// it only delivers `tracking.entry_noted` events published before the change.
     ///
     /// # Errors
-    /// [`AppError`] of creating the page or writing the line; the note stays on the entry and
-    /// the sweep tries again.
+    /// [`AppError`] of creating the page or writing the line; the note stays on the entry.
     pub async fn add_note(
         &self,
         event: &EntryNoted,
@@ -386,22 +384,6 @@ impl ProcessPages {
             })
             .await?;
         entries.link_note(event.entry_id, event.entry_id).await
-    }
-
-    /// Moves notes that did not reach a process page yet (older entries, failed attempts).
-    /// Returns how many moved.
-    ///
-    /// # Errors
-    /// [`AppError::Internal`] for listing them; a failing note is logged and skipped.
-    pub async fn add_pending_notes(&self, entries: &TrackerEntries) -> Result<usize, AppError> {
-        let mut moved = 0;
-        for event in entries.unlinked_notes().await? {
-            match self.add_note(&event, entries).await {
-                Ok(()) => moved += 1,
-                Err(err) => tracing::warn!(error = %err, "entry note not moved to its page"),
-            }
-        }
-        Ok(moved)
     }
 }
 
@@ -423,50 +405,33 @@ impl NoteSource for ProcessPages {
     }
 }
 
-/// Moves new entry notes to process pages (outbox) and runs the sweep for the rest (call from
-/// `app::run`).
-///
-/// # Errors
-/// [`jobs::ScheduleError`] for a bad schedule.
+/// Delivers entry-note events published before T3 changed (outbox) and retires the note sweep
+/// (call from `app::run`). Notes now stay on their entries (T3, T7.7.27).
 pub fn register(
     dispatcher: &mut db::outbox::Dispatcher,
-    (worker, scheduler): (&mut jobs::Worker, &mut jobs::Scheduler),
+    worker: &mut jobs::Worker,
     process: ProcessPages,
     entries: TrackerEntries,
-) -> Result<(), jobs::ScheduleError> {
-    {
-        let process = process.clone();
-        let entries = entries.clone();
-        dispatcher.subscribe(
-            "notebooks.entry-note-to-process-page",
-            move |event: EntryNoted, _| {
-                let process = process.clone();
-                let entries = entries.clone();
-                async move {
-                    process
-                        .add_note(&event, &entries)
-                        .await
-                        .map_err(|err| Box::new(err) as db::outbox::HandlerError)
-                }
-            },
-        );
-    }
-    worker.register(move |_: LinkPendingNotes, _| {
-        let process = process.clone();
-        let entries = entries.clone();
-        async move {
-            process
-                .add_pending_notes(&entries)
-                .await
-                .map_err(|err| jobs::HandlerError::from(Box::new(err) as Box<_>))?;
-            Ok(())
-        }
-    });
-    scheduler.add("notebooks-link-notes", LINK_NOTES_CRON, LinkPendingNotes {})?;
-    Ok(())
+) {
+    dispatcher.subscribe(
+        "notebooks.entry-note-to-process-page",
+        move |event: EntryNoted, _| {
+            let process = process.clone();
+            let entries = entries.clone();
+            async move {
+                process
+                    .add_note(&event, &entries)
+                    .await
+                    .map_err(|err| Box::new(err) as db::outbox::HandlerError)
+            }
+        },
+    );
+    // The sweep is no longer scheduled; an occurrence queued before the change finishes
+    // without doing anything.
+    worker.register(|_: LinkPendingNotes, _| async { Ok(()) });
 }
 
-/// Moves entry notes that are not on a process page yet (scheduled).
+/// The retired note sweep (T7.7.27); kept so an occurrence queued before the change completes.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct LinkPendingNotes {}
 
