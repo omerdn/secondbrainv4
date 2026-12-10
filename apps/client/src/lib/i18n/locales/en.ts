@@ -759,6 +759,8 @@ export const en: Catalog = {
       table: "Table",
       addRow: "Add row",
       addColumn: "Add column",
+      deleteRow: "Delete row",
+      deleteColumn: "Delete column",
       deleteTable: "Delete table",
       link: "Add link",
     },
