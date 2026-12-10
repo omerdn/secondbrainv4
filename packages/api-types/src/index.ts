@@ -175,6 +175,7 @@ export type * from "./generated/SessionInvitation";
 export type * from "./generated/SessionItemStats";
 export type * from "./generated/SessionMode";
 export type * from "./generated/SessionSegment";
+export type * from "./generated/SessionSegmentPause";
 export type * from "./generated/SessionStats";
 export type * from "./generated/SessionSummary";
 export type * from "./generated/SessionTimer";

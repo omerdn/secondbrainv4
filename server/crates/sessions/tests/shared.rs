@@ -252,6 +252,36 @@ async fn w8_a_shared_countdown_stops_for_everyone_at_zero() {
     assert_eq!(his.segments[0].ended_at, Some(t0() + Duration::minutes(25)));
 }
 
+/// W4 in a shared session: a pause by anyone is logged on everyone's open segment, and each
+/// sees only their own.
+#[tokio::test]
+async fn w4_a_shared_pause_is_logged_for_each_participant() {
+    let w = World::new().await;
+    let (ali, ayse, id) = w.pair().await;
+    w.sessions.command(ali, id, start(None)).await.unwrap();
+    w.sessions
+        .join(ayse, id, JoinRequest { item_id: None })
+        .await
+        .unwrap();
+    w.wait(5);
+    w.sessions.command(ayse, id, Command::Pause).await.unwrap();
+    w.wait(2);
+    w.sessions.command(ali, id, Command::Resume).await.unwrap();
+    for who in [ali, ayse] {
+        let mine = w.sessions.get(who, id).await.unwrap();
+        assert_eq!(mine.segments.len(), 1);
+        assert_eq!(mine.segments[0].pauses.len(), 1);
+        assert_eq!(
+            mine.segments[0].pauses[0].paused_at,
+            t0() + Duration::minutes(5)
+        );
+        assert_eq!(
+            mine.segments[0].pauses[0].resumed_at,
+            Some(t0() + Duration::minutes(7))
+        );
+    }
+}
+
 #[tokio::test]
 async fn w6_switching_ones_item_does_not_touch_the_others() {
     let w = World::new().await;

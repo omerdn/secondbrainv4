@@ -288,6 +288,26 @@ impl WorkSessions {
         self.get(actor, id).await
     }
 
+    /// Pause and resume times of the open segments (W4), when the command changed the timer.
+    async fn log_pause(
+        &self,
+        conn: &mut PgConnection,
+        session: Uuid,
+        command: Command,
+        changed: bool,
+    ) -> Result<(), AppError> {
+        if !changed {
+            return Ok(());
+        }
+        let now = self.clock.now();
+        match command {
+            Command::Pause => repo::pause_segments(conn, session, now).await,
+            Command::Resume => repo::resume_segments(conn, session, now).await,
+            _ => Ok(()),
+        }
+        .map_err(internal)
+    }
+
     async fn locked(
         &self,
         conn: &mut PgConnection,
@@ -468,6 +488,8 @@ impl WorkSessions {
             }
             self.apply_ops(&mut tx, id, &outcome.ops, self.clock.now())
                 .await?;
+            self.log_pause(&mut tx, id, command, outcome.timer != current)
+                .await?;
             if outcome.timer != current {
                 repo::save_timer(&mut tx, id, &outcome.timer, None)
                     .await
@@ -490,6 +512,8 @@ impl WorkSessions {
             self.write(&mut tx, (&row, actor), &next, log, false, self.clock.now())
                 .await?;
         }
+        self.log_pause(&mut tx, id, command, next != current)
+            .await?;
         tx.commit().await.map_err(internal)?;
         self.get(actor, id).await
     }

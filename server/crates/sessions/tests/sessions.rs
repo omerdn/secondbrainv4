@@ -365,6 +365,48 @@ async fn w8_a_countdown_stops_at_zero_or_keeps_counting_and_w2_lengths_change_mi
     ));
 }
 
+/// W4: each segment keeps when it was paused and resumed, in order.
+#[tokio::test]
+async fn w4_pause_and_resume_times_are_logged_in_order() {
+    let w = World::new().await;
+    let ada = w.user("ada@example.com").await;
+    let s = w
+        .sessions
+        .open(ada, OpenRequest::default())
+        .await
+        .unwrap()
+        .id;
+    w.sessions.command(ada, s, stopwatch(None)).await.unwrap();
+    w.wait(10);
+    w.sessions.command(ada, s, Command::Pause).await.unwrap();
+    // A repeated pause logs nothing more.
+    w.sessions.command(ada, s, Command::Pause).await.unwrap();
+    w.wait(5);
+    w.sessions.command(ada, s, Command::Resume).await.unwrap();
+    w.wait(5);
+    w.sessions.command(ada, s, Command::Pause).await.unwrap();
+    w.wait(10);
+    let done = w.sessions.command(ada, s, Command::Stop).await.unwrap();
+    let segment = &done.segments[0];
+    assert_eq!(segment.active_ms, 15 * 60_000);
+    assert_eq!(segment.ended_at, Some(t0() + Duration::minutes(30)));
+    let times: Vec<_> = segment
+        .pauses
+        .iter()
+        .map(|p| (p.paused_at, p.resumed_at))
+        .collect();
+    assert_eq!(
+        times,
+        [
+            (
+                t0() + Duration::minutes(10),
+                Some(t0() + Duration::minutes(15))
+            ),
+            (t0() + Duration::minutes(20), None),
+        ]
+    );
+}
+
 fn stopwatch(item: Option<Uuid>) -> Command {
     Command::Start {
         mode: Mode::Stopwatch,
