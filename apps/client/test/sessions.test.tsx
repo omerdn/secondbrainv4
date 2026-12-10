@@ -171,8 +171,8 @@ const setWidth = (width: number) => {
   jest.mocked(useWindowDimensions).mockReturnValue({ width, height: 900, scale: 2, fontScale: 1 });
 };
 
-const open = (server: ReturnType<typeof fakeServer>) =>
-  renderApp(server.api, "/session", { tokenStore: memoryTokenStore("t") });
+const open = (server: ReturnType<typeof fakeServer>, path = "/session?personal=1") =>
+  renderApp(server.api, path, { tokenStore: memoryTokenStore("t") });
 
 beforeEach(async () => {
   setWidth(750);
@@ -299,15 +299,25 @@ describe("session screen (W1-W4)", () => {
       accumulated_ms: 5 * MIN,
       planned_ms: null,
     };
+    let closed = false;
     const server = fakeServer({
       "GET /me": () => json(200, user),
-      "GET /sessions/current": () => json(200, session(paused)),
+      "GET /sessions/current": () =>
+        closed
+          ? json(404, { error: { code: "not_found", message: "x" } })
+          : json(200, session(paused)),
+      "GET /friends": () => json(200, []),
+      "GET /sessions/shared": () => json(200, []),
+      "GET /sessions/invitations": () => json(200, []),
       "GET /items/filter": () =>
         json(200, { items: [item("i1", "task", "Gitar kursu")], next_cursor: null }),
       "GET /items/i1": () => json(200, item("i1", "task", "Gitar kursu")),
       "POST /sessions/s1/timer": () =>
         json(200, session({ ...paused, item_id: "i1", accumulated_ms: 0 })),
-      "POST /sessions/s1/close": () => json(200, session(stopped, { open: false })),
+      "POST /sessions/s1/close": () => {
+        closed = true;
+        return json(200, session(stopped, { open: false }));
+      },
     });
     await open(server);
     expect(await screen.findByText("Bağlı nesne yok")).toBeTruthy();
@@ -319,7 +329,8 @@ describe("session screen (W1-W4)", () => {
       item_id: "i1",
     });
     await fireEvent.press(screen.getByRole("button", { name: "Oturumu kapat" }));
-    expect(await screen.findByRole("button", { name: "Oturum başlat" })).toBeTruthy();
+    // Closed: back to the list of open sessions (W10).
+    expect(await screen.findByRole("button", { name: "Kişisel oturum başlat" })).toBeTruthy();
     await waitFor(() => {
       expect(server.calls.some((c) => c.path === "/sessions/s1/close")).toBe(true);
     });
@@ -490,6 +501,50 @@ describe("shared sessions (W6)", () => {
       ...extra,
     });
 
+  it("lists my open sessions, personal and shared, and opens each on its own (W10)", async () => {
+    const server = fakeServer({
+      "GET /me": () => json(200, user),
+      "GET /sessions/current": () =>
+        json(200, session({ ...stopped, state: "paused", mode: "stopwatch" })),
+      "GET /friends": () => json(200, friends),
+      "GET /sessions/shared": () => json(200, [sharedSession()]),
+      "GET /sessions/invitations": () => json(200, []),
+      "GET /sessions/s2": () => json(200, sharedSession()),
+    });
+    await open(server, "/session");
+    expect(await screen.findByText("Kişisel oturum")).toBeTruthy();
+    expect(screen.getByText("Kronometre · Duraklatıldı")).toBeTruthy();
+    expect(await screen.findByText("Katılımcılar: Ayşe, Sen")).toBeTruthy();
+    // No nested timer: the list only lists.
+    expect(screen.queryByLabelText("Süre")).toBeNull();
+    // A personal session is open, so there is none to start.
+    expect(screen.queryByRole("button", { name: "Kişisel oturum başlat" })).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Ayşe, Sen ile oturumu aç" }));
+    expect(await screen.findByText("Katılımcılar")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Oturumlara dön" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Kişisel oturumu aç" }));
+    expect(await screen.findByLabelText("Süre")).toBeTruthy();
+  });
+
+  it("starts a personal session from the list when none is open (W10)", async () => {
+    const server = fakeServer({
+      "GET /me": () => json(200, user),
+      "GET /sessions/current": () => json(404, { error: { code: "not_found", message: "x" } }),
+      "GET /friends": () => json(200, []),
+      "GET /sessions/shared": () => json(200, []),
+      "GET /sessions/invitations": () => json(200, []),
+    });
+    await open(server, "/session");
+    expect(
+      await screen.findByText(
+        "Açık oturumun yok. Kişisel bir oturum başlat ya da arkadaşlarınla aç.",
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText("Ortak oturum için önce arkadaş ekle.")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Kişisel oturum başlat" }));
+    expect(await screen.findByText("Yeni oturum")).toBeTruthy();
+  });
+
   it("names participants and offers only friends who are not in yet", () => {
     const labels = { you: "Sen", someone: "Katılımcı" };
     expect(participantName("u1", "u1", friends, labels)).toBe("Sen");
@@ -509,7 +564,7 @@ describe("shared sessions (W6)", () => {
       "POST /sessions/s2/join": () => json(200, sharedSession()),
       "GET /sessions/s2": () => json(200, sharedSession()),
     });
-    await open(server);
+    await open(server, "/session");
     expect(await screen.findByText("Ayşe seni ortak oturuma çağırıyor.")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Ayşe kişisinin oturumuna katıl" }));
     expect(await screen.findByText("Katılımcılar")).toBeTruthy();

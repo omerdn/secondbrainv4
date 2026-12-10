@@ -91,7 +91,7 @@ export function TodayScreen() {
             <SessionGlanceCard
               glance={screen.data.session}
               onPress={() => {
-                open("/session");
+                open("/session?personal=1");
               }}
             />
           )}

@@ -1,3 +1,4 @@
+import { ApiError } from "@secondbrain/api-client";
 import { useApi, useIdempotentMutation } from "@secondbrain/api-client/react";
 import type { Friend, WorkSession } from "@secondbrain/api-types";
 import { Button, Card, Text } from "@secondbrain/ui";
@@ -8,6 +9,7 @@ import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
 import { useServerEvent } from "@/connectivity";
+import { useSession } from "@/features/auth";
 import { FriendPicker } from "@/lib/people";
 
 import { invitable, participantName } from "./model";
@@ -24,16 +26,34 @@ export function useFriends() {
   return useQuery({ queryKey: FRIENDS_KEY, queryFn: () => api.friends.list() });
 }
 
+export const personalHref = "/session?personal=1" as Href;
+export const listHref = "/session" as Href;
+
+/** The caller's personal open session, or `null`. */
+const CURRENT_KEY = ["sessions", "current"] as const;
+
 /**
- * Shared sessions (PRD W6): invitations to join, the ones the caller is in, and starting one
- * with friends.
+ * The work session entry screen (PRD W10): the caller's open sessions, personal and shared, then
+ * invitations to join; opening and joining start here, and each session opens on its own.
  */
-export function SharedSessions() {
+export function SessionList() {
   const { t } = useTranslation();
   const api = useApi();
   const client = useQueryClient();
   const router = useRouter();
   const friends = useFriends();
+  const current = useQuery({
+    queryKey: CURRENT_KEY,
+    queryFn: async () => {
+      try {
+        const session = await api.sessions.current();
+        return session.open ? session : null;
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404) return null;
+        throw error;
+      }
+    },
+  });
   const shared = useQuery({ queryKey: SHARED_KEY, queryFn: () => api.sessions.shared() });
   const invitations = useQuery({
     queryKey: INVITATIONS_KEY,
@@ -41,6 +61,9 @@ export function SharedSessions() {
   });
   useServerEvent("session.invitation", () => {
     void client.invalidateQueries({ queryKey: INVITATIONS_KEY });
+  });
+  useServerEvent("session.timer", () => {
+    void client.invalidateQueries({ queryKey: ["sessions"] });
   });
   const go = (session: WorkSession) => {
     void client.invalidateQueries({ queryKey: ["sessions"] });
@@ -56,74 +79,132 @@ export function SharedSessions() {
   );
   const names = friends.data ?? [];
   const labels = { you: t("sessions.shared.you"), someone: t("sessions.shared.someone") };
+  const { state } = useSession();
+  const me = state.status === "signedIn" ? state.user.id : null;
+  const personal = current.data ?? null;
+  const sessions = shared.data ?? [];
+  const loading = current.isPending || shared.isPending;
+  const stateOf = (session: WorkSession) => {
+    const { timer } = session;
+    const mode =
+      timer.state === "stopped" || timer.mode === null
+        ? t("sessions.stopped")
+        : t(`sessions.modes.${timer.mode}`);
+    return timer.state === "paused" ? `${mode} · ${t("sessions.paused")}` : mode;
+  };
   return (
-    <Card className="gap-3">
-      <Text variant="heading">{t("sessions.shared.title")}</Text>
-      <Text tone="muted">{t("sessions.shared.hint")}</Text>
-      {(invitations.data ?? []).map((invitation) => {
-        const from = participantName(invitation.invited_by, null, names, labels);
-        return (
-          <View key={invitation.session_id} className="gap-2 border-t border-border pt-2">
-            <Text>{t("sessions.shared.invitedBy", { name: from })}</Text>
-            <View className="self-start">
+    <>
+      <Card className="gap-3">
+        <Text variant="heading">{t("sessions.list.title")}</Text>
+        {loading ? (
+          <Text tone="muted">{t("common.loading")}</Text>
+        ) : personal === null && sessions.length === 0 ? (
+          <Text tone="muted">{t("sessions.list.empty")}</Text>
+        ) : null}
+        {personal === null ? null : (
+          <View className="flex-row items-center justify-between gap-2 border-t border-border pt-2">
+            <View className="flex-1 gap-0.5">
+              <Text>{t("sessions.list.personal")}</Text>
+              <Text variant="caption" tone="muted">
+                {stateOf(personal)}
+              </Text>
+            </View>
+            <Button
+              title={t("sessions.shared.open")}
+              accessibilityLabel={t("sessions.list.openPersonal")}
+              size="sm"
+              variant="secondary"
+              onPress={() => {
+                router.push(personalHref);
+              }}
+            />
+          </View>
+        )}
+        {sessions.map((session) => {
+          const people = session.participants
+            .map((id) => participantName(id, me, names, labels))
+            .join(", ");
+          return (
+            <View
+              key={session.id}
+              className="flex-row items-center justify-between gap-2 border-t border-border pt-2"
+            >
+              <View className="flex-1 gap-0.5">
+                <Text>{t("sessions.shared.with", { names: people })}</Text>
+                <Text variant="caption" tone="muted">
+                  {stateOf(session)}
+                </Text>
+              </View>
               <Button
-                title={t("sessions.shared.join")}
-                accessibilityLabel={t("sessions.shared.joinOf", { name: from })}
+                title={t("sessions.shared.open")}
+                accessibilityLabel={t("sessions.list.openShared", { names: people })}
                 size="sm"
-                loading={join.isPending}
+                variant="secondary"
                 onPress={() => {
-                  join.mutate(invitation.session_id);
+                  router.push(sharedHref(session.id));
                 }}
               />
             </View>
-          </View>
-        );
-      })}
-      {(shared.data ?? []).map((session) => (
-        <View
-          key={session.id}
-          className="flex-row items-center justify-between gap-2 border-t border-border pt-2"
-        >
-          <Text className="flex-1">
-            {t("sessions.shared.with", {
-              names: session.participants
-                .map((id) => participantName(id, null, names, labels))
-                .join(", "),
-            })}
-          </Text>
+          );
+        })}
+        <View className="flex-row flex-wrap gap-2 border-t border-border pt-3">
+          {personal === null && !current.isPending ? (
+            <Button
+              title={t("sessions.list.startPersonal")}
+              size="sm"
+              onPress={() => {
+                router.push(personalHref);
+              }}
+            />
+          ) : null}
           <Button
-            title={t("sessions.shared.open")}
-            size="sm"
+            title={t("sessions.shared.start")}
             variant="secondary"
+            size="sm"
+            loading={start.isPending}
+            disabled={names.length === 0}
             onPress={() => {
-              router.push(sharedHref(session.id));
+              start.mutate(undefined);
             }}
           />
         </View>
-      ))}
-      <View className="self-start">
-        <Button
-          title={t("sessions.shared.start")}
-          variant="secondary"
-          size="sm"
-          loading={start.isPending}
-          disabled={names.length === 0}
-          onPress={() => {
-            start.mutate(undefined);
-          }}
-        />
-      </View>
-      {names.length === 0 ? (
-        <Text variant="caption" tone="muted">
-          {t("sessions.shared.needFriends")}
-        </Text>
+        {names.length === 0 && friends.isSuccess ? (
+          <Text variant="caption" tone="muted">
+            {t("sessions.shared.needFriends")}
+          </Text>
+        ) : null}
+        {start.isError || join.isError ? (
+          <Text tone="danger" accessibilityRole="alert">
+            {t("sessions.saveFailed")}
+          </Text>
+        ) : null}
+      </Card>
+      {(invitations.data ?? []).length > 0 ? (
+        <Card className="gap-3">
+          <Text variant="heading">{t("sessions.shared.title")}</Text>
+          <Text tone="muted">{t("sessions.shared.hint")}</Text>
+          {(invitations.data ?? []).map((invitation) => {
+            const from = participantName(invitation.invited_by, null, names, labels);
+            return (
+              <View key={invitation.session_id} className="gap-2 border-t border-border pt-2">
+                <Text>{t("sessions.shared.invitedBy", { name: from })}</Text>
+                <View className="self-start">
+                  <Button
+                    title={t("sessions.shared.join")}
+                    accessibilityLabel={t("sessions.shared.joinOf", { name: from })}
+                    size="sm"
+                    loading={join.isPending}
+                    onPress={() => {
+                      join.mutate(invitation.session_id);
+                    }}
+                  />
+                </View>
+              </View>
+            );
+          })}
+        </Card>
       ) : null}
-      {start.isError || join.isError ? (
-        <Text tone="danger" accessibilityRole="alert">
-          {t("sessions.saveFailed")}
-        </Text>
-      ) : null}
-    </Card>
+    </>
   );
 }
 
