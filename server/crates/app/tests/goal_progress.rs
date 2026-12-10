@@ -14,7 +14,9 @@ use goals::{CreateGoalRequest, GoalProgressQuery, GoalsService, UpdateGoalReques
 use items::{ItemsAccessContext, ItemsService};
 use kernel::FixedClock;
 use routines::{CompleteRoutineRequest, CreateRoutineRequest, RoutinesService};
+use rust_decimal::Decimal;
 use tasks::{CreateSubtaskRequest, CreateTaskRequest, TasksService};
+use tracking::{Aggregation, Direction, NewEntry, NewTracker, OwnerKind, Period, repo};
 use uuid::Uuid;
 
 fn day(d: u32) -> NaiveDate {
@@ -193,4 +195,95 @@ async fn d5_a_routine_counts_only_inside_the_goal_and_tasks_weigh_in() {
     assert!(close(p.actual, (1.0 + 0.25) / 2.0));
     assert!(close(p.expected, 1.0));
     assert!(close(p.pace, p.actual));
+}
+
+#[tokio::test]
+async fn k4_a_deleted_entry_or_a_trashed_tracker_leaves_the_goals_progress() {
+    let db = TestDb::new().await;
+    let now = Utc.with_ymd_and_hms(2026, 11, 22, 12, 0, 0).unwrap();
+    let clock = FixedClock::new(now);
+    let shared: kernel::SharedClock = Arc::new(clock.clone());
+    let access = AccessEngine::new(ItemsAccessContext, AccessConfig::default());
+    let pool = db.pool().clone();
+    let items = ItemsService::new(pool.clone(), shared.clone(), access.clone());
+    let goals = GoalsService::new(pool.clone(), shared, access.permissions(), items.clone())
+        .with_progress(
+            "tracker",
+            Arc::new(tracking::TrackerProgress::new(pool.clone())),
+        );
+    let me = Uuid::now_v7();
+
+    // A tracker with a total target of 100 and two entries, 40 and 20.
+    let tracker = items
+        .create(
+            me,
+            items::NewItem {
+                kind: "tracker".into(),
+                title: "Okuma".into(),
+                description: None,
+            },
+        )
+        .await
+        .unwrap()
+        .id;
+    let definition = NewTracker {
+        item_id: tracker,
+        unit: "sayfa".into(),
+        target_value: Decimal::from(100),
+        period: Period::Total,
+        aggregation: Aggregation::Sum,
+        direction: Direction::Increase,
+        owner_kind: OwnerKind::Standalone,
+    };
+    repo::insert_tracker(&pool, &definition, now).await.unwrap();
+    let mut entries = Vec::new();
+    for value in [40, 20] {
+        let entry = NewEntry {
+            tracker_item_id: tracker,
+            user_id: me,
+            value: Decimal::from(value),
+            occurred_at: now,
+            local_date: day(22),
+            note_block_id: None,
+            note: None,
+        };
+        entries.push(repo::insert_entry(&pool, &entry, now).await.unwrap().id);
+    }
+    let goal = goals
+        .create(
+            me,
+            CreateGoalRequest {
+                team: None,
+                title: "Kasım".into(),
+                description: None,
+                start_date: Some(day(20)),
+                end_date: Some(day(29)),
+            },
+        )
+        .await
+        .unwrap()
+        .item
+        .id;
+    goals.link(me, goal, tracker).await.unwrap();
+    let query = || GoalProgressQuery {
+        today: Some(day(22)),
+    };
+    let before = goals.progress(me, goal, query()).await.unwrap();
+    let done_before = before.items[0].done;
+
+    // Deleting an entry recomputes the goal (K4).
+    assert!(
+        repo::soft_delete_entry(&pool, tracker, entries[1], now)
+            .await
+            .unwrap()
+    );
+    let after = goals.progress(me, goal, query()).await.unwrap();
+    assert!(after.items[0].done < done_before);
+    assert!(after.actual < before.actual);
+
+    // A tracker in the trash no longer counts (N4).
+    items.set_trashed(me, tracker, true).await.unwrap();
+    let trashed = goals.progress(me, goal, query()).await.unwrap();
+    assert!(trashed.items.is_empty());
+    assert!(close(trashed.actual, 0.0));
 }

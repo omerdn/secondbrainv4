@@ -757,3 +757,92 @@ async fn r7_a_routines_tracker_cannot_be_written_directly() {
     let patched = send(&w, Method::PATCH, &uri, &token, json!({"unit": "x"})).await;
     assert_eq!(patched.status(), StatusCode::CONFLICT);
 }
+
+#[tokio::test]
+async fn k4_an_entry_is_deleted_by_its_author_or_the_trackers_owner_and_progress_follows() {
+    let w = World::new().await;
+    let (owner, owner_token) = w.user("k4-owner@example.com").await;
+    let (manager, manager_token) = w.user("k4-manager@example.com").await;
+    let (member, member_token) = w.user("k4-member@example.com").await;
+    let tracker = w.tracker(owner).await;
+    // A team manager has MANAGE on the team's items but not DELETE (V6), so someone else's
+    // entry stays out of reach.
+    let team = Uuid::now_v7();
+    w.grant(RelationTuple::new(tracker, R::OwnedBy, team)).await;
+    w.grant(RelationTuple::new(team, R::TeamManager, manager))
+        .await;
+    w.grant(RelationTuple::new(team, R::TeamMember, member))
+        .await;
+    let summary = |token: String| {
+        let uri = format!("/trackers/{tracker}/summary");
+        let w = &w;
+        async move { json_body(w.call(Method::GET, &uri, &token, None, None).await).await }
+    };
+
+    let mut ids = Vec::new();
+    for (token, value) in [
+        (&member_token, "10"),
+        (&manager_token, "5"),
+        (&member_token, "3"),
+    ] {
+        let response = w.post_entry(tracker, token, json!({"value": value})).await;
+        assert_eq!(response.status(), StatusCode::CREATED);
+        ids.push(json_body(response).await["id"].as_str().unwrap().to_owned());
+    }
+    assert_eq!(summary(owner_token.clone()).await["value"], "18");
+
+    assert_eq!(
+        w.delete_entry(tracker, &ids[0], &manager_token).await,
+        StatusCode::FORBIDDEN,
+        "MANAGE is not ownership"
+    );
+    assert_eq!(
+        w.delete_entry(tracker, &ids[1], &member_token).await,
+        StatusCode::FORBIDDEN
+    );
+    // The author deletes their own; the owner deletes anyone's.
+    assert_eq!(
+        w.delete_entry(tracker, &ids[1], &manager_token).await,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(summary(owner_token.clone()).await["value"], "13");
+    assert_eq!(
+        w.delete_entry(tracker, &ids[0], &owner_token).await,
+        StatusCode::NO_CONTENT
+    );
+    let body = summary(member_token.clone()).await;
+    assert_eq!(body["value"], "3");
+    assert_eq!(body["people"].as_array().unwrap().len(), 1);
+    let listed = w.list(tracker, &member_token, "").await;
+    assert_eq!(listed["items"].as_array().unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn k4_only_the_owner_moves_a_tracker_to_the_trash() {
+    let w = World::new().await;
+    let (owner, owner_token) = w.user("k4-trash-owner@example.com").await;
+    let (editor, _) = w.user("k4-trash-editor@example.com").await;
+    let tracker = w.tracker(owner).await;
+    w.grant(RelationTuple::new(tracker, R::Assignee, editor))
+        .await;
+    w.post_entry(tracker, &owner_token, json!({"value": "4"}))
+        .await;
+
+    // V6: an assignee cannot delete it.
+    assert!(matches!(
+        w.items.set_trashed(editor, tracker, true).await,
+        Err(kernel::AppError::Forbidden)
+    ));
+    // N4: the owner's delete sends it to the trash; it stays readable but takes no entries.
+    let trashed = w.items.set_trashed(owner, tracker, true).await.unwrap();
+    assert!(trashed.deleted_at.is_some());
+    let response = w
+        .post_entry(tracker, &owner_token, json!({"value": "1"}))
+        .await;
+    assert_eq!(response.status(), StatusCode::CONFLICT);
+    let restored = w.items.set_trashed(owner, tracker, false).await.unwrap();
+    assert!(restored.deleted_at.is_none());
+    let uri = format!("/trackers/{tracker}/summary");
+    let body = json_body(w.call(Method::GET, &uri, &owner_token, None, None).await).await;
+    assert_eq!(body["value"], "4", "restoring keeps the entries");
+}

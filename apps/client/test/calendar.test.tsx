@@ -147,6 +147,17 @@ beforeEach(async () => {
   });
 });
 
+/** Moves the month grid from this month to November 2026, the month of the sample. */
+async function goToSampleMonth() {
+  const [year, month] = todayIn(deviceTimeZone()).split("-").map(Number);
+  const monthsAway = ((year ?? 2026) - 2026) * 12 + ((month ?? 11) - 11);
+  for (let step = 0; step < Math.abs(monthsAway); step += 1) {
+    await fireEvent.press(
+      screen.getByRole("button", { name: monthsAway > 0 ? "Önceki" : "Sonraki" }),
+    );
+  }
+}
+
 describe("calendar screen (C1)", () => {
   it("opens on this month and navigates between months", async () => {
     const server = calendarServer();
@@ -181,8 +192,10 @@ describe("calendar screen (C1)", () => {
       expect(lastRange(server).from).toBe(lastRange(server).to);
     });
 
-    // Back to the month of the sample: a cell press opens that day (no hover).
+    // Back to the month of the sample, November 2026, from wherever today is: a cell press
+    // opens that day (no hover).
     await fireEvent.press(screen.getByRole("radio", { name: "Ay" }));
+    await goToSampleMonth();
     const cell = await screen.findByRole("button", { name: /^26 Kasım, \d+ kayıt$/ });
     await fireEvent.press(cell);
     await waitFor(() => {
@@ -196,13 +209,7 @@ describe("calendar screen (C1)", () => {
     await fireEvent.press(await screen.findByRole("radio", { name: "Gün" }));
     // Go to 26 November 2026 from wherever today is, through the month grid.
     await fireEvent.press(screen.getByRole("radio", { name: "Ay" }));
-    const [year, month] = todayIn(deviceTimeZone()).split("-").map(Number);
-    const monthsAway = ((year ?? 2026) - 2026) * 12 + ((month ?? 11) - 11);
-    for (let step = 0; step < Math.abs(monthsAway); step += 1) {
-      await fireEvent.press(
-        screen.getByRole("button", { name: monthsAway > 0 ? "Önceki" : "Sonraki" }),
-      );
-    }
+    await goToSampleMonth();
     await fireEvent.press(await screen.findByRole("button", { name: /^26 Kasım, \d+ kayıt$/ }));
     expect(await screen.findByRole("link", { name: "Görev bitiyor: Rapor" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Rutin: Koşu" })).toBeTruthy();

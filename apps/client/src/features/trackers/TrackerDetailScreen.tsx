@@ -8,12 +8,15 @@ import type {
 } from "@secondbrain/api-types";
 import { Button, Card, EmptyState, IconButton, Input, Text, SplitLayout } from "@secondbrain/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { type Href, useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
 import { useSession } from "@/features/auth";
 import { Screen } from "@/features/shell";
+import { useDetail } from "@/lib/detail";
+import { isOwnerOnly, useItemPermissions } from "@/lib/items";
 import { ItemLinksCard } from "@/lib/links";
 import { ItemTagsCard } from "@/lib/tags";
 
@@ -177,10 +180,164 @@ function EntryForm({ id, unit }: { id: string; unit: string }) {
   );
 }
 
-/** A tracker: its current period, new entries and history (PRD K1–K3). */
-export function TrackerDetailScreen({ id }: { id: string }) {
+/**
+ * One of the recent entries. Its author or the tracker's owner may delete it after a second
+ * press (K4); the summary and history are read again afterwards.
+ */
+function EntryRow({
+  tracker,
+  entry,
+  unit,
+  canDelete,
+}: {
+  tracker: string;
+  entry: TrackerEntry;
+  unit: string;
+  canDelete: boolean;
+}) {
   const { t, i18n } = useTranslation();
   const api = useApi();
+  const client = useQueryClient();
+  const [confirming, setConfirming] = useState(false);
+  const remove = useIdempotentMutation<void, string>(
+    (entryId, idempotencyKey) => api.trackers.deleteEntry(tracker, entryId, { idempotencyKey }),
+    {
+      onSuccess: async () => {
+        setConfirming(false);
+        await client.invalidateQueries({ queryKey: ["tracker", tracker] });
+        await client.invalidateQueries({ queryKey: ["goal"] });
+      },
+    },
+  );
+  const amount = `${formatAmount(entry.value, i18n.language)} ${unit}`;
+  return (
+    <View className="gap-1">
+      <View className="flex-row items-center justify-between gap-3">
+        <Text variant="caption" tone="muted">
+          {entry.local_date}
+        </Text>
+        <Text variant="caption" className="flex-1">
+          {entry.note ?? ""}
+        </Text>
+        <Text variant="label">{amount}</Text>
+        {!canDelete ? null : confirming ? (
+          <>
+            <Button
+              title={t("trackers.confirmDeleteEntry")}
+              size="sm"
+              variant="danger"
+              loading={remove.isPending}
+              onPress={() => {
+                remove.mutate(entry.id);
+              }}
+            />
+            <IconButton
+              icon="close"
+              label={t("trackers.cancel")}
+              onPress={() => {
+                remove.reset();
+                setConfirming(false);
+              }}
+            />
+          </>
+        ) : (
+          <IconButton
+            icon="delete"
+            tone="danger"
+            label={`${t("trackers.deleteEntry")}: ${entry.local_date} ${amount}`}
+            onPress={() => {
+              setConfirming(true);
+            }}
+          />
+        )}
+      </View>
+      {remove.isError ? (
+        <Text tone="danger" accessibilityRole="alert">
+          {t("trackers.deleteFailed")}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+/** The owner moves the tracker to the trash, restorable for 30 days (K4, N4, V6). */
+function DeleteTrackerCard({ id }: { id: string }) {
+  const { t } = useTranslation();
+  const api = useApi();
+  const client = useQueryClient();
+  const router = useRouter();
+  const { current, close } = useDetail();
+  const [confirming, setConfirming] = useState(false);
+  const remove = useIdempotentMutation<unknown, string>(
+    (trackerId, idempotencyKey) => api.items.trash(trackerId, { idempotencyKey }),
+    {
+      onSuccess: async () => {
+        await client.invalidateQueries({ queryKey: ["trackers"] });
+        await client.invalidateQueries({ queryKey: ["tracker", id] });
+        await client.invalidateQueries({ queryKey: ["item", id] });
+        await client.invalidateQueries({ queryKey: ["goal"] });
+        if (current?.id === id) {
+          close();
+          return;
+        }
+        const href = "/trackers" as Href;
+        router.replace(href);
+      },
+    },
+  );
+  return (
+    <Card className="gap-2">
+      <Text tone="muted">{t("trackers.deleteTrackerHint")}</Text>
+      {confirming ? (
+        <View className="flex-row items-center gap-2">
+          <Button
+            title={t("trackers.confirmDeleteTracker")}
+            size="sm"
+            variant="danger"
+            loading={remove.isPending}
+            onPress={() => {
+              remove.mutate(id);
+            }}
+          />
+          <IconButton
+            icon="close"
+            label={t("trackers.cancel")}
+            onPress={() => {
+              remove.reset();
+              setConfirming(false);
+            }}
+          />
+        </View>
+      ) : (
+        <View className="self-start">
+          <IconButton
+            icon="delete"
+            tone="danger"
+            variant="labeled"
+            label={t("trackers.deleteTracker")}
+            onPress={() => {
+              setConfirming(true);
+            }}
+          />
+        </View>
+      )}
+      {remove.isError ? (
+        <Text tone="danger" accessibilityRole="alert">
+          {isOwnerOnly(remove.error) ? t("trackers.ownerOnly") : t("trackers.deleteFailed")}
+        </Text>
+      ) : null}
+    </Card>
+  );
+}
+
+/** A tracker: its current period, new entries and history (PRD K1–K3). */
+export function TrackerDetailScreen({ id }: { id: string }) {
+  const { t } = useTranslation();
+  const api = useApi();
+  const { state } = useSession();
+  const me = state.status === "signedIn" ? state.user.id : null;
+  // V6: deleting the tracker, and someone else's entry, is the owner's (K4).
+  const isOwner = useItemPermissions(id)?.includes("delete") ?? false;
   const tracker = useQuery({
     queryKey: ["tracker", id, "definition"],
     queryFn: () => api.trackers.get(id),
@@ -265,17 +422,17 @@ export function TrackerDetailScreen({ id }: { id: string }) {
                 <Text tone="muted">{t("common.loading")}</Text>
               )}
               {history.data?.slice(0, RECENT_ENTRIES).map((entry) => (
-                <View key={entry.id} className="flex-row justify-between gap-3">
-                  <Text variant="caption" tone="muted">
-                    {entry.local_date}
-                  </Text>
-                  <Text variant="caption" className="flex-1">
-                    {entry.note ?? ""}
-                  </Text>
-                  <Text variant="label">
-                    {formatAmount(entry.value, i18n.language)} {unit}
-                  </Text>
-                </View>
+                <EntryRow
+                  key={entry.id}
+                  tracker={id}
+                  entry={entry}
+                  unit={unit}
+                  canDelete={
+                    item.deleted_at === null &&
+                    tracker.data.owner_kind === "standalone" &&
+                    (entry.user_id === me || isOwner)
+                  }
+                />
               ))}
             </Card>
           </>
@@ -299,6 +456,9 @@ export function TrackerDetailScreen({ id }: { id: string }) {
             )}
             <ItemTagsCard itemId={id} readOnly={item.deleted_at !== null} />
             <ItemLinksCard itemId={id} kind="tracker" readOnly={item.deleted_at !== null} />
+            {isOwner && item.deleted_at === null && tracker.data.owner_kind === "standalone" ? (
+              <DeleteTrackerCard id={id} />
+            ) : null}
           </>
         }
       />

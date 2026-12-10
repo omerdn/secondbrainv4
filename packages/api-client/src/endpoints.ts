@@ -723,6 +723,12 @@ export function endpoints(api: ApiClient) {
       ) => api.get<Page<TrackerEntry>>(`/trackers/${encodeURIComponent(id)}/entries`, { query }),
       addEntry: (id: string, body: CreateTrackerEntryRequest, options?: MutationOptions) =>
         api.post<TrackerEntry>(`/trackers/${encodeURIComponent(id)}/entries`, body, options),
+      /** Its author or the tracker's owner deletes an entry; progress follows (PRD K4). */
+      deleteEntry: (id: string, entryId: string, options?: MutationOptions) =>
+        api.delete(
+          `/trackers/${encodeURIComponent(id)}/entries/${encodeURIComponent(entryId)}`,
+          options,
+        ),
     },
     views: {
       /** The caller's saved views, pinned first (PRD F2). */
