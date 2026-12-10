@@ -212,6 +212,13 @@ pub struct StatsQuery {
     pub to: Option<chrono::NaiveDate>,
 }
 
+/// `GET /sessions/stats/items` query; this week by default.
+#[derive(Debug, Clone, Copy, Default, Deserialize)]
+pub struct ItemStatsQuery {
+    #[serde(default)]
+    pub scope: crate::stats::ItemScope,
+}
+
 /// `GET /sessions` query.
 #[derive(Debug, Clone, Copy, Default, Deserialize)]
 pub struct HistoryQuery {

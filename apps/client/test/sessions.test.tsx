@@ -572,6 +572,21 @@ describe("statistics beside the session (W5, T7.6.14)", () => {
         const query = new URL(`http://x${call.path}`).searchParams;
         return json(200, stats(query.get("from") ?? "", query.get("to") ?? ""));
       },
+      "GET /sessions/stats/items": (call) => {
+        const scope = new URL(`http://x${call.path}`).searchParams.get("scope");
+        return json(200, {
+          scope,
+          items:
+            scope === "all"
+              ? [{ item_id: "i1", work_ms: 300 * MIN, sessions: 8, average_ms: 37 * MIN + 30_000 }]
+              : [
+                  { item_id: "i1", work_ms: 45 * MIN, sessions: 2, average_ms: 22 * MIN + 30_000 },
+                  { item_id: "hidden", work_ms: 25 * MIN, sessions: 1, average_ms: 25 * MIN },
+                  { item_id: null, work_ms: 25 * MIN, sessions: 1, average_ms: 25 * MIN },
+                  { item_id: "i2", work_ms: 20_000, sessions: 1, average_ms: 20_000 },
+                ],
+        });
+      },
       "GET /sessions": (call) =>
         json(
           200,
@@ -590,19 +605,29 @@ describe("statistics beside the session (W5, T7.6.14)", () => {
     });
     expect(await screen.findByLabelText("Toplam çalışma")).toHaveTextContent("1 sa 35 dk");
     expect(screen.getByLabelText("Toplam mola")).toHaveTextContent("5 dk");
-    expect(await screen.findByLabelText("Gitar kursu: 45 dk")).toBeTruthy();
+    // W5: per item this week by default: total, sessions and the average per session.
+    expect(
+      await screen.findByLabelText("Gitar kursu: 45 dk, 2 oturum · ortalama 22 dk"),
+    ).toBeTruthy();
     // An item the caller cannot see stays unnamed; time on no item is shown apart.
-    expect(screen.getByLabelText("Nesne: 25 dk")).toBeTruthy();
-    expect(screen.getByLabelText("Nesnesiz: 25 dk")).toBeTruthy();
-    expect(await screen.findByLabelText("Rapor: 1 dk'dan az")).toBeTruthy();
-    const statsCall = server.calls.find((c) => c.path.startsWith("/sessions/stats"));
+    expect(screen.getByLabelText("Nesne: 25 dk, 1 oturum · ortalama 25 dk")).toBeTruthy();
+    expect(screen.getByLabelText("Nesnesiz: 25 dk, 1 oturum · ortalama 25 dk")).toBeTruthy();
+    expect(
+      await screen.findByLabelText("Rapor: 1 dk'dan az, 1 oturum · ortalama 1 dk'dan az"),
+    ).toBeTruthy();
+    await fireEvent.press(screen.getByRole("radio", { name: "Tümü" }));
+    expect(
+      await screen.findByLabelText("Gitar kursu: 5 sa 0 dk, 8 oturum · ortalama 37 dk"),
+    ).toBeTruthy();
+    expect(server.calls.some((c) => c.path === "/sessions/stats/items?scope=all")).toBe(true);
+    const statsCall = server.calls.find((c) => c.path.startsWith("/sessions/stats?"));
     const from = new URL(`http://x${statsCall?.path ?? ""}`).searchParams.get("from") ?? "";
     const to = new URL(`http://x${statsCall?.path ?? ""}`).searchParams.get("to") ?? "";
     expect(rangeOf(to, 7).from).toBe(from);
 
     await fireEvent.press(screen.getByRole("radio", { name: "Son 30 gün" }));
     await waitFor(() => {
-      const last = server.calls.filter((c) => c.path.startsWith("/sessions/stats")).at(-1);
+      const last = server.calls.filter((c) => c.path.startsWith("/sessions/stats?")).at(-1);
       expect(last?.path).toContain(`from=${rangeOf(to, 30).from}`);
     });
 
@@ -630,6 +655,7 @@ describe("statistics beside the session (W5, T7.6.14)", () => {
           work_ms: 0,
           break_ms: 0,
         }),
+      "GET /sessions/stats/items": () => json(200, { scope: "week", items: [] }),
       "GET /sessions": () => json(200, []),
       "GET /sessions/current": () => json(404, { error: { code: "not_found", message: "x" } }),
       "GET /sessions/shared": () => json(200, []),
@@ -659,6 +685,7 @@ describe("statistics beside the session (W5, T7.6.14)", () => {
           work_ms: 0,
           break_ms: 0,
         }),
+      "GET /sessions/stats/items": () => json(200, { scope: "week", items: [] }),
       "GET /sessions": () => json(200, []),
       "GET /sessions/current": () => json(404, { error: { code: "not_found", message: "x" } }),
       "GET /sessions/shared": () => json(200, []),
