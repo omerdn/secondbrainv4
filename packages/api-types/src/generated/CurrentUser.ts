@@ -18,7 +18,8 @@ email: string,
  */
 username: string, 
 /**
- * Name shown to other people.
+ * Name shown to other people: the username, as there is no separate shown name (AK6). Kept
+ * for older clients until the column is dropped (T7.7.46).
  */
 display_name: string, 
 /**

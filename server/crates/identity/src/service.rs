@@ -99,7 +99,6 @@ pub(crate) struct UserRow {
     id: Uuid,
     email: String,
     username: String,
-    display_name: String,
     avatar_url: Option<String>,
     timezone: String,
     locale: String,
@@ -112,8 +111,9 @@ pub(crate) fn to_user(row: UserRow) -> CurrentUser {
     CurrentUser {
         id: UserId::from_uuid(row.id),
         email: row.email,
+        // AK6: no separate shown name; others see the username (T7.7.47).
+        display_name: row.username.clone(),
         username: row.username,
-        display_name: row.display_name,
         avatar_url: row.avatar_url,
         timezone: row.timezone,
         locale: row.locale,
@@ -203,7 +203,8 @@ struct LoginRow {
     password_hash: Option<String>,
 }
 
-pub(crate) const USER_COLUMNS: &str = "id, email, username, display_name, avatar_url, timezone, locale, date_format, created_at, email_verified_at";
+pub(crate) const USER_COLUMNS: &str =
+    "id, email, username, avatar_url, timezone, locale, date_format, created_at, email_verified_at";
 
 pub(crate) async fn blocking<T: Send + 'static>(
     f: impl FnOnce() -> T + Send + 'static,
@@ -370,7 +371,7 @@ impl IdentityService {
         } = credentials;
 
         let found = sqlx::query_as::<_, LoginRow>(
-            "SELECT u.id, u.email, u.username, u.display_name, u.avatar_url, u.timezone, u.locale, u.date_format, u.created_at,
+            "SELECT u.id, u.email, u.username, u.avatar_url, u.timezone, u.locale, u.date_format, u.created_at,
                     u.email_verified_at, i.password_hash
              FROM users u
              LEFT JOIN auth_identities i ON i.user_id = u.id AND i.provider = 'password'
@@ -503,8 +504,9 @@ impl IdentityService {
         .map_err(AppError::internal)
     }
 
-    /// Display names of `ids`, for screens that show who is affected (PRD V7). Unknown ids are
-    /// absent from the result. Callers decide who may see them.
+    /// The names `ids` are shown by, for screens that show who is affected (PRD V7): their
+    /// usernames, as there is no separate shown name (AK6, T7.7.47). Unknown ids are absent from
+    /// the result. Callers decide who may see them.
     ///
     /// # Errors
     /// [`AppError::Internal`] on database errors.
@@ -513,7 +515,7 @@ impl IdentityService {
         ids: &[uuid::Uuid],
     ) -> Result<std::collections::HashMap<uuid::Uuid, String>, AppError> {
         let rows: Vec<(uuid::Uuid, String)> =
-            sqlx::query_as("SELECT id, display_name FROM users WHERE id = ANY($1)")
+            sqlx::query_as("SELECT id, username FROM users WHERE id = ANY($1)")
                 .bind(ids)
                 .fetch_all(self.pool())
                 .await

@@ -12,7 +12,7 @@ use kernel::{AppError, FieldError, FieldErrorCode, ValidationErrors};
 use serde::{Deserialize, Deserializer};
 use ts_rs::TS;
 
-use crate::model::{CurrentUser, DateFormat, MAX_DISPLAY_NAME_CHARS, UserId};
+use crate::model::{CurrentUser, DateFormat, UserId};
 use crate::service::{
     IdentityService, USER_COLUMNS, UserRow, is_unique_violation, lock_username, to_user,
     username_held, username_taken,
@@ -32,9 +32,10 @@ pub struct UpdateProfileRequest {
     #[serde(default)]
     #[ts(optional)]
     pub username: Option<String>,
-    /// Name shown to other people (1–100 characters after trimming).
+    /// Ignored: there is no separate shown name, others see the username (AK6, T7.7.47). Still
+    /// accepted so that older clients that send it are not refused.
     #[serde(default)]
-    #[ts(optional)]
+    #[ts(skip)]
     pub display_name: Option<String>,
     /// `https` URL of an image hosted elsewhere. `null` or `""` removes the avatar.
     #[serde(default, deserialize_with = "present")]
@@ -68,7 +69,6 @@ where
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct ProfileChanges {
     pub username: Option<String>,
-    pub display_name: Option<String>,
     /// `Some(None)` removes the avatar.
     pub avatar_url: Option<Option<String>>,
     pub timezone: Option<String>,
@@ -89,13 +89,6 @@ impl UpdateProfileRequest {
             let name = name.trim().to_owned();
             errors.check(username::check("username", &name));
             changes.username = Some(name);
-        }
-        if let Some(name) = self.display_name {
-            let name = name.trim().to_owned();
-            let checked = non_blank("display_name", &name)
-                .and_then(|()| max_chars("display_name", &name, MAX_DISPLAY_NAME_CHARS));
-            errors.check(checked);
-            changes.display_name = Some(name);
         }
         if let Some(avatar) = self.avatar_url {
             let avatar = avatar
@@ -231,16 +224,14 @@ impl IdentityService {
         };
         let user = sqlx::query_as::<_, UserRow>(sqlx::AssertSqlSafe(format!(
             "UPDATE users SET
-                 display_name = COALESCE($2, display_name),
-                 avatar_url   = CASE WHEN $3 THEN $4 ELSE avatar_url END,
-                 timezone     = COALESCE($5, timezone),
-                 locale       = COALESCE($6, locale),
-                 date_format  = COALESCE($7, date_format)
+                 avatar_url   = CASE WHEN $2 THEN $3 ELSE avatar_url END,
+                 timezone     = COALESCE($4, timezone),
+                 locale       = COALESCE($5, locale),
+                 date_format  = COALESCE($6, date_format)
              WHERE id = $1
              RETURNING {USER_COLUMNS}"
         )))
         .bind(user_id.as_uuid())
-        .bind(changes.display_name)
         .bind(avatar_set)
         .bind(avatar_url)
         .bind(changes.timezone)
@@ -313,6 +304,7 @@ mod tests {
     use proptest::prelude::*;
 
     use super::*;
+    use crate::model::MAX_DISPLAY_NAME_CHARS;
 
     fn codes(errors: &ValidationErrors) -> Vec<(&str, FieldErrorCode)> {
         errors
@@ -352,7 +344,6 @@ mod tests {
             changes,
             ProfileChanges {
                 username: None,
-                display_name: Some("Ada".into()),
                 avatar_url: Some(None),
                 timezone: Some("Europe/Istanbul".into()),
                 locale: Some("en-US".into()),
@@ -378,14 +369,13 @@ mod tests {
     #[test]
     fn all_field_errors_are_reported_together() {
         let err = parse(
-            r#"{"display_name":"  ","avatar_url":"http://x.test/a.png","timezone":"Mars/Base","locale":"english"}"#,
+            r#"{"avatar_url":"http://x.test/a.png","timezone":"Mars/Base","locale":"english"}"#,
         )
         .validate()
         .unwrap_err();
         assert_eq!(
             codes(&err),
             [
-                ("display_name", FieldErrorCode::Required),
                 ("avatar_url", FieldErrorCode::Invalid),
                 ("timezone", FieldErrorCode::Invalid),
                 ("locale", FieldErrorCode::Invalid),
@@ -394,23 +384,15 @@ mod tests {
     }
 
     #[test]
-    fn display_name_length_is_counted_in_characters() {
-        let ok = "ğ".repeat(MAX_DISPLAY_NAME_CHARS);
-        assert!(
-            UpdateProfileRequest {
-                display_name: Some(ok.clone()),
+    fn ak6_a_display_name_from_an_older_client_is_ignored() {
+        // Blank or too long, it is neither refused nor stored (T7.7.47).
+        for name in ["  ", &"ğ".repeat(MAX_DISPLAY_NAME_CHARS + 1), "Ada"] {
+            let request = UpdateProfileRequest {
+                display_name: Some(name.to_owned()),
                 ..Default::default()
-            }
-            .validate()
-            .is_ok()
-        );
-        let err = UpdateProfileRequest {
-            display_name: Some(format!("{ok}ğ")),
-            ..Default::default()
+            };
+            assert_eq!(request.validate().unwrap(), ProfileChanges::default());
         }
-        .validate()
-        .unwrap_err();
-        assert_eq!(codes(&err), [("display_name", FieldErrorCode::TooLong)]);
     }
 
     #[test]

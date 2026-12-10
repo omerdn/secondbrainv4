@@ -353,7 +353,9 @@ async fn native_sign_in_keeps_the_first_name_and_works_without_an_address_later(
         .await;
     assert_eq!(first.status(), StatusCode::OK);
     let body = json_body(first).await;
-    assert_eq!(body["user"]["display_name"], "Ada L");
+    // AK6: the name only seeds the username, which is what others see.
+    assert_eq!(body["user"]["username"], "AdaL");
+    assert_eq!(body["user"]["display_name"], "AdaL");
     assert!(body["token"].as_str().is_some());
 
     // Later sign-ins: no name, no address.
@@ -361,7 +363,7 @@ async fn native_sign_in_keeps_the_first_name_and_works_without_an_address_later(
         .native(json!({ "code": "n-2", "client_id": "com.example.app" }))
         .await;
     assert_eq!(second.status(), StatusCode::OK);
-    assert_eq!(json_body(second).await["user"]["display_name"], "Ada L");
+    assert_eq!(json_body(second).await["user"]["display_name"], "AdaL");
     assert_eq!(app.users().await.len(), 1);
 
     let request = app.fake.requests.lock().unwrap()[0].clone();

@@ -391,7 +391,8 @@ async fn native_flow_returns_a_bearer_token_and_reuses_the_account() {
     assert_eq!(response.status(), StatusCode::OK);
     let body = json_body(response).await;
     assert_eq!(body["user"]["email_verified"], true);
-    assert_eq!(body["user"]["display_name"], "Ada Google");
+    // AK6: the provider's name only seeds the username, which others see.
+    assert_eq!(body["user"]["display_name"], "AdaGoogle");
     assert_eq!(body["user"]["avatar_url"], "https://img.test/a.png");
     let token = body["token"].as_str().unwrap();
     let request = app.fake.requests.lock().unwrap()[0].clone();

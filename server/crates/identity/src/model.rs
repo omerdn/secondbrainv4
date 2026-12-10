@@ -326,7 +326,8 @@ pub struct CurrentUser {
     pub email: String,
     /// The username, as written (AK6).
     pub username: String,
-    /// Name shown to other people.
+    /// Name shown to other people: the username, as there is no separate shown name (AK6). Kept
+    /// for older clients until the column is dropped (T7.7.46).
     pub display_name: String,
     /// Avatar image URL, if set.
     pub avatar_url: Option<String>,

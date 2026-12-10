@@ -18,7 +18,7 @@ use social::{DECLINE_COOLDOWN, Friendships, REQUESTS_PER_DAY};
 use uuid::Uuid;
 
 struct World {
-    _db: TestDb,
+    db: TestDb,
     clock: Arc<FixedClock>,
     identity: IdentityService,
     items: ItemsService,
@@ -45,7 +45,7 @@ impl World {
         let items =
             ItemsService::new(pool, clock.clone(), access).with_sharing(Arc::new(social.clone()));
         Self {
-            _db: db,
+            db,
             clock,
             identity,
             items,
@@ -397,4 +397,46 @@ async fn ak6_a_name_is_asked_once_whatever_its_letters() {
         w.social.send(ada, "CAGRI").await,
         Err(AppError::Conflict(_))
     ));
+}
+
+#[tokio::test]
+async fn ak6_an_older_account_is_shown_to_others_by_its_username() {
+    let w = World::new().await;
+    let ada = w.user("ada@example.com", "ada").await;
+    let bob = w.user("bob@example.com", "bob").await;
+    // An account from before usernames (T7.7.12) still has its old shown name in the column.
+    sqlx::query("UPDATE users SET display_name = 'Ada Lovelace' WHERE id = $1")
+        .bind(ada)
+        .execute(w.db.pool())
+        .await
+        .unwrap();
+
+    w.social.send(ada, "bob").await.unwrap();
+    let incoming = w.social.incoming(bob).await.unwrap();
+    assert_eq!(incoming[0].from_name, "ada");
+    let friend = w.social.accept(bob, incoming[0].id).await.unwrap();
+    assert_eq!(friend.display_name, "ada");
+    let friends = w.social.friends(bob).await.unwrap();
+    assert_eq!(friends[0].display_name, "ada");
+    let names = w.identity.display_names(&[ada]).await.unwrap();
+    assert_eq!(names[&ada], "ada");
+    // The account itself shows the username too, and a name from an older client is ignored.
+    let me = w
+        .identity
+        .current_user(identity::model::UserId::from_uuid(ada))
+        .await
+        .unwrap();
+    assert_eq!(me.display_name, "ada");
+    let changes = identity::profile::UpdateProfileRequest {
+        display_name: Some("Başka Ad".into()),
+        ..Default::default()
+    }
+    .validate()
+    .unwrap();
+    let updated = w
+        .identity
+        .update_profile(identity::model::UserId::from_uuid(ada), changes)
+        .await
+        .unwrap();
+    assert_eq!(updated.display_name, "ada");
 }
