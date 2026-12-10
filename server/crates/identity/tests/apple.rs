@@ -223,7 +223,7 @@ impl App {
     }
 
     async fn users(&self) -> Vec<(String, String)> {
-        sqlx::query_as("SELECT email, display_name FROM users ORDER BY created_at, id")
+        sqlx::query_as("SELECT email, username FROM users ORDER BY created_at, id")
             .fetch_all(self.db.pool())
             .await
             .unwrap()
@@ -303,7 +303,7 @@ async fn web_flow_uses_form_post_and_takes_the_name_from_the_first_authorization
     );
     assert_eq!(
         app.users().await,
-        [("ada@icloud.test".to_owned(), "Ada Lovelace".to_owned())]
+        [("ada@icloud.test".to_owned(), "AdaLovelace".to_owned())]
     );
     let provider: String = sqlx::query_scalar("SELECT provider FROM auth_identities")
         .fetch_one(app.db.pool())

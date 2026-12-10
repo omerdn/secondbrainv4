@@ -289,30 +289,30 @@ impl IdentityService {
         let now = self.now();
         let user_id = UserId::new_at(now);
         let mut tx = self.pool().begin().await.map_err(AppError::internal)?;
-        let (username, display_name) = match name {
+        // AK6: an older client's display name only seeds the username; it is not stored
+        // (T7.7.46).
+        let username = match name {
             AccountName::Chosen(username) => {
                 let key = username::key(&username);
                 lock_username(&mut tx, &key).await?;
                 if username_held(&mut tx, &key, None, now).await? {
                     return Err(username_taken());
                 }
-                (username.clone(), username)
+                username
             }
-            AccountName::FromDisplayName(display_name) => (
-                free_username(&mut tx, &username::base_from(&display_name), now).await?,
-                display_name,
-            ),
+            AccountName::FromDisplayName(display_name) => {
+                free_username(&mut tx, &username::base_from(&display_name), now).await?
+            }
         };
         let inserted = sqlx::query_as::<_, UserRow>(sqlx::AssertSqlSafe(format!(
-            "INSERT INTO users (id, email, username, username_key, display_name, created_at)
-             VALUES ($1, $2, $3, $4, $5, $6)
+            "INSERT INTO users (id, email, username, username_key, created_at)
+             VALUES ($1, $2, $3, $4, $5)
              RETURNING {USER_COLUMNS}"
         )))
         .bind(user_id.as_uuid())
         .bind(&email)
         .bind(&username)
         .bind(username::key(&username))
-        .bind(&display_name)
         .bind(now)
         .fetch_one(&mut *tx)
         .await;

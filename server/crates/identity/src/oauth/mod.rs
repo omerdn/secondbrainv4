@@ -249,14 +249,13 @@ impl IdentityService {
                 )
                 .await?;
                 sqlx::query(
-                    "INSERT INTO users (id, email, username, username_key, display_name, avatar_url, created_at, email_verified_at)
-                     VALUES ($1, $2, $3, $4, $5, $6, $7, $7)",
+                    "INSERT INTO users (id, email, username, username_key, avatar_url, created_at, email_verified_at)
+                     VALUES ($1, $2, $3, $4, $5, $6, $6)",
                 )
                 .bind(id.as_uuid())
                 .bind(email)
                 .bind(&username)
                 .bind(crate::username::key(&username))
-                .bind(&name)
                 .bind(claims.picture.as_deref())
                 .bind(now)
                 .execute(&mut *tx)
