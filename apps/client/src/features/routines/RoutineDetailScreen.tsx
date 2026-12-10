@@ -4,6 +4,7 @@ import { Card, EmptyState, Text, SplitLayout } from "@secondbrain/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
+import { useSession } from "@/features/auth";
 import { Screen } from "@/features/shell";
 import { ItemLinksCard } from "@/lib/links";
 import { ItemTagsCard } from "@/lib/tags";
@@ -11,12 +12,15 @@ import { todayIn, useDateFormat } from "@/lib/dates";
 
 import { CheckInCard } from "./CheckInCard";
 import { describePlan, formatDay } from "./describe";
+import { LinkedTrackersCard } from "./LinkedTrackers";
 import { nextOccurrences, PREVIEW_COUNT } from "./recurrence";
 import { SharedRoutineCard } from "./SharedRoutineCard";
 
 /** A routine's plan, daily target and reminders (PRD R1-R3, R13). */
 export function RoutineDetailScreen({ id }: { id: string }) {
   const { t, i18n } = useTranslation();
+  const { state: session } = useSession();
+  const me = session.status === "signedIn" ? session.user.id : null;
   const dateFormat = useDateFormat();
   const api = useApi();
   const routine = useQuery({
@@ -113,6 +117,7 @@ export function RoutineDetailScreen({ id }: { id: string }) {
                   : reminder_times.join(", ")}
               </Text>
             </Card>
+            <LinkedTrackersCard routine={routine.data} me={me} />
             <ItemTagsCard itemId={id} readOnly={item.deleted_at !== null} />
             <ItemLinksCard itemId={id} kind="routine" readOnly={item.deleted_at !== null} />
           </>

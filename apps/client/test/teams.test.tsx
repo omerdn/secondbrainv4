@@ -485,7 +485,8 @@ describe("team items (V7, V12, TK4, T5.2.5)", () => {
       json(200, { permissions, reasons: [{ kind: "team_role", role: "admin" }] }),
     "GET /items/k1/tags": () => json(200, []),
     "GET /items/k1/links": () => json(200, []),
-    "GET /items/k1/members": () => json(200, { members: [], pending: [], can_manage: false }),
+    "GET /items/k1/members": () =>
+      json(200, { members: [], pending: [], can_manage: false, synced_with: [] }),
   });
 
   it("creates a task in a team with its mode, assignees and watchers", async () => {

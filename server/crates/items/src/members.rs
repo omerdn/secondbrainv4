@@ -86,6 +86,9 @@ pub struct ItemMembers {
     pub pending: Vec<PendingMember>,
     /// Whether the caller may invite and remove others (V5).
     pub can_manage: bool,
+    /// Items whose members follow this one (R14): whoever is added or removed here is added to
+    /// or removed from these too. Only those the caller can view.
+    pub synced_with: Vec<crate::synced::SyncedItem>,
 }
 
 impl ItemsService {
@@ -197,6 +200,7 @@ impl ItemsService {
         } else {
             Vec::new()
         };
+        let synced_with = self.visible_synced(actor, item).await.map_err(internal)?;
         let mut ids: Vec<Uuid> = members.iter().map(|(user, _)| *user).collect();
         ids.extend(pending.iter().map(|(_, user, _)| *user));
         let names = names(ids).await?;
@@ -223,6 +227,7 @@ impl ItemsService {
                 })
                 .collect(),
             can_manage,
+            synced_with,
         })
     }
 
@@ -335,6 +340,10 @@ impl ItemsService {
         for tuple in theirs {
             self.access.revoke(&mut tx, tuple).await.map_err(internal)?;
         }
+        // R14: leaving or being removed from one synced item does the same on the others.
+        self.revoke_on_synced(&mut tx, item, member)
+            .await
+            .map_err(internal)?;
         if actor != member {
             let title: String = sqlx::query_scalar("SELECT title FROM items WHERE id = $1")
                 .bind(item)

@@ -516,6 +516,7 @@ fn on(date: NaiveDate) -> CompleteRoutineRequest {
     CompleteRoutineRequest {
         date: Some(date),
         count: None,
+        entries: None,
     }
 }
 
@@ -764,6 +765,7 @@ async fn r9_the_streak_comes_from_complete_occurrences() {
         let twice = CompleteRoutineRequest {
             date: Some(date),
             count: Some(2),
+            entries: None,
         };
         w.routines.complete(w.owner, id, twice).await.unwrap();
     }
@@ -816,6 +818,7 @@ async fn d5_the_provider_reads_the_overlap_and_caps_each_day() {
         let request = CompleteRoutineRequest {
             date: Some(date),
             count: Some(count),
+            entries: None,
         };
         w.routines.complete(w.owner, id, request).await.unwrap();
     }

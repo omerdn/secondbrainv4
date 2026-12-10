@@ -131,6 +131,13 @@ export function MembersSection({ item, me }: { item: Item; me: string | null }) 
       <Text variant="label" tone="muted">
         {t("members.title")}
       </Text>
+      {members.data.synced_with.length > 0 ? (
+        <Text variant="caption" accessibilityRole="alert">
+          {t("members.synced", {
+            titles: members.data.synced_with.map((synced) => synced.title).join(", "),
+          })}
+        </Text>
+      ) : null}
       {members.data.members.map((member) => {
         const isOwner = member.roles.includes("owner");
         const isMe = member.user_id === me;

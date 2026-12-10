@@ -15,6 +15,7 @@ pub mod purge;
 mod reactions;
 mod search;
 mod service;
+mod synced;
 mod tag_order;
 mod tags;
 mod team_items;
@@ -45,6 +46,7 @@ pub use modules::{
 };
 pub use reactions::{REACTIONS, ReactRequest, ReactionAdded, ReactionCount, tally};
 pub use service::{ItemsService, LIST_LIMIT, TRASH_RETENTION};
+pub use synced::SyncedItem;
 pub use tag_order::{SetTagOrderRequest, TagOrder, TagOrderMode};
 pub use tags::{
     CreateTagRequest, NewTag, TAG_LIST_LIMIT, TAG_NAME_MAX_CHARS, TAGGED_IDS_LIMIT,

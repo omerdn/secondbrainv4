@@ -123,6 +123,7 @@ describe("notebooks screen (Y1)", () => {
           members: [{ user_id: "u1", display_name: "Ali", roles: ["owner"], via_goal: false }],
           pending: [],
           can_manage: true,
+          synced_with: [],
         }),
       "GET /friends": () => json(200, [{ user_id: "u2", display_name: "Ayşe", since: at }]),
       "POST /access/preview": () =>

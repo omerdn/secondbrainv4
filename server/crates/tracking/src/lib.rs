@@ -10,12 +10,13 @@ pub mod http;
 mod model;
 mod progress;
 pub mod repo;
+mod routine_entries;
 mod service;
 mod summary;
 
 pub use aggregate::{DateWindow, aggregate, aggregate_period, start_of_day, window_for};
 pub use definitions::{CreateTrackerRequest, TrackerView, UNIT_MAX_CHARS, UpdateTrackerRequest};
-pub use events::EntryNoted;
+pub use events::{EntryNoted, RoutineCompletionLogged, RoutineCompletionUndone, RoutineEntryValue};
 pub use model::{
     Aggregation, Direction, NewEntry, NewTracker, OwnerKind, Period, Tracker, TrackerEntry,
 };
@@ -23,6 +24,7 @@ pub use progress::{
     DateRange, MAX_RANGE_DAYS, Progress, ProgressFuture, ProgressProvider, TrackerProgress,
     TrackerStatus, tracker_status,
 };
+pub use routine_entries::register;
 pub use service::{
     CreateEntryRequest, EntryView, ListEntriesQuery, NOTE_MAX_CHARS, NoteSource, NotesFuture,
     TrackerEntries,
