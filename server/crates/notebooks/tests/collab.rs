@@ -467,3 +467,69 @@ async fn a_late_joiner_receives_the_current_content_and_pages_are_separate() {
     elsewhere.until(|_| true).await;
     assert_eq!(elsewhere.text(), "");
 }
+
+impl Peer {
+    /// Announces who this peer is, like the editor's caret does (Y3).
+    async fn announce(&mut self, name: &str) {
+        self.awareness
+            .set_local_state(serde_json::json!({ "user": { "name": name } }))
+            .unwrap();
+        let update = self.awareness.update().unwrap();
+        self.socket
+            .send(WsMessage::Binary(
+                Message::Awareness(update).encode_v1().into(),
+            ))
+            .await
+            .unwrap();
+    }
+
+    /// Whether this peer knows someone else's awareness state.
+    fn sees_someone(&self) -> bool {
+        let own = self.awareness.client_id();
+        self.awareness
+            .iter()
+            .any(|(client, state)| client != own && state.data.is_some())
+    }
+
+    /// Like y-websocket: only the first message of each frame is read.
+    async fn until_first_messages(&mut self, done: impl Fn(&Self) -> bool) {
+        timeout(WITHIN, async {
+            while !done(self) {
+                let frame = self.socket.next().await.unwrap().unwrap();
+                let WsMessage::Binary(data) = frame else {
+                    continue;
+                };
+                let mut decoder = yrs::updates::decoder::DecoderV1::from(data.as_ref());
+                let Some(Ok(message)) = yrs::sync::MessageReader::new(&mut decoder).next() else {
+                    continue;
+                };
+                if let Some(reply) = DefaultProtocol
+                    .handle_message(&mut self.awareness, message)
+                    .unwrap()
+                {
+                    self.socket
+                        .send(WsMessage::Binary(reply.encode_v1().into()))
+                        .await
+                        .unwrap();
+                }
+            }
+        })
+        .await
+        .expect("condition reached in time");
+    }
+}
+
+#[tokio::test]
+async fn y3_someone_already_on_the_page_is_seen_on_joining() {
+    let server = server().await;
+    let (ada_id, ada) = account(&server.identity, "ada@example.com").await;
+    let page = server.page(ada_id).await;
+    let mut first = Peer::connect(server.addr, page, &ada).await;
+    first.announce("Ada").await;
+    // Give the server a moment to take the announcement before the second peer joins.
+    tokio::time::sleep(Duration::from_millis(200)).await;
+
+    // No awareness change happens after this: only the greeting can tell who is here.
+    let mut late = Peer::connect(server.addr, page, &ada).await;
+    late.until_first_messages(Peer::sees_someone).await;
+}

@@ -743,10 +743,9 @@ export const tr = {
   },
   editor: {
     toolbar: "Biçim araçları",
-    presence: { label: "Burada:", youElsewhere: "Sen (başka pencere)" },
     status: {
       connecting: "Bağlanıyor…",
-      connected: "Kaydedildi · canlı",
+      connected: "Kaydedildi",
       disconnected: "Bağlantı yok · salt okunur",
       viewOnly: "Salt okunur",
       schemaMismatch: "Bu sayfa mobilde açılamayan içerik barındırıyor; web'de düzenle.",
@@ -775,11 +774,11 @@ export const tr = {
     },
   },
   notebooks: {
+    bar: { you: "{{name}} (sen)", here: "{{name}}, şu an sayfada" },
     ownerOnly: "Yalnız sahibi silebilir.",
     links: {
-      title: "Bağlı nesneler",
-      none: "Bu sayfa bir nesneye bağlı değil.",
       add: "Nesneye bağla",
+      open: "{{kind}} aç: {{title}}",
       pick: "Sayfayı bağla",
       search: "Ara",
       linkToKind: "{{kind}} bağla: {{title}}",

@@ -1,6 +1,7 @@
 import { View } from "react-native";
 
 import { CollabEditor } from "@/lib/editor/CollabEditor";
+import type { Presence } from "@/lib/editor/collab";
 
 /**
  * Mobile: the collaborative page editor in a WebView (T4.2.2, ADR-0019). The page screen
@@ -9,13 +10,15 @@ import { CollabEditor } from "@/lib/editor/CollabEditor";
 export function PageEditor({
   pageId,
   user,
+  onPresence,
 }: {
   pageId: string;
   user: { id: string; name: string };
+  onPresence?: (people: Presence[]) => void;
 }) {
   return (
     <View style={{ height: 520 }}>
-      <CollabEditor pageId={pageId} user={user} />
+      <CollabEditor pageId={pageId} user={user} onPresence={onPresence} />
     </View>
   );
 }

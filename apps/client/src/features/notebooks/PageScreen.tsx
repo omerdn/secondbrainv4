@@ -10,11 +10,13 @@ import { View } from "react-native";
 
 import { useSession } from "@/features/auth";
 import { Screen } from "@/features/shell";
+import type { Presence } from "@/lib/editor/collab";
 import { isOwnerOnly, useItemPermissions } from "@/lib/items";
 
 import { NameSheet } from "./NameSheet";
 import { PageEditor } from "./PageEditor";
 import { PageLinks } from "./PageLinks";
+import { PagePeople } from "./PagePeople";
 
 /** A page of a notebook: its collaborative editor (web, T2.5.7), rename and delete. The mobile
  * editor comes with T4.2.2 (ADR-0024). In the notebook workspace (T7.6.13) it is the right-hand
@@ -27,6 +29,7 @@ export function PageScreen({ id, onDeleted }: { id: string; onDeleted?: () => vo
   const { state: session } = useSession();
   const [renaming, setRenaming] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [present, setPresent] = useState<Presence[]>([]);
   const page = useQuery({ queryKey: ["page", id], queryFn: () => api.notebooks.page(id) });
   // V6: only the page's owner (the notebook's owner, Y5) deletes it (T7.7.5).
   const canDelete = useItemPermissions(id)?.includes("delete") ?? false;
@@ -133,12 +136,25 @@ export function PageScreen({ id, onDeleted }: { id: string; onDeleted?: () => vo
             {isOwnerOnly(remove.error) ? t("notebooks.ownerOnly") : t("notebooks.saveFailed")}
           </Text>
         ) : null}
-        <PageLinks pageId={item.id} />
+        {/* Y9: one bar above the editor: linked items, then the people, those here marked. */}
+        <View
+          testID="page-bar"
+          className="flex-row flex-wrap items-center gap-2 border-b border-border pb-2"
+        >
+          <PageLinks pageId={item.id} />
+          <View className="flex-1" />
+          <PagePeople
+            notebookId={page.data.notebook_id}
+            present={present}
+            me={session.status === "signedIn" ? session.user.id : null}
+          />
+        </View>
         {session.status === "signedIn" ? (
           <PageEditor
             key={item.id}
             pageId={item.id}
             user={{ id: session.user.id, name: session.user.display_name }}
+            onPresence={setPresent}
           />
         ) : null}
       </View>

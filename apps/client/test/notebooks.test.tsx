@@ -1,10 +1,11 @@
 import type { Item, Notebook, NotebookPage, NotebookSummary } from "@secondbrain/api-types";
-import { act, fireEvent, screen, waitFor } from "expo-router/testing-library";
+import { act, fireEvent, screen, waitFor, within } from "expo-router/testing-library";
 import type * as RN from "react-native";
 import { useWindowDimensions } from "react-native";
 
 import { TITLE_MAX_CHARS, titleError } from "@/features/notebooks/model";
 import { parseLastOpened } from "@/features/notebooks/NotebookWorkspace";
+import { pagePeople } from "@/features/notebooks/PagePeople";
 import { i18n } from "@/lib/i18n";
 
 import { fakeServer, json, memoryTokenStore, resetCredentials, user } from "./support/api";
@@ -360,7 +361,6 @@ describe("page links (B1, V4, V7)", () => {
       },
     });
     await open(server, "/pages/p1");
-    expect(await screen.findByText("Bu sayfa bir nesneye bağlı değil.")).toBeTruthy();
     await fireEvent.press(await screen.findByRole("button", { name: "Nesneye bağla" }));
     // Notebooks are not offered (B1).
     expect(await screen.findByRole("button", { name: "Görev bağla: Taşınma" })).toBeTruthy();
@@ -379,6 +379,66 @@ describe("page links (B1, V4, V7)", () => {
     expect(
       server.calls.some((call) => call.method === "PUT" && call.path === "/items/p1/links/t1"),
     ).toBe(true);
+  });
+
+  it("puts linked items, members and who is here in one bar above the editor (Y9)", async () => {
+    const goal = item("g1", "goal", "Ev");
+    const server = fakeServer({
+      "GET /me": () => json(200, user),
+      "GET /pages/p1": () => json(200, pageOf("p1", "Okuma notları")),
+      // V9: the server lists only links the viewer can see; the bar shows exactly those.
+      "GET /items/p1/links": () =>
+        json(200, [{ id: "l1", direction: "outgoing", item: goal, created_at: at }]),
+      "GET /access/items/p1/explanation": () => json(200, explanation(["view", "edit"])),
+      "GET /items/n1/members": () =>
+        json(200, {
+          members: [
+            { user_id: "u1", display_name: "Ömer", roles: ["owner"], via_goal: false },
+            { user_id: "u2", display_name: "Ayşe", roles: ["editor"], via_goal: false },
+          ],
+          pending: [],
+          can_manage: true,
+          synced_with: [],
+        }),
+    });
+    await open(server, "/pages/p1");
+    const bar = await screen.findByTestId("page-bar");
+    expect(await within(bar).findByRole("link", { name: "Hedef aç: Ev" })).toBeTruthy();
+    // The viewer has the page open; Ayşe has not opened it.
+    expect(await within(bar).findByLabelText("Ömer (sen), şu an sayfada")).toBeTruthy();
+    expect(within(bar).getAllByLabelText("Ayşe").length).toBeGreaterThan(0);
+    expect(within(bar).queryByLabelText("Ayşe, şu an sayfada")).toBeNull();
+    expect(screen.queryByText("Bağlı nesneler")).toBeNull();
+    await fireEvent.press(within(bar).getByRole("link", { name: "Hedef aç: Ev" }));
+    await waitFor(() => {
+      expect(server.calls.some((call) => call.path === "/goals/g1")).toBe(true);
+    });
+  });
+
+  it("marks a member who has the page open and lists a visitor through a link (Y3)", () => {
+    const members = [
+      { user_id: "u1", display_name: "Ömer" },
+      { user_id: "u2", display_name: "Ayşe" },
+    ];
+    const present = [
+      { id: "u2", name: "Ayşe", color: "#000", self: false },
+      { id: "u3", name: "Can", color: "#000", self: false },
+      { id: "u1", name: "Ömer", color: "#000", self: true },
+    ];
+    expect(pagePeople(members, present, "u1")).toEqual([
+      { id: "u1", name: "Ömer", here: true },
+      { id: "u2", name: "Ayşe", here: true },
+      { id: "u3", name: "Can", here: true },
+    ]);
+    expect(pagePeople(members, [], "u1")).toEqual([
+      { id: "u1", name: "Ömer", here: true },
+      { id: "u2", name: "Ayşe", here: false },
+    ]);
+    // Someone who cannot see the notebook's members still sees who is here.
+    expect(pagePeople([], present, "u1")).toEqual([
+      { id: "u2", name: "Ayşe", here: true },
+      { id: "u3", name: "Can", here: true },
+    ]);
   });
 
   it("offers no linking without LINK on the page (V4)", async () => {

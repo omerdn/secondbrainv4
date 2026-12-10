@@ -1,12 +1,13 @@
 import { useApi, useIdempotentMutation } from "@secondbrain/api-client/react";
 import type { AccessPreviewRequest, Item, ItemLink } from "@secondbrain/api-types";
-import { Card, Icon, IconButton, Input, Sheet, Text } from "@secondbrain/ui";
+import { Icon, IconButton, Input, Sheet, Text } from "@secondbrain/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { type Href, useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, View } from "react-native";
 
-import { kindLabel } from "@/lib/items";
+import { itemPath, kindLabel } from "@/lib/items";
 import { ShareConfirmDialog } from "@/lib/share";
 
 import { PAGE_TARGET_KINDS, pageLinkCandidates } from "./model";
@@ -19,7 +20,8 @@ function iconOf(kind: string): (typeof PAGE_TARGET_KINDS)[number] {
 }
 
 /**
- * The items a page is linked to (PRD B1). Linking widens who sees the page (V2), so it is only
+ * The items a page is linked to (PRD B1), as small chips in the page's top bar (Y9); only the
+ * ones the viewer can see are listed (V9). Linking widens who sees the page (V2), so it is only
  * offered with LINK on the page (V4) and the people who would gain access are shown before it
  * happens (V7).
  */
@@ -27,6 +29,7 @@ export function PageLinks({ pageId }: { pageId: string }) {
   const { t } = useTranslation();
   const api = useApi();
   const client = useQueryClient();
+  const router = useRouter();
   const [picking, setPicking] = useState(false);
   const [query, setQuery] = useState("");
   const [target, setTarget] = useState<Item | null>(null);
@@ -66,42 +69,52 @@ export function PageLinks({ pageId }: { pageId: string }) {
     target === null ? null : { action: "link", page_id: pageId, item_id: target.id };
 
   return (
-    <Card className="gap-2">
-      <Text className="font-semibold">{t("notebooks.links.title")}</Text>
-      {outgoing.length === 0 ? (
-        <Text tone="muted">{t("notebooks.links.none")}</Text>
-      ) : (
-        outgoing.map((l) => (
-          <View key={l.item.id} className="flex-row items-center gap-2">
-            <Text className="flex-1">{l.item.title}</Text>
-            {canLink ? (
-              <IconButton
-                icon="unlink"
-                tone="danger"
-                label={t("notebooks.links.remove")}
-                accessibilityLabel={t("notebooks.links.removeOf", { title: l.item.title })}
-                onPress={() => {
-                  unlink.mutate(l.item.id);
-                }}
-              />
-            ) : null}
-          </View>
-        ))
-      )}
-      {canLink ? (
-        <View className="self-start">
-          <IconButton
-            icon="link"
-            tone="primary"
-            label={t("notebooks.links.add")}
+    <>
+      {outgoing.map((l) => (
+        <View
+          key={l.item.id}
+          className="flex-row items-center gap-1 rounded-full border border-border bg-surface py-0.5 pl-2 pr-1"
+        >
+          <Pressable
+            accessibilityRole="link"
+            accessibilityLabel={t("notebooks.links.open", {
+              kind: t(`items.kinds.${kindLabel(l.item.kind)}`),
+              title: l.item.title,
+            })}
             onPress={() => {
-              setPicking(true);
+              router.push(itemPath(l.item.kind, l.item.id) as Href);
             }}
-          />
+            className="flex-row items-center gap-1 active:opacity-70"
+          >
+            <Icon icon={iconOf(l.item.kind)} size={14} tone="muted" />
+            <Text variant="caption" numberOfLines={1} className="max-w-40">
+              {l.item.title}
+            </Text>
+          </Pressable>
+          {canLink ? (
+            <IconButton
+              icon="close"
+              size="sm"
+              label={t("notebooks.links.removeOf", { title: l.item.title })}
+              onPress={() => {
+                unlink.mutate(l.item.id);
+              }}
+            />
+          ) : null}
         </View>
+      ))}
+      {canLink ? (
+        <IconButton
+          icon="link"
+          size="sm"
+          label={t("notebooks.links.add")}
+          onPress={() => {
+            setPicking(true);
+          }}
+        />
       ) : null}
       {link.isError || unlink.isError ? (
-        <Text tone="danger" accessibilityRole="alert">
+        <Text variant="caption" tone="danger" accessibilityRole="alert">
           {t("notebooks.saveFailed")}
         </Text>
       ) : null}
@@ -154,6 +167,6 @@ export function PageLinks({ pageId }: { pageId: string }) {
           setTarget(null);
         }}
       />
-    </Card>
+    </>
   );
 }
