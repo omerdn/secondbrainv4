@@ -298,6 +298,9 @@ pub(crate) async fn resume_segments(
     Ok(())
 }
 
+/// Session, mode, item, start and active time of one counted segment.
+type CountedRow = (Uuid, String, Option<Uuid>, DateTime<Utc>, i64);
+
 /// The user's segments that started in `[from, to)`, with the live active time of the one
 /// still going (from its session's timer).
 pub(crate) async fn counted(
@@ -306,8 +309,8 @@ pub(crate) async fn counted(
     (from, to): (DateTime<Utc>, DateTime<Utc>),
     now: DateTime<Utc>,
 ) -> sqlx::Result<Vec<crate::stats::Counted>> {
-    let rows: Vec<(String, Option<Uuid>, DateTime<Utc>, i64)> = sqlx::query_as(
-        "SELECT g.mode, g.item_id, g.started_at,
+    let rows: Vec<CountedRow> = sqlx::query_as(
+        "SELECT g.session_id, g.mode, g.item_id, g.started_at,
                 CASE WHEN g.ended_at IS NOT NULL THEN g.active_ms
                      ELSE s.timer_accumulated_ms + COALESCE(
                          (EXTRACT(EPOCH FROM ($4 - s.timer_started_at)) * 1000)::bigint, 0)
@@ -324,8 +327,9 @@ pub(crate) async fn counted(
     .fetch_all(conn)
     .await?;
     rows.into_iter()
-        .map(|(mode, item_id, started_at, active_ms)| {
+        .map(|(session_id, mode, item_id, started_at, active_ms)| {
             Ok(crate::stats::Counted {
+                session_id,
                 mode: Mode::parse(&mode)
                     .ok_or_else(|| sqlx::Error::Decode("unknown segment mode".into()))?,
                 item_id,

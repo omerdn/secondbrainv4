@@ -9,7 +9,7 @@ use kernel::{AppError, FieldError, FieldErrorCode, SharedClock, ValidationErrors
 use sqlx::{PgConnection, PgPool};
 use uuid::Uuid;
 
-use chrono::{Duration, NaiveDate, TimeZone};
+use chrono::{DateTime, Datelike, Duration, NaiveDate, TimeZone, Utc};
 use chrono_tz::Tz;
 
 use crate::model::{
@@ -17,7 +17,7 @@ use crate::model::{
     UpdateRequest, WorkSession,
 };
 use crate::repo::{self, SessionRow};
-use crate::stats::{self, SessionStats};
+use crate::stats::{self, ItemScope, ItemStatsList, SessionStats};
 use crate::timer::{self, Command, LogChange, OnEnd, Timer, TimerError};
 
 /// Name of the realtime event carrying a session's timer (ARCHITECTURE §11).
@@ -817,6 +817,37 @@ impl WorkSessions {
             .await
             .map_err(internal)?;
         Ok(stats::summarize(&counted, from, to, timezone))
+    }
+
+    /// Work per item over `scope` (W5): total, sessions and the average per session, with
+    /// days and the week (from Monday) in `timezone`, the user's.
+    ///
+    /// # Errors
+    /// [`AppError::Internal`].
+    pub async fn item_stats(
+        &self,
+        actor: Uuid,
+        scope: ItemScope,
+        timezone: Tz,
+    ) -> Result<ItemStatsList, AppError> {
+        let now = self.clock.now();
+        let today = now.with_timezone(&timezone).date_naive();
+        let from = match scope {
+            ItemScope::Today => day_start(today, timezone),
+            ItemScope::Week => day_start(
+                today - Duration::days(i64::from(today.weekday().num_days_from_monday())),
+                timezone,
+            ),
+            ItemScope::All => DateTime::<Utc>::UNIX_EPOCH,
+        };
+        let window = (from, day_start(today + Duration::days(1), timezone));
+        let counted = repo::counted(&self.pool, actor, window, now)
+            .await
+            .map_err(internal)?;
+        Ok(ItemStatsList {
+            scope,
+            items: stats::per_item(&counted),
+        })
     }
 
     /// The caller's sessions, newest first (W5).

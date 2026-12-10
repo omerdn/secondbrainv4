@@ -14,6 +14,7 @@ use identity::{EmailSettings, IdentityService};
 use items::{CreateItemRequest, ItemsAccessContext, ItemsService};
 use kernel::email::RecordingEmailSender;
 use kernel::{AppError, FixedClock};
+use sessions::stats::ItemScope;
 use sessions::timer::{Command, Mode, OnEnd, State};
 use sessions::{OpenRequest, PomodoroConfig, UpdateRequest, WorkSessions};
 use uuid::Uuid;
@@ -561,4 +562,104 @@ async fn statistics_follow_the_users_time_zone_and_include_the_running_segment()
         0
     );
     assert!(w.sessions.history(bob, None).await.unwrap().is_empty());
+}
+
+/// `(item, work s, sessions, average s)` per item over `scope`.
+async fn totals(w: &World, user: Uuid, scope: ItemScope) -> Vec<(Uuid, i64, i64, i64)> {
+    w.sessions
+        .item_stats(user, scope, chrono_tz::UTC)
+        .await
+        .unwrap()
+        .items
+        .iter()
+        .map(|i| {
+            (
+                i.item_id.unwrap(),
+                i.work_ms / 1000,
+                i.sessions,
+                i.average_ms / 1000,
+            )
+        })
+        .collect()
+}
+
+/// One closed session of `minutes` on `item`, with the stopwatch.
+async fn worked(w: &World, user: Uuid, item: Uuid, minutes: i64) {
+    let s = w
+        .sessions
+        .open(user, OpenRequest::default())
+        .await
+        .unwrap()
+        .id;
+    w.sessions
+        .command(user, s, stopwatch(Some(item)))
+        .await
+        .unwrap();
+    w.wait(minutes);
+    w.sessions.close(user, s).await.unwrap();
+}
+
+#[tokio::test]
+async fn w5_per_item_totals_count_sessions_and_averages_for_today_this_week_and_all() {
+    let w = World::new().await;
+    let ada = w.user("ada@example.com").await;
+    let gitar = w.task(ada, "Gitar").await;
+    let tez = w.task(ada, "Tez").await;
+    // Thursday 26 November: two sessions on Gitar, one also on Tez, with a break.
+    worked(&w, ada, gitar, 30).await;
+    let s = w
+        .sessions
+        .open(ada, OpenRequest::default())
+        .await
+        .unwrap()
+        .id;
+    for (command, minutes) in [
+        (stopwatch(Some(gitar)), 10),
+        (stopwatch(Some(tez)), 20),
+        (
+            Command::Start {
+                mode: Mode::Break,
+                item_id: None,
+                planned_ms: None,
+            },
+            5,
+        ),
+    ] {
+        w.sessions.command(ada, s, command).await.unwrap();
+        w.wait(minutes);
+        w.sessions.command(ada, s, Command::Stop).await.unwrap();
+    }
+    w.sessions.close(ada, s).await.unwrap();
+    // Monday 30 November (a new week): Gitar; Tuesday 1 December (today): Tez.
+    w.wait(4 * 24 * 60);
+    worked(&w, ada, gitar, 6).await;
+    w.wait(24 * 60);
+    worked(&w, ada, tez, 15).await;
+
+    assert_eq!(
+        totals(&w, ada, ItemScope::Today).await,
+        vec![(tez, 15 * 60, 1, 15 * 60)]
+    );
+    assert_eq!(
+        totals(&w, ada, ItemScope::Week).await,
+        vec![(tez, 15 * 60, 1, 15 * 60), (gitar, 6 * 60, 1, 6 * 60)]
+    );
+    // Gitar: 30 + 10 + 6 minutes over three sessions; the break is not work.
+    assert_eq!(
+        totals(&w, ada, ItemScope::All).await,
+        vec![
+            (gitar, 46 * 60, 3, 46 * 60 / 3),
+            (tez, 35 * 60, 2, 35 * 60 / 2)
+        ]
+    );
+    // V1: no one else's time shows.
+    let bob = w.user("bob@example.com").await;
+    assert!(
+        w.sessions
+            .item_stats(bob, ItemScope::All, chrono_tz::UTC)
+            .await
+            .unwrap()
+            .items
+            .is_empty()
+    );
 }

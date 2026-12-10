@@ -108,6 +108,8 @@ import type {
   OpenSessionRequest,
   SessionInfo,
   SessionInvitation,
+  SessionItemScope,
+  SessionItemStatsList,
   SessionStats,
   SessionSummary,
   TimerCommand,
@@ -616,6 +618,8 @@ export function endpoints(api: ApiClient) {
       /** Work and break time per local day and item (PRD W5). */
       stats: (range: { from?: string; to?: string } = {}) =>
         api.get<SessionStats>("/sessions/stats", { query: range }),
+      itemStats: (scope: SessionItemScope) =>
+        api.get<SessionItemStatsList>("/sessions/stats/items", { query: { scope } }),
       /** A new session shared with friends: one timer, everyone's own log (PRD W6). */
       openShared: (body: OpenSessionRequest, options?: MutationOptions) =>
         api.post<WorkSession>("/sessions/shared", body, options),

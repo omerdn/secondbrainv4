@@ -1,5 +1,10 @@
 import { useApi } from "@secondbrain/api-client/react";
-import type { SessionDayStats, SessionStats, SessionSummary } from "@secondbrain/api-types";
+import type {
+  SessionDayStats,
+  SessionItemScope,
+  SessionStats,
+  SessionSummary,
+} from "@secondbrain/api-types";
 import { Button, Card, EmptyState, Icon, IconButton, Text } from "@secondbrain/ui";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
@@ -48,10 +53,6 @@ export function SessionWidgets({ layout }: { layout: "column" | "sections" }) {
     getNextPageParam: (page: SessionSummary[]) =>
       page.length >= HISTORY_PAGE ? page.at(-1)?.created_at : undefined,
   });
-  const itemIds = stats.isSuccess
-    ? stats.data.items.flatMap((item) => (item.item_id === null ? [] : [item.item_id]))
-    : [];
-  const items = useItemTitles(itemIds);
   const sessions = history.data?.pages.flat() ?? [];
   const folds = layout === "sections";
 
@@ -121,32 +122,7 @@ export function SessionWidgets({ layout }: { layout: "column" | "sections" }) {
       </Widget>
 
       <Widget title={t("sessions.stats.byItem")} folds={folds}>
-        {statsBody((data) =>
-          data.items.length === 0 ? (
-            <Text tone="muted">{t("sessions.stats.noWork")}</Text>
-          ) : (
-            <View className="gap-2">
-              {data.items.map((entry) => {
-                const title =
-                  entry.item_id === null
-                    ? t("sessions.stats.noItem")
-                    : (items.get(entry.item_id)?.title ?? t("sessions.hiddenItem"));
-                return (
-                  <View
-                    key={entry.item_id ?? "none"}
-                    accessibilityLabel={`${title}: ${duration(entry.work_ms)}`}
-                    className="flex-row justify-between gap-3"
-                  >
-                    <Text className="flex-1" numberOfLines={1}>
-                      {title}
-                    </Text>
-                    <Text tone="muted">{duration(entry.work_ms)}</Text>
-                  </View>
-                );
-              })}
-            </View>
-          ),
-        )}
+        <ItemTotals duration={duration} />
       </Widget>
 
       <Widget title={t("sessions.stats.history")} folds={folds}>
@@ -282,4 +258,87 @@ function formatDay(day: string, locale: string): string {
     day: "numeric",
     month: "short",
   });
+}
+
+const SCOPES: readonly SessionItemScope[] = ["today", "week", "all"];
+
+/** W5: work per item over today, this week or all time: total, sessions and the average. */
+function ItemTotals({ duration }: { duration: (ms: number) => string }) {
+  const { t } = useTranslation();
+  const api = useApi();
+  const [scope, setScope] = useState<SessionItemScope>("week");
+  const totals = useQuery({
+    queryKey: ["sessions", "stats", "items", scope],
+    queryFn: () => api.sessions.itemStats(scope),
+  });
+  const ids = (totals.data?.items ?? []).flatMap((entry) =>
+    entry.item_id === null ? [] : [entry.item_id],
+  );
+  const titles = useItemTitles(ids);
+  return (
+    <>
+      <View className="flex-row flex-wrap gap-2">
+        {SCOPES.map((each) => (
+          <Pressable
+            key={each}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: scope === each }}
+            onPress={() => {
+              setScope(each);
+            }}
+            className={`rounded-full border px-3 py-1.5 ${
+              scope === each ? "border-primary bg-primary/10" : "border-border"
+            }`}
+          >
+            <Text variant="caption">{t(`sessions.stats.scopes.${each}`)}</Text>
+          </Pressable>
+        ))}
+      </View>
+      {totals.isPending ? (
+        <Text tone="muted">{t("common.loading")}</Text>
+      ) : totals.isError ? (
+        <EmptyState
+          title={t("sessions.stats.loadFailed")}
+          action={{
+            title: t("items.detail.retry"),
+            onPress: () => {
+              void totals.refetch();
+            },
+          }}
+        />
+      ) : totals.data.items.length === 0 ? (
+        <Text tone="muted">{t("sessions.stats.noWork")}</Text>
+      ) : (
+        <View className="gap-2">
+          {totals.data.items.map((entry) => {
+            const title =
+              entry.item_id === null
+                ? t("sessions.stats.noItem")
+                : (titles.get(entry.item_id)?.title ?? t("sessions.hiddenItem"));
+            const detail = t("sessions.stats.itemLine", {
+              count: entry.sessions,
+              average: duration(entry.average_ms),
+            });
+            return (
+              <View
+                key={entry.item_id ?? "none"}
+                accessibilityLabel={`${title}: ${duration(entry.work_ms)}, ${detail}`}
+                className="gap-0.5"
+              >
+                <View className="flex-row justify-between gap-3">
+                  <Text className="flex-1" numberOfLines={1}>
+                    {title}
+                  </Text>
+                  <Text tone="muted">{duration(entry.work_ms)}</Text>
+                </View>
+                <Text variant="caption" tone="muted">
+                  {detail}
+                </Text>
+              </View>
+            );
+          })}
+        </View>
+      )}
+    </>
+  );
 }

@@ -18,7 +18,7 @@ pub mod stats;
 pub mod timer;
 
 pub use model::{
-    HistoryQuery, InviteRequest, JoinRequest, OpenRequest, PomodoroConfig, Segment,
+    HistoryQuery, InviteRequest, ItemStatsQuery, JoinRequest, OpenRequest, PomodoroConfig, Segment,
     SessionInvitation, SessionInvited, SessionSummary, StatsQuery, TimerView, UpdateRequest,
     WorkSession,
 };

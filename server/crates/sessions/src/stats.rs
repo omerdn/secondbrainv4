@@ -4,11 +4,11 @@
 //! stopwatch time, breaks are counted apart. A segment counts for the local day it started on,
 //! in the user's time zone.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use chrono::{DateTime, NaiveDate, Utc};
 use chrono_tz::Tz;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 use uuid::Uuid;
 
@@ -17,6 +17,7 @@ use crate::timer::Mode;
 /// One segment as the statistics see it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Counted {
+    pub session_id: Uuid,
     pub mode: Mode,
     pub item_id: Option<Uuid>,
     pub started_at: DateTime<Utc>,
@@ -43,6 +44,69 @@ pub struct ItemStats {
     pub item_id: Option<Uuid>,
     #[ts(type = "number")]
     pub work_ms: i64,
+}
+
+/// Which days the per-item totals cover (W5): today, this week (from Monday) or all time.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export, rename = "SessionItemScope")]
+pub enum ItemScope {
+    Today,
+    #[default]
+    Week,
+    All,
+}
+
+/// Work on one item over a scope (W5): total, the sessions it was worked on in and the
+/// average per session. `item_id` none for time on no item.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export, rename = "SessionItemTotals")]
+pub struct ItemTotals {
+    pub item_id: Option<Uuid>,
+    #[ts(type = "number")]
+    pub work_ms: i64,
+    #[ts(type = "number")]
+    pub sessions: i64,
+    #[ts(type = "number")]
+    pub average_ms: i64,
+}
+
+/// `GET /sessions/stats/items`: the per-item totals of a scope, most work first.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export, rename = "SessionItemStatsList")]
+pub struct ItemStatsList {
+    pub scope: ItemScope,
+    pub items: Vec<ItemTotals>,
+}
+
+/// Work time per item of `segments` (breaks left out): a session counts once per item however
+/// many segments it had on it; the average is the total over those sessions.
+#[must_use]
+pub fn per_item(segments: &[Counted]) -> Vec<ItemTotals> {
+    let mut items: BTreeMap<Option<Uuid>, (i64, BTreeSet<Uuid>)> = BTreeMap::new();
+    for segment in segments {
+        let ms = segment.active_ms.max(0);
+        if segment.mode == Mode::Break || ms == 0 {
+            continue;
+        }
+        let entry = items.entry(segment.item_id).or_default();
+        entry.0 = entry.0.saturating_add(ms);
+        entry.1.insert(segment.session_id);
+    }
+    let mut items: Vec<ItemTotals> = items
+        .into_iter()
+        .map(|(item_id, (work_ms, sessions))| {
+            let sessions = i64::try_from(sessions.len()).unwrap_or(i64::MAX);
+            ItemTotals {
+                item_id,
+                work_ms,
+                sessions,
+                average_ms: work_ms / sessions.max(1),
+            }
+        })
+        .collect();
+    items.sort_by(|a, b| b.work_ms.cmp(&a.work_ms).then(a.item_id.cmp(&b.item_id)));
+    items
 }
 
 /// Statistics of a range of local days.
@@ -131,6 +195,7 @@ mod tests {
 
     fn seg(mode: Mode, item: Option<Uuid>, at: DateTime<Utc>, minutes: i64) -> Counted {
         Counted {
+            session_id: Uuid::nil(),
             mode,
             item_id: item,
             started_at: at,
@@ -193,6 +258,7 @@ mod tests {
             let ids = [None, Some(Uuid::nil()), Some(Uuid::max())];
             let base = Utc.with_ymd_and_hms(2026, 11, 24, 0, 0, 0).unwrap();
             let segments: Vec<Counted> = raw.iter().map(|(m, i, h, min)| Counted {
+                session_id: Uuid::from_u128(u128::try_from(*h % 5).unwrap()),
                 mode: [Mode::Pomodoro, Mode::Stopwatch, Mode::Break][usize::from(*m)],
                 item_id: ids[usize::from(*i)],
                 started_at: base + chrono::Duration::hours(*h),
@@ -205,6 +271,34 @@ mod tests {
             let all_break: i64 = segments.iter().filter(|s| s.mode == Mode::Break).map(|s| s.active_ms).sum();
             prop_assert_eq!((stats.work_ms, stats.break_ms), (all_work, all_break));
             prop_assert!(stats.items.windows(2).all(|w| w[0].work_ms >= w[1].work_ms));
+        }
+
+        /// W5: per-item totals add up to all work, each item counts its sessions once, and the
+        /// average times the sessions never exceeds the total.
+        #[test]
+        fn per_item_totals_agree(raw in prop::collection::vec((0u8..3, 0u8..3, 0u8..4, 0i64..200), 0..40)) {
+            let ids = [None, Some(Uuid::nil()), Some(Uuid::max())];
+            let base = Utc.with_ymd_and_hms(2026, 11, 24, 0, 0, 0).unwrap();
+            let segments: Vec<Counted> = raw.iter().map(|(m, i, sid, min)| Counted {
+                session_id: Uuid::from_u128(u128::from(*sid)),
+                mode: [Mode::Pomodoro, Mode::Stopwatch, Mode::Break][usize::from(*m)],
+                item_id: ids[usize::from(*i)],
+                started_at: base,
+                active_ms: min * 60_000,
+            }).collect();
+            let items = per_item(&segments);
+            let all_work: i64 = segments.iter().filter(|s| s.mode != Mode::Break).map(|s| s.active_ms).sum();
+            prop_assert_eq!(items.iter().map(|i| i.work_ms).sum::<i64>(), all_work);
+            for item in &items {
+                let sessions: BTreeSet<Uuid> = segments.iter()
+                    .filter(|s| s.mode != Mode::Break && s.active_ms > 0 && s.item_id == item.item_id)
+                    .map(|s| s.session_id).collect();
+                prop_assert_eq!(item.sessions, i64::try_from(sessions.len()).unwrap());
+                prop_assert!(item.sessions > 0);
+                prop_assert!(item.average_ms * item.sessions <= item.work_ms);
+                prop_assert!(item.work_ms - item.average_ms * item.sessions < item.sessions);
+            }
+            prop_assert!(items.windows(2).all(|w| w[0].work_ms >= w[1].work_ms));
         }
     }
 }

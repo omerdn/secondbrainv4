@@ -6,6 +6,7 @@
 //! | POST | `/sessions` | 200 [`WorkSession`]: the open one, opened if needed (W1) |
 //! | GET  | `/sessions?before=` | 200 [`SessionSummary`]`[]`, newest first (W5) |
 //! | GET  | `/sessions/stats?from=&to=` | 200 [`SessionStats`]: per local day and item (W5) |
+//! | GET  | `/sessions/stats/items?scope=today\|week\|all` | 200 [`ItemStatsList`]: per item (W5) |
 //! | GET  | `/sessions/current` | 200 [`WorkSession`]; 404 when none is open |
 //! | GET  | `/sessions/{id}` | 200 [`WorkSession`]; participants only |
 //! | PATCH | `/sessions/{id}` | 200 [`WorkSession`]; body [`UpdateRequest`]: settings (W2, W8) |
@@ -29,11 +30,11 @@ use kernel::AppError;
 use uuid::Uuid;
 
 use crate::model::{
-    HistoryQuery, InviteRequest, JoinRequest, OpenRequest, SessionInvitation, SessionSummary,
-    StatsQuery, UpdateRequest, WorkSession,
+    HistoryQuery, InviteRequest, ItemStatsQuery, JoinRequest, OpenRequest, SessionInvitation,
+    SessionSummary, StatsQuery, UpdateRequest, WorkSession,
 };
 use crate::service::WorkSessions;
-use crate::stats::SessionStats;
+use crate::stats::{ItemStatsList, SessionStats};
 use crate::timer::Command;
 
 #[derive(Clone)]
@@ -52,6 +53,7 @@ pub fn router(state: SessionsHttpState) -> Router {
     Router::new()
         .route("/sessions", post(open).get(history))
         .route("/sessions/stats", get(stats))
+        .route("/sessions/stats/items", get(item_stats))
         .route("/sessions/current", get(current))
         .route("/sessions/shared", post(open_shared).get(shared))
         .route("/sessions/invitations", get(invitations))
@@ -241,6 +243,21 @@ async fn stats(
     state
         .sessions
         .stats(auth.user_id.as_uuid(), (query.from, query.to), timezone)
+        .await
+        .map(Json)
+}
+
+/// In the caller's time zone (their profile).
+async fn item_stats(
+    State(state): State<SessionsHttpState>,
+    Authenticated(auth): Authenticated,
+    Query(query): Query<ItemStatsQuery>,
+) -> Result<Json<ItemStatsList>, AppError> {
+    let user = state.identity.current_user(auth.user_id).await?;
+    let timezone = chrono_tz::Tz::from_str(&user.timezone).unwrap_or(chrono_tz::UTC);
+    state
+        .sessions
+        .item_stats(auth.user_id.as_uuid(), query.scope, timezone)
         .await
         .map(Json)
 }
