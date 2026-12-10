@@ -116,6 +116,7 @@ impl World {
             permissions: self.engine.permissions(),
             items: self.items(),
             friendships: self.friendships(),
+            identity: self.identity(),
             modules: self.modules(),
         }
     }
@@ -176,29 +177,53 @@ fn from(item_id: Uuid, visibility: TemplateVisibility) -> CreateTemplateRequest 
     }
 }
 
+async fn goal(m: &Modules, owner: Uuid, title: &str, start: NaiveDate, end: NaiveDate) -> Uuid {
+    m.goals
+        .create(
+            owner,
+            goals::CreateGoalRequest {
+                title: title.into(),
+                description: None,
+                start_date: Some(start),
+                end_date: Some(end),
+                team: None,
+            },
+        )
+        .await
+        .unwrap()
+        .item
+        .id
+}
+
+fn next(m: u32, d: u32) -> NaiveDate {
+    NaiveDate::from_ymd_opt(2027, m, d).unwrap()
+}
+
 #[tokio::test]
-async fn a_task_from_a_template_has_its_structure_and_nothing_personal() {
+async fn sb2_a_goal_template_carries_its_linked_objects_with_dates_from_the_goal_start() {
     let w = World::new().await;
     let (me, _) = w.person("Ada").await;
     let (friend, friend_name) = w.person("Bora").await;
     w.befriend(me, friend, &friend_name).await;
     let m = w.modules();
+    let svc = w.templates();
 
+    let maraton = goal(&m, me, "Maraton", day(11, 1), day(11, 30)).await;
     let task = m
         .tasks
         .create(
             me,
             tasks::CreateTaskRequest {
-                title: "Taşınma".into(),
-                description: Some("Yeni ev".into()),
-                start_date: Some(day(11, 1)),
-                due_date: Some(day(11, 15)),
+                title: "Ayakkabı al".into(),
+                description: Some("Kişisel not".into()),
+                start_date: Some(day(11, 3)),
+                due_date: Some(day(11, 10)),
                 subtasks: Some(vec![
                     tasks::CreateSubtaskRequest {
-                        title: "Koli al".into(),
+                        title: "Mağazaya git".into(),
                     },
                     tasks::CreateSubtaskRequest {
-                        title: "Nakliye".into(),
+                        title: "Dene".into(),
                     },
                 ]),
                 team: None,
@@ -211,62 +236,17 @@ async fn a_task_from_a_template_has_its_structure_and_nothing_personal() {
         .complete_subtask(me, task.item.id, task.subtasks[0].id)
         .await
         .unwrap();
-    w.grant(RelationTuple::new(task.item.id, Relation::Editor, friend))
-        .await;
-
-    let svc = w.templates();
-    let template = svc
-        .create(me, from(task.item.id, TemplateVisibility::Private))
-        .await
-        .unwrap();
-    assert_eq!(
-        template.body,
-        TemplateBody::Task {
-            subtasks: vec!["Koli al".into(), "Nakliye".into()],
-            duration_days: Some(14),
-        }
-    );
-
-    let used = svc
-        .use_template(me, template.id, use_req(Some(day(12, 10))))
-        .await
-        .unwrap();
-    assert_eq!(used.kind, TemplateKind::Task);
-    let copy = m.tasks.task(me, used.item_id).await.unwrap();
-    assert_ne!(copy.item.id, task.item.id);
-    assert_eq!(copy.item.title, "Taşınma");
-    assert_eq!(copy.start_date, Some(day(12, 10)));
-    assert_eq!(copy.due_date, Some(day(12, 24)));
-    let titles: Vec<&str> = copy.subtasks.iter().map(|s| s.title.as_str()).collect();
-    assert_eq!(titles, ["Koli al", "Nakliye"]);
-    assert!(copy.subtasks.iter().all(|s| s.done_at.is_none()));
-    assert!(copy.tags.is_empty() && copy.pages.is_empty());
-    assert_eq!(copy.member_ids, vec![me], "the friend is not carried over");
-    // The friend cannot see the copy.
-    assert!(matches!(
-        m.tasks.task(friend, copy.item.id).await,
-        Err(AppError::NotFound)
-    ));
-}
-
-#[tokio::test]
-async fn routines_trackers_goals_and_notebooks_round_trip() {
-    let w = World::new().await;
-    let (me, _) = w.person("Ada").await;
-    let m = w.modules();
-    let svc = w.templates();
-
     let routine = m
         .routines
         .create(
             me,
             routines::CreateRoutineRequest {
-                title: "Spor".into(),
+                title: "Koşu".into(),
                 description: None,
                 timezone: "Europe/Istanbul".into(),
                 rrule: "FREQ=WEEKLY;BYDAY=MO,WE".into(),
                 daily_target: Some(2),
-                start_date: Some(day(11, 2)),
+                start_date: Some(day(11, 5)),
                 end_date: None,
                 reminder_times: Some(vec!["18:30".into()]),
                 completion_mode: None,
@@ -276,29 +256,18 @@ async fn routines_trackers_goals_and_notebooks_round_trip() {
         )
         .await
         .unwrap();
-    let t = svc
-        .create(me, from(routine.item.id, TemplateVisibility::Private))
-        .await
-        .unwrap();
-    let used = svc.use_template(me, t.id, use_req(None)).await.unwrap();
-    let copy = m.routines.routine(me, used.item_id).await.unwrap();
-    assert_eq!(copy.start_date, day(12, 4), "today in the caller's zone");
-    assert_eq!(copy.reminder_times, vec!["18:30".to_owned()]);
-    assert_eq!(copy.versions[0].rrule, "FREQ=WEEKLY;BYDAY=MO,WE");
-    assert_eq!(copy.versions[0].daily_target, 2);
-
     let tracker = m
         .trackers
         .create_tracker(
             me,
             tracking::CreateTrackerRequest {
-                title: "Koşu".into(),
+                title: "Mesafe".into(),
                 description: None,
                 unit: "km".into(),
-                target_value: Decimal::from(42),
+                target_value: Decimal::from(120),
                 period: tracking::Period::Range {
-                    start: day(10, 1),
-                    end: day(10, 31),
+                    start: day(11, 1),
+                    end: day(11, 30),
                 },
                 aggregation: tracking::Aggregation::Sum,
                 direction: tracking::Direction::Increase,
@@ -307,98 +276,197 @@ async fn routines_trackers_goals_and_notebooks_round_trip() {
         )
         .await
         .unwrap();
-    let t = svc
-        .create(me, from(tracker.item.id, TemplateVisibility::Private))
+    let notebook = m.notebooks.ensure_default(me, "Defterim").await.unwrap();
+    let page = m
+        .notebooks
+        .create_page(
+            me,
+            notebook,
+            notebooks::CreatePageRequest {
+                title: "Antrenman planı".into(),
+            },
+        )
         .await
         .unwrap();
-    assert!(matches!(
-        t.body,
-        TemplateBody::Tracker {
-            period: TemplatePeriod::Range { days: 30 },
-            ..
-        }
-    ));
-    let used = svc
-        .use_template(me, t.id, use_req(Some(day(12, 1))))
+    for item in [task.item.id, routine.item.id, tracker.item.id, page.item.id] {
+        m.goals.link(me, maraton, item).await.unwrap();
+    }
+    w.grant(RelationTuple::new(task.item.id, Relation::Editor, friend))
+        .await;
+
+    let template = svc
+        .create(me, from(maraton, TemplateVisibility::Private))
         .await
         .unwrap();
-    let copy = m.trackers.tracker(me, used.item_id).await.unwrap();
-    assert_eq!(copy.unit, "km");
+    assert_eq!(template.kind, TemplateKind::Goal);
+    let TemplateBody::Goal {
+        duration_days,
+        tasks,
+        routines,
+        trackers,
+        pages,
+    } = template.body.clone()
+    else {
+        panic!("not a goal template");
+    };
+    assert_eq!(duration_days, 29);
     assert_eq!(
-        copy.period,
+        tasks,
+        vec![templates::TemplateTask {
+            title: "Ayakkabı al".into(),
+            subtasks: vec!["Mağazaya git".into(), "Dene".into()],
+            start_day: Some(2),
+            due_day: Some(9),
+        }]
+    );
+    assert_eq!(
+        (
+            routines.len(),
+            routines[0].start_day,
+            routines[0].daily_target
+        ),
+        (1, 4, 2)
+    );
+    assert_eq!(
+        (trackers[0].period, trackers[0].start_day),
+        (TemplatePeriod::Range { days: 29 }, 0)
+    );
+    assert_eq!(pages, ["Antrenman planı"]);
+
+    // Used from 10 December: everything again, the caller's own, dated from that day and linked.
+    let used = svc
+        .use_template(me, template.id, use_req(Some(day(12, 10))))
+        .await
+        .unwrap();
+    assert_eq!(used.kind, TemplateKind::Goal);
+    let copy = m.goals.goal(me, used.item_id).await.unwrap();
+    assert_ne!(copy.item.id, maraton);
+    assert_eq!((copy.start_date, copy.end_date), (day(12, 10), next(1, 8)));
+    let linked = |kind: &str| {
+        copy.links
+            .iter()
+            .filter(|l| l.item.kind == kind)
+            .map(|l| l.item.id)
+            .collect::<Vec<_>>()
+    };
+    let [new_task] = linked("task")[..] else {
+        panic!("one task");
+    };
+    let new_task = m.tasks.task(me, new_task).await.unwrap();
+    assert_ne!(new_task.item.id, task.item.id);
+    assert_eq!(
+        (new_task.start_date, new_task.due_date),
+        (Some(day(12, 12)), Some(day(12, 19)))
+    );
+    assert!(new_task.subtasks.iter().all(|s| s.done_at.is_none()));
+    assert_eq!(new_task.item.description, None, "nothing personal");
+    assert_eq!(
+        new_task.member_ids,
+        vec![me],
+        "the friend is not carried over"
+    );
+    let [new_routine] = linked("routine")[..] else {
+        panic!("one routine");
+    };
+    let new_routine = m.routines.routine(me, new_routine).await.unwrap();
+    assert_eq!(new_routine.start_date, day(12, 14));
+    assert_eq!(new_routine.versions[0].rrule, "FREQ=WEEKLY;BYDAY=MO,WE");
+    let [new_tracker] = linked("tracker")[..] else {
+        panic!("one tracker");
+    };
+    assert_eq!(
+        m.trackers.tracker(me, new_tracker).await.unwrap().period,
         tracking::Period::Range {
-            start: day(12, 1),
-            end: day(12, 31)
+            start: day(12, 10),
+            end: next(1, 8)
         }
     );
+    let [new_page] = linked("page")[..] else {
+        panic!("one page");
+    };
+    assert_ne!(new_page, page.item.id);
+    // The friend sees none of it.
+    assert!(matches!(
+        m.goals.goal(friend, copy.item.id).await,
+        Err(AppError::NotFound)
+    ));
+    assert!(matches!(
+        m.tasks.task(friend, new_task.item.id).await,
+        Err(AppError::NotFound)
+    ));
+}
 
-    let goal = m
-        .goals
+#[tokio::test]
+async fn sb1_only_a_goal_becomes_a_template_and_older_templates_read_as_goals() {
+    let w = World::new().await;
+    let (me, _) = w.person("Ada").await;
+    let m = w.modules();
+    let svc = w.templates();
+    let task = m
+        .tasks
         .create(
             me,
-            goals::CreateGoalRequest {
-                title: "Maraton".into(),
+            tasks::CreateTaskRequest {
+                title: "Plan".into(),
                 description: None,
-                start_date: Some(day(1, 1)),
-                end_date: Some(day(3, 31)),
+                start_date: None,
+                due_date: None,
+                subtasks: Some(vec![tasks::CreateSubtaskRequest {
+                    title: "Step".into(),
+                }]),
                 team: None,
             },
         )
         .await
         .unwrap();
-    let t = svc
-        .create(me, from(goal.item.id, TemplateVisibility::Private))
-        .await
-        .unwrap();
-    let used = svc
-        .use_template(me, t.id, use_req(Some(day(12, 1))))
-        .await
-        .unwrap();
-    let copy = m.goals.goal(me, used.item_id).await.unwrap();
-    assert_eq!(
-        (
-            copy.start_date,
-            copy.end_date
-                .signed_duration_since(copy.start_date)
-                .num_days()
-        ),
-        (day(12, 1), 89)
-    );
-    assert!(copy.links.is_empty());
+    assert!(matches!(
+        svc.create(me, from(task.item.id, TemplateVisibility::Private))
+            .await,
+        Err(AppError::Validation(_))
+    ));
 
-    let notebook = m
-        .notebooks
-        .create(
+    // A task template saved before ŞB1 stays stored as it was and reads as a goal template.
+    let old = Uuid::now_v7();
+    sqlx::query(
+        "INSERT INTO templates (id, owner_id, kind, title, body, visibility, created_at, updated_at) \
+         VALUES ($1, $2, 'task', 'Taşınma', $3, 'private', now(), now())",
+    )
+    .bind(old)
+    .bind(me)
+    .bind(serde_json::json!({"kind": "task", "subtasks": ["Koli al"], "duration_days": 14}))
+    .execute(w.pool())
+    .await
+    .unwrap();
+    let read = svc.get(me, old).await.unwrap();
+    assert_eq!(read.kind, TemplateKind::Goal);
+    assert!(matches!(
+        &read.body,
+        TemplateBody::Goal { duration_days: 14, tasks, .. } if tasks.len() == 1 && tasks[0].title == "Taşınma"
+    ));
+    let used = svc
+        .use_template(me, old, use_req(Some(day(12, 10))))
+        .await
+        .unwrap();
+    let made = m.goals.goal(me, used.item_id).await.unwrap();
+    assert_eq!(made.item.title, "Taşınma");
+    assert_eq!(made.links.len(), 1);
+    let copy = m.tasks.task(me, made.links[0].item.id).await.unwrap();
+    assert_eq!(copy.due_date, Some(day(12, 24)));
+
+    // The catalog is goal templates; a kind other than goal finds nothing.
+    let all = svc.list(me, TemplateQuery::default()).await.unwrap();
+    assert!(all.iter().all(|t| t.kind == TemplateKind::Goal));
+    let tasks = svc
+        .list(
             me,
-            notebooks::CreateNotebookRequest {
-                title: "Proje".into(),
-                description: None,
+            TemplateQuery {
+                kind: Some(TemplateKind::Task),
+                q: None,
             },
         )
         .await
         .unwrap();
-    for title in ["Amaç", "Kararlar"] {
-        m.notebooks
-            .create_page(
-                me,
-                notebook.item.id,
-                notebooks::CreatePageRequest {
-                    title: title.into(),
-                },
-            )
-            .await
-            .unwrap();
-    }
-    let t = svc
-        .create(me, from(notebook.item.id, TemplateVisibility::Private))
-        .await
-        .unwrap();
-    let used = svc.use_template(me, t.id, use_req(None)).await.unwrap();
-    let copy = m.notebooks.notebook(me, used.item_id).await.unwrap();
-    // The fixed clock gives every page the same time, so compare without order.
-    let mut pages: Vec<&str> = copy.pages.iter().map(|p| p.item.title.as_str()).collect();
-    pages.sort_unstable();
-    assert_eq!(pages, ["Amaç", "Kararlar"]);
+    assert!(tasks.is_empty());
 }
 
 #[tokio::test]
@@ -411,25 +479,9 @@ async fn v9_a_template_is_seen_only_by_its_owner_and_friends_it_is_shared_with()
     let m = w.modules();
     let svc = w.templates();
 
-    let task = m
-        .tasks
-        .create(
-            me,
-            tasks::CreateTaskRequest {
-                title: "Gizli proje".into(),
-                description: None,
-                start_date: None,
-                due_date: None,
-                subtasks: Some(vec![tasks::CreateSubtaskRequest {
-                    title: "Step".into(),
-                }]),
-                team: None,
-            },
-        )
-        .await
-        .unwrap();
+    let secret = goal(&m, me, "Gizli proje", day(12, 1), day(12, 31)).await;
     let private = svc
-        .create(me, from(task.item.id, TemplateVisibility::Private))
+        .create(me, from(secret, TemplateVisibility::Private))
         .await
         .unwrap();
     let shared = svc
@@ -437,7 +489,7 @@ async fn v9_a_template_is_seen_only_by_its_owner_and_friends_it_is_shared_with()
             me,
             CreateTemplateRequest {
                 title: Some("Paylaşılan plan".into()),
-                ..from(task.item.id, TemplateVisibility::Friends)
+                ..from(secret, TemplateVisibility::Friends)
             },
         )
         .await
@@ -476,8 +528,8 @@ async fn v9_a_template_is_seen_only_by_its_owner_and_friends_it_is_shared_with()
         .await
         .unwrap();
     assert_eq!(
-        m.tasks.task(friend, used.item_id).await.unwrap().member_ids,
-        vec![friend]
+        m.goals.goal(friend, used.item_id).await.unwrap().item.owner,
+        items::Owner::User { user_id: friend }
     );
 
     // A stranger sees neither, not in the list, not by id, not in search, not through errors.
@@ -512,7 +564,7 @@ async fn v9_a_template_is_seen_only_by_its_owner_and_friends_it_is_shared_with()
     }
     // Nor can anyone make a template from an object they cannot see.
     assert!(matches!(
-        svc.create(stranger, from(task.item.id, TemplateVisibility::Private))
+        svc.create(stranger, from(secret, TemplateVisibility::Private))
             .await,
         Err(AppError::NotFound)
     ));
@@ -534,30 +586,13 @@ async fn the_public_catalog_is_only_system_templates() {
     let (stranger, _) = w.person("Cem").await;
     let m = w.modules();
     let svc = w.templates();
-    let task = m
-        .tasks
-        .create(
-            me,
-            tasks::CreateTaskRequest {
-                title: "Plan".into(),
-                description: None,
-                start_date: None,
-                due_date: None,
-                subtasks: Some(vec![tasks::CreateSubtaskRequest {
-                    title: "Step".into(),
-                }]),
-                team: None,
-            },
-        )
-        .await
-        .unwrap();
+    let plan = goal(&m, me, "Plan", day(12, 1), day(12, 31)).await;
     assert!(matches!(
-        svc.create(me, from(task.item.id, TemplateVisibility::Public))
-            .await,
+        svc.create(me, from(plan, TemplateVisibility::Public)).await,
         Err(AppError::Validation(_))
     ));
     let t = svc
-        .create(me, from(task.item.id, TemplateVisibility::Private))
+        .create(me, from(plan, TemplateVisibility::Private))
         .await
         .unwrap();
     assert!(matches!(
@@ -587,30 +622,27 @@ async fn the_public_catalog_is_only_system_templates() {
         svc.delete(me, system).await,
         Err(AppError::Forbidden)
     ));
-    let filtered = svc
+    // ŞB1: every system template is a goal template that brings its linked objects.
+    assert!(catalog.iter().all(|t| t.kind == TemplateKind::Goal));
+    let project = svc
         .list(
             stranger,
             TemplateQuery {
-                kind: Some(TemplateKind::Notebook),
-                q: None,
+                kind: Some(TemplateKind::Goal),
+                q: Some("Taşınma".into()),
             },
         )
         .await
-        .unwrap();
-    assert!(filtered.iter().all(|t| t.kind == TemplateKind::Notebook));
-    let notebook = filtered[0].id;
+        .unwrap()[0]
+        .id;
     let used = svc
-        .use_template(stranger, notebook, use_req(None))
+        .use_template(stranger, project, use_req(None))
         .await
         .unwrap();
-    assert!(
-        !m.notebooks
-            .notebook(stranger, used.item_id)
-            .await
-            .unwrap()
-            .pages
-            .is_empty()
-    );
+    let made = m.goals.goal(stranger, used.item_id).await.unwrap();
+    let kinds: Vec<&str> = made.links.iter().map(|l| l.item.kind.as_str()).collect();
+    assert_eq!(kinds.iter().filter(|k| **k == "task").count(), 3);
+    assert_eq!(kinds.iter().filter(|k| **k == "page").count(), 1);
 }
 
 #[tokio::test]
@@ -619,25 +651,9 @@ async fn templates_go_with_the_account() {
     let (me, _) = w.person("Ada").await;
     let m = w.modules();
     let svc = w.templates();
-    let task = m
-        .tasks
-        .create(
-            me,
-            tasks::CreateTaskRequest {
-                title: "Plan".into(),
-                description: None,
-                start_date: None,
-                due_date: None,
-                subtasks: Some(vec![tasks::CreateSubtaskRequest {
-                    title: "Step".into(),
-                }]),
-                team: None,
-            },
-        )
-        .await
-        .unwrap();
+    let plan = goal(&m, me, "Plan", day(12, 1), day(12, 31)).await;
     let t = svc
-        .create(me, from(task.item.id, TemplateVisibility::Private))
+        .create(me, from(plan, TemplateVisibility::Private))
         .await
         .unwrap();
     ForgetTemplates(w.pool().clone())

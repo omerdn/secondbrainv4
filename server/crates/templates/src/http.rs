@@ -3,11 +3,11 @@
 //! | Method | Path | Response |
 //! |---|---|---|
 //! | GET    | `/templates` | 200 [`Template`]s: system, own, friends' (query [`TemplateQuery`]) |
-//! | POST   | `/templates` | 201 [`Template`]; body [`CreateTemplateRequest`] |
+//! | POST   | `/templates` | 201 [`Template`]; body [`CreateTemplateRequest`]; goals only (ŞB1) |
 //! | GET    | `/templates/{id}` | 200 [`Template`]; 404 when not visible (V9) |
 //! | PATCH  | `/templates/{id}` | 200 [`Template`]; body [`UpdateTemplateRequest`]; own only |
 //! | DELETE | `/templates/{id}` | 204; own only |
-//! | POST   | `/templates/{id}/use` | 201 [`UsedTemplate`]; body [`UseTemplateRequest`] |
+//! | POST   | `/templates/{id}/use` | 201 [`UsedTemplate`]: the new goal, its objects linked (ŞB2) |
 
 use axum::extract::{FromRef, Path, Query, State};
 use axum::http::StatusCode;

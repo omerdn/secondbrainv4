@@ -1,9 +1,13 @@
-//! The template model and the pure parts of making and using one (T7.3.3).
+//! The template model and the pure parts of making and using one (T7.3.3, T7.7.44).
 //!
-//! A template is the reusable **structure** of an object: a task's subtasks and length, a
-//! routine's plan, a goal's length, a tracker's settings, a notebook's page skeleton. What is
-//! personal never enters it: entries, completions, members, assignees, tags, links, page
-//! contents, dates (only lengths are kept) and team placement.
+//! Templates are goal templates only (ŞB1): the reusable **structure** of a goal and what is
+//! linked to it (ŞB2): tasks with their subtasks, routines' plans, trackers' settings and page
+//! skeletons, with dates kept as days from the goal's start. What is personal never enters it:
+//! entries, completions, members, assignees, tags, descriptions of linked objects, page
+//! contents and team placement.
+//!
+//! Templates of other kinds saved before ŞB1 stay stored as they were and read as a goal
+//! template that carries that one object ([`as_goal`]).
 
 use chrono::{Days, NaiveDate};
 use kernel::AppError;
@@ -23,6 +27,8 @@ pub const DESCRIPTION_MAX_CHARS: usize = 2_000;
 pub const MAX_PARTS: usize = 100;
 /// The longest a task, goal or tracker range may last in a template, in days.
 pub const MAX_DAYS: u16 = 3_660;
+/// How long the goal of a template saved before ŞB1 lasts when its object had no length.
+pub const LEGACY_GOAL_DAYS: u16 = 29;
 
 /// What kind of object a template makes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
@@ -128,7 +134,55 @@ pub enum TemplatePeriod {
     },
 }
 
-/// The structure a template keeps, by kind.
+/// A task a goal template carries (ŞB2): its subtasks and its dates as days from the goal's
+/// start.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct TemplateTask {
+    pub title: String,
+    pub subtasks: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub start_day: Option<u16>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub due_day: Option<u16>,
+}
+
+/// A routine a goal template carries: its plan, starting this many days into the goal.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct TemplateRoutine {
+    pub title: String,
+    /// One RRULE per line (R2).
+    pub rrule: String,
+    pub daily_target: i32,
+    /// `HH:MM` local times.
+    pub reminder_times: Vec<String>,
+    pub completion_mode: CompletionMode,
+    pub start_day: u16,
+}
+
+/// A tracker a goal template carries; a range period starts this many days into the goal.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct TemplateTracker {
+    pub title: String,
+    pub unit: String,
+    #[serde(with = "rust_decimal::serde::str")]
+    #[ts(type = "string")]
+    pub target_value: Decimal,
+    pub period: TemplatePeriod,
+    pub aggregation: Aggregation,
+    pub direction: Direction,
+    pub start_day: u16,
+}
+
+/// The structure a template keeps, by kind. New templates are always [`TemplateBody::Goal`]
+/// (ŞB1); the other kinds are read from templates saved before.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 #[ts(export)]
@@ -152,6 +206,16 @@ pub enum TemplateBody {
     Goal {
         /// Days from start to end.
         duration_days: u16,
+        /// Linked tasks, routines, trackers and pages (ŞB2); empty in templates saved before.
+        #[serde(default)]
+        tasks: Vec<TemplateTask>,
+        #[serde(default)]
+        routines: Vec<TemplateRoutine>,
+        #[serde(default)]
+        trackers: Vec<TemplateTracker>,
+        /// Titles of pages linked to the goal; they start empty.
+        #[serde(default)]
+        pages: Vec<String>,
     },
     Tracker {
         unit: String,
@@ -179,6 +243,106 @@ impl TemplateBody {
             Self::Notebook { .. } => TemplateKind::Notebook,
         }
     }
+}
+
+impl TemplateBody {
+    /// A goal of `duration_days` with nothing linked.
+    #[must_use]
+    pub const fn goal(duration_days: u16) -> Self {
+        Self::Goal {
+            duration_days,
+            tasks: Vec::new(),
+            routines: Vec::new(),
+            trackers: Vec::new(),
+            pages: Vec::new(),
+        }
+    }
+}
+
+/// A template body as a goal template (ŞB1): a goal body as it is; one saved before ŞB1 as a
+/// goal named `title` that carries the one object it described, from the goal's first day.
+#[must_use]
+pub fn as_goal(body: TemplateBody, title: &str) -> TemplateBody {
+    let title = title.to_owned();
+    match body {
+        goal @ TemplateBody::Goal { .. } => goal,
+        TemplateBody::Task {
+            subtasks,
+            duration_days,
+        } => TemplateBody::Goal {
+            tasks: vec![TemplateTask {
+                title,
+                subtasks,
+                start_day: duration_days.map(|_| 0),
+                due_day: duration_days,
+            }],
+            duration_days: duration_days.unwrap_or(LEGACY_GOAL_DAYS),
+            routines: Vec::new(),
+            trackers: Vec::new(),
+            pages: Vec::new(),
+        },
+        TemplateBody::Routine {
+            rrule,
+            daily_target,
+            reminder_times,
+            completion_mode,
+        } => TemplateBody::Goal {
+            routines: vec![TemplateRoutine {
+                title,
+                rrule,
+                daily_target,
+                reminder_times,
+                completion_mode,
+                start_day: 0,
+            }],
+            duration_days: LEGACY_GOAL_DAYS,
+            tasks: Vec::new(),
+            trackers: Vec::new(),
+            pages: Vec::new(),
+        },
+        TemplateBody::Tracker {
+            unit,
+            target_value,
+            period,
+            aggregation,
+            direction,
+        } => {
+            let days = match period {
+                TemplatePeriod::Range { days } => days,
+                _ => LEGACY_GOAL_DAYS,
+            };
+            TemplateBody::Goal {
+                trackers: vec![TemplateTracker {
+                    title,
+                    unit,
+                    target_value,
+                    period,
+                    aggregation,
+                    direction,
+                    start_day: 0,
+                }],
+                duration_days: days,
+                tasks: Vec::new(),
+                routines: Vec::new(),
+                pages: Vec::new(),
+            }
+        }
+        TemplateBody::Notebook { pages } => TemplateBody::Goal {
+            pages,
+            duration_days: LEGACY_GOAL_DAYS,
+            tasks: Vec::new(),
+            routines: Vec::new(),
+            trackers: Vec::new(),
+        },
+    }
+}
+
+/// Days from the goal's `start` to `date`, within `0..=MAX_DAYS`: what came before the goal
+/// starts with it.
+#[must_use]
+pub fn day_of(start: NaiveDate, date: NaiveDate) -> u16 {
+    let days = date.signed_duration_since(start).num_days().max(0);
+    u16::try_from(days).unwrap_or(MAX_DAYS).min(MAX_DAYS)
 }
 
 /// A template as the API returns it.
@@ -436,6 +600,65 @@ mod tests {
     fn titles_are_trimmed_and_blank_ones_dropped() {
         assert_eq!(clean_titles([" a ", "", "  ", "b"]), vec!["a", "b"]);
         assert_eq!(clean_titles(vec!["x"; MAX_PARTS + 5]).len(), MAX_PARTS);
+    }
+
+    #[test]
+    fn a_template_saved_before_sb1_reads_as_a_goal_that_carries_its_object() {
+        let task = as_goal(
+            TemplateBody::Task {
+                subtasks: vec!["a".into()],
+                duration_days: Some(7),
+            },
+            "Taşınma",
+        );
+        let TemplateBody::Goal {
+            duration_days,
+            tasks,
+            routines,
+            trackers,
+            pages,
+        } = task
+        else {
+            panic!("not a goal");
+        };
+        assert_eq!(duration_days, 7);
+        assert_eq!(
+            tasks,
+            vec![TemplateTask {
+                title: "Taşınma".into(),
+                subtasks: vec!["a".into()],
+                start_day: Some(0),
+                due_day: Some(7),
+            }]
+        );
+        assert!(routines.is_empty() && trackers.is_empty() && pages.is_empty());
+        let notebook = as_goal(
+            TemplateBody::Notebook {
+                pages: vec!["Amaç".into()],
+            },
+            "Proje",
+        );
+        assert!(matches!(
+            notebook,
+            TemplateBody::Goal { duration_days: LEGACY_GOAL_DAYS, ref pages, .. } if pages == &["Amaç"]
+        ));
+        let goal = TemplateBody::goal(10);
+        assert_eq!(as_goal(goal.clone(), "x"), goal);
+    }
+
+    #[test]
+    fn an_old_goal_body_reads_with_nothing_linked() {
+        let old: TemplateBody =
+            serde_json::from_value(serde_json::json!({"kind": "goal", "duration_days": 29}))
+                .unwrap();
+        assert_eq!(old, TemplateBody::goal(29));
+    }
+
+    #[test]
+    fn days_count_from_the_goal_start_and_never_before_it() {
+        assert_eq!(day_of(day(2026, 1, 1), day(2026, 1, 8)), 7);
+        assert_eq!(day_of(day(2026, 1, 8), day(2026, 1, 1)), 0);
+        assert_eq!(day_of(day(2000, 1, 1), day(2100, 1, 1)), MAX_DAYS);
     }
 
     #[test]

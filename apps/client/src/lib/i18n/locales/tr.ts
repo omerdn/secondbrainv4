@@ -1394,12 +1394,12 @@ export const tr = {
   },
   templates: {
     intro:
-      "Şablonlar bir nesnenin yapısını saklar: alt görevler, rutin planı, takip ayarları, defter sayfaları. Kayıtlar, üyeler ve bağlantılar şablona girmez.",
+      "Şablonlar hedef şablonudur: hedefi ve ona bağlı görevleri (alt görevleriyle), rutinleri, takipleri ve sayfa başlıklarını, hedefin başlangıcına göre tarihleriyle saklar. Kayıtlar, üyeler ve sayfa içerikleri şablona girmez.",
     search: "Şablonlarda ara",
-    allKinds: "Tümü",
     loadFailed: "Şablonlar yüklenemedi",
     emptyTitle: "Şablon bulunamadı",
-    emptyHint: 'Aramayı değiştir ya da bir nesnenin detayından "Şablon olarak kaydet"i kullan.',
+    emptyHint:
+      'Aramayı değiştir ya da bir hedefin detayından "Bu hedefi şablon olarak kaydet"i kullan.',
     sources: {
       system: "Hazır şablonlar",
       mine: "Şablonlarım",
@@ -1417,8 +1417,9 @@ export const tr = {
     useTitle: "Şablondan oluştur",
     create: "Oluştur",
     saveFailed: "Kaydedilemedi. Tekrar dene.",
-    saveAs: "Şablon olarak kaydet",
-    saveAsHint: "Yapısı kaydedilir; kayıtlar, üyeler ve bağlantılar kaydedilmez.",
+    saveAs: "Bu hedefi şablon olarak kaydet",
+    saveAsHint:
+      "Hedef ve düzenleyebildiğin bağlı görevler, rutinler, takipler ve sayfa başlıkları tarihleriyle kaydedilir; kayıtlar, üyeler ve içerikler kaydedilmez.",
     saved: "Şablon kaydedildi. Galeriden arkadaşlarınla paylaşabilirsin.",
     openGallery: "Galeriyi aç",
     fields: { title: "Ad", start: "Başlangıç" },
@@ -1428,6 +1429,16 @@ export const tr = {
       taskDays: "{{n}} alt görev · {{days}} gün",
       routine: "Günde {{n}} kez",
       goal: "{{days}} günlük hedef",
+      parts: {
+        tasks_one: "{{count}} görev",
+        tasks_other: "{{count}} görev",
+        routines_one: "{{count}} rutin",
+        routines_other: "{{count}} rutin",
+        trackers_one: "{{count}} takip",
+        trackers_other: "{{count}} takip",
+        pages_one: "{{count}} sayfa",
+        pages_other: "{{count}} sayfa",
+      },
       notebook: "{{n}} sayfa",
       tracker: {
         day: "Günlük {{target}} {{unit}}",

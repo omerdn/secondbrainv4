@@ -10,6 +10,7 @@ pub mod system;
 
 pub use model::{
     CreateTemplateRequest, Template, TemplateBody, TemplateKind, TemplatePeriod, TemplateQuery,
-    TemplateSource, TemplateVisibility, UpdateTemplateRequest, UseTemplateRequest, UsedTemplate,
+    TemplateRoutine, TemplateSource, TemplateTask, TemplateTracker, TemplateVisibility,
+    UpdateTemplateRequest, UseTemplateRequest, UsedTemplate,
 };
 pub use service::{ForgetTemplates, Modules, TemplatesService};
