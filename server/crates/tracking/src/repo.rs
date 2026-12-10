@@ -330,22 +330,3 @@ pub async fn set_note_block(
     .await?;
     Ok(done.rows_affected() == 1)
 }
-
-/// Live entries whose note is not on a process page yet, oldest first, at most `limit`.
-///
-/// # Errors
-/// Database errors.
-pub async fn unlinked_notes(
-    conn: impl PgExecutor<'_>,
-    limit: i64,
-) -> sqlx::Result<Vec<TrackerEntry>> {
-    let rows = sqlx::query_as::<_, EntryRow>(sqlx::AssertSqlSafe(format!(
-        "SELECT {ENTRY_COLUMNS} FROM tracker_entries
-         WHERE note IS NOT NULL AND note_block_id IS NULL AND deleted_at IS NULL
-         ORDER BY created_at, id LIMIT $1"
-    )))
-    .bind(limit)
-    .fetch_all(conn)
-    .await?;
-    Ok(rows.into_iter().map(TrackerEntry::from).collect())
-}

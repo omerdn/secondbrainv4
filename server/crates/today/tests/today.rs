@@ -445,7 +445,8 @@ async fn h5_resume_lists_recent_items_with_their_status_lines() {
     w.clock.advance(Duration::minutes(1));
     let task = w.task(ada, "Rapor", None).await;
     w.clock.advance(Duration::minutes(1));
-    w.entries
+    let entry = w
+        .entries
         .add(
             ada,
             tracker,
@@ -457,16 +458,15 @@ async fn h5_resume_lists_recent_items_with_their_status_lines() {
         )
         .await
         .unwrap();
-    let payloads: Vec<serde_json::Value> = sqlx::query_scalar(
-        "SELECT payload FROM outbox WHERE event_type = 'tracking.entry_noted' ORDER BY id",
-    )
-    .fetch_all(w.db.pool())
-    .await
-    .unwrap();
-    for payload in payloads {
-        let event: EntryNoted = serde_json::from_value(payload).unwrap();
-        w.process.add_note(&event, &w.entries).await.unwrap();
-    }
+    // The tracker's process page has a line (here an older note, put there before T3 changed).
+    let event = EntryNoted {
+        entry_id: entry.id,
+        item_id: tracker,
+        user_id: ada,
+        local_date: entry.local_date,
+        note: "Barre'da kaldım".into(),
+    };
+    w.process.add_note(&event, &w.entries).await.unwrap();
 
     let screen = w.screen(ada).await;
     let resume: Vec<(Uuid, Option<String>)> = screen

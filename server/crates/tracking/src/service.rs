@@ -22,7 +22,6 @@ use sqlx::PgPool;
 use ts_rs::TS;
 use uuid::Uuid;
 
-use crate::events::EntryNoted;
 use crate::model::{NewEntry, OwnerKind, TrackerEntry};
 use crate::repo;
 
@@ -37,9 +36,6 @@ pub trait NoteSource: Send + Sync {
     /// missing from the result.
     fn notes(&self, item: Uuid, blocks: Vec<Uuid>) -> NotesFuture<'_>;
 }
-
-/// Entries whose notes have not reached a process page, per sweep.
-const UNLINKED_PER_SWEEP: i64 = 100;
 
 /// Longest entry note (T2: "short").
 pub const NOTE_MAX_CHARS: usize = 500;
@@ -245,29 +241,6 @@ impl TrackerEntries {
         Ok(())
     }
 
-    /// Notes that should be on a process page and are not yet, as the events that put them
-    /// there (older entries, or a failed attempt).
-    ///
-    /// # Errors
-    /// [`AppError::Internal`].
-    pub async fn unlinked_notes(&self) -> Result<Vec<EntryNoted>, AppError> {
-        let entries = repo::unlinked_notes(&self.pool, UNLINKED_PER_SWEEP)
-            .await
-            .map_err(internal)?;
-        Ok(entries
-            .into_iter()
-            .filter_map(|entry| {
-                Some(EntryNoted {
-                    entry_id: entry.id,
-                    item_id: entry.tracker_item_id,
-                    user_id: entry.user_id,
-                    local_date: entry.local_date,
-                    note: entry.note?,
-                })
-            })
-            .collect())
-    }
-
     /// Adds an entry (EDIT). Its `local_date` is the actor's calendar day at `occurred_at`.
     ///
     /// # Errors
@@ -323,19 +296,8 @@ impl TrackerEntries {
             .record_entry(&mut *tx, actor, tracker)
             .await
             .map_err(internal)?;
-        if let Some(note) = &stored.note {
-            // T3: the note goes to the process page; until then the entry shows its copy.
-            let event = EntryNoted {
-                entry_id: stored.id,
-                item_id: tracker,
-                user_id: actor,
-                local_date: stored.local_date,
-                note: note.clone(),
-            };
-            db::outbox::publish(&mut *tx, &event)
-                .await
-                .map_err(internal)?;
-        }
+        // T3 (2026-12-06): the note stays on the entry and shows only in the entries list; it
+        // opens no process page (S1).
         Ok(stored.into())
     }
 

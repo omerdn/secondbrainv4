@@ -213,11 +213,10 @@ where
     );
     notebooks::process::register(
         &mut dispatcher,
-        (&mut worker, &mut scheduler),
+        &mut worker,
         process_pages.clone(),
         tracker_entries.clone(),
-    )
-    .map_err(RunError::Schedule)?;
+    );
     let goals_service = goals::GoalsService::new(
         pool.clone(),
         clock.clone(),
