@@ -15,7 +15,7 @@ use crate::matrix::{
     RoleRights, TeamMatrix, TeamPermission, item_permissions, policy_of, team_rights,
 };
 use crate::model::{
-    CreateTeamRequest, InviteToTeamByEmailRequest, InviteToTeamRequest, Team, TeamDetail,
+    CreateTeamRequest, InviteToTeamByUsernameRequest, InviteToTeamRequest, Team, TeamDetail,
     TeamInvitation, TeamInvitationAnswered, TeamInvitationCreated, TeamMember, TeamRole,
 };
 
@@ -273,19 +273,20 @@ impl TeamsService {
         tx.commit().await.map_err(internal)
     }
 
-    /// Invites the owner of `request.email` (T5.2.6). The rights are checked first, and the
-    /// answer is then the same whether the address has an account, is already in the team or
-    /// was invited before: only a real new invitation reaches anyone (TK2, V9).
+    /// Invites the owner of `request.username` (T7.7.48; people are found by username only,
+    /// AK6). The rights are checked first, and the answer is then the same whether the name has
+    /// an account, is already in the team or was invited before: only a real new invitation
+    /// reaches anyone (TK2, V9).
     ///
     /// # Errors
-    /// As [`Self::invite`] before the address is looked up: [`AppError::NotFound`],
-    /// [`AppError::Forbidden`], [`AppError::Validation`] for a bad address, one's own, or an admin
-    /// invited by a non-admin; or [`AppError::Internal`].
-    pub async fn invite_by_email(
+    /// As [`Self::invite`] before the name is looked up: [`AppError::NotFound`],
+    /// [`AppError::Forbidden`], [`AppError::Validation`] for a malformed name, one's own, or an
+    /// admin invited by a non-admin; or [`AppError::Internal`].
+    pub async fn invite_by_username(
         &self,
         actor: Uuid,
         team: Uuid,
-        request: InviteToTeamByEmailRequest,
+        request: InviteToTeamByUsernameRequest,
     ) -> Result<(), AppError> {
         let role = self.role_of(actor, team).await?.ok_or(AppError::NotFound)?;
         if !self
@@ -297,13 +298,13 @@ impl TeamsService {
         if request.role == TeamRole::Admin && role != TeamRole::Admin {
             return Err(invalid("role", "only an admin invites admins"));
         }
-        let email = request.email.trim().to_lowercase();
-        identity::model::check_email("email", &email).map_err(ValidationErrors::from)?;
-        let Some(user_id) = self.identity.user_id_by_email(&email).await? else {
+        let name = request.username.trim();
+        identity::username::check("username", name).map_err(ValidationErrors::from)?;
+        let Some(user_id) = self.identity.user_id_by_username(name).await? else {
             return Ok(());
         };
         if user_id == actor {
-            return Err(invalid("email", "you are already in the team"));
+            return Err(invalid("username", "you are already in the team"));
         }
         let invited = self
             .invite(

@@ -173,13 +173,14 @@ pub struct InviteToTeamRequest {
     pub role: TeamRole,
 }
 
-/// `POST /teams/{id}/invitations/by-email` body (T5.2.6): someone who is not a friend, by
-/// address. The answer is the same whether the address has an account (TK2, V9).
+/// `POST /teams/{id}/invitations/by-username` body (T7.7.48): someone who is not a friend, by
+/// username, as people are only found by username (AK6). The answer is the same whether the
+/// name belongs to an account (TK2, V9).
 #[derive(Debug, Clone, Deserialize, TS)]
 #[serde(deny_unknown_fields)]
 #[ts(export)]
-pub struct InviteToTeamByEmailRequest {
-    pub email: String,
+pub struct InviteToTeamByUsernameRequest {
+    pub username: String,
     pub role: TeamRole,
 }
 

@@ -19,7 +19,7 @@ mod service;
 
 pub use matrix::{ItemPermission, RoleRights, TeamMatrix, TeamPermission};
 pub use model::{
-    CreateTeamRequest, InviteToTeamByEmailRequest, InviteToTeamRequest, NAME_MAX_CHARS,
+    CreateTeamRequest, InviteToTeamByUsernameRequest, InviteToTeamRequest, NAME_MAX_CHARS,
     SetRoleRequest, Team, TeamDetail, TeamInvitation, TeamInvitationAnswered,
     TeamInvitationCreated, TeamMember, TeamRole,
 };

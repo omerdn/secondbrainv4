@@ -468,61 +468,72 @@ async fn tk7_leaving_and_removing_members() {
     assert_eq!(left.members.len(), 2, "Ada and Bob remain");
 }
 
-/// T5.2.6: inviting by address. Rights come first; after that the answer is the same whether the
-/// address has an account, is invited already or is already in the team (TK2, V9).
+/// T7.7.48: inviting someone who is not a friend, by username (AK6). Rights come first; after
+/// that the answer is the same whether the name has an account, is invited already or is already
+/// in the team (TK2, V9). An e-mail address reaches nobody.
 #[tokio::test]
-async fn tk2_invite_by_email_does_not_reveal_accounts() {
-    use teams::InviteToTeamByEmailRequest as ByEmail;
+async fn tk2_invite_by_username_does_not_reveal_accounts() {
+    use teams::InviteToTeamByUsernameRequest as ByName;
     let w = World::new().await;
     let ada = w.user("ada@example.com", "Ada").await;
     let bob = w.user("bob@example.com", "Bob").await;
     let cem = w.user("cem@example.com", "Cem").await;
     let team = w.team(ada).await;
-    let by = |email: &str, role| ByEmail {
-        email: email.into(),
+    let by = |username: &str, role| ByName {
+        username: username.into(),
         role,
     };
 
+    // People are not found by address (AK6): it is not even a username.
+    assert!(matches!(
+        w.teams
+            .invite_by_username(ada, team, by("bob@example.com", TeamRole::Member))
+            .await,
+        Err(AppError::Validation(_))
+    ));
+    assert!(w.teams.invitations(bob).await.unwrap().is_empty());
+
+    // Any case and Turkish letters find the name.
     w.teams
-        .invite_by_email(ada, team, by(" Bob@Example.com ", TeamRole::Member))
+        .invite_by_username(ada, team, by(" BOB ", TeamRole::Member))
         .await
         .unwrap();
     let invitations = w.teams.invitations(bob).await.unwrap();
     assert_eq!(invitations.len(), 1);
-    // The same 204 for an unknown address, a repeated invitation, and a member.
-    for email in ["nobody@example.com", "bob@example.com"] {
+    // The same 204 for an unknown name, a repeated invitation, and a member.
+    for name in ["nobody", "bob"] {
         w.teams
-            .invite_by_email(ada, team, by(email, TeamRole::Member))
+            .invite_by_username(ada, team, by(name, TeamRole::Member))
             .await
             .unwrap();
     }
     assert_eq!(w.teams.invitations(bob).await.unwrap().len(), 1);
     w.teams.accept(bob, team).await.unwrap();
     w.teams
-        .invite_by_email(ada, team, by("bob@example.com", TeamRole::Member))
+        .invite_by_username(ada, team, by("Bob", TeamRole::Member))
         .await
         .unwrap();
 
-    // Rights are checked before the address is looked at.
-    for email in ["cem@example.com", "nobody@example.com"] {
+    // Rights are checked before the name is looked at.
+    for name in ["Cem", "nobody"] {
         assert!(matches!(
             w.teams
-                .invite_by_email(bob, team, by(email, TeamRole::Member))
+                .invite_by_username(bob, team, by(name, TeamRole::Member))
                 .await,
             Err(AppError::Forbidden)
         ));
         assert!(matches!(
             w.teams
-                .invite_by_email(cem, team, by(email, TeamRole::Member))
+                .invite_by_username(cem, team, by(name, TeamRole::Member))
                 .await,
             Err(AppError::NotFound)
         ));
     }
     assert!(w.teams.invitations(cem).await.unwrap().is_empty());
-    for email in ["not-an-address", "ada@example.com"] {
+    for name in ["not a name", "ada"] {
         assert!(matches!(
             w.teams
-                .invite_by_email(ada, team, by(email, TeamRole::Member))
+                .invite_by_username(ada, team, by(name, TeamRole::Member))
                 .await,
             Err(AppError::Validation(_))
         ));

@@ -51,23 +51,25 @@ function Members({ detail, refresh }: { detail: TeamDetail; refresh: () => Promi
   const api = useApi();
   const id = detail.team.id;
   const mine = detail.team.role;
-  const [email, setEmail] = useState("");
+  const [username, setUsername] = useState("");
   const [role, setRole] = useState<TeamRole>("member");
   const [sent, setSent] = useState(false);
   const invite = useIdempotentMutation<void, void>(
     (_none, idempotencyKey) =>
-      api.teams.inviteByEmail(id, { email: email.trim(), role }, { idempotencyKey }),
+      api.teams.inviteByUsername(id, { username: username.trim(), role }, { idempotencyKey }),
     {
       onMutate: () => {
         setSent(false);
       },
       onSuccess: async () => {
-        setEmail("");
+        setUsername("");
         setSent(true);
         await refresh();
       },
     },
   );
+  // A malformed name or one's own (AK6); whether a name has an account is never said (TK2).
+  const invalidName = invite.error instanceof ApiError && invite.error.status === 422;
   const setMemberRole = useIdempotentMutation<void, { userId: string; role: TeamRole }>(
     (change, idempotencyKey) =>
       api.teams.setRole(id, change.userId, { role: change.role }, { idempotencyKey }),
@@ -132,11 +134,12 @@ function Members({ detail, refresh }: { detail: TeamDetail; refresh: () => Promi
       )}
       <View className="gap-2 border-t border-border pt-3">
         <Input
-          label={t("teams.inviteEmail")}
-          value={email}
-          onChangeText={setEmail}
+          label={t("teams.inviteUsername")}
+          value={username}
+          onChangeText={setUsername}
           autoCapitalize="none"
-          keyboardType="email-address"
+          autoCorrect={false}
+          error={invalidName ? t("teams.inviteInvalid") : undefined}
         />
         <View className="flex-row flex-wrap gap-2">
           {invitable.map((value) => (
@@ -154,7 +157,7 @@ function Members({ detail, refresh }: { detail: TeamDetail; refresh: () => Promi
           <Button
             title={t("teams.invite")}
             variant="secondary"
-            disabled={email.trim() === ""}
+            disabled={username.trim() === ""}
             loading={invite.isPending}
             onPress={() => {
               invite.mutate();
@@ -162,7 +165,7 @@ function Members({ detail, refresh }: { detail: TeamDetail; refresh: () => Promi
           />
         </View>
         {sent ? <Text tone="muted">{t("teams.inviteSent")}</Text> : null}
-        <Failed when={invite.isError} />
+        <Failed when={invite.isError && !invalidName} />
       </View>
     </Section>
   );

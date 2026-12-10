@@ -174,11 +174,11 @@ describe("team settings (TK5)", () => {
     ).toBeTruthy();
   });
 
-  it("lets an admin change roles, remove members and invite by e-mail", async () => {
+  it("lets an admin change roles, remove members and invite by username", async () => {
     const s = server("admin", {
       "PUT /teams/t1/members/u2/role": () => new Response(null, { status: 204 }),
       "DELETE /teams/t1/members/u3": () => new Response(null, { status: 204 }),
-      "POST /teams/t1/invitations/by-email": () => new Response(null, { status: 204 }),
+      "POST /teams/t1/invitations/by-username": () => new Response(null, { status: 204 }),
     });
     await open(s, "/teams/t1");
     expect(await screen.findByText("Üyeler")).toBeTruthy();
@@ -189,22 +189,37 @@ describe("team settings (TK5)", () => {
     await fireEvent.press(
       screen.getByRole("button", { name: "Mehmet adlı kişiyi takımdan çıkar" }),
     );
-    await fireEvent.changeText(
-      screen.getByLabelText("Davet edilecek e-posta adresi"),
-      " can@example.com ",
-    );
+    await fireEvent.changeText(screen.getByLabelText("Davet edilecek kullanıcı adı"), " can ");
     await fireEvent.press(screen.getByRole("button", { name: "Davet et" }));
-    expect(await screen.findByText("Bu adresin bir hesabı varsa davet gönderildi.")).toBeTruthy();
+    expect(
+      await screen.findByText("Bu kullanıcı adının bir hesabı varsa davet gönderildi."),
+    ).toBeTruthy();
     expect(writes(s.calls)).toEqual([
       "PUT /teams/t1/members/u2/role",
       "DELETE /teams/t1/members/u3",
-      "POST /teams/t1/invitations/by-email",
+      "POST /teams/t1/invitations/by-username",
     ]);
-    const invite = s.calls.find((call) => call.path.endsWith("by-email"));
-    expect(invite?.body).toEqual({ email: "can@example.com", role: "member" });
+    const invite = s.calls.find((call) => call.path.endsWith("by-username"));
+    expect(invite?.body).toEqual({ username: "can", role: "member" });
     expect((s.calls.find((call) => call.method === "PUT") as Call).body).toEqual({
       role: "manager",
     });
+  });
+
+  it("says when the username is malformed or one's own", async () => {
+    const s = server("admin", {
+      "POST /teams/t1/invitations/by-username": () => apiError(422, "validation_failed"),
+    });
+    await open(s, "/teams/t1");
+    await fireEvent.changeText(
+      await screen.findByLabelText("Davet edilecek kullanıcı adı"),
+      "can@example.com",
+    );
+    await fireEvent.press(screen.getByRole("button", { name: "Davet et" }));
+    expect(
+      await screen.findByText("Geçerli bir kullanıcı adı yaz; kendini davet edemezsin."),
+    ).toBeTruthy();
+    expect(screen.queryByText("Bu kullanıcı adının bir hesabı varsa davet gönderildi.")).toBeNull();
   });
 
   it("lets a manager remove members but not managers, nor change roles", async () => {
