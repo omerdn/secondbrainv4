@@ -1,6 +1,5 @@
 //! SQL for the `goals` table; nothing else in the crate touches it, and it touches no other
-//! crate's tables (ADR-0007). The retired `goal_links` weights are no longer read or written
-//! (D3); the table is dropped in T7.7.46.
+//! crate's tables (ADR-0007). Links carry no weight (D3).
 
 use chrono::{DateTime, NaiveDate, Utc};
 use sqlx::{FromRow, PgConnection, PgExecutor};
