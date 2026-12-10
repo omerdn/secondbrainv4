@@ -19,6 +19,7 @@ pub mod timer;
 
 pub use model::{
     HistoryQuery, InviteRequest, JoinRequest, OpenRequest, PomodoroConfig, Segment,
-    SessionInvitation, SessionInvited, SessionSummary, StatsQuery, TimerView, WorkSession,
+    SessionInvitation, SessionInvited, SessionSummary, StatsQuery, TimerView, UpdateRequest,
+    WorkSession,
 };
 pub use service::{INVITATION_EVENT, MAX_STATS_DAYS, TIMER_EVENT, WorkSessions, default_pomodoro};

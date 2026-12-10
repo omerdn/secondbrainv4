@@ -8,6 +8,7 @@
 //! | GET  | `/sessions/stats?from=&to=` | 200 [`SessionStats`]: per local day and item (W5) |
 //! | GET  | `/sessions/current` | 200 [`WorkSession`]; 404 when none is open |
 //! | GET  | `/sessions/{id}` | 200 [`WorkSession`]; participants only |
+//! | PATCH | `/sessions/{id}` | 200 [`WorkSession`]; body [`UpdateRequest`]: settings (W2, W8) |
 //! | POST | `/sessions/{id}/timer` | 200 [`WorkSession`]; body [`Command`] (W2, W3) |
 //! | POST | `/sessions/{id}/close` | 200 [`WorkSession`] (W1); a shared one ends for everyone |
 //! | POST | `/sessions/shared` | 200 [`WorkSession`]: a new shared session (W6) |
@@ -29,7 +30,7 @@ use uuid::Uuid;
 
 use crate::model::{
     HistoryQuery, InviteRequest, JoinRequest, OpenRequest, SessionInvitation, SessionSummary,
-    StatsQuery, WorkSession,
+    StatsQuery, UpdateRequest, WorkSession,
 };
 use crate::service::WorkSessions;
 use crate::stats::SessionStats;
@@ -57,7 +58,7 @@ pub fn router(state: SessionsHttpState) -> Router {
         .route("/sessions/{id}/invitations", post(invite))
         .route("/sessions/{id}/join", post(join))
         .route("/sessions/{id}/leave", post(leave))
-        .route("/sessions/{id}", get(read))
+        .route("/sessions/{id}", get(read).patch(update))
         .route("/sessions/{id}/timer", post(command))
         .route("/sessions/{id}/close", post(close))
         .with_state(state)
@@ -175,6 +176,19 @@ async fn read(
     state
         .sessions
         .get(auth.user_id.as_uuid(), id)
+        .await
+        .map(Json)
+}
+
+async fn update(
+    State(state): State<SessionsHttpState>,
+    Authenticated(auth): Authenticated,
+    Path(id): Path<Uuid>,
+    Json(request): Json<UpdateRequest>,
+) -> Result<Json<WorkSession>, AppError> {
+    state
+        .sessions
+        .update(auth.user_id.as_uuid(), id, request)
         .await
         .map(Json)
 }

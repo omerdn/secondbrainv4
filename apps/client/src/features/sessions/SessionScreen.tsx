@@ -1,6 +1,11 @@
 import { ApiError } from "@secondbrain/api-client";
 import { useApi, useIdempotentMutation } from "@secondbrain/api-client/react";
-import type { PomodoroConfig, TimerCommand, WorkSession } from "@secondbrain/api-types";
+import type {
+  CountdownEnd,
+  PomodoroConfig,
+  TimerCommand,
+  WorkSession,
+} from "@secondbrain/api-types";
 import {
   Button,
   Card,
@@ -13,7 +18,7 @@ import {
 } from "@secondbrain/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, View } from "react-native";
 
@@ -304,10 +309,26 @@ function Timer({
   const face = clockFace(timer, now);
   // Stopped: the chosen preset's length, so the clock shows what a start would count.
   const planned = presetStart(preset, session.pomodoro).planned_ms;
+  const onEnd: CountdownEnd = session.pomodoro.on_end ?? "stop";
+  const runningOver = timer.state !== "stopped" && face.overtime;
+  // W8: past zero a countdown either keeps counting (shown as "+mm:ss") or the server stops it.
   const shown =
     timer.state === "stopped"
       ? formatClock(planned ?? 0, true)
-      : formatClock(face.ms, face.countdown);
+      : runningOver && onEnd === "continue"
+        ? `+${formatClock(face.overMs)}`
+        : formatClock(face.ms, face.countdown);
+  // The server stops it at zero when it is next read: read it once the clock gets there.
+  const expired = running && face.overtime && onEnd === "stop";
+  const askedFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!expired || askedFor.current === timer.started_at) return;
+    askedFor.current = timer.started_at;
+    onConflict();
+  }, [expired, onConflict, timer.started_at]);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  // A fresh form, with the session's current settings, each time the sheet opens.
+  const [settingsRound, setSettingsRound] = useState(0);
   const log = segmentLog(session.segments, timer, now);
   const titleIds = loggedItems(session.segments);
   if (timer.item_id !== null && !titleIds.includes(timer.item_id)) titleIds.push(timer.item_id);
@@ -348,10 +369,22 @@ function Timer({
   return (
     <View className="gap-4">
       <Card className="items-center gap-3">
-        <Text variant="caption" tone="muted">
-          {modeLabel}
-          {timer.state === "paused" ? ` · ${t("sessions.paused")}` : ""}
-        </Text>
+        <View className="w-full flex-row items-center justify-between">
+          <View className="w-8" />
+          <Text variant="caption" tone="muted">
+            {modeLabel}
+            {timer.state === "paused" ? ` · ${t("sessions.paused")}` : ""}
+          </Text>
+          <IconButton
+            icon="settings"
+            size="sm"
+            label={t("sessions.settings.open")}
+            onPress={() => {
+              setSettingsRound((round) => round + 1);
+              setSettingsOpen(true);
+            }}
+          />
+        </View>
         <Text
           accessibilityRole="timer"
           accessibilityLabel={t("sessions.clock")}
@@ -360,8 +393,12 @@ function Timer({
         >
           {shown}
         </Text>
-        {face.overtime && timer.state !== "stopped" ? (
-          <Text tone="muted">{t("sessions.timeUp")}</Text>
+        {runningOver ? (
+          <Text tone="muted">
+            {onEnd === "continue"
+              ? t("sessions.overtime", { minutes: Math.floor(face.overMs / 60_000) })
+              : t("sessions.timeUp")}
+          </Text>
         ) : null}
         <View className="flex-row flex-wrap items-center justify-center gap-2">
           <Text tone={item === null ? "muted" : "default"}>{item ?? t("sessions.noItem")}</Text>
@@ -447,6 +484,19 @@ function Timer({
         )}
         {command.isError ? <Text tone="danger">{t("sessions.saveFailed")}</Text> : null}
       </Card>
+
+      <SettingsSheet
+        key={settingsRound}
+        visible={settingsOpen}
+        session={session}
+        onClose={() => {
+          setSettingsOpen(false);
+        }}
+        onSaved={(next) => {
+          setSettingsOpen(false);
+          onChange(next);
+        }}
+      />
 
       {session.shared ? <Participants session={session} me={me} /> : null}
 
@@ -602,6 +652,109 @@ function ItemPicker({
             );
           })
         )}
+      </View>
+    </Sheet>
+  );
+}
+
+/** The session's settings, changed mid-session (W2, W8): lengths from the next start, and
+ * what a countdown does at zero. */
+function SettingsSheet({
+  visible,
+  session,
+  onClose,
+  onSaved,
+}: {
+  visible: boolean;
+  session: WorkSession;
+  onClose: () => void;
+  onSaved: (session: WorkSession) => void;
+}) {
+  const { t } = useTranslation();
+  const api = useApi();
+  const { pomodoro } = session;
+  const asMinutes = (ms: number) => String(Math.round(ms / 60_000));
+  const [work, setWork] = useState(() => asMinutes(pomodoro.work_ms));
+  const [short, setShort] = useState(() => asMinutes(pomodoro.short_break_ms));
+  const [long, setLong] = useState(() => asMinutes(pomodoro.long_break_ms));
+  const [onEnd, setOnEnd] = useState<CountdownEnd>(pomodoro.on_end ?? "stop");
+  const [invalid, setInvalid] = useState(false);
+  const save = useIdempotentMutation<WorkSession, PomodoroConfig>(
+    (body, idempotencyKey) =>
+      api.sessions.update(session.id, { pomodoro: body }, { idempotencyKey }),
+    { onSuccess: onSaved },
+  );
+  const fields = [
+    { label: t("sessions.lengths.work"), value: work, set: setWork },
+    { label: t("sessions.lengths.shortBreak"), value: short, set: setShort },
+    { label: t("sessions.lengths.longBreak"), value: long, set: setLong },
+  ];
+  return (
+    <Sheet
+      visible={visible}
+      onClose={onClose}
+      title={t("sessions.settings.title")}
+      closeLabel={t("tags.close")}
+      footer={
+        <View className="flex-row justify-end">
+          <Button
+            title={t("sessions.settings.save")}
+            loading={save.isPending}
+            onPress={() => {
+              const minutes = [work, short, long].map(parseMinutes);
+              if (minutes.some((m) => m === null)) {
+                setInvalid(true);
+                return;
+              }
+              setInvalid(false);
+              const [w = 25, s = 5, l = 15] = minutes.map((m) => m ?? 0);
+              save.mutate({
+                work_ms: w * 60_000,
+                short_break_ms: s * 60_000,
+                long_break_ms: l * 60_000,
+                on_end: onEnd,
+              });
+            }}
+          />
+        </View>
+      }
+    >
+      <View className="gap-3">
+        <Text tone="muted">{t("sessions.settings.hint")}</Text>
+        <View className="flex-row flex-wrap gap-3">
+          {fields.map((field) => (
+            <View key={field.label} className="min-w-24 flex-1">
+              <Input
+                label={field.label}
+                value={field.value}
+                keyboardType="number-pad"
+                maxLength={3}
+                onChangeText={field.set}
+              />
+            </View>
+          ))}
+        </View>
+        <Text variant="label">{t("sessions.settings.onEnd")}</Text>
+        <View className="flex-row flex-wrap gap-2">
+          {(["stop", "continue"] as const).map((choice) => (
+            <Pressable
+              key={choice}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: onEnd === choice }}
+              accessibilityLabel={t(`sessions.settings.${choice}`)}
+              onPress={() => {
+                setOnEnd(choice);
+              }}
+              className={`rounded-full border px-3 py-1.5 ${
+                onEnd === choice ? "border-primary bg-primary/10" : "border-border"
+              }`}
+            >
+              <Text>{t(`sessions.settings.${choice}`)}</Text>
+            </Pressable>
+          ))}
+        </View>
+        {invalid ? <Text tone="danger">{t("sessions.errors.minutes")}</Text> : null}
+        {save.isError ? <Text tone="danger">{t("sessions.saveFailed")}</Text> : null}
       </View>
     </Sheet>
   );

@@ -226,6 +226,32 @@ async fn w6_one_timer_for_everyone_and_a_log_of_ones_own() {
     );
 }
 
+/// W8 in a shared session: a pomodoro that ran out stops for everyone at zero; each log keeps
+/// the time from when that person joined.
+#[tokio::test]
+async fn w8_a_shared_countdown_stops_for_everyone_at_zero() {
+    let w = World::new().await;
+    let (ali, ayse, id) = w.pair().await;
+    let pomodoro = Command::Start {
+        mode: Mode::Pomodoro,
+        item_id: None,
+        planned_ms: None,
+    };
+    w.sessions.command(ali, id, pomodoro).await.unwrap();
+    w.wait(5);
+    w.sessions
+        .join(ayse, id, JoinRequest { item_id: None })
+        .await
+        .unwrap();
+    w.wait(40);
+    let hers = w.sessions.get(ayse, id).await.unwrap();
+    assert_eq!(hers.timer.state, State::Stopped);
+    assert_eq!(hers.segments[0].active_ms, 20 * 60_000);
+    let his = w.sessions.get(ali, id).await.unwrap();
+    assert_eq!(his.segments[0].active_ms, 25 * 60_000);
+    assert_eq!(his.segments[0].ended_at, Some(t0() + Duration::minutes(25)));
+}
+
 #[tokio::test]
 async fn w6_switching_ones_item_does_not_touch_the_others() {
     let w = World::new().await;

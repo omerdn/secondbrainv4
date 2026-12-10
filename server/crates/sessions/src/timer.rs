@@ -77,6 +77,32 @@ impl State {
     }
 }
 
+/// What a countdown does when it reaches zero (W8), a setting of the session.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export, rename = "CountdownEnd")]
+pub enum OnEnd {
+    /// The segment stops at zero and its planned time is logged.
+    #[default]
+    Stop,
+    /// The timer keeps counting; the time past zero shows as overtime.
+    Continue,
+}
+
+/// The instant a running countdown reached zero, if it did by `now` and stops there (W8).
+/// Settling it is a [`Command::Stop`] at that instant, so exactly the planned time is logged.
+#[must_use]
+pub fn ended_at(timer: &Timer, now: DateTime<Utc>, on_end: OnEnd) -> Option<DateTime<Utc>> {
+    if on_end != OnEnd::Stop || timer.state != State::Running {
+        return None;
+    }
+    let planned = timer.planned_ms?;
+    let started = timer.started_at?;
+    let left = planned.saturating_sub(timer.accumulated_ms).max(0);
+    let end = started + chrono::Duration::milliseconds(left);
+    (end <= now).then_some(end)
+}
+
 /// The timer of a session. While stopped, `mode` and `item_id` are what the next start uses.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Timer {
@@ -310,6 +336,44 @@ mod tests {
             item_id: item,
             planned_ms: None,
         }
+    }
+
+    #[test]
+    fn w8_a_countdown_ends_once_its_planned_time_is_used_and_only_when_it_stops_there() {
+        let (running, _) = apply(
+            &Timer::STOPPED,
+            start(Mode::Pomodoro, None),
+            at(0),
+            POMODORO,
+        )
+        .unwrap();
+        assert_eq!(ended_at(&running, at(24), OnEnd::Stop), None);
+        assert_eq!(ended_at(&running, at(25), OnEnd::Stop), Some(at(25)));
+        assert_eq!(ended_at(&running, at(90), OnEnd::Stop), Some(at(25)));
+        assert_eq!(ended_at(&running, at(90), OnEnd::Continue), None);
+        // Paused for 10 minutes after 10: the end moves by the pause.
+        let (paused, _) = apply(&running, Command::Pause, at(10), POMODORO).unwrap();
+        assert_eq!(ended_at(&paused, at(90), OnEnd::Stop), None);
+        let (resumed, _) = apply(&paused, Command::Resume, at(20), POMODORO).unwrap();
+        assert_eq!(ended_at(&resumed, at(40), OnEnd::Stop), Some(at(35)));
+        // A stopwatch has no end.
+        let (watch, _) = apply(
+            &Timer::STOPPED,
+            start(Mode::Stopwatch, None),
+            at(0),
+            POMODORO,
+        )
+        .unwrap();
+        assert_eq!(ended_at(&watch, at(600), OnEnd::Stop), None);
+        // Stopping at the end logs exactly the planned time.
+        let end = ended_at(&resumed, at(40), OnEnd::Stop).unwrap();
+        let (_, log) = apply(&resumed, Command::Stop, end, POMODORO).unwrap();
+        assert_eq!(
+            log,
+            LogChange::Close {
+                active_ms: POMODORO
+            }
+        );
     }
 
     #[test]

@@ -84,10 +84,15 @@ describe("timer arithmetic (ARCHITECTURE §11)", () => {
       planned_ms: 25 * MIN,
     };
     const face = clockFace(timer, T0 + 8 * MIN + offset);
-    expect(face).toEqual({ ms: 12 * MIN, countdown: true, overtime: false });
+    expect(face).toEqual({ ms: 12 * MIN, countdown: true, overtime: false, overMs: 0 });
     expect(formatClock(face.ms, true)).toBe("12:00");
-    // Past the plan: zero and overtime, never negative.
-    expect(clockFace(timer, T0 + 40 * MIN)).toEqual({ ms: 0, countdown: true, overtime: true });
+    // Past the plan: zero and overtime, never negative; how far past is kept (W8).
+    expect(clockFace(timer, T0 + 40 * MIN)).toEqual({
+      ms: 0,
+      countdown: true,
+      overtime: true,
+      overMs: 18 * MIN,
+    });
   });
 
   it("counts up for the stopwatch and freezes while paused", () => {
@@ -333,6 +338,95 @@ describe("session screen (W1-W4)", () => {
     expect(await screen.findByRole("button", { name: "Kişisel oturum başlat" })).toBeTruthy();
     await waitFor(() => {
       expect(server.calls.some((c) => c.path === "/sessions/s1/close")).toBe(true);
+    });
+  });
+});
+
+describe("countdown end and settings (W2, W8)", () => {
+  const over = (startedMinAgo: number): SessionTimer => ({
+    state: "running",
+    mode: "pomodoro",
+    item_id: null,
+    started_at: iso(Date.now() - startedMinAgo * MIN),
+    accumulated_ms: 0,
+    planned_ms: 25 * MIN,
+  });
+
+  it("shows the time past zero when the session keeps counting", async () => {
+    const server = fakeServer({
+      "GET /me": () => json(200, user),
+      "GET /sessions/current": () =>
+        json(
+          200,
+          session(over(28), {
+            server_time: iso(Date.now()),
+            pomodoro: {
+              work_ms: 25 * MIN,
+              short_break_ms: 5 * MIN,
+              long_break_ms: 15 * MIN,
+              on_end: "continue",
+            },
+          }),
+        ),
+    });
+    await open(server);
+    expect(await screen.findByLabelText("Süre")).toHaveTextContent(/^\+03:0\d$/);
+    expect(screen.getByText("Süre doldu · +3 dk")).toBeTruthy();
+  });
+
+  it("reads the session again at zero when it stops there", async () => {
+    let reads = 0;
+    const server = fakeServer({
+      "GET /me": () => json(200, user),
+      "GET /sessions/current": () => {
+        reads += 1;
+        return json(
+          200,
+          reads === 1
+            ? session(over(26), { server_time: iso(Date.now()) })
+            : session(stopped, { server_time: iso(Date.now()) }),
+        );
+      },
+    });
+    await open(server);
+    // The server has stopped it: the clock shows the next start, not a frozen zero.
+    await waitFor(() => {
+      expect(reads).toBeGreaterThan(1);
+    });
+    expect(await screen.findByRole("button", { name: "Başlat" })).toBeTruthy();
+    expect(screen.queryByText("Süre doldu.")).toBeNull();
+  });
+
+  it("changes the lengths and the end behavior mid-session", async () => {
+    const server = fakeServer({
+      "GET /me": () => json(200, user),
+      "GET /sessions/current": () => json(200, session(stopped)),
+      "PATCH /sessions/s1": (call) =>
+        json(
+          200,
+          session(stopped, {
+            pomodoro: (call.body as { pomodoro: WorkSession["pomodoro"] }).pomodoro,
+          }),
+        ),
+    });
+    await open(server);
+    await fireEvent.press(await screen.findByRole("button", { name: "Oturum ayarları" }));
+    await fireEvent.changeText(screen.getAllByLabelText("Çalışma (dk)").at(-1)!, "50");
+    await fireEvent.press(screen.getByRole("radio", { name: "Saymaya devam et" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Kaydet" }));
+    await waitFor(() => {
+      expect(server.calls.find((c) => c.method === "PATCH")?.body).toEqual({
+        pomodoro: {
+          work_ms: 50 * MIN,
+          short_break_ms: 5 * MIN,
+          long_break_ms: 15 * MIN,
+          on_end: "continue",
+        },
+      });
+    });
+    // The next pomodoro is 50 minutes.
+    await waitFor(() => {
+      expect(screen.getByRole("timer", { name: "Süre" })).toHaveTextContent("50:00");
     });
   });
 });

@@ -14,8 +14,8 @@ use identity::{EmailSettings, IdentityService};
 use items::{CreateItemRequest, ItemsAccessContext, ItemsService};
 use kernel::email::RecordingEmailSender;
 use kernel::{AppError, FixedClock};
-use sessions::timer::{Command, Mode, State};
-use sessions::{OpenRequest, PomodoroConfig, WorkSessions};
+use sessions::timer::{Command, Mode, OnEnd, State};
+use sessions::{OpenRequest, PomodoroConfig, UpdateRequest, WorkSessions};
 use uuid::Uuid;
 
 fn t0() -> DateTime<Utc> {
@@ -273,10 +273,94 @@ async fn sessions_and_items_of_others_stay_hidden() {
             work_ms: 10,
             short_break_ms: 60_000,
             long_break_ms: 60_000,
+            ..PomodoroConfig::default()
         }),
     };
     assert!(matches!(
         w.sessions.open(w.user("cem@example.com").await, bad).await,
+        Err(AppError::Validation(_))
+    ));
+}
+
+/// W8: a countdown stops at zero and logs its planned time; "continue" keeps counting. W2: the
+/// lengths change mid-session, from the next start.
+#[tokio::test]
+async fn w8_a_countdown_stops_at_zero_or_keeps_counting_and_w2_lengths_change_mid_session() {
+    let w = World::new().await;
+    let ada = w.user("ada@example.com").await;
+    let s = w
+        .sessions
+        .open(ada, OpenRequest::default())
+        .await
+        .unwrap()
+        .id;
+    let pomodoro = Command::Start {
+        mode: Mode::Pomodoro,
+        item_id: None,
+        planned_ms: None,
+    };
+    w.sessions.command(ada, s, pomodoro).await.unwrap();
+    w.wait(30);
+    // Read 5 minutes after it ran out: stopped, with exactly 25 minutes logged.
+    let read = w.sessions.get(ada, s).await.unwrap();
+    assert_eq!(read.timer.state, State::Stopped);
+    assert_eq!(read.segments.len(), 1);
+    assert_eq!(read.segments[0].active_ms, 25 * 60_000);
+    assert_eq!(
+        read.segments[0].ended_at,
+        Some(t0() + Duration::minutes(25))
+    );
+
+    // Keep counting, with 50-minute pomodoros from now on.
+    let settings = PomodoroConfig {
+        work_ms: 50 * 60_000,
+        on_end: OnEnd::Continue,
+        ..PomodoroConfig::default()
+    };
+    let updated = w
+        .sessions
+        .update(ada, s, UpdateRequest { pomodoro: settings })
+        .await
+        .unwrap();
+    assert_eq!(updated.pomodoro, settings);
+    let started = w.sessions.command(ada, s, pomodoro).await.unwrap();
+    assert_eq!(started.timer.planned_ms, Some(50 * 60_000));
+    w.wait(53);
+    let over = w.sessions.get(ada, s).await.unwrap();
+    assert_eq!(over.timer.state, State::Running);
+    // Back to "stop" after it ran over: it stops now, keeping all 53 minutes.
+    let stopped = w
+        .sessions
+        .update(
+            ada,
+            s,
+            UpdateRequest {
+                pomodoro: PomodoroConfig {
+                    on_end: OnEnd::Stop,
+                    ..settings
+                },
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(stopped.timer.state, State::Stopped);
+    assert_eq!(stopped.segments[1].active_ms, 53 * 60_000);
+
+    // A stopwatch never stops by itself; bad lengths are refused.
+    w.sessions.command(ada, s, stopwatch(None)).await.unwrap();
+    w.wait(300);
+    assert_eq!(
+        w.sessions.get(ada, s).await.unwrap().timer.state,
+        State::Running
+    );
+    let bad = PomodoroConfig {
+        work_ms: 0,
+        ..settings
+    };
+    assert!(matches!(
+        w.sessions
+            .update(ada, s, UpdateRequest { pomodoro: bad })
+            .await,
         Err(AppError::Validation(_))
     ));
 }

@@ -146,6 +146,7 @@ import type {
   UpdateItemRequest,
   UpdateProfileRequest,
   UpdateSavedViewRequest,
+  UpdateSessionRequest,
   UpdateSubtaskRequest,
   UpdateTaskRequest,
   VerifyEmailRequest,
@@ -601,6 +602,9 @@ export function endpoints(api: ApiClient) {
       /** The open work session; a 404 when there is none. */
       current: () => api.get<WorkSession>("/sessions/current"),
       get: (id: string) => api.get<WorkSession>(`/sessions/${encodeURIComponent(id)}`),
+      /** The session's settings: pomodoro lengths and what a countdown does at zero (W2, W8). */
+      update: (id: string, body: UpdateSessionRequest, options?: MutationOptions) =>
+        api.patch<WorkSession>(`/sessions/${encodeURIComponent(id)}`, body, options),
       /** Start, pause, resume, stop or switch the item (PRD W2, W3). */
       command: (id: string, body: TimerCommand, options?: MutationOptions) =>
         api.post<WorkSession>(`/sessions/${encodeURIComponent(id)}/timer`, body, options),
