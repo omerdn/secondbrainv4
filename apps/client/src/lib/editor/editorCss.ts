@@ -23,8 +23,8 @@ export const EDITOR_CSS = `
 .collab-editor .ProseMirror blockquote { border-left: 3px solid rgba(127,127,127,0.5); padding-left: 12px; opacity: 0.85; }
 .collab-editor .ProseMirror pre { background: rgba(127,127,127,0.15); border-radius: 6px; padding: 10px 12px; font-family: ui-monospace, monospace; white-space: pre-wrap; }
 .collab-editor .ProseMirror code { font-family: ui-monospace, monospace; }
-.collab-editor .ProseMirror table { border-collapse: collapse; margin: 8px 0; width: 100%; }
-.collab-editor .ProseMirror td, .collab-editor .ProseMirror th { border: 1px solid rgba(127,127,127,0.45); padding: 4px 8px; vertical-align: top; min-width: 60px; }
+.collab-editor .ProseMirror table { border-collapse: collapse; margin: 8px 0; width: 100%; table-layout: fixed; }
+.collab-editor .ProseMirror td, .collab-editor .ProseMirror th { border: 1px solid rgba(127,127,127,0.45); padding: 4px 8px; vertical-align: top; min-width: 60px; overflow-wrap: anywhere; word-break: break-word; white-space: pre-wrap; }
 .collab-editor .ProseMirror th { font-weight: 600; background: rgba(127,127,127,0.12); }
 .collab-editor[data-readonly="true"] .ProseMirror { opacity: 0.6; }
 .collab-toolbar button { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; border: 1px solid transparent; border-radius: 6px; padding: 2px 6px; font-size: 13px; color: rgb(var(--color-foreground)); background: transparent; cursor: pointer; }

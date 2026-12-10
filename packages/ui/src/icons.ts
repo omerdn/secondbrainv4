@@ -105,6 +105,8 @@ export const icons = {
   table: ion("grid-outline"),
   addRow: ion("reorder-four-outline"),
   addColumn: ion("pause-outline"),
+  deleteRow: ion("reorder-two-outline"),
+  deleteColumn: ion("remove-outline"),
   deleteTable: ion("trash-bin-outline"),
 } as const satisfies Record<string, IconGlyph>;
 

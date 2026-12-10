@@ -763,6 +763,8 @@ export const tr = {
       table: "Tablo",
       addRow: "Satır ekle",
       addColumn: "Sütun ekle",
+      deleteRow: "Satırı sil",
+      deleteColumn: "Sütunu sil",
       deleteTable: "Tabloyu sil",
       link: "Bağlantı ekle",
     },

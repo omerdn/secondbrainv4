@@ -18,6 +18,7 @@ import {
 } from "./collab";
 import { EDITOR_CSS } from "./editorCss";
 import { previewNode } from "./embeds";
+import { NoNestedTables } from "./tables";
 import { pageExtensions } from "./schema";
 
 /** "Add link": asks the server what the link becomes and inserts it. */
@@ -106,6 +107,8 @@ type ActionKey =
   | "table"
   | "addRow"
   | "addColumn"
+  | "deleteRow"
+  | "deleteColumn"
   | "deleteTable";
 
 type Action = {
@@ -168,10 +171,18 @@ const ACTIONS: Action[] = [
   },
   { key: "addRow", run: (e) => e.chain().focus().addRowAfter().run() },
   { key: "addColumn", run: (e) => e.chain().focus().addColumnAfter().run() },
+  { key: "deleteRow", run: (e) => e.chain().focus().deleteRow().run() },
+  { key: "deleteColumn", run: (e) => e.chain().focus().deleteColumn().run() },
   { key: "deleteTable", run: (e) => e.chain().focus().deleteTable().run() },
 ];
 
-const TABLE_ONLY = new Set<ActionKey>(["addRow", "addColumn", "deleteTable"]);
+const TABLE_ONLY = new Set<ActionKey>([
+  "addRow",
+  "addColumn",
+  "deleteRow",
+  "deleteColumn",
+  "deleteTable",
+]);
 
 /** UX1: each action is drawn from the shared icon dictionary; its name stays in aria-label. */
 const ACTION_ICON: Record<ActionKey, IconMeaning> = {
@@ -187,6 +198,8 @@ const ACTION_ICON: Record<ActionKey, IconMeaning> = {
   table: "table",
   addRow: "addRow",
   addColumn: "addColumn",
+  deleteRow: "deleteRow",
+  deleteColumn: "deleteColumn",
   deleteTable: "deleteTable",
 };
 
@@ -212,7 +225,8 @@ function Toolbar({ editor, editable }: { editor: Editor; editable: boolean }) {
           type="button"
           aria-label={t(`editor.actions.${action.key}`)}
           aria-pressed={action.active === undefined ? undefined : state.active[action.key]}
-          disabled={!editable}
+          // Y4: no table inside a table.
+          disabled={!editable || (action.key === "table" && state.inTable)}
           onMouseDown={(event) => {
             // Keep the selection in the editor.
             event.preventDefault();
@@ -296,6 +310,7 @@ export function CollabEditor({ pageId, user, readOnly = false, onPresence }: Col
     editable: false,
     extensions: [
       ...pageExtensions(),
+      NoNestedTables,
       Collaboration.configure({ document: doc, field: PAGE_FIELD }),
       CollaborationCaret.configure({
         provider,
