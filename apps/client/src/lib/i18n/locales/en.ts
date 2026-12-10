@@ -1273,6 +1273,10 @@ export const en: Catalog = {
     },
     presetWithMinutes: "{{name}} · {{minutes}} min",
     timeUp: "Time is up.",
+    endNotice: {
+      work: "Pomodoro done",
+      rest: "Break over",
+    },
     overtime: "Time is up · +{{minutes}} min",
     settings: {
       open: "Session settings",
@@ -1281,6 +1285,11 @@ export const en: Catalog = {
       onEnd: "When a pomodoro ends",
       stop: "Stop and save",
       continue: "Keep counting",
+      device: "On this device",
+      ring: "Ring when it ends",
+      notifyOn: "Notifications are on.",
+      notifyAsk: "Allow notifications",
+      notifyDenied: "Notifications are blocked in the browser settings.",
       save: "Save",
     },
     start: "Start",

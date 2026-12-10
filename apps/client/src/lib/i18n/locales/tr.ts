@@ -1280,6 +1280,10 @@ export const tr = {
     },
     presetWithMinutes: "{{name}} · {{minutes}} dk",
     timeUp: "Süre doldu.",
+    endNotice: {
+      work: "Pomodoro bitti",
+      rest: "Mola bitti",
+    },
     overtime: "Süre doldu · +{{minutes}} dk",
     settings: {
       open: "Oturum ayarları",
@@ -1288,6 +1292,11 @@ export const tr = {
       onEnd: "Pomodoro bitince",
       stop: "Durdur ve kaydet",
       continue: "Saymaya devam et",
+      device: "Bu cihazda",
+      ring: "Bitince zil çal",
+      notifyOn: "Bildirimler açık.",
+      notifyAsk: "Bildirimlere izin ver",
+      notifyDenied: "Bildirimler tarayıcı ayarlarından kapatılmış.",
       save: "Kaydet",
     },
     start: "Başlat",
