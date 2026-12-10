@@ -308,6 +308,93 @@ describe("tracker detail (K1-K3)", () => {
   });
 });
 
+describe("deleting entries and trackers (K4)", () => {
+  const owner = {
+    permissions: ["view", "edit", "share", "link", "manage", "delete"],
+    reasons: [{ kind: "owner" }],
+  };
+  const editor = { permissions: ["view", "edit"], reasons: [{ kind: "assignee" }] };
+
+  it("deletes one's own entry after confirming and reads the summary again", async () => {
+    let reads = 0;
+    const server = fakeServer({
+      ...detailRoutes,
+      "GET /access/items/t1/explanation": () => json(200, editor),
+      "GET /trackers/t1/summary": () => {
+        reads += 1;
+        return json(200, summary);
+      },
+      "DELETE /trackers/t1/entries/e1": () => json(204),
+    });
+    await open(server, "/trackers/t1");
+    await fireEvent.press(
+      await screen.findByRole("button", { name: "Kaydı sil: 2026-11-23 30,5 TL" }),
+    );
+    expect(server.calls.some((call) => call.method === "DELETE")).toBe(false);
+    await fireEvent.press(screen.getByRole("button", { name: "Evet, sil" }));
+    await waitFor(() => {
+      expect(reads).toBeGreaterThan(1);
+    });
+    const removed = server.calls.find((call) => call.method === "DELETE");
+    expect(removed?.path).toBe("/trackers/t1/entries/e1");
+    // Not the owner: the tracker itself cannot be deleted here.
+    expect(screen.queryByRole("button", { name: "Takibi sil" })).toBeNull();
+  });
+
+  it("does not offer someone else's entry to a non-owner", async () => {
+    await open(
+      fakeServer({
+        ...detailRoutes,
+        "GET /access/items/t1/explanation": () => json(200, editor),
+        "GET /trackers/t1/entries": () =>
+          json(200, {
+            items: [{ ...entry("e9", "4", "2026-11-23"), user_id: "u2" }],
+            next_cursor: null,
+          }),
+      }),
+      "/trackers/t1",
+    );
+    expect(await screen.findByText("4 TL")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Kaydı sil/ })).toBeNull();
+  });
+
+  it("lets the owner delete anyone's entry and move the tracker to the trash", async () => {
+    const server = fakeServer({
+      ...detailRoutes,
+      "GET /access/items/t1/explanation": () => json(200, owner),
+      "GET /trackers/t1/entries": () =>
+        json(200, {
+          items: [{ ...entry("e9", "4", "2026-11-23"), user_id: "u2" }],
+          next_cursor: null,
+        }),
+      "DELETE /items/t1": () => json(200, { ...item, deleted_at: at }),
+    });
+    await open(server, "/trackers/t1");
+    expect(await screen.findByRole("button", { name: "Kaydı sil: 2026-11-23 4 TL" })).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Takibi sil" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Çöpe at" }));
+    await waitFor(() => {
+      expect(
+        server.calls.some((call) => call.method === "DELETE" && call.path === "/items/t1"),
+      ).toBe(true);
+    });
+  });
+
+  it("says when only the owner may delete", async () => {
+    await open(
+      fakeServer({
+        ...detailRoutes,
+        "GET /access/items/t1/explanation": () => json(200, owner),
+        "DELETE /items/t1": () => apiError(403, "forbidden"),
+      }),
+      "/trackers/t1",
+    );
+    await fireEvent.press(await screen.findByRole("button", { name: "Takibi sil" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Çöpe at" }));
+    expect(await screen.findByText("Yalnız sahibi silebilir.")).toBeTruthy();
+  });
+});
+
 describe("side-by-side progress (AK5)", () => {
   it("puts the reader first, then the others by value", () => {
     const people = [

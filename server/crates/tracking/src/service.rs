@@ -375,7 +375,9 @@ impl TrackerEntries {
         ))
     }
 
-    /// Deletes an entry. One's own needs EDIT, someone else's needs MANAGE.
+    /// Deletes an entry (K4): the person who entered it (EDIT) or the tracker's owner, that is
+    /// whoever may delete the tracker itself (DELETE, V6). Progress is computed from the live
+    /// entries, so it follows at once.
     ///
     /// # Errors
     /// [`AppError::NotFound`] for an unknown or already deleted entry, [`AppError::Forbidden`],
@@ -391,7 +393,7 @@ impl TrackerEntries {
             .ok_or(AppError::NotFound)?;
         if stored.user_id != actor {
             self.permissions
-                .require(&self.pool, actor, tracker, Perms::MANAGE)
+                .require(&self.pool, actor, tracker, Perms::DELETE)
                 .await?;
         }
         let deleted = repo::soft_delete_entry(&self.pool, tracker, entry, self.clock.now())

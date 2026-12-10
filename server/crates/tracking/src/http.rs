@@ -10,7 +10,7 @@
 //! | GET    | `/trackers/{id}/summary` | 200 [`TrackerSummary`]; current period, VIEW |
 //! | POST   | `/trackers/{id}/entries` | 201 [`EntryView`]; EDIT |
 //! | GET    | `/trackers/{id}/entries?from=&to=&limit=&cursor=` | 200 `Page<TrackerEntry>`; VIEW |
-//! | DELETE | `/trackers/{id}/entries/{entry_id}` | 204; own: EDIT, someone else's: MANAGE |
+//! | DELETE | `/trackers/{id}/entries/{entry_id}` | 204; own: EDIT, someone else's: DELETE (owner, K4) |
 
 use axum::extract::{FromRef, Path, Query, State};
 use axum::http::StatusCode;
