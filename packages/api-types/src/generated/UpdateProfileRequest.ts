@@ -10,10 +10,6 @@ export type UpdateProfileRequest = {
  */
 username?: string, 
 /**
- * Name shown to other people (1–100 characters after trimming).
- */
-display_name?: string, 
-/**
  * `https` URL of an image hosted elsewhere. `null` or `""` removes the avatar.
  */
 avatar_url?: string | null, 

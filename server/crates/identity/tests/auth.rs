@@ -282,7 +282,8 @@ async fn ak6_an_older_client_gets_a_free_username_from_its_name() {
     let second = json_body(app.register("ada2@example.test", "native").await).await;
     assert_eq!(first["user"]["username"], "Ada");
     assert_eq!(second["user"]["username"], "Ada2");
-    assert_eq!(second["user"]["display_name"], "Ada");
+    // AK6: the username is the name others see (T7.7.47).
+    assert_eq!(second["user"]["display_name"], "Ada2");
 }
 
 #[tokio::test]

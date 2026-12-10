@@ -138,7 +138,8 @@ async fn patch_updates_all_four_fields_and_persists() {
     assert_eq!(response.status(), StatusCode::OK);
     let body = json_body(response).await;
     assert_eq!(body["date_format"], "yyyy-mm-dd");
-    assert_eq!(body["display_name"], "Ada Lovelace");
+    // AK6: a shown name from an older client is ignored; others see the username.
+    assert_eq!(body["display_name"], "Ada");
     assert_eq!(body["avatar_url"], "https://cdn.example.test/ada.png");
     assert_eq!(body["timezone"], "Europe/Istanbul");
     assert_eq!(body["locale"], "en-US");
@@ -157,15 +158,15 @@ async fn absent_fields_are_unchanged_and_null_clears_the_avatar() {
         .await;
     assert_eq!(set.status(), StatusCode::OK);
 
-    // Only the name changes; the avatar and time zone stay.
+    // A shown name is ignored (AK6); the avatar and time zone stay.
     let renamed = json_body(app.patch(&token, json!({ "display_name": "Grace" })).await).await;
-    assert_eq!(renamed["display_name"], "Grace");
+    assert_eq!(renamed["display_name"], "Ada");
     assert_eq!(renamed["avatar_url"], "https://x.test/a.png");
     assert_eq!(renamed["timezone"], "Asia/Tokyo");
 
     let cleared = json_body(app.patch(&token, json!({ "avatar_url": null })).await).await;
     assert_eq!(cleared["avatar_url"], Value::Null);
-    assert_eq!(cleared["display_name"], "Grace");
+    assert_eq!(cleared["display_name"], "Ada");
 
     // An empty body is a no-op read.
     let same = json_body(app.patch(&token, json!({})).await).await;
@@ -222,9 +223,9 @@ async fn a_user_only_changes_their_own_profile() {
     let app = App::new().await;
     let ada = app.token("ada@example.test").await;
     let grace = app.token("grace@example.test").await;
-    let response = app.patch(&ada, json!({ "display_name": "Ada L." })).await;
+    let response = app.patch(&ada, json!({ "timezone": "Asia/Tokyo" })).await;
     assert_eq!(response.status(), StatusCode::OK);
-    assert_eq!(app.me(&grace).await["display_name"], "Ada");
+    assert_eq!(app.me(&grace).await["timezone"], "UTC");
     assert_eq!(app.me(&grace).await["email"], "grace@example.test");
 }
 
