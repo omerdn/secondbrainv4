@@ -174,6 +174,7 @@ impl World {
                     CompleteRoutineRequest {
                         date: Some(day(d)),
                         count: None,
+                        entries: None,
                     },
                 )
                 .await

@@ -41,6 +41,11 @@ pub struct CompleteRoutineRequest {
     #[serde(default)]
     #[ts(optional)]
     pub count: Option<i32>,
+    /// Amounts for the routine's linked trackers (R14); a tracker left out gets nothing
+    /// ("Kaydetme").
+    #[serde(default)]
+    #[ts(optional)]
+    pub entries: Option<Vec<crate::linked::TrackerAmount>>,
 }
 
 /// `DELETE /routines/{id}/completions` query.
@@ -223,6 +228,9 @@ impl RoutinesService {
         self.require_live(actor, id).await?;
         let count = request.count.unwrap_or(1);
         check_count(count)?;
+        let amounts = self
+            .check_amounts(id, request.entries.unwrap_or_default())
+            .await?;
         let now = self.clock.now();
         let mut tx = self.pool.begin().await.map_err(internal)?;
         let row = repo::lock_routine(&mut tx, id)
@@ -260,6 +268,20 @@ impl RoutinesService {
         let added = tracking::repo::insert_entry(&mut *tx, &entry, now)
             .await
             .map_err(internal)?;
+        if !amounts.is_empty() {
+            // R14: the linked trackers get their entries from `tracking`, carrying this one's id.
+            let event = tracking::RoutineCompletionLogged {
+                routine_id: id,
+                completion_id: added.id,
+                user_id: actor,
+                local_date: date,
+                occurred_at: added.occurred_at,
+                values: amounts,
+            };
+            db::outbox::publish(&mut tx, &event)
+                .await
+                .map_err(internal)?;
+        }
         entries.push(added);
         let (done, _) = self.counts(&row, &entries).await?.day(date, target);
         // A1: the day is recorded as completed once, when it reaches its target.
@@ -311,6 +333,14 @@ impl RoutinesService {
         if let Some(at) = entries.iter().rposition(|entry| entry.user_id == actor) {
             let entry = entries.remove(at);
             tracking::repo::soft_delete_entry(&mut *tx, id, entry.id, now)
+                .await
+                .map_err(internal)?;
+            // R14: the entries written for it go too; the reverse never happens.
+            let event = tracking::RoutineCompletionUndone {
+                routine_id: id,
+                completion_id: entry.id,
+            };
+            db::outbox::publish(&mut tx, &event)
                 .await
                 .map_err(internal)?;
             self.items

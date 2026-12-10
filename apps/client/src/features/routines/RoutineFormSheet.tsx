@@ -44,6 +44,7 @@ import {
   validateForm,
   WEEKDAYS,
 } from "./recurrence";
+import { LinkedTrackersField } from "./LinkedTrackers";
 import { TimeField } from "./TimeField";
 
 const MONTH_DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
@@ -134,6 +135,7 @@ export function RoutineFormSheet({
   const [day, setDay] = useState("");
   const [dateError, setDateError] = useState(false);
   const [tagIds, setTagIds] = useState<string[]>([]);
+  const [linkedTrackers, setLinkedTrackers] = useState<string[] | null>(null);
   const [extras, setExtras] = useState<CreationExtras>(() => emptyExtras("assignee"));
   const warnUntagged = useAttachWarning();
   const { share, dialog } = useShareAfterCreate();
@@ -141,11 +143,19 @@ export function RoutineFormSheet({
   const resetWizard = useRef<() => void>(() => undefined);
   const create = useIdempotentMutation<
     { routine: Routine; key: string },
-    { body: CreateRoutineRequest; tagIds: string[] }
+    { body: CreateRoutineRequest; tagIds: string[]; trackerIds: string[] }
   >(
-    async ({ body, tagIds: chosen }, idempotencyKey) => {
+    async ({ body, tagIds: chosen, trackerIds }, idempotencyKey) => {
       const created = await api.routines.create(body, { idempotencyKey });
       warnUntagged(await attachTags(api, created.item.id, chosen, idempotencyKey));
+      if (trackerIds.length > 0) {
+        // R14: "Takibe işle"; a retry links the same trackers again, which changes nothing.
+        await api.routines.setTrackers(
+          created.item.id,
+          { tracker_ids: trackerIds },
+          { idempotencyKey: `${idempotencyKey}:trackers` },
+        );
+      }
       return { routine: created, key: idempotencyKey };
     },
     {
@@ -156,6 +166,7 @@ export function RoutineFormSheet({
           setForm(initial());
           setErrors({});
           setTagIds([]);
+          setLinkedTrackers(null);
           setExtras(emptyExtras("assignee"));
           resetWizard.current();
           onCreated(routine);
@@ -233,7 +244,12 @@ export function RoutineFormSheet({
       return;
     }
     setErrors({});
-    create.mutate({ body: { ...result.request, ...teamField(placement) }, tagIds });
+    create.mutate({
+      body: { ...result.request, ...teamField(placement) },
+      tagIds,
+      // A team routine has no personal owner, so R14 cannot hold.
+      trackerIds: placement === null ? (linkedTrackers ?? []) : [],
+    });
   };
 
   const titleSection = (
@@ -442,6 +458,9 @@ export function RoutineFormSheet({
     <View className="gap-3">
       <TeamPlacementFields value={placement} me={me} onChange={setPlacement} />
       <TagSelect value={tagIds} onChange={setTagIds} />
+      {placement === null ? (
+        <LinkedTrackersField me={me} value={linkedTrackers} onChange={setLinkedTrackers} />
+      ) : null}
       <MembersField
         kind="routine"
         value={extras}

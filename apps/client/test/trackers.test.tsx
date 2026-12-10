@@ -479,6 +479,7 @@ describe("side-by-side progress (AK5)", () => {
             ],
             pending: [],
             can_manage: true,
+            synced_with: [],
           }),
       }),
       "/trackers/t1",

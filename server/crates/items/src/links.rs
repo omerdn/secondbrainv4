@@ -19,6 +19,8 @@ use crate::service::{COLUMNS, ItemRow, ItemsService, LIST_LIMIT};
 
 const PAGE: &str = "page";
 const GOAL: &str = "goal";
+const ROUTINE: &str = "routine";
+const TRACKER: &str = "tracker";
 
 /// Which end of the link the listed item is, seen from the item being read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
@@ -44,12 +46,13 @@ pub struct ItemLink {
 }
 
 /// Whether B1 allows a link from `source` to `target`: pages to tasks, routines, goals and
-/// trackers; tasks, routines and trackers to goals.
+/// trackers; tasks, routines and trackers to goals; routines to trackers (R14).
 #[must_use]
 pub fn link_allowed(source: &str, target: &str) -> bool {
     match source {
         PAGE => matches!(target, "task" | "routine" | "goal" | "tracker"),
-        "task" | "routine" | "tracker" => target == "goal",
+        ROUTINE => matches!(target, "goal" | TRACKER),
+        "task" | "tracker" => target == "goal",
         _ => false,
     }
 }
@@ -109,7 +112,70 @@ impl ItemsService {
             ));
             errors.into_result()?;
         }
+        if target.kind == TRACKER && self.load_kind(source_id).await? == ROUTINE {
+            // R14: only the routine sets its trackers, under the same owner and members.
+            let mut errors = ValidationErrors::new();
+            errors.push(FieldError::new(
+                "target_item_id",
+                FieldErrorCode::Invalid,
+                "link it from the routine",
+            ));
+            errors.into_result()?;
+        }
         self.insert_link(actor, source_id, target, false).await
+    }
+
+    /// Links `routine` to `tracker` once the routines module has checked R14 (one owner, the
+    /// same members). Needs VIEW on both; members are kept the same from then on.
+    ///
+    /// # Errors
+    /// As [`Self::link`].
+    pub async fn link_routine_to_tracker(
+        &self,
+        actor: Uuid,
+        routine: Uuid,
+        tracker: Uuid,
+    ) -> Result<ItemLink, AppError> {
+        self.require(actor, routine, Perms::VIEW).await?;
+        self.require(actor, tracker, Perms::VIEW).await?;
+        let target = self.load(tracker).await?.ok_or(AppError::NotFound)?;
+        if target.kind != TRACKER || self.load_kind(routine).await? != ROUTINE {
+            return Err(AppError::NotFound);
+        }
+        self.insert_link(actor, routine, target, false).await
+    }
+
+    /// Removes the link from `routine` to `tracker` once the routines module has checked the
+    /// caller may; members stop following each other.
+    ///
+    /// # Errors
+    /// [`AppError::NotFound`] or [`AppError::Internal`].
+    pub async fn unlink_routine_from_tracker(
+        &self,
+        actor: Uuid,
+        routine: Uuid,
+        tracker: Uuid,
+    ) -> Result<(), AppError> {
+        self.require(actor, routine, Perms::VIEW).await?;
+        self.remove_link(actor, routine, tracker).await
+    }
+
+    /// The trackers `routine` is linked to that are not in the trash, oldest link first; with
+    /// no caller, for the routines module that checked access itself.
+    ///
+    /// # Errors
+    /// [`AppError::Internal`].
+    pub async fn trackers_of_routine(&self, routine: Uuid) -> Result<Vec<Uuid>, AppError> {
+        sqlx::query_scalar(
+            "SELECT l.target_item_id FROM item_links l
+             JOIN items t ON t.id = l.target_item_id
+             WHERE l.source_item_id = $1 AND t.kind = 'tracker' AND t.deleted_at IS NULL
+             ORDER BY l.created_at, l.id",
+        )
+        .bind(routine)
+        .fetch_all(&self.pool)
+        .await
+        .map_err(internal)
     }
 
     /// Links `item` to `goal` once the goals module has checked D8; `share` makes the goal's

@@ -1,5 +1,5 @@
 import { useApi, useIdempotentMutation } from "@secondbrain/api-client/react";
-import type { Routine, RoutineDay } from "@secondbrain/api-types";
+import type { Routine, RoutineDay, TrackerAmount } from "@secondbrain/api-types";
 import { Button, Card, cx, IconButton, Text } from "@secondbrain/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -17,6 +17,7 @@ import {
   heatmapWeeks,
 } from "./checkin";
 import { formatDay } from "./describe";
+import { useTrackerAmounts } from "./TrackerAmounts";
 
 const CELL = 14;
 const CELL_GAP = 3;
@@ -84,10 +85,14 @@ export function CheckInCard({ routine }: { routine: Routine }) {
     queryFn: () => api.routines.streak(id),
   });
   const refresh = () => client.invalidateQueries({ queryKey: ["routine", id] });
-  const add = useIdempotentMutation<RoutineDay, { date: string }>(
-    ({ date }, idempotencyKey) => api.routines.complete(id, { date }, { idempotencyKey }),
+  const add = useIdempotentMutation<RoutineDay, { date: string; entries?: TrackerAmount[] }>(
+    ({ date, entries }, idempotencyKey) =>
+      api.routines.complete(id, { date, entries }, { idempotencyKey }),
     { onSuccess: refresh },
   );
+  const amounts = useTrackerAmounts(id, (date, entries) => {
+    add.mutate({ date, entries });
+  });
   const undo = useIdempotentMutation<RoutineDay, { date: string }>(
     ({ date }, idempotencyKey) => api.routines.undo(id, date, { idempotencyKey }),
     { onSuccess: refresh },
@@ -110,6 +115,7 @@ export function CheckInCard({ routine }: { routine: Routine }) {
 
   return (
     <Card className="gap-4">
+      {amounts.sheet}
       <View className="gap-2">
         <Text variant="label">{dayName}</Text>
         {days.isPending ? (
@@ -153,7 +159,7 @@ export function CheckInCard({ routine }: { routine: Routine }) {
             disabled={!markable || busy}
             loading={add.isPending}
             onPress={() => {
-              add.mutate({ date: selected });
+              amounts.start(selected);
             }}
           />
           <IconButton

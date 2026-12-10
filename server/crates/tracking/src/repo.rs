@@ -312,6 +312,91 @@ pub async fn soft_delete_entry(
     Ok(updated == 1)
 }
 
+/// Stores an entry written for a routine completion (R14). A second one for the same tracker and
+/// completion is not stored: returns `None`.
+///
+/// # Errors
+/// Database errors.
+pub async fn insert_sourced_entry(
+    conn: impl PgExecutor<'_>,
+    new: &NewEntry,
+    source_entry_id: Uuid,
+    now: DateTime<Utc>,
+) -> sqlx::Result<Option<TrackerEntry>> {
+    let row = sqlx::query_as::<_, EntryRow>(sqlx::AssertSqlSafe(format!(
+        "INSERT INTO tracker_entries (id, tracker_item_id, user_id, value, occurred_at, local_date,
+                                      created_at, source_entry_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+         ON CONFLICT (tracker_item_id, source_entry_id) WHERE source_entry_id IS NOT NULL
+         DO NOTHING
+         RETURNING {ENTRY_COLUMNS}"
+    )))
+    .bind(kernel::Id::<()>::new_at(now).as_uuid())
+    .bind(new.tracker_item_id)
+    .bind(new.user_id)
+    .bind(new.value)
+    .bind(new.occurred_at)
+    .bind(new.local_date)
+    .bind(now)
+    .bind(source_entry_id)
+    .fetch_optional(conn)
+    .await?;
+    Ok(row.map(TrackerEntry::from))
+}
+
+/// Deletes the live entries written for `source_entry_id` (R14). Returns how many.
+///
+/// # Errors
+/// Database errors.
+pub async fn soft_delete_sourced_entries(
+    conn: impl PgExecutor<'_>,
+    source_entry_id: Uuid,
+    now: DateTime<Utc>,
+) -> sqlx::Result<u64> {
+    Ok(sqlx::query(
+        "UPDATE tracker_entries SET deleted_at = $2
+         WHERE source_entry_id = $1 AND deleted_at IS NULL",
+    )
+    .bind(source_entry_id)
+    .bind(now)
+    .execute(conn)
+    .await?
+    .rows_affected())
+}
+
+/// Whether an entry (of any tracker) exists and is not deleted.
+///
+/// # Errors
+/// Database errors.
+pub async fn entry_is_live(conn: impl PgExecutor<'_>, entry_id: Uuid) -> sqlx::Result<bool> {
+    sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM tracker_entries WHERE id = $1 AND deleted_at IS NULL)",
+    )
+    .bind(entry_id)
+    .fetch_one(conn)
+    .await
+}
+
+/// The value of `user`'s latest live entry on a tracker.
+///
+/// # Errors
+/// Database errors.
+pub async fn last_value(
+    conn: impl PgExecutor<'_>,
+    tracker_item_id: Uuid,
+    user_id: Uuid,
+) -> sqlx::Result<Option<Decimal>> {
+    sqlx::query_scalar(
+        "SELECT value FROM tracker_entries
+         WHERE tracker_item_id = $1 AND user_id = $2 AND deleted_at IS NULL
+         ORDER BY occurred_at DESC, id DESC LIMIT 1",
+    )
+    .bind(tracker_item_id)
+    .bind(user_id)
+    .fetch_optional(conn)
+    .await
+}
+
 /// Links an entry's note to its line on the process page (T3); a linked entry stays as it is.
 ///
 /// # Errors

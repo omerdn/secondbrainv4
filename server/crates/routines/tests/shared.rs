@@ -30,6 +30,7 @@ fn on(date: NaiveDate) -> CompleteRoutineRequest {
     CompleteRoutineRequest {
         date: Some(date),
         count: None,
+        entries: None,
     }
 }
 

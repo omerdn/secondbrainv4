@@ -8,6 +8,7 @@ import type {
   RoutineDay,
   RoutineToday,
   Today,
+  TrackerAmount,
 } from "@secondbrain/api-types";
 import { Button, Card, EmptyState, IconButton, Input, Sheet, Text } from "@secondbrain/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -17,6 +18,7 @@ import { useTranslation } from "react-i18next";
 import { Pressable, View } from "react-native";
 
 import { refreshWidgets } from "@/features/glance";
+import { useTrackerAmounts } from "@/features/routines";
 import { SessionGlanceCard } from "@/features/sessions";
 import { Screen } from "@/features/shell";
 import { WrappedCards } from "@/features/wrapped";
@@ -205,14 +207,18 @@ function RoutineRow({
   const api = useApi();
   const id = routine.item.id;
   const { day } = routine;
-  const mark = useIdempotentMutation<RoutineDay, undefined>(
-    (_, idempotencyKey) => api.routines.complete(id, { date: day.date }, { idempotencyKey }),
+  const mark = useIdempotentMutation<RoutineDay, TrackerAmount[] | undefined>(
+    (entries, idempotencyKey) =>
+      api.routines.complete(id, { date: day.date, entries }, { idempotencyKey }),
     {
       onSuccess: (next) => {
         onMarked(id, next);
       },
     },
   );
+  const amounts = useTrackerAmounts(id, (_, entries) => {
+    mark.mutate(entries);
+  });
   const undo = useIdempotentMutation<RoutineDay, undefined>(
     (_, idempotencyKey) => api.routines.undo(id, day.date, { idempotencyKey }),
     {
@@ -224,6 +230,7 @@ function RoutineRow({
   const busy = mark.isPending || undo.isPending;
   return (
     <View className="gap-1 border-t border-border pt-2">
+      {amounts.sheet}
       <View className="flex-row items-center justify-between gap-2">
         <View className="flex-1 gap-0.5">
           <Text numberOfLines={2}>{routine.item.title}</Text>
@@ -251,7 +258,7 @@ function RoutineRow({
           size="sm"
           disabled={busy}
           onPress={() => {
-            mark.mutate(undefined);
+            amounts.start(day.date);
           }}
         />
       </View>

@@ -380,6 +380,7 @@ describe("goals screens (D1-D3)", () => {
           ],
           pending: [],
           can_manage: true,
+          synced_with: [],
         }),
     });
     await open(server, "/goals/g1");

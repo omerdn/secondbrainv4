@@ -211,6 +211,7 @@ where
         sessions_service.clone(),
         identity.clone(),
     );
+    tracking::register(&mut dispatcher, tracker_entries.clone());
     notebooks::process::register(
         &mut dispatcher,
         &mut worker,

@@ -830,6 +830,7 @@ async fn tk6_team_dashboard_shows_only_the_teams_visible_items() {
                 routines::CompleteRoutineRequest {
                     date: Some(date),
                     count: None,
+                    entries: None,
                 },
             )
             .await

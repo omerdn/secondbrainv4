@@ -433,6 +433,10 @@ impl ItemsService {
                 .grant(&mut tx, RelationTuple::new(item_id, role.relation(), actor))
                 .await
                 .map_err(internal)?;
+            // R14: joining a routine joins its linked trackers too, and the other way round.
+            self.grant_on_synced(&mut tx, item_id, role.relation(), actor)
+                .await
+                .map_err(internal)?;
             let event = NewActivity {
                 member: Some((actor, role)),
                 new_owner: None,

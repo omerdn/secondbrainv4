@@ -34,7 +34,14 @@ import { linesOn, movedUp, recentDays } from "@/features/routines/shared";
 import { addDays, todayIn } from "@/lib/dates";
 import { i18n } from "@/lib/i18n";
 
-import { fakeServer, json, memoryTokenStore, resetCredentials, user } from "./support/api";
+import {
+  apiError,
+  fakeServer,
+  json,
+  memoryTokenStore,
+  resetCredentials,
+  user,
+} from "./support/api";
 import { renderApp, toSummary } from "./support/router";
 
 const at = "2026-11-23T12:00:00Z";
@@ -437,7 +444,7 @@ describe("routine check-in (R4, R8, R9)", () => {
     start_date: "2026-01-01",
   };
 
-  function checkInServer() {
+  function checkInServer(extra: Parameters<typeof fakeServer>[0] = {}) {
     const today = todayIn("Europe/Istanbul");
     const done = new Map<string, number>([[addDays(today, -10), 1]]);
     let streak = 0;
@@ -470,6 +477,7 @@ describe("routine check-in (R4, R8, R9)", () => {
         done.set(date, Math.max((done.get(date) ?? 0) - 1, 0));
         return json(200, rday(date, done.get(date) ?? 0, 2));
       },
+      ...extra,
     });
     return { server, today };
   }
@@ -493,6 +501,83 @@ describe("routine check-in (R4, R8, R9)", () => {
     expect(
       server.calls.some((call) => call.method === "DELETE" && call.path.includes(`date=${today}`)),
     ).toBe(true);
+  });
+
+  const linkedTracker = {
+    item: { ...item, id: "k1", kind: "tracker", title: "Mesafe" },
+    unit: "km",
+    aggregation: "sum" as const,
+    last_value: "5",
+  };
+
+  it("asks for an amount for each linked tracker, or completes without one (R14)", async () => {
+    const { server, today } = checkInServer({
+      "GET /routines/r1/trackers": () => json(200, [linkedTracker]),
+    });
+    await open(server, "/routines/r1");
+    await screen.findByText("0 / 2");
+    await fireEvent.press(screen.getByRole("button", { name: "Bugün için +1" }));
+    // The latest value is filled in.
+    const amount = await screen.findByLabelText("Mesafe (km)");
+    expect(amount).toHaveProp("value", "5");
+    await fireEvent.changeText(amount, "7,5");
+    await fireEvent.press(screen.getByRole("button", { name: "Kaydet" }));
+    expect(await screen.findByText("1 / 2")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Bugün için +1" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Kaydetme" }));
+    expect(await screen.findByText("2 / 2")).toBeTruthy();
+    const posts = server.calls.filter((call) => call.method === "POST");
+    expect(posts.map((call) => call.body)).toEqual([
+      { date: today, entries: [{ tracker_id: "k1", value: "7.5" }] },
+      { date: today },
+    ]);
+  });
+
+  it("lets the owner link trackers and explains a refused link (R14)", async () => {
+    const tracker = (id: string, title: string, owner: string) => ({
+      ...item,
+      id,
+      kind: "tracker",
+      title,
+      owner: { type: "user" as const, user_id: owner },
+    });
+    let linked: (typeof linkedTracker)[] = [];
+    let refuse = true;
+    const { server } = checkInServer({
+      "GET /routines/r1/trackers": () => json(200, linked),
+      "GET /items/filter": () =>
+        json(200, {
+          items: [tracker("k1", "Mesafe", "u1"), tracker("k2", "Ayşe'nin takibi", "u2")],
+          next_cursor: null,
+        }),
+      "PUT /routines/r1/trackers": () => {
+        // The first time the members differ (the server checks them).
+        if (refuse) {
+          refuse = false;
+          return apiError(422, "validation");
+        }
+        linked = [linkedTracker];
+        return json(200, linked);
+      },
+    });
+    await open(server, "/routines/r1");
+    expect(await screen.findByText("Bu rutin bir takibe işlemiyor.")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Düzenle" }));
+    await fireEvent.press(screen.getByRole("checkbox", { name: "Takibe işle" }));
+    // Only one's own trackers are offered.
+    expect(await screen.findByRole("checkbox", { name: "Mesafe" })).toBeTruthy();
+    expect(screen.queryByRole("checkbox", { name: "Ayşe'nin takibi" })).toBeNull();
+    await fireEvent.press(screen.getByRole("checkbox", { name: "Mesafe" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Kaydet" }));
+    expect(
+      await screen.findByText(
+        "Yalnız sana ait ve rutinle aynı üyelere sahip takipler bağlanabilir.",
+      ),
+    ).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Kaydet" }));
+    expect(await screen.findByText("Mesafe (km)")).toBeTruthy();
+    const put = server.calls.find((call) => call.method === "PUT");
+    expect(put?.body).toEqual({ tracker_ids: ["k1"] });
   });
 
   it("picks a day from the heatmap and refuses days older than 3", async () => {
@@ -554,6 +639,7 @@ describe("shared routine (R5, R6)", () => {
     ],
     pending: [],
     can_manage: canManage,
+    synced_with: [],
   });
   const schedule: RoutineRotationSchedule = {
     rotation: "every_occurrence",

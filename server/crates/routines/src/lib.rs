@@ -7,6 +7,7 @@
 mod completions;
 pub mod counts;
 pub mod http;
+mod linked;
 mod model;
 mod progress;
 pub mod reminders;
@@ -20,6 +21,7 @@ pub use completions::{
     BACKDATE_DAYS, COUNT_MAX, CompleteRoutineRequest, DAYS_MAX, PeopleDays, PersonDay, RoutineDay,
     RoutineDaysQuery, UndoCompletionQuery, may_mark_day, people_days, routine_day,
 };
+pub use linked::{LINKED_TRACKERS_MAX, LinkedTracker, SetRoutineTrackersRequest, TrackerAmount};
 pub use model::{
     ChangePlanRequest, CreateRoutineRequest, DAILY_TARGET_MAX, PlanVersionView, REMINDER_LIMIT,
     RoutineView, UpdateRoutineRequest, parse_reminders, parse_rules, parse_timezone, target_on,

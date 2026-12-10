@@ -50,6 +50,7 @@ const backend = (initialOwner: string, initial: ItemMembers, emptyPreview = fals
       members = {
         ...members,
         can_manage: false,
+        synced_with: [],
         members: members.members.map((m) =>
           m.user_id === to
             ? { ...m, roles: ["owner"] }
@@ -108,6 +109,7 @@ const owned: ItemMembers = {
   ],
   pending: [],
   can_manage: true,
+  synced_with: [],
 };
 
 beforeEach(async () => {
@@ -156,6 +158,21 @@ describe("member management (N2, V5, V7)", () => {
     expect(screen.queryByRole("button", { name: "Üye ekle" })).toBeNull();
     await fireEvent.press(people);
     expect(await screen.findByRole("button", { name: "Üye ekle" })).toBeTruthy();
+  });
+
+  it("warns that members change together on a routine linked to trackers (R14)", async () => {
+    const server = backend("u1", {
+      ...owned,
+      synced_with: [{ id: "k1", kind: "tracker", title: "Mesafe" }],
+    });
+    await renderApp(server.api, "/?detail=item%3At1&panel=people", {
+      tokenStore: memoryTokenStore("t"),
+    });
+    expect(
+      await screen.findByText(
+        "Üyeler birlikte değişir: burada eklenen veya çıkarılan kişi Mesafe için de eklenir veya çıkarılır.",
+      ),
+    ).toBeTruthy();
   });
 
   it("invites a friend only after the access preview is confirmed", async () => {
@@ -301,6 +318,7 @@ describe("member management (N2, V5, V7)", () => {
       ],
       pending: [],
       can_manage: false,
+      synced_with: [],
     };
     const server = backend("u2", asMember);
     await renderApp(server.api, "/?detail=item%3At1&panel=people", {
@@ -327,6 +345,7 @@ describe("member management (N2, V5, V7)", () => {
       ],
       pending: [],
       can_manage: true,
+      synced_with: [],
     };
     const server = backend("u1", throughGoal);
     await renderApp(server.api, "/?detail=item%3At1&panel=people", {

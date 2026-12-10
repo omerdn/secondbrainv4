@@ -91,6 +91,7 @@ const members: ItemMembers = {
   ],
   pending: [],
   can_manage: true,
+  synced_with: [],
 };
 
 const on: ModuleState = { key: "series", enabled: true, available: true };

@@ -95,12 +95,14 @@ import type {
   RegisterRequest,
   ResetPasswordRequest,
   ChangePasswordRequest,
+  LinkedTracker,
   Routine,
   RoutineDay,
   RoutinePeopleDays,
   RoutineRotationSchedule,
   RoutineStreak,
   RoutineSwapRequest,
+  SetRoutineTrackersRequest,
   SavedView,
   OpenSessionRequest,
   SessionInfo,
@@ -705,6 +707,12 @@ export function endpoints(api: ApiClient) {
         api.get<RoutineRotationSchedule>(`/routines/${encodeURIComponent(id)}/rotation`, {
           query,
         }),
+      /** The trackers each completion can write to (PRD R14). */
+      trackers: (id: string) =>
+        api.get<LinkedTracker[]>(`/routines/${encodeURIComponent(id)}/trackers`),
+      /** Sets them; only the routine's owner, under one owner and the same members (PRD R14). */
+      setTrackers: (id: string, body: SetRoutineTrackersRequest, options?: MutationOptions) =>
+        api.put<LinkedTracker[]>(`/routines/${encodeURIComponent(id)}/trackers`, body, options),
       /** The people on two upcoming occurrences trade places (PRD R6). */
       swap: (id: string, body: RoutineSwapRequest, options?: MutationOptions) =>
         api.post<RoutineRotationSchedule>(
