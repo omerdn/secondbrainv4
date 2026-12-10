@@ -23,6 +23,18 @@ import {
   clockTime,
 } from "@/features/sessions/model";
 import { i18n } from "@/lib/i18n";
+import { endAlert } from "@/features/sessions/endAlert";
+
+jest.mock("@/features/sessions/endAlert", () => ({
+  endAlert: {
+    supported: true,
+    permission: jest.fn(() => Promise.resolve("default")),
+    requestPermission: jest.fn(() => Promise.resolve("granted")),
+    prime: jest.fn(),
+    notify: jest.fn(),
+    ring: jest.fn(),
+  },
+}));
 
 import { fakeServer, json, memoryTokenStore, resetCredentials, user } from "./support/api";
 import { renderApp } from "./support/router";
@@ -441,6 +453,41 @@ describe("countdown end and settings (W2, W8)", () => {
     expect(await screen.findByRole("button", { name: "Başlat" })).toBeTruthy();
     expect(screen.queryByText("Süre doldu.")).toBeNull();
   });
+
+  it("notifies once when the countdown ends and rings only when this device asks (W9)", async () => {
+    jest.mocked(endAlert.notify).mockClear();
+    jest.mocked(endAlert.ring).mockClear();
+    const almost: SessionTimer = {
+      ...over(0),
+      started_at: iso(Date.now() - 25 * MIN + 1500),
+    };
+    const server = fakeServer({
+      "GET /me": () => json(200, user),
+      "GET /sessions/current": () =>
+        json(
+          200,
+          session(almost, {
+            server_time: iso(Date.now()),
+            pomodoro: { ...pomodoro, on_end: "continue" },
+          }),
+        ),
+    });
+    await open(server);
+    await fireEvent.press(await screen.findByRole("button", { name: "Oturum ayarları" }));
+    expect(screen.getByRole("button", { name: "Bildirimlere izin ver" })).toBeTruthy();
+    await fireEvent.press(screen.getByRole("switch", { name: "Bitince zil çal" }));
+    // Turning it on plays it once, from the tap.
+    expect(endAlert.prime).toHaveBeenCalled();
+    expect(endAlert.ring).toHaveBeenCalledTimes(1);
+    await waitFor(
+      () => {
+        expect(endAlert.notify).toHaveBeenCalledWith("Pomodoro bitti", "Süre doldu.");
+      },
+      { timeout: 4000 },
+    );
+    expect(endAlert.ring).toHaveBeenCalledTimes(2);
+    expect(endAlert.notify).toHaveBeenCalledTimes(1);
+  }, 10_000);
 
   it("changes the lengths and the end behavior mid-session", async () => {
     const server = fakeServer({

@@ -28,8 +28,11 @@ import { Screen } from "@/features/shell";
 import { useDevicePref } from "@/lib/device-prefs";
 import { kindLabel } from "@/lib/items";
 
+import { endAlert } from "./endAlert";
+import type { AlertPermission } from "./endAlertTypes";
 import { useItemTitles } from "./itemTitles";
 import { SessionWidgets } from "./SessionWidgets";
+import { useEndAlert } from "./useEndAlert";
 import { listHref, Participants, SessionList, SHARED_KEY } from "./SharedSessions";
 import {
   clockFace,
@@ -327,6 +330,9 @@ function Timer({
     askedFor.current = timer.started_at;
     onConflict();
   }, [expired, onConflict, timer.started_at]);
+  const [ring, setRing] = useDevicePref("session.ring", false);
+  // A countdown counting down; resuming after a pause schedules the alert again.
+  const counting = running && face.countdown && !face.overtime;
   const [settingsOpen, setSettingsOpen] = useState(false);
   // A fresh form, with the session's current settings, each time the sheet opens.
   const [settingsRound, setSettingsRound] = useState(0);
@@ -359,9 +365,20 @@ function Timer({
   );
   const busy = command.isPending || close.isPending;
   const send = (body: TimerCommand) => {
+    // A tap unlocks sound, so the ring can play when the countdown ends in the background.
+    if (ring && (body.command === "start" || body.command === "resume")) endAlert.prime();
     command.mutate(body);
   };
   const item = itemTitle(timer.item_id);
+  useEndAlert({
+    runKey: counting ? timer.started_at : null,
+    leftMs: face.ms,
+    ring,
+    notice: {
+      title: t(timer.mode === "pomodoro" ? "sessions.endNotice.work" : "sessions.endNotice.rest"),
+      body: item ?? t("sessions.timeUp"),
+    },
+  });
   const modeLabel =
     timer.state === "stopped" || timer.mode === null
       ? t("sessions.stopped")
@@ -490,6 +507,8 @@ function Timer({
         key={settingsRound}
         visible={settingsOpen}
         session={session}
+        ring={ring}
+        onRing={setRing}
         onClose={() => {
           setSettingsOpen(false);
         }}
@@ -677,11 +696,15 @@ function ItemPicker({
 function SettingsSheet({
   visible,
   session,
+  ring,
+  onRing,
   onClose,
   onSaved,
 }: {
   visible: boolean;
   session: WorkSession;
+  ring: boolean;
+  onRing: (ring: boolean) => void;
   onClose: () => void;
   onSaved: (session: WorkSession) => void;
 }) {
@@ -770,7 +793,62 @@ function SettingsSheet({
         </View>
         {invalid ? <Text tone="danger">{t("sessions.errors.minutes")}</Text> : null}
         {save.isError ? <Text tone="danger">{t("sessions.saveFailed")}</Text> : null}
+        {endAlert.supported ? <DeviceAlerts ring={ring} onRing={onRing} /> : null}
       </View>
     </Sheet>
+  );
+}
+
+/** W9, kept on this device rather than with the session: the ring and the notification
+ * permission. Both apply right away, without Save. */
+function DeviceAlerts({ ring, onRing }: { ring: boolean; onRing: (ring: boolean) => void }) {
+  const { t } = useTranslation();
+  const [permission, setPermission] = useState<AlertPermission | null>(null);
+  useEffect(() => {
+    let alive = true;
+    void endAlert.permission().then((value) => {
+      if (alive) setPermission(value);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+  return (
+    <View className="gap-2 border-t border-border pt-3">
+      <Text variant="label">{t("sessions.settings.device")}</Text>
+      <Pressable
+        accessibilityRole="switch"
+        accessibilityState={{ checked: ring }}
+        accessibilityLabel={t("sessions.settings.ring")}
+        onPress={() => {
+          if (!ring) {
+            endAlert.prime();
+            endAlert.ring();
+          }
+          onRing(!ring);
+        }}
+        className={`self-start rounded-full border px-3 py-1.5 ${
+          ring ? "border-primary bg-primary/10" : "border-border"
+        }`}
+      >
+        <Text>{t("sessions.settings.ring")}</Text>
+      </Pressable>
+      {permission === "granted" ? (
+        <Text tone="muted">{t("sessions.settings.notifyOn")}</Text>
+      ) : permission === "denied" ? (
+        <Text tone="muted">{t("sessions.settings.notifyDenied")}</Text>
+      ) : permission === "default" ? (
+        <View className="self-start">
+          <Button
+            title={t("sessions.settings.notifyAsk")}
+            variant="secondary"
+            size="sm"
+            onPress={() => {
+              void endAlert.requestPermission().then(setPermission);
+            }}
+          />
+        </View>
+      ) : null}
+    </View>
   );
 }
