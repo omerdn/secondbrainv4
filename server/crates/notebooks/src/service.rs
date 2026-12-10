@@ -13,8 +13,8 @@ use base64::Engine;
 
 use crate::collab::Collab;
 use crate::model::{
-    CreateNotebookRequest, CreatePageRequest, CreateTeamNotebookRequest, Notebook, NotebookSummary,
-    Page, PageVersion, PageVersionContent, TEAM_NOTEBOOK_MAX_PEOPLE, preview,
+    CreateNotebookRequest, CreatePageRequest, CreateTeamNotebookRequest, MovePageRequest, Notebook,
+    NotebookSummary, Page, PageVersion, PageVersionContent, TEAM_NOTEBOOK_MAX_PEOPLE, preview,
 };
 use crate::repo::{self, NotebookRow, PageRow, VersionRow};
 use crate::snapshots;
@@ -221,17 +221,29 @@ impl NotebooksService {
             .await
             .map_err(internal)?
             .ok_or(AppError::NotFound)?;
-        let rows = repo::pages_of(&self.pool, id).await.map_err(internal)?;
-        let ids: Vec<Uuid> = rows.iter().map(|row| row.item_id).collect();
+        let mut rows: Vec<(PageRow, Option<Uuid>)> = repo::pages_of(&self.pool, id)
+            .await
+            .map_err(internal)?
+            .into_iter()
+            .map(|row| (row, None))
+            .collect();
+        // Pages shared with the caller that show here (Y7).
+        for (row, home) in self.shared_pages(actor).await? {
+            if home == id && rows.iter().all(|(listed, _)| listed.item_id != row.item_id) {
+                rows.push((row, Some(home)));
+            }
+        }
+        let ids: Vec<Uuid> = rows.iter().map(|(row, _)| row.item_id).collect();
         let items = self.items.visible_items(actor, &ids).await?;
         let pages = rows
             .into_iter()
-            .filter_map(|row| {
+            .filter_map(|(row, placed_in)| {
                 let item = items.iter().find(|item| item.id == row.item_id)?.clone();
                 item.deleted_at.is_none().then_some(Page {
                     item,
                     notebook_id: row.notebook_id,
                     process_of_item_id: row.process_of_item_id,
+                    placed_in,
                 })
             })
             .collect();
@@ -368,11 +380,179 @@ impl NotebooksService {
             .await
             .map_err(internal)?
             .ok_or(AppError::NotFound)?;
+        let placed_in = self
+            .shared_pages(actor)
+            .await?
+            .into_iter()
+            .find(|(shared, _)| shared.item_id == id)
+            .map(|(_, home)| home);
         Ok(Page {
             item,
             notebook_id: row.notebook_id,
             process_of_item_id: row.process_of_item_id,
+            placed_in,
         })
+    }
+
+    /// Pages shared with `actor` in their own right whose notebook they cannot see, each with the
+    /// notebook of theirs it shows in: their placement while that notebook is theirs and not in
+    /// the trash, otherwise their default notebook (Y7). Visibility of the page itself is the
+    /// caller's to check.
+    async fn shared_pages(&self, actor: Uuid) -> Result<Vec<(PageRow, Uuid)>, AppError> {
+        let mut conn = self.pool.acquire().await.map_err(internal)?;
+        let direct = self
+            .permissions
+            .direct_memberships(&mut conn, actor)
+            .await
+            .map_err(internal)?;
+        drop(conn);
+        let rows = repo::pages_among(&self.pool, &direct)
+            .await
+            .map_err(internal)?;
+        if rows.is_empty() {
+            return Ok(Vec::new());
+        }
+        let Some(default) = repo::default_of(&self.pool, actor)
+            .await
+            .map_err(internal)?
+        else {
+            return Ok(Vec::new());
+        };
+        let placements: std::collections::HashMap<Uuid, Uuid> =
+            repo::placements_of(&self.pool, actor)
+                .await
+                .map_err(internal)?
+                .into_iter()
+                .collect();
+        let targets: Vec<Uuid> = placements.values().copied().collect();
+        // Placements hold only while the notebook is still the caller's, private and not in
+        // the trash: a page shared with them never sits where others might think it is shared.
+        let mut usable = Vec::new();
+        for item in self.items.visible_items(actor, &targets).await? {
+            if item.deleted_at.is_none()
+                && item.owner == (Owner::User { user_id: actor })
+                && !self.items.has_members(item.id).await?
+            {
+                usable.push(item.id);
+            }
+        }
+        let mut shared = Vec::new();
+        for row in rows {
+            let sees_notebook = self
+                .permissions
+                .check(&self.pool, actor, row.notebook_id, Perms::VIEW)
+                .await
+                .map_err(internal)?;
+            if sees_notebook {
+                continue;
+            }
+            let home = placements
+                .get(&row.item_id)
+                .copied()
+                .filter(|notebook| usable.contains(notebook))
+                .unwrap_or(default);
+            shared.push((row, home));
+        }
+        Ok(shared)
+    }
+
+    /// Moves a page to `request.notebook_id` (Y8). The page's owner moves the page itself, among
+    /// the notebooks of the page's owner: whoever can see the new notebook gains access, whoever
+    /// saw it only through the old one loses it (V8, V10); the client warns first (V7). Anyone
+    /// else the page was shared with moves only where it shows for them, among their own
+    /// notebooks that nobody else is in: that opens nothing to anyone (Y7).
+    ///
+    /// # Errors
+    /// [`AppError::NotFound`] if the page or notebook is not visible, [`AppError::Validation`]
+    /// for something that is not a notebook or belongs to someone else, [`AppError::Forbidden`]
+    /// for a move the caller may not make, [`AppError::Conflict`] for a notebook in the trash,
+    /// or [`AppError::Internal`].
+    pub async fn move_page(
+        &self,
+        actor: Uuid,
+        id: Uuid,
+        request: MovePageRequest,
+    ) -> Result<Page, AppError> {
+        let page = self.items.get(actor, id).await?;
+        let row = repo::get_page(&self.pool, id)
+            .await
+            .map_err(internal)?
+            .ok_or(AppError::NotFound)?;
+        let target_id = request.notebook_id;
+        let target = self.items.get(actor, target_id).await?;
+        let invalid = |message: &str| -> AppError {
+            kernel::ValidationErrors::from(kernel::FieldError::new(
+                "notebook_id",
+                kernel::FieldErrorCode::Invalid,
+                message,
+            ))
+            .into()
+        };
+        let target_row = repo::get_notebook(&self.pool, target_id)
+            .await
+            .map_err(internal)?
+            .ok_or_else(|| invalid("not a notebook"))?;
+        if target.deleted_at.is_some() {
+            return Err(AppError::Conflict("the notebook is in the trash".into()));
+        }
+        let owns_page = self
+            .permissions
+            .check(&self.pool, actor, id, Perms::DELETE)
+            .await
+            .map_err(internal)?;
+        if owns_page {
+            if target.owner != page.owner {
+                return Err(invalid("a page moves only among its owner's notebooks"));
+            }
+            self.permissions
+                .require(&self.pool, actor, target_id, Perms::DELETE)
+                .await?;
+            if row.notebook_id != target_id {
+                let mut tx = self.pool.begin().await.map_err(internal)?;
+                repo::set_page_notebook(&mut tx, id, target_id, self.clock.now())
+                    .await
+                    .map_err(internal)?;
+                self.access
+                    .grant(
+                        &mut tx,
+                        RelationTuple::new(id, Relation::InNotebook, target_id),
+                    )
+                    .await
+                    .map_err(internal)?;
+                self.access
+                    .revoke(
+                        &mut tx,
+                        RelationTuple::new(id, Relation::InNotebook, row.notebook_id),
+                    )
+                    .await
+                    .map_err(internal)?;
+                tx.commit().await.map_err(internal)?;
+            }
+        } else {
+            let shared = self
+                .shared_pages(actor)
+                .await?
+                .into_iter()
+                .any(|(shared, _)| shared.item_id == id);
+            if !shared {
+                return Err(AppError::Forbidden);
+            }
+            if target.owner != (Owner::User { user_id: actor }) {
+                return Err(invalid(
+                    "a shared page can be placed only in your own notebooks",
+                ));
+            }
+            if self.items.has_members(target_id).await? {
+                return Err(invalid(
+                    "a shared page can be placed only in a private notebook",
+                ));
+            }
+            let placement = (target_row.default_for != Some(actor)).then_some(target_id);
+            repo::set_placement(&self.pool, actor, id, placement, self.clock.now())
+                .await
+                .map_err(internal)?;
+        }
+        self.page(actor, id).await
     }
 
     /// A page's current text without formatting, one block per line (VIEW), for the data

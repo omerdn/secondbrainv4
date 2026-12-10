@@ -23,6 +23,7 @@ use ts_rs::TS;
 use uuid::Uuid;
 
 use crate::compute::TeamVisibility;
+use crate::model::ObjectType;
 use crate::model::{Perms, Relation, RelationTuple};
 use crate::permissions::{Explanation, PermissionService, PreviewItem};
 use crate::recompute::AccessContext;
@@ -114,6 +115,9 @@ pub enum PreviewRequest {
         item_id: Uuid,
         visibility: PreviewVisibility,
     },
+    /// Move page `page_id` to notebook `notebook_id` (Y8). Only the page's owner's move changes
+    /// access; anyone else only moves their own placement (Y7), which opens nothing.
+    MovePage { page_id: Uuid, notebook_id: Uuid },
 }
 
 /// A team item's visibility mode, as `PUT /items/{id}/visibility` takes it (V12).
@@ -143,6 +147,15 @@ pub struct AccessPreview {
     pub items: Vec<PreviewObject>,
     /// Everyone in `items`, once, by name: what the confirmation dialog lists (V7).
     pub people: Vec<PreviewPerson>,
+    /// Items whose viewers would shrink, with those who would lose access (Y8: moving a page
+    /// out of a shared notebook). Left out when nobody loses anything.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<PreviewObject>>", optional)]
+    pub losing: Vec<PreviewObject>,
+    /// Everyone in `losing`, once, by name.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<PreviewPerson>>", optional)]
+    pub losing_people: Vec<PreviewPerson>,
 }
 
 /// An item whose viewers would grow, named as the caller sees it (V7, V9).
@@ -231,10 +244,45 @@ async fn preview<C: AccessContext>(
         PreviewRequest::AddMember { user_id, .. } => Some(user_id),
         PreviewRequest::Link { .. }
         | PreviewRequest::GoalLink { .. }
-        | PreviewRequest::SetVisibility { .. } => None,
+        | PreviewRequest::SetVisibility { .. }
+        | PreviewRequest::MovePage { .. } => None,
     };
     let mut conn = state.pool.acquire().await.map_err(internal)?;
     let tuple = match request {
+        PreviewRequest::MovePage {
+            page_id,
+            notebook_id,
+        } => {
+            permissions
+                .require(&state.pool, actor, page_id, Perms::VIEW)
+                .await?;
+            permissions
+                .require(&state.pool, actor, notebook_id, Perms::VIEW)
+                .await?;
+            // V6: only the owner may delete the page, and only the owner's move changes access.
+            let owner = permissions
+                .check(&state.pool, actor, page_id, Perms::DELETE)
+                .await
+                .map_err(internal)?;
+            let current = crate::repo::relations_of_object(&mut *conn, ObjectType::Item, page_id)
+                .await
+                .map_err(internal)?
+                .into_iter()
+                .find(|tuple| tuple.relation() == Relation::InNotebook)
+                .map(|tuple| tuple.subject_id());
+            let (gained, lost) = match current {
+                Some(from) if owner => permissions
+                    .preview_move(&mut conn, page_id, from, notebook_id)
+                    .await
+                    .map_err(internal)?,
+                _ => (Vec::new(), Vec::new()),
+            };
+            let mut preview = answer(&state, actor, gained, None, None).await?.0;
+            let losing = answer(&state, actor, lost, None, None).await?.0;
+            preview.losing = losing.items;
+            preview.losing_people = losing.people;
+            return Ok(Json(preview));
+        }
         PreviewRequest::SetVisibility {
             item_id,
             visibility,
@@ -300,7 +348,8 @@ async fn preview<C: AccessContext>(
         PreviewRequest::AddMember { item_id, .. } => Some(item_id),
         PreviewRequest::Link { .. }
         | PreviewRequest::GoalLink { .. }
-        | PreviewRequest::SetVisibility { .. } => None,
+        | PreviewRequest::SetVisibility { .. }
+        | PreviewRequest::MovePage { .. } => None,
     };
     answer(&state, actor, items, subject, invited).await
 }
@@ -339,5 +388,10 @@ async fn answer<C: AccessContext>(
         .collect();
     let names = state.identity.display_names(&ids).await?;
     let people = preview_people(&items, &names);
-    Ok(Json(AccessPreview { items, people }))
+    Ok(Json(AccessPreview {
+        items,
+        people,
+        losing: Vec::new(),
+        losing_people: Vec::new(),
+    }))
 }

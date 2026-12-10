@@ -40,6 +40,22 @@ pub trait SharingPolicy: Send + Sync {
     fn can_share(&self, from: Uuid, to: Uuid) -> SharingFuture<'_>;
 }
 
+/// Items no one may delete or hand over, whoever owns them: a user's default notebook (Y7).
+pub trait ProtectedItems: Send + Sync {
+    /// `true` if `item` may not be trashed or transferred.
+    fn is_protected(&self, item: Uuid) -> SharingFuture<'_>;
+}
+
+/// Protects nothing. The default until the notebooks module plugs in.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct NothingProtected;
+
+impl ProtectedItems for NothingProtected {
+    fn is_protected(&self, _item: Uuid) -> SharingFuture<'_> {
+        Box::pin(async { Ok(false) })
+    }
+}
+
 /// Allows a share when any of its policies does (V1: friends, or teammates from F5 on).
 pub struct AnyOf(pub Vec<std::sync::Arc<dyn SharingPolicy>>);
 
@@ -189,13 +205,12 @@ pub struct CreateInvitationRequest {
     pub role: InvitationRole,
 }
 
-/// Whether an item of `kind` can have a member with `role`. Notebooks have editors and viewers.
-/// Pages have no members of their own: their viewers come from the notebook and links (V2).
+/// Whether an item of `kind` can have a member with `role`. Notebooks and pages have editors and
+/// viewers: a page's own members see it besides its notebook's (V2, Y7).
 #[must_use]
 pub fn role_allowed(kind: &str, role: InvitationRole) -> bool {
     match kind {
-        "page" => false,
-        "notebook" => matches!(role, InvitationRole::Editor | InvitationRole::Viewer),
+        "notebook" | "page" => matches!(role, InvitationRole::Editor | InvitationRole::Viewer),
         _ => matches!(role, InvitationRole::Assignee | InvitationRole::Watcher),
     }
 }
@@ -562,9 +577,11 @@ mod tests {
         assert!(role_allowed("notebook", Editor));
         assert!(role_allowed("notebook", Viewer));
         assert!(!role_allowed("notebook", Assignee));
-        for role in [Assignee, Watcher, Editor, Viewer] {
-            assert!(!role_allowed("page", role), "pages have no direct members");
-        }
+        // Y7: a page has members of its own.
+        assert!(role_allowed("page", Editor));
+        assert!(role_allowed("page", Viewer));
+        assert!(!role_allowed("page", Assignee));
+        assert!(!role_allowed("page", Watcher));
     }
 
     #[test]

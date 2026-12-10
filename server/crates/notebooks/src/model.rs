@@ -68,6 +68,17 @@ pub struct Page {
     pub notebook_id: Uuid,
     /// Set when this is an item's process page.
     pub process_of_item_id: Option<Uuid>,
+    /// For someone the page was shared with in its own right who cannot see its notebook: the
+    /// notebook of theirs it shows in (Y7). Personal; it gives nobody access.
+    pub placed_in: Option<Uuid>,
+}
+
+/// `PUT /pages/{id}/notebook` body (Y8). The owner moves the page, which changes who can see
+/// it; anyone else moves only where it shows for them, among their own private notebooks.
+#[derive(Debug, Clone, Copy, Deserialize, TS)]
+#[ts(export)]
+pub struct MovePageRequest {
+    pub notebook_id: Uuid,
 }
 
 /// A notebook with the pages the caller can see, oldest first.

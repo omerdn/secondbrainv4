@@ -12,13 +12,16 @@ pub mod embeds;
 pub mod http;
 mod model;
 pub mod process;
+mod protect;
 pub mod repo;
 mod search;
 mod service;
 pub mod snapshots;
 
 pub use model::{
-    CreateNotebookRequest, CreatePageRequest, CreateTeamNotebookRequest, Notebook, NotebookSummary,
-    Page, PageVersion, PageVersionContent, TEAM_NOTEBOOK_MAX_PEOPLE, VersionsQuery, default_title,
+    CreateNotebookRequest, CreatePageRequest, CreateTeamNotebookRequest, MovePageRequest, Notebook,
+    NotebookSummary, Page, PageVersion, PageVersionContent, TEAM_NOTEBOOK_MAX_PEOPLE,
+    VersionsQuery, default_title,
 };
+pub use protect::DefaultNotebooks;
 pub use service::NotebooksService;

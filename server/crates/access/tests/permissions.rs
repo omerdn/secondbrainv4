@@ -572,6 +572,146 @@ async fn preview_endpoint_checks_the_actors_rights() {
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
 }
 
+/// Y8, V7: moving a page into a shared notebook lists who gains it; moving it out lists who
+/// loses it. The page's own members keep it either way (Y7). Only the owner's move changes
+/// access; anyone else's previews nothing, and a stranger learns nothing (V9).
+#[tokio::test]
+async fn preview_endpoint_for_a_page_move_lists_who_gains_and_who_loses() {
+    let app = App::new().await;
+    let (ali, ali_token) = app.user("ali@example.test").await;
+    let (ayse, ayse_token) = app.user("ayse@example.test").await;
+    let (_, stranger_token) = app.user("stranger@example.test").await;
+    let (carl, mehmet) = (id(), id());
+    let (page, shared, private) = (id(), id(), id());
+    setup(
+        app.db.pool(),
+        &[
+            t(shared, R::Owner, ali),
+            t(shared, R::Viewer, carl),
+            t(shared, R::Editor, mehmet),
+            t(private, R::Owner, ali),
+            t(page, R::Owner, ali),
+            t(page, R::Viewer, ayse),
+            t(page, R::InNotebook, private),
+        ],
+    )
+    .await;
+    let mut both = vec![carl, mehmet];
+    both.sort();
+
+    let perms = engine().permissions();
+    let mut conn = app.db.pool().acquire().await.unwrap();
+    let (gained, lost) = perms
+        .preview_move(&mut conn, page, private, shared)
+        .await
+        .unwrap();
+    assert_eq!(
+        gained,
+        vec![PreviewItem {
+            item_id: page,
+            new_viewers: both.clone()
+        }]
+    );
+    assert!(lost.is_empty());
+    // Nothing was written.
+    assert!(
+        !perms
+            .check(app.db.pool(), carl, page, Perms::VIEW)
+            .await
+            .unwrap()
+    );
+
+    let move_in = json!({ "action": "move_page", "page_id": page, "notebook_id": shared });
+    let response = app
+        .call(
+            Method::POST,
+            "/access/preview",
+            &ali_token,
+            Some(move_in.clone()),
+        )
+        .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let body = json_body(response).await;
+    assert_eq!(body["items"][0]["new_viewers"], json!(both));
+    assert_eq!(body["people"].as_array().unwrap().len(), 2);
+    assert!(body.get("losing").is_none());
+
+    // Ayşe's move is only her placement: it opens nothing.
+    let response = app
+        .call(
+            Method::POST,
+            "/access/preview",
+            &ayse_token,
+            Some(move_in.clone()),
+        )
+        .await;
+    assert_eq!(
+        response.status(),
+        StatusCode::NOT_FOUND,
+        "she cannot see the notebook"
+    );
+    let mine = id();
+    setup(app.db.pool(), &[t(mine, R::Owner, ayse)]).await;
+    let response = app
+        .call(
+            Method::POST,
+            "/access/preview",
+            &ayse_token,
+            Some(json!({ "action": "move_page", "page_id": page, "notebook_id": mine })),
+        )
+        .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(
+        json_body(response).await,
+        json!({ "items": [], "people": [] })
+    );
+    // A stranger learns nothing about the page.
+    let response = app
+        .call(
+            Method::POST,
+            "/access/preview",
+            &stranger_token,
+            Some(move_in),
+        )
+        .await;
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
+
+    // Once it is in the shared notebook, moving it out lists who would lose it; Ayşe stays.
+    let engine = engine();
+    let mut tx = app.db.pool().begin().await.unwrap();
+    engine
+        .grant(&mut tx, t(page, R::InNotebook, shared))
+        .await
+        .unwrap();
+    engine
+        .revoke(&mut tx, t(page, R::InNotebook, private))
+        .await
+        .unwrap();
+    tx.commit().await.unwrap();
+    let (gained, lost) = perms
+        .preview_move(&mut conn, page, shared, private)
+        .await
+        .unwrap();
+    assert!(gained.is_empty());
+    assert_eq!(
+        lost,
+        vec![PreviewItem {
+            item_id: page,
+            new_viewers: both.clone()
+        }]
+    );
+    let move_out = json!({ "action": "move_page", "page_id": page, "notebook_id": private });
+    let body = json_body(
+        app.call(Method::POST, "/access/preview", &ali_token, Some(move_out))
+            .await,
+    )
+    .await;
+    assert_eq!(body["items"], json!([]));
+    assert_eq!(body["losing"][0]["item_id"], json!(page));
+    assert_eq!(body["losing"][0]["new_viewers"], json!(both));
+    assert_eq!(body["losing_people"].as_array().unwrap().len(), 2);
+}
+
 /// V7, V9 (T7.7.4): an item the caller cannot view is not named, nor listed at all.
 #[tokio::test]
 async fn preview_endpoint_never_names_what_the_caller_cannot_see() {

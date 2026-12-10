@@ -468,6 +468,41 @@ proptest! {
         }
     }
 
+    /// V2, Y7: a page's own members see it whatever notebook it sits in, and a move carries
+    /// nothing over from the notebook it left (Y8): no access remains with that notebook as
+    /// its reason.
+    #[test]
+    fn a_page_move_keeps_its_members_and_drops_the_old_notebook(
+        g in graph_strategy(),
+        p in 0..ITEMS,
+        from in 0..ITEMS,
+        to in 0..ITEMS,
+        member in 0..USERS,
+        edits in any::<bool>(),
+    ) {
+        prop_assume!(p != from && p != to && from != to);
+        let (page, old, new) = (item(p), item(from), item(to));
+        let role = if edits { R::Editor } else { R::Viewer };
+        let mut before = g;
+        for n in 0..ITEMS {
+            before.remove(t(page, R::InNotebook, item(n)));
+        }
+        before.add(t(page, R::InNotebook, old));
+        before.add(t(page, role, user(member)));
+        let mut after = before.clone();
+        after.remove(t(page, R::InNotebook, old));
+        after.add(t(page, R::InNotebook, new));
+        for graph in [&before, &after] {
+            prop_assert!(perms(&compute_access(graph, page), user(member)).contains(Perms::VIEW));
+        }
+        for (u, a) in compute_access(&after, page) {
+            prop_assert!(
+                !a.reasons.contains(&Reason::Notebook { notebook_id: old }),
+                "user {} still has the old notebook as a reason", u
+            );
+        }
+    }
+
     /// The result does not depend on the order tuples were added in.
     #[test]
     fn order_independent(tuples in proptest::collection::vec(tuple_strategy(), 0..30)) {

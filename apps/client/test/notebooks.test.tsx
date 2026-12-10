@@ -51,6 +51,7 @@ const pageOf = (id: string, title: string, notebook = "n1"): NotebookPage => ({
   item: item(id, "page", title),
   notebook_id: notebook,
   process_of_item_id: null,
+  placed_in: null,
 });
 const summaries = (...extra: Item[]): NotebookSummary[] => [
   { item: mine, is_default: true, shared: false },

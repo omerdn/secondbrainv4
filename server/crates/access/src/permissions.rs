@@ -14,7 +14,7 @@ use uuid::Uuid;
 use crate::affected::Change;
 use crate::compute::{AccessGraph, ItemAttrs, Reason, TeamVisibility, compute_access};
 use crate::goal_link::{GoalLinkRefusal, GoalLinkRule, GoalSide, ItemSide, goal_link_rule};
-use crate::model::{ObjectType, Perms, Relation, RelationTuple};
+use crate::model::{ObjectType, Perms, Relation, RelationTuple, SubjectType};
 use crate::recompute::{AccessContext, Loader};
 use crate::repo;
 
@@ -139,6 +139,30 @@ impl<C: AccessContext> PermissionService<C> {
         required: Perms,
     ) -> sqlx::Result<Vec<Uuid>> {
         repo::accessible_item_ids(conn, user, required).await
+    }
+
+    /// Items `user` is an editor or viewer of in their own right, sorted: the notebooks and pages
+    /// shared with them directly (V2, Y7), not what they reach through those.
+    ///
+    /// # Errors
+    /// Database errors.
+    pub async fn direct_memberships(
+        &self,
+        conn: &mut PgConnection,
+        user: Uuid,
+    ) -> sqlx::Result<Vec<Uuid>> {
+        let mut items = Vec::new();
+        for relation in [Relation::Editor, Relation::Viewer] {
+            items.extend(
+                repo::relations_of_subject(&mut *conn, SubjectType::User, user, Some(relation))
+                    .await?
+                    .into_iter()
+                    .map(|tuple| tuple.object_id()),
+            );
+        }
+        items.sort_unstable();
+        items.dedup();
+        Ok(items)
     }
 
     /// Which of `items` `user` can view and nobody else can, sorted (D8: what a goal only they
@@ -301,6 +325,43 @@ impl<C: AccessContext> PermissionService<C> {
                 new_viewers: users.into_iter().collect(),
             })
             .collect()))
+    }
+
+    /// What moving `page` from notebook `from` to notebook `to` would do (V7, Y8): who would
+    /// gain access and who would lose it, item by item. Nothing is written; authorization (the
+    /// page's owner) is the caller's job.
+    ///
+    /// # Errors
+    /// Database errors.
+    pub async fn preview_move(
+        &self,
+        conn: &mut PgConnection,
+        page: Uuid,
+        from: Uuid,
+        to: Uuid,
+    ) -> sqlx::Result<(Vec<PreviewItem>, Vec<PreviewItem>)> {
+        let leaving = RelationTuple::new(page, Relation::InNotebook, from);
+        let joining = RelationTuple::new(page, Relation::InNotebook, to);
+        if from == to {
+            return Ok((Vec::new(), Vec::new()));
+        }
+        let mut loader = Loader::default();
+        let mut affected = loader.affected(conn, &Change::Relation(leaving)).await?;
+        affected.extend(loader.affected(conn, &Change::Relation(joining)).await?);
+        loader.load_compute_inputs(conn, &affected).await?;
+        // Load what the new notebook brings in (its members), then compare with and without.
+        loader.graph.add(joining);
+        loader.load_compute_inputs(conn, &affected).await?;
+        loader.load_context(conn, &*self.ctx).await?;
+        let mut before = loader.graph.clone();
+        before.remove(joining);
+        before.add(leaving);
+        let mut after = loader.graph;
+        after.remove(leaving);
+        Ok((
+            new_viewers(&before, &after, &affected),
+            new_viewers(&after, &before, &affected),
+        ))
     }
 
     /// Who would gain access if `tuple` were added (linking a page, adding a member): every item

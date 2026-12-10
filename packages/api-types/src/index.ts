@@ -118,6 +118,7 @@ export type * from "./generated/LoginRequest";
 export type * from "./generated/MemberRole";
 export type * from "./generated/ModuleState";
 export type * from "./generated/MoveBoardTaskRequest";
+export type * from "./generated/MovePageRequest";
 export type * from "./generated/Notebook";
 export type * from "./generated/NotebookPage";
 export type * from "./generated/NotebookSummary";

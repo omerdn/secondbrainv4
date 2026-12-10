@@ -8,4 +8,9 @@ export type NotebookPage = { item: Item, notebook_id: string,
 /**
  * Set when this is an item's process page.
  */
-process_of_item_id: string | null, };
+process_of_item_id: string | null, 
+/**
+ * For someone the page was shared with in its own right who cannot see its notebook: the
+ * notebook of theirs it shows in (Y7). Personal; it gives nobody access.
+ */
+placed_in: string | null, };

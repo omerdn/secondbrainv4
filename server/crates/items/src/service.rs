@@ -101,6 +101,7 @@ pub struct ItemsService {
     pub(crate) access: AccessEngine<ItemsAccessContext>,
     pub(crate) sharing: Arc<dyn SharingPolicy>,
     pub(crate) teams: Arc<dyn TeamDirectory>,
+    pub(crate) protected: Arc<dyn crate::invitations::ProtectedItems>,
     pub(crate) modules: crate::modules::ModuleRegistry,
 }
 
@@ -112,6 +113,7 @@ impl ItemsService {
             access,
             sharing: Arc::new(NoSharing),
             teams: Arc::new(NoTeams),
+            protected: Arc::new(crate::invitations::NothingProtected),
             modules: crate::modules::ModuleRegistry::default(),
         }
     }
@@ -120,6 +122,16 @@ impl ItemsService {
     #[must_use]
     pub fn with_sharing(mut self, sharing: Arc<dyn SharingPolicy>) -> Self {
         self.sharing = sharing;
+        self
+    }
+
+    /// Items that cannot be trashed or transferred (Y7: default notebooks).
+    #[must_use]
+    pub fn with_protected(
+        mut self,
+        protected: Arc<dyn crate::invitations::ProtectedItems>,
+    ) -> Self {
+        self.protected = protected;
         self
     }
 
@@ -403,6 +415,11 @@ impl ItemsService {
         trashed: bool,
     ) -> Result<Item, AppError> {
         self.require(actor, id, Perms::DELETE).await?;
+        if trashed && self.protected.is_protected(id).await? {
+            return Err(AppError::Conflict(
+                "the default notebook cannot be deleted".into(),
+            ));
+        }
         let now = self.clock.now();
         let mut tx = self.pool.begin().await.map_err(internal)?;
         let was_trashed: Option<bool> =

@@ -117,6 +117,88 @@ pub async fn get_page(conn: impl PgExecutor<'_>, id: Uuid) -> sqlx::Result<Optio
         .await
 }
 
+/// Which of `ids` are pages, oldest first.
+///
+/// # Errors
+/// Database errors.
+pub async fn pages_among(conn: impl PgExecutor<'_>, ids: &[Uuid]) -> sqlx::Result<Vec<PageRow>> {
+    sqlx::query_as(
+        "SELECT item_id, notebook_id, process_of_item_id FROM pages WHERE item_id = ANY($1)
+         ORDER BY created_at, item_id",
+    )
+    .bind(ids)
+    .fetch_all(conn)
+    .await
+}
+
+/// Moves a page to another notebook of its owner (Y8).
+///
+/// # Errors
+/// Database errors.
+pub async fn set_page_notebook(
+    conn: &mut PgConnection,
+    page: Uuid,
+    notebook: Uuid,
+    now: DateTime<Utc>,
+) -> sqlx::Result<()> {
+    sqlx::query("UPDATE pages SET notebook_id = $2, updated_at = $3 WHERE item_id = $1")
+        .bind(page)
+        .bind(notebook)
+        .bind(now)
+        .execute(conn)
+        .await?;
+    Ok(())
+}
+
+/// `user`'s placements: page → the notebook of theirs it shows in (Y7).
+///
+/// # Errors
+/// Database errors.
+pub async fn placements_of(
+    conn: impl PgExecutor<'_>,
+    user: Uuid,
+) -> sqlx::Result<Vec<(Uuid, Uuid)>> {
+    sqlx::query_as("SELECT page_id, notebook_id FROM page_placements WHERE user_id = $1")
+        .bind(user)
+        .fetch_all(conn)
+        .await
+}
+
+/// Places `page` in `notebook` for `user`, or back in their default notebook when `notebook` is
+/// `None` (Y8).
+///
+/// # Errors
+/// Database errors.
+pub async fn set_placement(
+    conn: impl PgExecutor<'_>,
+    user: Uuid,
+    page: Uuid,
+    notebook: Option<Uuid>,
+    now: DateTime<Utc>,
+) -> sqlx::Result<()> {
+    match notebook {
+        Some(notebook) => sqlx::query(
+            "INSERT INTO page_placements (user_id, page_id, notebook_id, updated_at)
+             VALUES ($1, $2, $3, $4)
+             ON CONFLICT (user_id, page_id)
+             DO UPDATE SET notebook_id = EXCLUDED.notebook_id, updated_at = EXCLUDED.updated_at",
+        )
+        .bind(user)
+        .bind(page)
+        .bind(notebook)
+        .bind(now)
+        .execute(conn)
+        .await
+        .map(drop),
+        None => sqlx::query("DELETE FROM page_placements WHERE user_id = $1 AND page_id = $2")
+            .bind(user)
+            .bind(page)
+            .execute(conn)
+            .await
+            .map(drop),
+    }
+}
+
 /// A notebook's pages, oldest first.
 ///
 /// # Errors

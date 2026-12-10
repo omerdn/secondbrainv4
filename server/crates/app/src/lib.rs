@@ -113,6 +113,8 @@ where
         ])))
         // Team items ask the teams module who is in a team and what their role may do (T5.1.3).
         .with_teams(std::sync::Arc::new(teams_service.clone()))
+        // A user's default notebook cannot be deleted or handed over (Y7).
+        .with_protected(std::sync::Arc::new(notebooks::DefaultNotebooks::new(pool.clone())))
         // Add-on modules offered by this server (M1, ARCHITECTURE §13).
         .with_modules(
             items::ModuleRegistry::new(vec![finance::BUDGET, lifestyle::SERIES, lifestyle::BOOKS, lifestyle::CALORIES, lifestyle::BELONGINGS]).map_err(|err| {

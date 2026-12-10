@@ -249,6 +249,9 @@ impl ItemsService {
         if kind == "page" {
             return Err(invalid("a page belongs to its notebook's owner"));
         }
+        if self.protected.is_protected(item).await? {
+            return Err(invalid("the default notebook stays with its owner"));
+        }
         if !TRANSFERABLE_KINDS.contains(&kind.as_str()) {
             return Err(invalid("this kind of item cannot be handed over"));
         }
