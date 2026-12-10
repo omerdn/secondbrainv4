@@ -13,6 +13,11 @@ export type Template = { id: string, kind: TemplateKind, title: string, descript
  */
 author: string | null, 
 /**
+ * The friends it is shared with when [`TemplateVisibility::Selected`]; only its owner sees
+ * them, others get an empty list.
+ */
+shared_with: Array<string>, 
+/**
  * A placeholder for the package or price a template may belong to later (T7.1.x); always
  * `null` for now.
  */

@@ -78,8 +78,10 @@ pub enum TemplateVisibility {
     /// Only its owner.
     #[default]
     Private,
-    /// Its owner and their friends (V1).
+    /// Its owner and all their friends (V1).
     Friends,
+    /// Its owner and the friends they chose (ŞB3, V1).
+    Selected,
     /// The public catalog. Only system templates for now; people publish publicly with the
     /// release (ADR-0026).
     Public,
@@ -91,6 +93,7 @@ impl TemplateVisibility {
         match self {
             Self::Private => "private",
             Self::Friends => "friends",
+            Self::Selected => "selected",
             Self::Public => "public",
         }
     }
@@ -100,6 +103,7 @@ impl TemplateVisibility {
         match value {
             "private" => Some(Self::Private),
             "friends" => Some(Self::Friends),
+            "selected" => Some(Self::Selected),
             "public" => Some(Self::Public),
             _ => None,
         }
@@ -115,7 +119,7 @@ pub enum TemplateSource {
     System,
     /// The caller's own.
     Mine,
-    /// A friend's, shared with their friends.
+    /// A friend's, shared with the caller (all friends or chosen ones).
     Friend,
 }
 
@@ -358,6 +362,9 @@ pub struct Template {
     pub source: TemplateSource,
     /// The friend's display name for [`TemplateSource::Friend`].
     pub author: Option<String>,
+    /// The friends it is shared with when [`TemplateVisibility::Selected`]; only its owner sees
+    /// them, others get an empty list.
+    pub shared_with: Vec<Uuid>,
     /// A placeholder for the package or price a template may belong to later (T7.1.x); always
     /// `null` for now.
     pub package: Option<String>,
@@ -376,7 +383,10 @@ pub struct TemplateQuery {
     pub q: Option<String>,
 }
 
-/// `POST /templates` body: a template from one of the caller's objects.
+/// The most friends one template is shared with by name.
+pub const MAX_SHARED_WITH: usize = 200;
+
+/// `POST /templates` body: a template from one of the caller's goals.
 #[derive(Debug, Clone, Deserialize, TS)]
 #[serde(deny_unknown_fields)]
 #[ts(export)]
@@ -393,6 +403,10 @@ pub struct CreateTemplateRequest {
     #[serde(default)]
     #[ts(optional)]
     pub visibility: Option<TemplateVisibility>,
+    /// The friends for [`TemplateVisibility::Selected`].
+    #[serde(default)]
+    #[ts(optional)]
+    pub shared_with: Option<Vec<Uuid>>,
 }
 
 /// `PATCH /templates/{id}` body.
@@ -409,6 +423,10 @@ pub struct UpdateTemplateRequest {
     #[serde(default)]
     #[ts(optional)]
     pub visibility: Option<TemplateVisibility>,
+    /// The friends for [`TemplateVisibility::Selected`]; replaces the list.
+    #[serde(default)]
+    #[ts(optional)]
+    pub shared_with: Option<Vec<Uuid>>,
 }
 
 /// `POST /templates/{id}/use` body.
