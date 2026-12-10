@@ -734,6 +734,22 @@ describe("notebook workspace on wide screens (Y1, T7.6.13)", () => {
     expect(screen.getByRole("button", { name: "Defter değiştir: İş" })).toBeTruthy();
   });
 
+  it("opens a page seen only through a link on its own, without its hidden notebook (T7.7.49)", async () => {
+    setWidth(1280);
+    const server = fakeServer({
+      "GET /me": () => json(200, user),
+      "GET /notebooks": () => json(200, summaries(work)),
+      "GET /pages/p7": () => json(200, pageOf("p7", "Taşınma notları", "hidden")),
+      "GET /items/p7/links": () => json(200, []),
+      "GET /access/items/p7/explanation": () => json(200, { permissions: ["view"], reasons: [] }),
+    });
+    await open(server, "/pages/p7");
+    expect(await screen.findByRole("header", { name: "Taşınma notları" })).toBeTruthy();
+    expect(screen).toHavePathname("/pages/p7");
+    expect(screen.queryByTestId("notebook-menu")).toBeNull();
+    expect(server.calls.some((call) => call.path.includes("/notebooks/hidden"))).toBe(false);
+  });
+
   it("shows nothing it cannot see: unknown notebooks and pages fall back", async () => {
     setWidth(1280);
     const server = workspace();

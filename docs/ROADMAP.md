@@ -850,6 +850,8 @@ Her spike'ın sonucu bir ADR olarak yazılır.
 - **T7.7.47** · Kişi adının her yerde kullanıcı adı olarak gösterilmesi (taşıma; T7.7.46'dan önce) · backend, client · M (#569)
 - **T7.7.48** · Takıma kullanıcı adıyla davet (e-postayla davet kalkar, AK6) · backend, client · S (#572)
   - `AK6`
+- **T7.7.49** · Geniş ekranda yalnız bağlantıyla görülen sayfanın, kişinin göremediği deftere yönlendirilmeden açılması (V3) · client · S (#601)
+  - `V3`
 
 ### Faz içi düzenlemeler (sonradan açılan)
 - **T7.0.1** · F7'nin sürüm işlerinin "release" sütununa alınması · docs · S (#405)
