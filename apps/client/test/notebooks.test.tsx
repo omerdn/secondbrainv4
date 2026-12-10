@@ -302,6 +302,43 @@ describe("page links (B1, V4, V7)", () => {
   const task = item("t1", "task", "Taşınma");
   const explanation = (permissions: string[]) => ({ permissions, reasons: [] });
 
+  it("shows each result's kind and links without a warning when nobody gains access (UX2, V7)", async () => {
+    let links: unknown[] = [];
+    const server = fakeServer({
+      "GET /me": () => json(200, user),
+      "GET /pages/p1": () => json(200, pageOf("p1", "Okuma notları")),
+      "GET /items/p1/links": () => json(200, links),
+      "GET /access/items/p1/explanation": () =>
+        json(200, explanation(["view", "edit", "share", "link", "manage", "delete"])),
+      "GET /items/filter": () =>
+        json(200, {
+          items: [task, item("g1", "goal", "Taşınma"), item("r1", "routine", "Koşu")],
+          next_cursor: null,
+        }),
+      "POST /access/preview": () => json(200, { items: [], people: [] }),
+      "PUT /items/p1/links/g1": () => {
+        links = [
+          { id: "l1", direction: "outgoing", item: item("g1", "goal", "Taşınma"), created_at: at },
+        ];
+        return json(200, links[0]);
+      },
+    });
+    await open(server, "/pages/p1");
+    await fireEvent.press(await screen.findByRole("button", { name: "Nesneye bağla" }));
+    // A task and a goal with the same name are told apart by their kind.
+    expect(await screen.findByRole("button", { name: "Görev bağla: Taşınma" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Rutin bağla: Koşu" })).toBeTruthy();
+    expect(screen.getByText("Hedef")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Hedef bağla: Taşınma" }));
+    await waitFor(() => {
+      expect(
+        server.calls.some((call) => call.method === "PUT" && call.path === "/items/p1/links/g1"),
+      ).toBe(true);
+    });
+    expect(screen.queryByText("Paylaşımı onayla")).toBeNull();
+    expect(screen.queryByText("Yeni erişim kazanacak kişiler:")).toBeNull();
+  });
+
   it("shows who gains access before linking, and links only after approval", async () => {
     let links: unknown[] = [];
     const server = fakeServer({
@@ -326,9 +363,9 @@ describe("page links (B1, V4, V7)", () => {
     expect(await screen.findByText("Bu sayfa bir nesneye bağlı değil.")).toBeTruthy();
     await fireEvent.press(await screen.findByRole("button", { name: "Nesneye bağla" }));
     // Notebooks are not offered (B1).
-    expect(await screen.findByRole("button", { name: "Taşınma nesnesine bağla" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Defter nesnesine bağla" })).toBeNull();
-    await fireEvent.press(screen.getByRole("button", { name: "Taşınma nesnesine bağla" }));
+    expect(await screen.findByRole("button", { name: "Görev bağla: Taşınma" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Defter bağla: Defter" })).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Görev bağla: Taşınma" }));
     // V7: the people who would gain access, before anything changes.
     expect(await screen.findByText("Ayşe")).toBeTruthy();
     expect(server.calls.find((call) => call.path === "/access/preview")?.body).toEqual({

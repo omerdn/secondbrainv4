@@ -782,6 +782,7 @@ export const tr = {
       add: "Nesneye bağla",
       pick: "Sayfayı bağla",
       search: "Ara",
+      linkToKind: "{{kind}} bağla: {{title}}",
       linkTo: "{{title}} nesnesine bağla",
       confirm: "Bağla",
       remove: "Kaldır",

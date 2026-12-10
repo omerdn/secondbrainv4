@@ -1,14 +1,22 @@
 import { useApi, useIdempotentMutation } from "@secondbrain/api-client/react";
 import type { AccessPreviewRequest, Item, ItemLink } from "@secondbrain/api-types";
-import { Card, IconButton, Input, Sheet, Text } from "@secondbrain/ui";
+import { Card, Icon, IconButton, Input, Sheet, Text } from "@secondbrain/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, View } from "react-native";
 
+import { kindLabel } from "@/lib/items";
 import { ShareConfirmDialog } from "@/lib/share";
 
 import { PAGE_TARGET_KINDS, pageLinkCandidates } from "./model";
+
+/** The icon of each kind a page can link to. */
+function iconOf(kind: string): (typeof PAGE_TARGET_KINDS)[number] {
+  return (PAGE_TARGET_KINDS as readonly string[]).includes(kind)
+    ? (kind as (typeof PAGE_TARGET_KINDS)[number])
+    : "task";
+}
 
 /**
  * The items a page is linked to (PRD B1). Linking widens who sees the page (V2), so it is only
@@ -110,20 +118,28 @@ export function PageLinks({ pageId }: { pageId: string }) {
           {candidates.isPending ? (
             <Text tone="muted">{t("common.loading")}</Text>
           ) : (
-            pageLinkCandidates(candidates.data?.items ?? [], linked, query).map((item) => (
-              <Pressable
-                key={item.id}
-                accessibilityRole="button"
-                accessibilityLabel={t("notebooks.links.linkTo", { title: item.title })}
-                onPress={() => {
-                  link.reset();
-                  setTarget(item);
-                }}
-                className="rounded-md px-2 py-1.5 active:opacity-70"
-              >
-                <Text>{item.title}</Text>
-              </Pressable>
-            ))
+            pageLinkCandidates(candidates.data?.items ?? [], linked, query).map((item) => {
+              // UX2: the kind is shown, so a task and a goal with the same name can be told apart.
+              const kind = t(`items.kinds.${kindLabel(item.kind)}`);
+              return (
+                <Pressable
+                  key={item.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={t("notebooks.links.linkToKind", { kind, title: item.title })}
+                  onPress={() => {
+                    link.reset();
+                    setTarget(item);
+                  }}
+                  className="flex-row items-center gap-2 rounded-md px-2 py-1.5 active:opacity-70"
+                >
+                  <Icon icon={iconOf(item.kind)} size={18} tone="muted" />
+                  <Text className="flex-1">{item.title}</Text>
+                  <Text variant="caption" tone="muted">
+                    {kind}
+                  </Text>
+                </Pressable>
+              );
+            })
           )}
         </View>
       </Sheet>

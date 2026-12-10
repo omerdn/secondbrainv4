@@ -121,6 +121,35 @@ describe("share confirmation (V7)", () => {
     expect(screen.queryByText("Paylaşımı onayla")).toBeNull();
   });
 
+  it("runs it once when the caller builds an equal request on every render (T7.7.31)", async () => {
+    const server = fakeServer({
+      "POST /access/preview": () => json(200, { items: [], people: [] }),
+    });
+    const onConfirm = jest.fn();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const dialog = () => (
+      <ApiProvider api={server.api} queryClient={client}>
+        <ThemeProvider>
+          <ShareConfirmDialog
+            request={{ action: "link", page_id: "p1", item_id: "t1" }}
+            confirmLabel="Bağla"
+            onConfirm={() => {
+              onConfirm();
+            }}
+            onCancel={() => undefined}
+          />
+        </ThemeProvider>
+      </ApiProvider>
+    );
+    const ui = await render(dialog());
+    await waitFor(() => {
+      expect(onConfirm).toHaveBeenCalledTimes(1);
+    });
+    await ui.rerender(dialog());
+    await ui.rerender(dialog());
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+  });
+
   it("lists several items by kind and title and names an unknown person neutrally", async () => {
     await setup(() =>
       json(

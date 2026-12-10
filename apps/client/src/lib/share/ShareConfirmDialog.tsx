@@ -71,14 +71,19 @@ export function ShareConfirmDialog({
   // Refetching old data must not count as an answer for the current state.
   const ready = preview.isSuccess && !preview.isFetching;
   const nothingToWarn = ready && preview.data.items.length === 0;
-  // Runs the action once per request when there is nothing to warn about.
-  const ran = useRef<ShareConfirmDialogProps["request"]>(null);
+  // Runs the action once per request when there is nothing to warn about. Callers often build
+  // the request inline, so it is compared by content, not identity; closing forgets it, so the
+  // same action asked for again later runs again.
+  const key = open ? JSON.stringify(requests) : null;
+  const ran = useRef<string | null>(null);
   useEffect(() => {
-    if (open && nothingToWarn && ran.current !== request) {
-      ran.current = request;
+    if (key === null) {
+      ran.current = null;
+    } else if (nothingToWarn && ran.current !== key) {
+      ran.current = key;
       onConfirm();
     }
-  }, [open, request, nothingToWarn, onConfirm]);
+  }, [key, nothingToWarn, onConfirm]);
   return (
     <Sheet
       visible={open && !nothingToWarn}

@@ -778,6 +778,7 @@ export const en: Catalog = {
       add: "Link to an item",
       pick: "Link the page",
       search: "Search",
+      linkToKind: "Link {{kind}}: {{title}}",
       linkTo: "Link to {{title}}",
       confirm: "Link",
       remove: "Remove",
