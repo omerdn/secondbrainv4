@@ -20,4 +20,9 @@ losing?: Array<AccessPreviewObject>,
 /**
  * Everyone in `losing`, once, by name.
  */
-losing_people?: Array<AccessPreviewPerson>, };
+losing_people?: Array<AccessPreviewPerson>, 
+/**
+ * Linking a page only: people who would see the page but still not the linked item (V3).
+ * The person linking is told so, and may add them to the item. Left out when there are none.
+ */
+not_seeing?: Array<AccessPreviewPerson>, };

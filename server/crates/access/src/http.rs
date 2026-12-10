@@ -156,6 +156,11 @@ pub struct AccessPreview {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     #[ts(as = "Option<Vec<PreviewPerson>>", optional)]
     pub losing_people: Vec<PreviewPerson>,
+    /// Linking a page only: people who would see the page but still not the linked item (V3).
+    /// The person linking is told so, and may add them to the item. Left out when there are none.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<PreviewPerson>>", optional)]
+    pub not_seeing: Vec<PreviewPerson>,
 }
 
 /// An item whose viewers would grow, named as the caller sees it (V7, V9).
@@ -179,15 +184,21 @@ pub struct PreviewPerson {
     pub display_name: Option<String>,
 }
 
+/// `ids` by name, sorted as [`preview_people`] sorts them.
+async fn named_people<C: AccessContext>(
+    state: &AccessHttpState<C>,
+    ids: &[Uuid],
+) -> Result<Vec<PreviewPerson>, AppError> {
+    let names = state.identity.display_names(ids).await?;
+    Ok(preview_people(ids.iter().copied(), &names))
+}
+
 /// One entry per person, sorted by name (unknown names last), then id.
 fn preview_people(
-    items: &[PreviewObject],
+    ids: impl IntoIterator<Item = Uuid>,
     names: &std::collections::HashMap<Uuid, String>,
 ) -> Vec<PreviewPerson> {
-    let ids: std::collections::BTreeSet<Uuid> = items
-        .iter()
-        .flat_map(|item| item.new_viewers.iter().copied())
-        .collect();
+    let ids: std::collections::BTreeSet<Uuid> = ids.into_iter().collect();
     let mut people: Vec<PreviewPerson> = ids
         .into_iter()
         .map(|id| PreviewPerson {
@@ -326,7 +337,18 @@ async fn preview<C: AccessContext>(
             permissions
                 .require(&state.pool, actor, item_id, Perms::VIEW)
                 .await?;
-            RelationTuple::new(page_id, Relation::LinkedTo, item_id)
+            let tuple = RelationTuple::new(page_id, Relation::LinkedTo, item_id);
+            let items = permissions
+                .preview(&mut conn, tuple)
+                .await
+                .map_err(internal)?;
+            let blind = permissions
+                .link_blind_viewers(&mut conn, page_id, item_id)
+                .await
+                .map_err(internal)?;
+            let mut preview = answer(&state, actor, items, None, None).await?.0;
+            preview.not_seeing = named_people(&state, &blind).await?;
+            return Ok(Json(preview));
         }
         PreviewRequest::AddMember {
             item_id,
@@ -387,11 +409,17 @@ async fn answer<C: AccessContext>(
         .filter(|id| Some(*id) != invited)
         .collect();
     let names = state.identity.display_names(&ids).await?;
-    let people = preview_people(&items, &names);
+    let people = preview_people(
+        items
+            .iter()
+            .flat_map(|item| item.new_viewers.iter().copied()),
+        &names,
+    );
     Ok(Json(AccessPreview {
         items,
         people,
         losing: Vec::new(),
         losing_people: Vec::new(),
+        not_seeing: Vec::new(),
     }))
 }

@@ -712,6 +712,59 @@ async fn preview_endpoint_for_a_page_move_lists_who_gains_and_who_loses() {
     assert_eq!(body["losing_people"].as_array().unwrap().len(), 2);
 }
 
+/// V3 (T7.7.38): linking a page tells the person linking who will see the page but not the
+/// item; people who already see both, or gain both, are not listed.
+#[tokio::test]
+async fn link_preview_lists_who_sees_the_page_but_not_the_item() {
+    let app = App::new().await;
+    let (ali, ali_token) = app.user("ali@example.test").await;
+    let (ayse, _) = app.user("ayse@example.test").await;
+    let (can, _) = app.user("can@example.test").await;
+    let (page, task, other, solo) = (id(), id(), id(), id());
+    setup(
+        app.db.pool(),
+        &[
+            t(page, R::Owner, ali),
+            t(page, R::Watcher, ayse),
+            t(page, R::Watcher, can),
+            t(task, R::Owner, ali),
+            t(task, R::Watcher, can),
+            t(other, R::Owner, ali),
+            t(solo, R::Owner, ali),
+        ],
+    )
+    .await;
+    let perms = engine().permissions();
+    let mut conn = app.db.pool().acquire().await.unwrap();
+    assert_eq!(
+        perms
+            .link_blind_viewers(&mut conn, page, task)
+            .await
+            .unwrap(),
+        [ayse]
+    );
+
+    let link = json!({ "action": "link", "page_id": page, "item_id": task });
+    let body = json_body(
+        app.call(Method::POST, "/access/preview", &ali_token, Some(link))
+            .await,
+    )
+    .await;
+    assert_eq!(body["items"], json!([]));
+    assert_eq!(body["not_seeing"].as_array().unwrap().len(), 1);
+    assert_eq!(body["not_seeing"][0]["id"], json!(ayse));
+    assert!(body["not_seeing"][0]["display_name"].is_string());
+
+    // Nobody else sees either: nothing to tell.
+    let lonely = json!({ "action": "link", "page_id": other, "item_id": solo });
+    let body = json_body(
+        app.call(Method::POST, "/access/preview", &ali_token, Some(lonely))
+            .await,
+    )
+    .await;
+    assert_eq!(body, json!({ "items": [], "people": [] }));
+}
+
 /// V7, V9 (T7.7.4): an item the caller cannot view is not named, nor listed at all.
 #[tokio::test]
 async fn preview_endpoint_never_names_what_the_caller_cannot_see() {

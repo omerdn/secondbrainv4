@@ -32,6 +32,11 @@ export interface ShareConfirmDialogProps {
   onCancel: () => void;
   /** The action is running. */
   busy?: boolean;
+  /**
+   * Linking a page (V3): the sentence above the people who will see the page but not the linked
+   * item, and, for the item's owner, a shortcut that links and then opens the item to add them.
+   */
+  notSeeing?: { note: string; action?: { label: string; onPress: () => void } };
 }
 
 /**
@@ -48,6 +53,7 @@ export function ShareConfirmDialog({
   onConfirm,
   onCancel,
   busy = false,
+  notSeeing,
 }: ShareConfirmDialogProps) {
   const { t } = useTranslation();
   const api = useApi();
@@ -71,8 +77,12 @@ export function ShareConfirmDialog({
   // Refetching old data must not count as an answer for the current state.
   const ready = preview.isSuccess && !preview.isFetching;
   // Moving a page out of a shared notebook warns about who loses it, too (Y8).
+  // Linking a page also tells who will not see the linked item (V3).
   const nothingToWarn =
-    ready && preview.data.items.length === 0 && (preview.data.losing ?? []).length === 0;
+    ready &&
+    preview.data.items.length === 0 &&
+    (preview.data.losing ?? []).length === 0 &&
+    (preview.data.not_seeing ?? []).length === 0;
   // Runs the action once per request when there is nothing to warn about. Callers often build
   // the request inline, so it is compared by content, not identity; closing forgets it, so the
   // same action asked for again later runs again.
@@ -157,6 +167,27 @@ export function ShareConfirmDialog({
                   })}
                 </Text>
               ))}
+            </View>
+          ) : null}
+          {(preview.data.not_seeing ?? []).length > 0 ? (
+            <View className="gap-1">
+              {notSeeing === undefined ? null : <Text>{notSeeing.note}</Text>}
+              {(preview.data.not_seeing ?? []).map((person) => (
+                <Text key={person.id} className="font-semibold">
+                  {person.display_name ?? knownNames[person.id] ?? t("share.unknownPerson")}
+                </Text>
+              ))}
+              {notSeeing?.action === undefined ? null : (
+                <View className="self-start">
+                  <Button
+                    title={notSeeing.action.label}
+                    variant="secondary"
+                    size="sm"
+                    disabled={busy}
+                    onPress={notSeeing.action.onPress}
+                  />
+                </View>
+              )}
             </View>
           ) : null}
         </View>

@@ -394,6 +394,40 @@ impl<C: AccessContext> PermissionService<C> {
         before.remove(tuple);
         Ok(new_viewers(&before, after, &affected))
     }
+
+    /// Who would view `page` once it is linked to `item` but still could not view `item` (V3: a
+    /// linked item is not opened to the page's other viewers; the person linking is told so).
+    /// Sorted; nothing is written. Authorization (V4) is the caller's job.
+    ///
+    /// # Errors
+    /// Database errors.
+    pub async fn link_blind_viewers(
+        &self,
+        conn: &mut PgConnection,
+        page: Uuid,
+        item: Uuid,
+    ) -> sqlx::Result<Vec<Uuid>> {
+        let tuple = RelationTuple::new(page, Relation::LinkedTo, item);
+        let targets: BTreeSet<Uuid> = [page, item].into();
+        let mut loader = Loader::default();
+        loader.graph.add(tuple);
+        loader.load_compute_inputs(conn, &targets).await?;
+        loader.load_context(conn, &*self.ctx).await?;
+        let see_item = viewers_of(&loader.graph, item);
+        Ok(viewers_of(&loader.graph, page)
+            .difference(&see_item)
+            .copied()
+            .collect())
+    }
+}
+
+/// Everyone who may view `item` in `graph`.
+fn viewers_of(graph: &AccessGraph, item: Uuid) -> BTreeSet<Uuid> {
+    compute_access(graph, item)
+        .into_iter()
+        .filter(|(_, a)| a.perms.contains(Perms::VIEW))
+        .map(|(user, _)| user)
+        .collect()
 }
 
 /// For each of `items`, who views it in `after` but not in `before`; items nobody gains are
@@ -403,18 +437,11 @@ fn new_viewers(
     after: &AccessGraph,
     items: &BTreeSet<Uuid>,
 ) -> Vec<PreviewItem> {
-    let viewers = |graph, item| -> BTreeSet<Uuid> {
-        compute_access(graph, item)
-            .into_iter()
-            .filter(|(_, a)| a.perms.contains(Perms::VIEW))
-            .map(|(user, _)| user)
-            .collect()
-    };
     items
         .iter()
         .filter_map(|&item| {
-            let gained: Vec<Uuid> = viewers(after, item)
-                .difference(&viewers(before, item))
+            let gained: Vec<Uuid> = viewers_of(after, item)
+                .difference(&viewers_of(before, item))
                 .copied()
                 .collect();
             (!gained.is_empty()).then_some(PreviewItem {

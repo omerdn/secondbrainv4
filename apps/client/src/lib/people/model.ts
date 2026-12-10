@@ -54,9 +54,13 @@ export function mergePreviews(previews: readonly AccessPreview[]): AccessPreview
   const losingPeople = new Map(
     previews.flatMap((preview) => preview.losing_people ?? []).map((p) => [p.id, p]),
   );
+  const notSeeing = new Map(
+    previews.flatMap((preview) => preview.not_seeing ?? []).map((p) => [p.id, p]),
+  );
   return {
     items: [...items.values()],
     people: [...people.values()],
     ...(losing.length > 0 ? { losing, losing_people: [...losingPeople.values()] } : {}),
+    ...(notSeeing.size > 0 ? { not_seeing: [...notSeeing.values()] } : {}),
   };
 }

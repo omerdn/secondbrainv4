@@ -3,7 +3,7 @@ import type { AccessPreviewRequest, Item, ItemLink } from "@secondbrain/api-type
 import { Icon, IconButton, Input, Sheet, Text } from "@secondbrain/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type Href, useRouter } from "expo-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, View } from "react-native";
 
@@ -23,7 +23,9 @@ function iconOf(kind: string): (typeof PAGE_TARGET_KINDS)[number] {
  * The items a page is linked to (PRD B1), as small chips in the page's top bar (Y9); only the
  * ones the viewer can see are listed (V9). Linking widens who sees the page (V2), so it is only
  * offered with LINK on the page (V4) and the people who would gain access are shown before it
- * happens (V7).
+ * happens (V7). The linked item is not opened to the page's other viewers (V3): the dialog says
+ * who will not see it and, when the person linking owns the item, offers to add them to it.
+ * Editors without LINK are told that only the owner links.
  */
 export function PageLinks({ pageId }: { pageId: string }) {
   const { t } = useTranslation();
@@ -33,6 +35,9 @@ export function PageLinks({ pageId }: { pageId: string }) {
   const [picking, setPicking] = useState(false);
   const [query, setQuery] = useState("");
   const [target, setTarget] = useState<Item | null>(null);
+  const [ownerOnly, setOwnerOnly] = useState(false);
+  // The item to open once the link is made ("Göreve ekle", V3).
+  const openAfter = useRef<Item | null>(null);
   const links = useQuery({
     queryKey: ["links", pageId],
     queryFn: () => api.items.links(pageId),
@@ -42,6 +47,14 @@ export function PageLinks({ pageId }: { pageId: string }) {
     queryFn: () => api.access.explanation(pageId),
   });
   const canLink = access.data?.permissions.includes("link") === true;
+  const canEdit = access.data?.permissions.includes("edit") === true;
+  const targetAccess = useQuery({
+    queryKey: ["access", "explanation", target?.id],
+    queryFn: () => api.access.explanation(target?.id ?? ""),
+    enabled: target !== null,
+  });
+  // Adding members to the item needs SHARE on it (V5).
+  const canAddToTarget = targetAccess.data?.permissions.includes("share") === true;
   const candidates = useQuery({
     queryKey: ["items", "filter", "page-link-targets"],
     queryFn: () => api.items.filter({ kinds: [...PAGE_TARGET_KINDS] }, { limit: 200 }),
@@ -56,6 +69,12 @@ export function PageLinks({ pageId }: { pageId: string }) {
         setTarget(null);
         setPicking(false);
         setQuery("");
+        const next = openAfter.current;
+        openAfter.current = null;
+        if (next !== null) {
+          const href = itemPath(next.kind, next.id) as Href;
+          router.push(href);
+        }
       },
     },
   );
@@ -113,6 +132,21 @@ export function PageLinks({ pageId }: { pageId: string }) {
             setPicking(true);
           }}
         />
+      ) : canEdit ? (
+        // V4: an editor sees why linking is not offered.
+        <IconButton
+          icon="link"
+          size="sm"
+          label={t("notebooks.links.add")}
+          onPress={() => {
+            setOwnerOnly((shown) => !shown);
+          }}
+        />
+      ) : null}
+      {ownerOnly && !canLink ? (
+        <Text variant="caption" tone="muted" accessibilityRole="alert">
+          {t("notebooks.links.ownerOnly")}
+        </Text>
       ) : null}
       {link.isError || unlink.isError ? (
         <Text variant="caption" tone="danger" accessibilityRole="alert">
@@ -165,8 +199,28 @@ export function PageLinks({ pageId }: { pageId: string }) {
           if (target !== null) link.mutate(target.id);
         }}
         onCancel={() => {
+          openAfter.current = null;
           setTarget(null);
         }}
+        notSeeing={
+          target === null
+            ? undefined
+            : {
+                note: t("notebooks.links.notSeeing", {
+                  kind: t(`items.kinds.${kindLabel(target.kind)}`),
+                  title: target.title,
+                }),
+                action: canAddToTarget
+                  ? {
+                      label: t(`notebooks.links.addTo.${iconOf(target.kind)}`),
+                      onPress: () => {
+                        openAfter.current = target;
+                        link.mutate(target.id);
+                      },
+                    }
+                  : undefined,
+              }
+        }
       />
     </>
   );
