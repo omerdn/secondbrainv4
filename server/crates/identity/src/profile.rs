@@ -281,14 +281,13 @@ impl IdentityService {
             .await
             .map_err(AppError::internal)?;
         }
-        let updated = sqlx::query(
-            "UPDATE users SET username = $2, username_key = $3, display_name = $2 WHERE id = $1",
-        )
-        .bind(user_id.as_uuid())
-        .bind(name)
-        .bind(&new)
-        .execute(&mut *tx)
-        .await;
+        let updated =
+            sqlx::query("UPDATE users SET username = $2, username_key = $3 WHERE id = $1")
+                .bind(user_id.as_uuid())
+                .bind(name)
+                .bind(&new)
+                .execute(&mut *tx)
+                .await;
         match updated {
             Ok(_) => Ok(()),
             Err(err) if is_unique_violation(&err, "users_username_key_key") => {
