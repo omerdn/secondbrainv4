@@ -15,7 +15,12 @@ import {
   heatmapWeeks,
   weekStart,
 } from "@/features/routines/checkin";
-import { describePlan } from "@/features/routines/describe";
+import {
+  completionChoice,
+  describeCompletion,
+  describePlan,
+  distributiveTr,
+} from "@/features/routines/describe";
 import {
   addReminder,
   buildRrule,
@@ -706,7 +711,7 @@ describe("shared routine (R5, R6)", () => {
     await open(server, "/routines/r1");
     await fireEvent.press(await screen.findByRole("button", { name: "Her hafta döner" }));
     await fireEvent.press(await screen.findByRole("button", { name: "Ayşe sırada bir öne" }));
-    await fireEvent.press(screen.getByRole("button", { name: "Herkes ayrı" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Herkes yapmalı" }));
     await waitFor(() => {
       expect(writes(server).map((call) => call.body)).toEqual([
         { rotation: "weekly" },
@@ -716,15 +721,43 @@ describe("shared routine (R5, R6)", () => {
     });
   });
 
-  it("offers turns only with a shared pool (R5, R6)", async () => {
+  it("names the modes in plain words and offers turns as their own choice (R5, R6)", async () => {
     const server = sharedServer();
     await open(server, "/routines/r1");
-    expect(await screen.findByText("Nöbet yalnız ortak havuzda kullanılabilir.")).toBeTruthy();
+    // Everyone sees the mode as a sentence; the target is 1.
+    expect((await screen.findAllByText("Herkes yapmalı")).length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: "Biri yapsa yeter" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Her hafta döner" })).toBeNull();
-    await fireEvent.press(screen.getByRole("button", { name: "Ortak havuz" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Sırayla" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Biri yapsa yeter" }));
     await waitFor(() => {
-      expect(writes(server)[0]?.body).toEqual({ completion_mode: "pool" });
+      expect(writes(server).map((call) => call.body)).toEqual([
+        { completion_mode: "pool", rotation: "every_occurrence" },
+        { completion_mode: "pool", rotation: null },
+      ]);
     });
+  });
+
+  it("says the modes for a target of one and counts in Turkish (T7.7.30)", () => {
+    const t = i18n.getFixedT("tr");
+    expect(describeCompletion("pool", 1, t, "tr")).toBe("Biri yapsa yeter");
+    expect(describeCompletion("individual", 1, t, "tr")).toBe("Herkes yapmalı");
+    expect(describeCompletion("turns", 3, t, "tr")).toBe("Sırayla");
+    expect(describeCompletion("individual", 3, t, "tr")).toBe("Herkes 3'er kez");
+    expect([1, 2, 6, 9, 10, 20, 40, 50, 70, 100].map(distributiveTr)).toEqual([
+      "1'er",
+      "2'şer",
+      "6'şar",
+      "9'ar",
+      "10'ar",
+      "20'şer",
+      "40'ar",
+      "50'şer",
+      "70'er",
+      "100'er",
+    ]);
+    expect(completionChoice("pool", "weekly")).toBe("turns");
+    expect(completionChoice("individual", null)).toBe("individual");
   });
 
   it("hides the settings from someone who cannot manage", async () => {
@@ -733,7 +766,8 @@ describe("shared routine (R5, R6)", () => {
       "/routines/r1",
     );
     expect(await screen.findByText("Sıradaki nöbetler")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Ortak havuz" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Biri yapsa yeter" })).toBeNull();
+    expect(screen.getByText("Sırayla")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Ayşe sırada bir öne" })).toBeNull();
   });
 

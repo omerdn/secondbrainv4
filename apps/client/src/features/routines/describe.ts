@@ -67,3 +67,50 @@ export function describePlan(rrule: string, t: TFunction, locale: string): strin
     }
   }
 }
+
+/** The Turkish distributive suffix ("3'er", "2'şer", "6'şar") of a whole number. */
+export function distributiveTr(n: number): string {
+  const units = ["", "er", "şer", "er", "er", "er", "şar", "şer", "er", "ar"];
+  const tens = ["", "ar", "şer", "ar", "ar", "şer", "ar", "er", "er", "ar"];
+  const suffix =
+    n % 10 !== 0
+      ? units[n % 10]
+      : n % 100 !== 0
+        ? tens[(n % 100) / 10]
+        : n % 1000 !== 0
+          ? "er"
+          : "er";
+  return `${String(n)}'${suffix ?? "er"}`;
+}
+
+/** How a shared routine is completed, as one choice (R5, R6): turns are a pool with a rotation. */
+export type CompletionChoice = "pool" | "individual" | "turns";
+
+export function completionChoice(
+  mode: "pool" | "individual",
+  rotation: string | null,
+): CompletionChoice {
+  return mode === "individual" ? "individual" : rotation === null ? "pool" : "turns";
+}
+
+/**
+ * The choice in plain words for a daily target (R5, T7.7.30): "Biri yapsa yeter" or "Toplam 3 kez
+ * (kim yaparsa)", "Herkes yapmalı" or "Herkes 3'er kez", "Sırayla".
+ */
+export function describeCompletion(
+  choice: CompletionChoice,
+  target: number,
+  t: TFunction,
+  locale: string,
+): string {
+  if (choice === "turns") {
+    return t("routines.shared.choice.turns");
+  }
+  if (target === 1) {
+    return t(`routines.shared.choice.${choice}One`);
+  }
+  return t(`routines.shared.choice.${choice}Many`, {
+    count: target,
+    each: locale.startsWith("tr") ? distributiveTr(target) : String(target),
+  });
+}
