@@ -739,10 +739,9 @@ export const en: Catalog = {
   },
   editor: {
     toolbar: "Formatting",
-    presence: { label: "Here:", youElsewhere: "You (another window)" },
     status: {
       connecting: "Connecting…",
-      connected: "Saved · live",
+      connected: "Saved",
       disconnected: "Offline · read-only",
       viewOnly: "Read-only",
       schemaMismatch: "This page has content the mobile editor can't open; edit it on the web.",
@@ -771,11 +770,11 @@ export const en: Catalog = {
     },
   },
   notebooks: {
+    bar: { you: "{{name}} (you)", here: "{{name}}, on the page now" },
     ownerOnly: "Only the owner can delete this.",
     links: {
-      title: "Linked items",
-      none: "This page is not linked to anything.",
       add: "Link to an item",
+      open: "Open {{kind}}: {{title}}",
       pick: "Link the page",
       search: "Search",
       linkToKind: "Link {{kind}}: {{title}}",

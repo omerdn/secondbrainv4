@@ -3,7 +3,7 @@ import CollaborationCaret from "@tiptap/extension-collaboration-caret";
 import { useApi } from "@secondbrain/api-client/react";
 import { Icon, type IconMeaning } from "@secondbrain/ui";
 import { type Editor, EditorContent, useEditor, useEditorState } from "@tiptap/react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { WebsocketProvider } from "y-websocket";
 import * as Y from "yjs";
@@ -14,7 +14,6 @@ import {
   collabServerUrl,
   cursorColor,
   PAGE_FIELD,
-  type Presence,
   presentPeople,
 } from "./collab";
 import { previewNode } from "./embeds";
@@ -279,7 +278,7 @@ function Toolbar({ editor, editable }: { editor: Editor; editable: boolean }) {
  * only (ADR-0003): while the connection is down the editor is read-only; y-websocket reconnects
  * and resynchronises, so anything typed before the drop is sent once it is back.
  */
-export function CollabEditor({ pageId, user, readOnly = false }: CollabEditorProps) {
+export function CollabEditor({ pageId, user, readOnly = false, onPresence }: CollabEditorProps) {
   const { t } = useTranslation();
   const doc = useMemo(() => new Y.Doc(), []);
   const provider = useMemo(
@@ -288,7 +287,11 @@ export function CollabEditor({ pageId, user, readOnly = false }: CollabEditorPro
   );
   const [status, setStatus] = useState<CollabStatus>("connecting");
   const [synced, setSynced] = useState(false);
-  const [present, setPresent] = useState<Presence[]>([]);
+  // The latest callback, so a new one from the parent does not reconnect the socket.
+  const reportPresence = useRef(onPresence);
+  useEffect(() => {
+    reportPresence.current = onPresence;
+  }, [onPresence]);
 
   useEffect(() => {
     const onStatus = ({ status: next }: { status: CollabStatus }) => {
@@ -307,11 +310,16 @@ export function CollabEditor({ pageId, user, readOnly = false }: CollabEditorPro
     };
     // Y3: who else has the page open; someone who leaves drops out with their cursor.
     const onAwareness = () => {
-      setPresent(presentPeople(provider.awareness.getStates(), doc.clientID, user.id));
+      reportPresence.current?.(
+        presentPeople(provider.awareness.getStates(), doc.clientID, user.id),
+      );
     };
     provider.on("status", onStatus);
     provider.on("sync", onSync);
     provider.awareness.on("change", onAwareness);
+    // The socket opens while rendering, so people already on the page may have arrived before
+    // this effect subscribed: read the states once now.
+    onAwareness();
     window.addEventListener("offline", onOffline);
     window.addEventListener("online", onOnline);
     return () => {
@@ -322,6 +330,7 @@ export function CollabEditor({ pageId, user, readOnly = false }: CollabEditorPro
       provider.awareness.off("change", onAwareness);
       provider.destroy();
       doc.destroy();
+      reportPresence.current?.([]);
     };
   }, [doc, provider, user.id]);
 
@@ -362,28 +371,6 @@ export function CollabEditor({ pageId, user, readOnly = false }: CollabEditorPro
       >
         {label}
       </span>
-      {present.length > 0 ? (
-        <div
-          data-testid="collab-presence"
-          aria-label={t("editor.presence.label")}
-          style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", fontSize: 12 }}
-        >
-          <span style={{ opacity: 0.7, color: "rgb(var(--color-foreground))" }}>
-            {t("editor.presence.label")}
-          </span>
-          {present.map((person) => (
-            <span key={person.id} style={{ display: "inline-flex", gap: 4, alignItems: "center" }}>
-              <span
-                aria-hidden
-                style={{ width: 8, height: 8, borderRadius: 4, background: person.color }}
-              />
-              <span style={{ color: "rgb(var(--color-foreground))" }}>
-                {person.self ? t("editor.presence.youElsewhere") : person.name}
-              </span>
-            </span>
-          ))}
-        </div>
-      ) : null}
       {readOnly ? null : <Toolbar editor={editor} editable={editable} />}
       <div
         data-testid="collab-editor"

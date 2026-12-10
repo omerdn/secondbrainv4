@@ -29,6 +29,8 @@ export interface CollabEditorProps {
   user: { id: string; name: string };
   /** Shown without editing (no EDIT on the page; the server drops edits anyway). */
   readOnly?: boolean;
+  /** Who else has the page open, each time it changes (Y3); the page's top bar shows them. */
+  onPresence?: (people: Presence[]) => void;
 }
 
 /** Someone else with the page open, as their awareness state says (Y3, T3.4.2). */

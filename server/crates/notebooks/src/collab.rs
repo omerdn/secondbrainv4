@@ -39,8 +39,8 @@ use yrs::sync::{
     Awareness, AwarenessUpdate, DefaultProtocol, Message, MessageReader, Protocol, SyncMessage,
 };
 use yrs::updates::decoder::{Decode, DecoderV1};
-use yrs::updates::encoder::{Encode, Encoder, EncoderV1};
-use yrs::{ClientID, Doc, Transact, Update};
+use yrs::updates::encoder::Encode;
+use yrs::{ClientID, Doc, ReadTxn, Transact, Update};
 
 use crate::{repo, snapshots};
 
@@ -410,16 +410,24 @@ impl Link {
         // Awareness clients announced by this connection, removed when it closes.
         let mut clients: HashSet<ClientID> = HashSet::new();
 
+        // Sync step 1, then who is here (Y3), each in its own frame: y-websocket reads one
+        // message per frame, so people already on the page would otherwise appear only when
+        // their next awareness renewal arrives.
         let greeting = {
             let awareness = self.room.lock();
-            let mut encoder = EncoderV1::new();
-            DefaultProtocol
-                .start(&awareness, &mut encoder)
-                .map(|()| encoder.to_vec())
+            let state_vector = awareness.doc().transact().state_vector();
+            awareness.update().map(|present| {
+                [
+                    Message::Sync(SyncMessage::SyncStep1(state_vector)).encode_v1(),
+                    Message::Awareness(present).encode_v1(),
+                ]
+            })
         };
         let Ok(greeting) = greeting else { return };
-        if sink.send(WsMessage::Binary(greeting.into())).await.is_err() {
-            return;
+        for frame in greeting {
+            if sink.send(WsMessage::Binary(frame.into())).await.is_err() {
+                return;
+            }
         }
 
         'connection: loop {
