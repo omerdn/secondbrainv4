@@ -50,6 +50,9 @@ export function PageScreen({
   const canDelete = permissions?.includes("delete") ?? false;
   // V5: only the owner adds people to the page (Y7).
   const canShare = permissions?.includes("share") ?? false;
+  // V3: someone who only views (a linked item's watcher, a notebook viewer) reads the page.
+  // Until the permissions arrive the editor waits read-only; the server drops edits anyway.
+  const canEdit = permissions?.includes("edit") ?? false;
   const me = session.status === "signedIn" ? session.user.id : null;
   const refresh = async (notebook: string) => {
     await client.invalidateQueries({ queryKey: ["page", id] });
@@ -113,14 +116,16 @@ export function PageScreen({
     <Screen title={item.title}>
       <View className="gap-4">
         <View className="flex-row flex-wrap gap-2">
-          <IconButton
-            icon="rename"
-            label={t("notebooks.rename")}
-            onPress={() => {
-              rename.reset();
-              setRenaming(true);
-            }}
-          />
+          {canEdit ? (
+            <IconButton
+              icon="rename"
+              label={t("notebooks.rename")}
+              onPress={() => {
+                rename.reset();
+                setRenaming(true);
+              }}
+            />
+          ) : null}
           {canShare ? (
             <IconButton
               icon="share"
@@ -194,6 +199,7 @@ export function PageScreen({
             key={item.id}
             pageId={item.id}
             user={{ id: session.user.id, name: session.user.display_name }}
+            readOnly={!canEdit}
             onPresence={setPresent}
           />
         ) : null}

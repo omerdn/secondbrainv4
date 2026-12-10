@@ -429,6 +429,41 @@ async fn without_edit_a_connection_is_read_only() {
     assert_eq!(server.stored_text(page).await, "sadece okunur.");
 }
 
+/// V3: through a linked item, its assignee edits the page and its watcher only reads it, on the
+/// realtime channel too.
+#[tokio::test]
+async fn v3_a_linked_items_watcher_reads_and_its_assignee_edits() {
+    let server = server().await;
+    let (ada_id, ada) = account(&server.identity, "ada@example.com").await;
+    let (cem_id, cem) = account(&server.identity, "cem@example.com").await;
+    let (deniz_id, deniz) = account(&server.identity, "deniz@example.com").await;
+    let page = server.page(ada_id).await;
+    let task = Uuid::now_v7();
+    for tuple in [
+        RelationTuple::new(task, Relation::Owner, ada_id),
+        RelationTuple::new(task, Relation::Watcher, cem_id),
+        RelationTuple::new(task, Relation::Assignee, deniz_id),
+        RelationTuple::new(page, Relation::LinkedTo, task),
+    ] {
+        server.grant(tuple).await;
+    }
+    let mut owner = Peer::connect(server.addr, page, &ada).await;
+    let mut watcher = Peer::connect(server.addr, page, &cem).await;
+    let mut assignee = Peer::connect(server.addr, page, &deniz).await;
+    owner.insert(0, "plan").await;
+    watcher.until(|p| p.text() == "plan").await;
+    assignee.until(|p| p.text() == "plan").await;
+    // The assignee's change reaches everyone; the watcher's goes nowhere.
+    assignee.insert(4, "!").await;
+    owner.until(|p| p.text() == "plan!").await;
+    watcher.insert(0, "XX ").await;
+    owner.insert(5, ".").await;
+    watcher.until(|p| p.text().ends_with("plan!.")).await;
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert_eq!(owner.text(), "plan!.");
+    assert_eq!(server.stored_text(page).await, "plan!.");
+}
+
 #[tokio::test]
 async fn v10_losing_access_closes_the_connection() {
     let server = server().await;
