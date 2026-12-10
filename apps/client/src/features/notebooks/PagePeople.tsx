@@ -14,7 +14,7 @@ export interface PagePerson {
 }
 
 /**
- * The people of a page for its top bar (Y9): the notebook's members, then anyone else who has the
+ * The people of a page for its top bar (Y9): the notebook's and the page's own members, then anyone else who has the
  * page open (through a link, V2). Members with the page open are marked, and the viewer's own
  * other windows count as the viewer being here.
  */
@@ -24,12 +24,18 @@ export function pagePeople(
   me: string | null,
 ): PagePerson[] {
   const here = new Set(present.map((person) => person.id));
-  const listed = members.map((member) => ({
-    id: member.user_id,
-    name: member.display_name,
-    here: member.user_id === me || here.has(member.user_id),
-  }));
-  const known = new Set(listed.map((person) => person.id));
+  const known = new Set<string>();
+  const listed: PagePerson[] = [];
+  // Someone can be in the notebook and on the page itself (Y7): listed once.
+  for (const member of members) {
+    if (known.has(member.user_id)) continue;
+    known.add(member.user_id);
+    listed.push({
+      id: member.user_id,
+      name: member.display_name,
+      here: member.user_id === me || here.has(member.user_id),
+    });
+  }
   const visitors = present
     .filter((person) => !known.has(person.id) && !person.self)
     .map((person) => ({ id: person.id, name: person.name, here: true }));
@@ -39,10 +45,13 @@ export function pagePeople(
 /** Avatars of a page's people, a green dot on those who have it open (Y3, Y9). */
 export function PagePeople({
   notebookId,
+  pageId,
   present,
   me,
 }: {
   notebookId: string;
+  /** The page's own members (Y7) are people of the page, too. */
+  pageId: string;
   present: readonly Presence[];
   me: string | null;
 }) {
@@ -54,7 +63,16 @@ export function PagePeople({
     queryFn: () => api.items.members(notebookId),
     retry: false,
   });
-  const people = pagePeople(members.data?.members ?? [], present, me);
+  const own = useQuery({
+    queryKey: ["item", pageId, "members"],
+    queryFn: () => api.items.members(pageId),
+    retry: false,
+  });
+  const people = pagePeople(
+    [...(members.data?.members ?? []), ...(own.data?.members ?? [])],
+    present,
+    me,
+  );
   if (people.length === 0) return null;
   return (
     <View className="flex-row flex-wrap items-center gap-1">

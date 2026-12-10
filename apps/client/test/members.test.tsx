@@ -123,7 +123,7 @@ describe("member rules", () => {
   it("offers the roles the server allows and only friends not already in", () => {
     expect(rolesFor("task")).toEqual(["assignee", "watcher"]);
     expect(rolesFor("notebook")).toEqual(["editor", "viewer"]);
-    expect(rolesFor("page")).toEqual([]);
+    expect(rolesFor("page")).toEqual(["editor", "viewer"]);
     expect(invitable(friends, owned).map((f) => f.user_id)).toEqual(["u3", "u4"]);
   });
 });
