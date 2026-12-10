@@ -1,4 +1,6 @@
-//! The template service: the gallery, making a template from an object, using one (T7.3.3).
+//! The template service: the gallery, making a template from a goal, using one (T7.3.3,
+//! T7.7.44). Templates are goal templates only (ŞB1): saving one keeps the goal and what is
+//! linked to it (ŞB2); using one makes all of it again, the caller's own and linked.
 //!
 //! Visibility (V1, V9): a template is seen by its owner; one shared with friends also by the
 //! owner's friends (not while either blocks the other); system templates by everyone. A
@@ -18,7 +20,7 @@ use goals::{CreateGoalRequest, GoalsService};
 use items::{ItemsAccessContext, ItemsService};
 use kernel::validation::FieldErrorCode;
 use kernel::{AppError, SharedClock};
-use notebooks::{CreateNotebookRequest, CreatePageRequest, NotebooksService};
+use notebooks::{CreatePageRequest, NotebooksService};
 use routines::{CreateRoutineRequest, RoutinesService};
 use social::Friendships;
 use sqlx::PgPool;
@@ -28,9 +30,11 @@ use tracking::{CreateTrackerRequest, TrackerEntries};
 use uuid::Uuid;
 
 use crate::model::{
-    CreateTemplateRequest, Template, TemplateBody, TemplateKind, TemplateQuery, TemplateSource,
-    TemplateVisibility, UpdateTemplateRequest, UseTemplateRequest, UsedTemplate, after, check_text,
-    check_visibility, clean_titles, dated_period, invalid, matches, span_days, template_period,
+    CreateTemplateRequest, MAX_PARTS, Template, TemplateBody, TemplateKind, TemplateQuery,
+    TemplateRoutine, TemplateSource, TemplateTask, TemplateTracker, TemplateVisibility,
+    UpdateTemplateRequest, UseTemplateRequest, UsedTemplate, after, as_goal, check_text,
+    check_visibility, clean_titles, dated_period, day_of, invalid, matches, span_days,
+    template_period,
 };
 use crate::system;
 
@@ -59,6 +63,7 @@ pub struct TemplatesService {
     pub permissions: PermissionService<ItemsAccessContext>,
     pub items: ItemsService,
     pub friendships: Friendships,
+    pub identity: identity::IdentityService,
     pub modules: Modules,
 }
 
@@ -77,7 +82,8 @@ const COLUMNS: &str = "id, owner_id, title, description, body, visibility, packa
 
 impl Row {
     fn into_template(self, source: TemplateSource, author: Option<String>) -> Template {
-        let body = self.body.0;
+        // ŞB1: one saved before as a task, routine, tracker or notebook reads as a goal template.
+        let body = as_goal(self.body.0, &self.title);
         Template {
             id: self.id,
             kind: body.kind(),
@@ -188,80 +194,102 @@ impl TemplatesService {
         self.visible(actor, row).await?.ok_or(AppError::NotFound)
     }
 
-    /// The structure of an item the caller may edit, as a template body.
+    /// The structure of a goal the caller may edit, with what is linked to it that they may
+    /// edit too (ŞB2), as a template body.
     async fn body_of(&self, actor: Uuid, item: &items::Item) -> Result<TemplateBody, AppError> {
-        let m = &self.modules;
-        let kind = TemplateKind::of_item(&item.kind).ok_or_else(|| {
-            invalid(
+        if TemplateKind::of_item(&item.kind) != Some(TemplateKind::Goal) {
+            return Err(invalid(
                 "item_id",
                 FieldErrorCode::Invalid,
-                "this kind of object cannot become a template",
-            )
-        })?;
-        Ok(match kind {
-            TemplateKind::Task => {
-                let task = m.tasks.task(actor, item.id).await?;
-                let mut subtasks = task.subtasks;
-                subtasks.sort_by_key(|s| s.position);
-                TemplateBody::Task {
-                    subtasks: clean_titles(subtasks.iter().map(|s| s.title.as_str())),
-                    duration_days: span_days(task.start_date, task.due_date),
-                }
+                "only a goal can become a template",
+            ));
+        }
+        let m = &self.modules;
+        let goal = m.goals.goal(actor, item.id).await?;
+        let start = goal.start_date;
+        let (mut tasks, mut routines, mut trackers, mut pages) =
+            (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+        for link in &goal.links {
+            let id = link.item.id;
+            // As with the goal itself, only what the caller may edit goes into their template.
+            if !self
+                .permissions
+                .check(&self.pool, actor, id, Perms::EDIT)
+                .await
+                .map_err(internal)?
+            {
+                continue;
             }
-            TemplateKind::Routine => {
-                let routine = m.routines.routine(actor, item.id).await?;
-                let plan = routine
-                    .versions
-                    .iter()
-                    .find(|v| v.valid_to.is_none())
-                    .or_else(|| routine.versions.last())
-                    .ok_or(AppError::NotFound)?;
-                TemplateBody::Routine {
-                    rrule: plan.rrule.clone(),
-                    daily_target: plan.daily_target,
-                    reminder_times: routine.reminder_times,
-                    completion_mode: routine.completion_mode,
+            let Some(title) = clean_titles([link.item.title.as_str()]).pop() else {
+                continue;
+            };
+            match link.item.kind.as_str() {
+                "task" if tasks.len() < MAX_PARTS => {
+                    let task = m.tasks.task(actor, id).await?;
+                    let mut subtasks = task.subtasks;
+                    subtasks.sort_by_key(|s| s.position);
+                    tasks.push(TemplateTask {
+                        title,
+                        subtasks: clean_titles(subtasks.iter().map(|s| s.title.as_str())),
+                        start_day: task.start_date.map(|d| day_of(start, d)),
+                        due_day: task.due_date.map(|d| day_of(start, d)),
+                    });
                 }
-            }
-            TemplateKind::Goal => {
-                let goal = m.goals.goal(actor, item.id).await?;
-                TemplateBody::Goal {
-                    duration_days: span_days(Some(goal.start_date), Some(goal.end_date))
-                        .unwrap_or(0),
+                "routine" if routines.len() < MAX_PARTS => {
+                    let routine = m.routines.routine(actor, id).await?;
+                    let Some(plan) = routine
+                        .versions
+                        .iter()
+                        .find(|v| v.valid_to.is_none())
+                        .or_else(|| routine.versions.last())
+                    else {
+                        continue;
+                    };
+                    routines.push(TemplateRoutine {
+                        title,
+                        rrule: plan.rrule.clone(),
+                        daily_target: plan.daily_target,
+                        reminder_times: routine.reminder_times,
+                        completion_mode: routine.completion_mode,
+                        start_day: day_of(start, routine.start_date),
+                    });
                 }
-            }
-            TemplateKind::Tracker => {
-                let tracker = m.trackers.tracker(actor, item.id).await?;
-                TemplateBody::Tracker {
-                    unit: tracker.unit,
-                    target_value: tracker.target_value,
-                    period: template_period(tracker.period),
-                    aggregation: tracker.aggregation,
-                    direction: tracker.direction,
+                "tracker" if trackers.len() < MAX_PARTS => {
+                    let tracker = m.trackers.tracker(actor, id).await?;
+                    let start_day = match tracker.period {
+                        tracking::Period::Range { start: from, .. } => day_of(start, from),
+                        _ => 0,
+                    };
+                    trackers.push(TemplateTracker {
+                        title,
+                        unit: tracker.unit,
+                        target_value: tracker.target_value,
+                        period: template_period(tracker.period),
+                        aggregation: tracker.aggregation,
+                        direction: tracker.direction,
+                        start_day,
+                    });
                 }
+                "page" if pages.len() < MAX_PARTS => pages.push(title),
+                _ => {}
             }
-            TemplateKind::Notebook => {
-                let notebook = m.notebooks.notebook(actor, item.id).await?;
-                TemplateBody::Notebook {
-                    pages: clean_titles(
-                        notebook
-                            .pages
-                            .iter()
-                            .filter(|p| p.process_of_item_id.is_none())
-                            .map(|p| p.item.title.as_str()),
-                    ),
-                }
-            }
+        }
+        Ok(TemplateBody::Goal {
+            duration_days: span_days(Some(goal.start_date), Some(goal.end_date)).unwrap_or(0),
+            tasks,
+            routines,
+            trackers,
+            pages,
         })
     }
 
-    /// Makes a template from an object the caller may edit. Only its structure is kept (see
-    /// [`crate::model`]).
+    /// Makes a template from a goal the caller may edit ("Bu hedefi şablon olarak kaydet",
+    /// ŞB2). Only its structure is kept (see [`crate::model`]).
     ///
     /// # Errors
     /// [`AppError::NotFound`] for an object the caller cannot see (V9), [`AppError::Forbidden`]
     /// for one they cannot edit; [`AppError::Validation`] for a bad title, description or
-    /// visibility, or a kind that cannot become a template; [`AppError::Internal`].
+    /// visibility, or an object that is not a goal (ŞB1); [`AppError::Internal`].
     pub async fn create(
         &self,
         actor: Uuid,
@@ -383,7 +411,8 @@ impl TemplatesService {
         Ok(())
     }
 
-    /// Makes a new object of the caller's from a template they can see.
+    /// Makes a new goal of the caller's from a template they can see, with its tasks, routines,
+    /// trackers and pages, dated from `start_date` and linked to it (ŞB2).
     ///
     /// # Errors
     /// [`AppError::NotFound`] when the caller cannot see the template (V9);
@@ -402,125 +431,126 @@ impl TemplatesService {
             .start_date
             .unwrap_or_else(|| self.clock.now().with_timezone(&tz).date_naive());
         let (title, _) = check_text(request.title.as_deref().unwrap_or(&template.title), None)?;
-        let description = template.description.clone();
-        let m = &self.modules;
-        let item_id = match template.body {
-            TemplateBody::Task {
-                subtasks,
-                duration_days,
-            } => {
-                let subtasks = Some(
-                    subtasks
-                        .into_iter()
-                        .map(|title| CreateSubtaskRequest { title })
-                        .collect(),
-                );
-                let (start_date, due_date) = match duration_days {
-                    Some(days) => (Some(start), Some(after(start, days))),
-                    None => (None, None),
-                };
-                m.tasks
-                    .create(
-                        actor,
-                        CreateTaskRequest {
-                            title,
-                            description,
-                            start_date,
-                            due_date,
-                            subtasks,
-                            team: None,
-                        },
-                    )
-                    .await?
-                    .item
-                    .id
-            }
-            TemplateBody::Routine {
-                rrule,
-                daily_target,
-                reminder_times,
-                completion_mode,
-            } => {
-                m.routines
-                    .create(
-                        actor,
-                        CreateRoutineRequest {
-                            title,
-                            description,
-                            timezone: request.timezone.clone(),
-                            rrule,
-                            daily_target: Some(daily_target),
-                            start_date: Some(start),
-                            end_date: None,
-                            reminder_times: Some(reminder_times),
-                            completion_mode: Some(completion_mode),
-                            rotation: None,
-                            team: None,
-                        },
-                    )
-                    .await?
-                    .item
-                    .id
-            }
-            TemplateBody::Goal { duration_days } => {
-                m.goals
-                    .create(
-                        actor,
-                        CreateGoalRequest {
-                            title,
-                            description,
-                            start_date: Some(start),
-                            end_date: Some(after(start, duration_days)),
-                            team: None,
-                        },
-                    )
-                    .await?
-                    .item
-                    .id
-            }
-            TemplateBody::Tracker {
-                unit,
-                target_value,
-                period,
-                aggregation,
-                direction,
-            } => {
-                m.trackers
-                    .create_tracker(
-                        actor,
-                        CreateTrackerRequest {
-                            title,
-                            description,
-                            unit,
-                            target_value,
-                            period: dated_period(period, start),
-                            aggregation,
-                            direction,
-                            team: None,
-                        },
-                    )
-                    .await?
-                    .item
-                    .id
-            }
-            TemplateBody::Notebook { pages } => {
-                let notebook = m
-                    .notebooks
-                    .create(actor, CreateNotebookRequest { title, description })
-                    .await?
-                    .item
-                    .id;
-                for title in pages {
-                    m.notebooks
-                        .create_page(actor, notebook, CreatePageRequest { title })
-                        .await?;
-                }
-                notebook
-            }
+        let TemplateBody::Goal {
+            duration_days,
+            tasks,
+            routines,
+            trackers,
+            pages,
+        } = as_goal(template.body, &template.title)
+        else {
+            return Err(AppError::NotFound);
         };
+        let m = &self.modules;
+        let goal = m
+            .goals
+            .create(
+                actor,
+                CreateGoalRequest {
+                    title,
+                    description: template.description.clone(),
+                    start_date: Some(start),
+                    end_date: Some(after(start, duration_days)),
+                    team: None,
+                },
+            )
+            .await?
+            .item
+            .id;
+        let day = |n: u16| after(start, n);
+        // ŞB2: everything is the caller's own and linked to the new goal.
+        let mut made = Vec::new();
+        for task in tasks {
+            // A task needs a subtask; one kept without any gets its own title.
+            let subtasks = if task.subtasks.is_empty() {
+                vec![task.title.clone()]
+            } else {
+                task.subtasks
+            }
+            .into_iter()
+            .map(|title| CreateSubtaskRequest { title })
+            .collect();
+            let item = m
+                .tasks
+                .create(
+                    actor,
+                    CreateTaskRequest {
+                        title: task.title,
+                        description: None,
+                        start_date: task.start_day.map(day),
+                        due_date: task.due_day.map(day),
+                        subtasks: Some(subtasks),
+                        team: None,
+                    },
+                )
+                .await?;
+            made.push(item.item.id);
+        }
+        for routine in routines {
+            let item = m
+                .routines
+                .create(
+                    actor,
+                    CreateRoutineRequest {
+                        title: routine.title,
+                        description: None,
+                        timezone: request.timezone.clone(),
+                        rrule: routine.rrule,
+                        daily_target: Some(routine.daily_target),
+                        start_date: Some(day(routine.start_day)),
+                        end_date: None,
+                        reminder_times: Some(routine.reminder_times),
+                        completion_mode: Some(routine.completion_mode),
+                        rotation: None,
+                        team: None,
+                    },
+                )
+                .await?;
+            made.push(item.item.id);
+        }
+        for tracker in trackers {
+            let item = m
+                .trackers
+                .create_tracker(
+                    actor,
+                    CreateTrackerRequest {
+                        title: tracker.title,
+                        description: None,
+                        unit: tracker.unit,
+                        target_value: tracker.target_value,
+                        period: dated_period(tracker.period, day(tracker.start_day)),
+                        aggregation: tracker.aggregation,
+                        direction: tracker.direction,
+                        team: None,
+                    },
+                )
+                .await?;
+            made.push(item.item.id);
+        }
+        if !pages.is_empty() {
+            let locale = self
+                .identity
+                .current_user(identity::UserId::from_uuid(actor))
+                .await?
+                .locale;
+            let notebook = m
+                .notebooks
+                .ensure_default(actor, notebooks::default_title(&locale))
+                .await?;
+            for title in pages {
+                let page = m
+                    .notebooks
+                    .create_page(actor, notebook, CreatePageRequest { title })
+                    .await?;
+                made.push(page.item.id);
+            }
+        }
+        for item in made {
+            m.goals.link(actor, goal, item).await?;
+        }
         Ok(UsedTemplate {
-            kind: template.kind,
-            item_id,
+            kind: TemplateKind::Goal,
+            item_id: goal,
         })
     }
 }

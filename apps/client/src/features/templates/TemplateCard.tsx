@@ -16,8 +16,23 @@ function summary(t: TFunction, body: TemplateBody): string {
         : t("templates.summary.taskDays", { n: body.subtasks.length, days: body.duration_days });
     case "routine":
       return t("templates.summary.routine", { n: body.daily_target });
-    case "goal":
-      return t("templates.summary.goal", { days: body.duration_days + 1 });
+    case "goal": {
+      // ŞB2: the goal's length, then what it brings, the empty kinds left out.
+      const parts = [
+        t("templates.summary.goal", { days: body.duration_days + 1 }),
+        ...(
+          [
+            ["tasks", body.tasks.length],
+            ["routines", body.routines.length],
+            ["trackers", body.trackers.length],
+            ["pages", body.pages.length],
+          ] as const
+        ).flatMap(([key, count]) =>
+          count > 0 ? [t(`templates.summary.parts.${key}`, { count })] : [],
+        ),
+      ];
+      return parts.join(" · ");
+    }
     case "notebook":
       return t("templates.summary.notebook", { n: body.pages.length });
     case "tracker": {
@@ -56,14 +71,20 @@ export function TemplateCard({ template, onUse }: { template: Template; onUse: (
   );
   const mine = template.source === "mine";
   const shared = template.visibility === "friends";
+  const label = [
+    template.author !== null ? t("templates.by", { name: template.author }) : null,
+    mine ? t(shared ? "templates.sharedWithFriends" : "templates.private") : null,
+  ]
+    .filter((part) => part !== null)
+    .join(" · ");
   return (
     <Card>
       <View className="gap-2">
-        <Text variant="label" tone="muted">
-          {t(`items.kinds.${template.kind}`)}
-          {template.author !== null ? ` · ${t("templates.by", { name: template.author })}` : ""}
-          {mine ? ` · ${t(shared ? "templates.sharedWithFriends" : "templates.private")}` : ""}
-        </Text>
+        {label.length > 0 ? (
+          <Text variant="label" tone="muted">
+            {label}
+          </Text>
+        ) : null}
         <Text variant="heading">{template.title}</Text>
         {template.description !== null ? <Text tone="muted">{template.description}</Text> : null}
         <Text>{summary(t, template.body)}</Text>

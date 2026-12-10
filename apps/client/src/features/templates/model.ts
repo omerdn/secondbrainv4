@@ -1,20 +1,11 @@
-import type { Template, TemplateKind, TemplateSource } from "@secondbrain/api-types";
-
-/** Gallery filter order. */
-export const templateKinds: readonly TemplateKind[] = [
-  "task",
-  "routine",
-  "goal",
-  "tracker",
-  "notebook",
-];
+import type { Template, TemplateSource } from "@secondbrain/api-types";
 
 /** Gallery sections in order (T7.3.3). */
 export const templateSources: readonly TemplateSource[] = ["system", "mine", "friend"];
 
-/** Item kinds that can become a template: not pages or add-on module objects. */
-export function canBeTemplate(kind: string): kind is TemplateKind {
-  return (templateKinds as readonly string[]).includes(kind);
+/** Only a goal becomes a template; it carries what is linked to it (ŞB1, ŞB2). */
+export function canBeTemplate(kind: string): kind is "goal" {
+  return kind === "goal";
 }
 
 /** Templates grouped by where they come from, empty groups left out, gallery order kept. */
