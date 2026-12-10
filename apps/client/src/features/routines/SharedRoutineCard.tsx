@@ -16,10 +16,12 @@ import { View } from "react-native";
 import { useSession } from "@/features/auth";
 import { addDays, todayIn, useDateFormat } from "@/lib/dates";
 
-import { formatDay } from "./describe";
+import { type CompletionChoice, completionChoice, describeCompletion, formatDay } from "./describe";
 import { linesOn, movedUp, namesOf, PEOPLE_DAYS, recentDays } from "./shared";
 
-const ROTATIONS: readonly (RoutineRotation | null)[] = [null, "every_occurrence", "weekly"];
+const CHOICES: readonly CompletionChoice[] = ["pool", "individual", "turns"];
+/** How turns pass on once "Sırayla" is chosen (R6). */
+const TURN_ROTATIONS: readonly RoutineRotation[] = ["every_occurrence", "weekly"];
 /** Upcoming turns the rotation list shows. */
 const TURNS_SHOWN = 8;
 
@@ -76,6 +78,7 @@ export function SharedRoutineCard({ routine }: { routine: Routine }) {
   const live = routine.item.deleted_at === null && routine.item.archived_at === null;
   const order = rotation.data?.members ?? members.data.members.map((m) => m.user_id);
   const individual = routine.completion_mode === "individual";
+  const choice = completionChoice(routine.completion_mode, routine.rotation);
   const swapError =
     swap.error === null
       ? null
@@ -86,6 +89,7 @@ export function SharedRoutineCard({ routine }: { routine: Routine }) {
   return (
     <Card className="gap-4">
       <Text variant="label">{t("routines.shared.title")}</Text>
+      <Text tone="muted">{describeCompletion(choice, routine.daily_target, t, i18n.language)}</Text>
       <View className="gap-2">
         <Text variant="caption" tone="muted">
           {t("routines.shared.whoDidIt")}
@@ -141,35 +145,33 @@ export function SharedRoutineCard({ routine }: { routine: Routine }) {
             {t("routines.shared.mode")}
           </Text>
           <View className="flex-row flex-wrap gap-2">
-            {(["pool", "individual"] as const).map((mode) => (
+            {CHOICES.map((value) => (
               <TagChip
-                key={mode}
-                label={t(`routines.shared.modes.${mode}`)}
-                selected={routine.completion_mode === mode}
+                key={value}
+                label={describeCompletion(value, routine.daily_target, t, i18n.language)}
+                selected={choice === value}
                 onPress={() => {
-                  if (routine.completion_mode === mode) return;
-                  // R6: turns exist only in a shared pool, so each person ends the rotation.
+                  if (choice === value) return;
+                  // R6: turns exist only in a shared pool; leaving them ends the rotation.
                   update.mutate(
-                    mode === "individual" && routine.rotation !== null
-                      ? { completion_mode: mode, rotation: null }
-                      : { completion_mode: mode },
+                    value === "turns"
+                      ? { completion_mode: "pool", rotation: "every_occurrence" }
+                      : { completion_mode: value, rotation: null },
                   );
                 }}
               />
             ))}
           </View>
-          <Text variant="caption" tone="muted">
-            {t("routines.shared.rotation")}
-          </Text>
-          {individual ? (
-            <Text tone="muted">{t("routines.shared.rotationNeedsPool")}</Text>
-          ) : (
+          {choice === "turns" ? (
             <>
+              <Text variant="caption" tone="muted">
+                {t("routines.shared.turnsHow")}
+              </Text>
               <View className="flex-row flex-wrap gap-2">
-                {ROTATIONS.map((value) => (
+                {TURN_ROTATIONS.map((value) => (
                   <TagChip
-                    key={value ?? "fixed"}
-                    label={t(`routines.shared.rotations.${value ?? "fixed"}`)}
+                    key={value}
+                    label={t(`routines.shared.rotations.${value}`)}
                     selected={routine.rotation === value}
                     onPress={() => {
                       if (routine.rotation !== value) update.mutate({ rotation: value });
@@ -177,13 +179,8 @@ export function SharedRoutineCard({ routine }: { routine: Routine }) {
                   />
                 ))}
               </View>
-              {routine.rotation !== null ? (
-                <Text variant="caption" tone="muted">
-                  {t("routines.shared.individualEndsRotation")}
-                </Text>
-              ) : null}
             </>
-          )}
+          ) : null}
           {update.isError ? (
             <Text tone="danger" accessibilityRole="alert">
               {t("routines.saveFailed")}
