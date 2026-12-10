@@ -22,6 +22,7 @@ fn template(id: u128, title: &str, description: &str, body: TemplateBody) -> Tem
         visibility: TemplateVisibility::Public,
         source: TemplateSource::System,
         author: None,
+        shared_with: Vec::new(),
         package: None,
     }
 }

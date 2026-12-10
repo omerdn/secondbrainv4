@@ -34,6 +34,7 @@ const system: Template = {
   visibility: "public",
   source: "system",
   author: null,
+  shared_with: [],
   package: null,
 };
 
@@ -58,6 +59,7 @@ const mine: Template = {
   visibility: "private",
   source: "mine",
   author: null,
+  shared_with: [],
   package: null,
 };
 
@@ -82,6 +84,7 @@ const friends: Template = {
   visibility: "friends",
   source: "friend",
   author: "Bora",
+  shared_with: [],
   package: null,
 };
 
@@ -94,7 +97,12 @@ function server() {
     "GET /modules": () => json(200, []),
     "GET /templates": () => json(200, [system, mine, friends]),
     "POST /templates/m1/use": () => json(201, { kind: "goal", item_id: "g9" }),
-    "PATCH /templates/m1": () => json(200, { ...mine, visibility: "friends" }),
+    "GET /friends": () =>
+      json(200, [
+        { user_id: "u2", display_name: "Ayşe", since: "2026-11-01T00:00:00Z" },
+        { user_id: "u3", display_name: "Can", since: "2026-11-01T00:00:00Z" },
+      ]),
+    "PATCH /templates/m1": (call) => json(200, { ...mine, ...(call.body as object) }),
     "DELETE /templates/m1": () => new Response(null, { status: 204 }),
   });
 }
@@ -120,10 +128,12 @@ describe("template model (T7.3.3)", () => {
     expect(canBeTemplate("module:books")).toBe(false);
   });
 
-  it("groups by source in gallery order", () => {
-    expect(bySource([friends, mine, system]).map((g) => g.source)).toEqual([
+  it("groups by section in gallery order, one's shared ones apart (ŞB3)", () => {
+    const sharedOne: Template = { ...mine, id: "m2", visibility: "selected", shared_with: ["u2"] };
+    expect(bySource([friends, sharedOne, mine, system]).map((g) => g.source)).toEqual([
       "system",
       "mine",
+      "shared",
       "friend",
     ]);
     expect(bySource([mine]).map((g) => g.source)).toEqual(["mine"]);
@@ -142,7 +152,7 @@ describe("template gallery (T7.3.3)", () => {
     await open(s);
     expect(await screen.findByText("Hazır şablonlar")).toBeTruthy();
     expect(screen.getByText("Şablonlarım")).toBeTruthy();
-    expect(screen.getByText("Arkadaşlarımın şablonları")).toBeTruthy();
+    expect(screen.getByText("Benimle paylaşılanlar")).toBeTruthy();
     // ŞB2: the goal's length and what it brings.
     expect(screen.getByText("90 günlük hedef · 2 sayfa")).toBeTruthy();
     expect(screen.getByText("30 günlük hedef · 1 görev · 1 rutin")).toBeTruthy();
@@ -179,14 +189,25 @@ describe("template gallery (T7.3.3)", () => {
     });
   });
 
-  it("shares and deletes one's own template only", async () => {
+  it("shares one's own template with chosen friends and deletes it (ŞB3)", async () => {
     const s = server();
     await open(s);
-    await fireEvent.press(await screen.findByRole("button", { name: "Arkadaşlarla paylaş" }));
+    // Only one's own template can be shared.
+    expect(await screen.findAllByRole("button", { name: /şablonunu paylaş$/ })).toHaveLength(1);
+    await fireEvent.press(screen.getByRole("button", { name: "Taşınma şablonunu paylaş" }));
+    expect(screen.getByRole("radio", { name: "Yalnız ben" })).toBeSelected();
+    await fireEvent.press(screen.getByRole("radio", { name: "Seçtiğim arkadaşlar" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Kaydet" }));
+    expect(screen.getByText("En az bir arkadaş seç.")).toBeTruthy();
+    await fireEvent.press(await screen.findByRole("checkbox", { name: "Ayşe" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Kaydet" }));
     await waitFor(() => {
       expect(writes(s.calls)).toEqual(["PATCH /templates/m1"]);
     });
-    expect(s.calls.find((c) => c.method === "PATCH")?.body).toEqual({ visibility: "friends" });
+    expect(s.calls.find((c) => c.method === "PATCH")?.body).toEqual({
+      visibility: "selected",
+      shared_with: ["u2"],
+    });
     // Only one card (one's own) can be deleted, and only after confirming.
     expect(screen.getAllByRole("button", { name: "Sil" })).toHaveLength(1);
     await fireEvent.press(screen.getByRole("button", { name: "Sil" }));

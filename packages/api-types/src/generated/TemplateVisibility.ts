@@ -3,4 +3,4 @@
 /**
  * Who sees a template in the gallery.
  */
-export type TemplateVisibility = "private" | "friends" | "public";
+export type TemplateVisibility = "private" | "friends" | "selected" | "public";

@@ -1,11 +1,13 @@
 import { useApi, useIdempotentMutation } from "@secondbrain/api-client/react";
-import type { Template, TemplateBody, TemplateVisibility } from "@secondbrain/api-types";
+import type { Template, TemplateBody } from "@secondbrain/api-types";
 import { Button, Card, Text } from "@secondbrain/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
+
+import { ShareTemplateSheet } from "./ShareTemplateSheet";
 
 /** The template's structure in one line. */
 function summary(t: TFunction, body: TemplateBody): string {
@@ -60,20 +62,21 @@ export function TemplateCard({ template, onUse }: { template: Template; onUse: (
   const client = useQueryClient();
   const [confirming, setConfirming] = useState(false);
   const refresh = () => client.invalidateQueries({ queryKey: ["templates"] });
-  const share = useIdempotentMutation<Template, TemplateVisibility>(
-    (visibility, idempotencyKey) =>
-      api.templates.update(template.id, { visibility }, { idempotencyKey }),
-    { onSuccess: refresh },
-  );
+  const [sharing, setSharing] = useState(false);
   const remove = useIdempotentMutation<unknown, undefined>(
     (_, idempotencyKey) => api.templates.remove(template.id, { idempotencyKey }),
     { onSuccess: refresh },
   );
   const mine = template.source === "mine";
-  const shared = template.visibility === "friends";
+  const audience =
+    template.visibility === "friends"
+      ? t("templates.sharedWithFriends")
+      : template.visibility === "selected"
+        ? t("templates.sharedWithSome", { count: template.shared_with.length })
+        : t("templates.private");
   const label = [
     template.author !== null ? t("templates.by", { name: template.author }) : null,
-    mine ? t(shared ? "templates.sharedWithFriends" : "templates.private") : null,
+    mine ? audience : null,
   ]
     .filter((part) => part !== null)
     .join(" · ");
@@ -97,12 +100,12 @@ export function TemplateCard({ template, onUse }: { template: Template; onUse: (
           />
           {mine ? (
             <Button
-              title={t(shared ? "templates.makePrivate" : "templates.shareWithFriends")}
+              title={t("templates.share.open")}
               size="sm"
               variant="secondary"
-              loading={share.isPending}
+              accessibilityLabel={t("templates.share.openOf", { title: template.title })}
               onPress={() => {
-                share.mutate(shared ? "private" : "friends");
+                setSharing(true);
               }}
             />
           ) : null}
@@ -119,12 +122,24 @@ export function TemplateCard({ template, onUse }: { template: Template; onUse: (
             />
           ) : null}
         </View>
-        {share.isError || remove.isError ? (
+        {remove.isError ? (
           <Text tone="danger" accessibilityRole="alert">
             {t("templates.saveFailed")}
           </Text>
         ) : null}
       </View>
+      {sharing ? (
+        <ShareTemplateSheet
+          template={template}
+          onClose={() => {
+            setSharing(false);
+          }}
+          onSaved={() => {
+            setSharing(false);
+            void refresh();
+          }}
+        />
+      ) : null}
     </Card>
   );
 }

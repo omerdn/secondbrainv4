@@ -4,4 +4,8 @@ import type { TemplateVisibility } from "./TemplateVisibility";
 /**
  * `PATCH /templates/{id}` body.
  */
-export type UpdateTemplateRequest = { title?: string, description?: string, visibility?: TemplateVisibility, };
+export type UpdateTemplateRequest = { title?: string, description?: string, visibility?: TemplateVisibility, 
+/**
+ * The friends for [`TemplateVisibility::Selected`]; replaces the list.
+ */
+shared_with?: Array<string>, };

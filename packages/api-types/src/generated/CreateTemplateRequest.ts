@@ -2,7 +2,7 @@
 import type { TemplateVisibility } from "./TemplateVisibility";
 
 /**
- * `POST /templates` body: a template from one of the caller's objects.
+ * `POST /templates` body: a template from one of the caller's goals.
  */
 export type CreateTemplateRequest = { item_id: string, 
 /**
@@ -12,4 +12,8 @@ title?: string, description?: string,
 /**
  * Private when absent.
  */
-visibility?: TemplateVisibility, };
+visibility?: TemplateVisibility, 
+/**
+ * The friends for [`TemplateVisibility::Selected`].
+ */
+shared_with?: Array<string>, };

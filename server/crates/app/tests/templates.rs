@@ -174,6 +174,7 @@ fn from(item_id: Uuid, visibility: TemplateVisibility) -> CreateTemplateRequest 
         title: None,
         description: None,
         visibility: Some(visibility),
+        shared_with: None,
     }
 }
 
@@ -661,4 +662,150 @@ async fn templates_go_with_the_account() {
         .await
         .unwrap();
     assert!(matches!(svc.get(me, t.id).await, Err(AppError::NotFound)));
+}
+
+#[tokio::test]
+async fn sb3_a_template_shared_with_chosen_friends_is_seen_only_by_them() {
+    let w = World::new().await;
+    let (me, _) = w.person("Ada").await;
+    let (ali, ali_name) = w.person("Ali").await;
+    let (bora, bora_name) = w.person("Bora").await;
+    let (stranger, _) = w.person("Cem").await;
+    w.befriend(me, ali, &ali_name).await;
+    w.befriend(me, bora, &bora_name).await;
+    let m = w.modules();
+    let svc = w.templates();
+    let plan = goal(&m, me, "Plan", day(12, 1), day(12, 31)).await;
+    let mine = |list: Vec<templates::Template>| -> Vec<Uuid> {
+        list.into_iter()
+            .filter(|t| t.source != TemplateSource::System)
+            .map(|t| t.id)
+            .collect()
+    };
+
+    // V1: only friends, and at least one.
+    for people in [vec![stranger], vec![]] {
+        assert!(matches!(
+            svc.create(
+                me,
+                CreateTemplateRequest {
+                    shared_with: Some(people),
+                    ..from(plan, TemplateVisibility::Selected)
+                },
+            )
+            .await,
+            Err(AppError::Validation(_))
+        ));
+    }
+    let t = svc
+        .create(
+            me,
+            CreateTemplateRequest {
+                shared_with: Some(vec![ali, ali]),
+                ..from(plan, TemplateVisibility::Selected)
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(t.shared_with, vec![ali]);
+    // The chosen friend sees it as shared with them; another friend and a stranger do not.
+    assert_eq!(
+        mine(svc.list(ali, TemplateQuery::default()).await.unwrap()),
+        vec![t.id]
+    );
+    let seen = svc.get(ali, t.id).await.unwrap();
+    assert_eq!(seen.source, TemplateSource::Friend);
+    assert!(seen.shared_with.is_empty(), "only the owner sees the list");
+    for other in [bora, stranger] {
+        assert!(mine(svc.list(other, TemplateQuery::default()).await.unwrap()).is_empty());
+        assert!(matches!(
+            svc.get(other, t.id).await,
+            Err(AppError::NotFound)
+        ));
+        assert!(matches!(
+            svc.use_template(other, t.id, use_req(None)).await,
+            Err(AppError::NotFound)
+        ));
+    }
+
+    // Adding a friend shows it to them; the owner sees whom it goes to.
+    let t = svc
+        .update(
+            me,
+            t.id,
+            UpdateTemplateRequest {
+                shared_with: Some(vec![ali, bora]),
+                ..UpdateTemplateRequest::default()
+            },
+        )
+        .await
+        .unwrap();
+    let mut both = vec![ali, bora];
+    both.sort_unstable();
+    assert_eq!(t.shared_with, both);
+    assert_eq!(svc.get(me, t.id).await.unwrap().shared_with, both);
+    assert!(svc.get(bora, t.id).await.is_ok());
+    svc.use_template(bora, t.id, use_req(None)).await.unwrap();
+
+    // No longer friends: gone for them, though still on the list.
+    w.friendships().unfriend(bora, me).await.unwrap();
+    assert!(matches!(svc.get(bora, t.id).await, Err(AppError::NotFound)));
+
+    // All friends, then private: the list is cleared and the template is the owner's alone.
+    let t = svc
+        .update(
+            me,
+            t.id,
+            UpdateTemplateRequest {
+                visibility: Some(TemplateVisibility::Friends),
+                ..UpdateTemplateRequest::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert!(t.shared_with.is_empty());
+    assert!(svc.get(ali, t.id).await.is_ok());
+    svc.update(
+        me,
+        t.id,
+        UpdateTemplateRequest {
+            visibility: Some(TemplateVisibility::Private),
+            ..UpdateTemplateRequest::default()
+        },
+    )
+    .await
+    .unwrap();
+    assert!(matches!(svc.get(ali, t.id).await, Err(AppError::NotFound)));
+    // Shared by name without anyone named is refused.
+    assert!(matches!(
+        svc.update(
+            me,
+            t.id,
+            UpdateTemplateRequest {
+                visibility: Some(TemplateVisibility::Selected),
+                ..UpdateTemplateRequest::default()
+            },
+        )
+        .await,
+        Err(AppError::Validation(_))
+    ));
+
+    // A recipient's account deletion removes them from the lists.
+    let t = svc
+        .update(
+            me,
+            t.id,
+            UpdateTemplateRequest {
+                visibility: Some(TemplateVisibility::Selected),
+                shared_with: Some(vec![ali]),
+                ..UpdateTemplateRequest::default()
+            },
+        )
+        .await
+        .unwrap();
+    ForgetTemplates(w.pool().clone())
+        .before_delete(ali)
+        .await
+        .unwrap();
+    assert!(svc.get(me, t.id).await.unwrap().shared_with.is_empty());
 }

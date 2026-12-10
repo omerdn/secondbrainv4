@@ -30,10 +30,10 @@ use tracking::{CreateTrackerRequest, TrackerEntries};
 use uuid::Uuid;
 
 use crate::model::{
-    CreateTemplateRequest, MAX_PARTS, Template, TemplateBody, TemplateKind, TemplateQuery,
-    TemplateRoutine, TemplateSource, TemplateTask, TemplateTracker, TemplateVisibility,
-    UpdateTemplateRequest, UseTemplateRequest, UsedTemplate, after, as_goal, check_text,
-    check_visibility, clean_titles, dated_period, day_of, invalid, matches, span_days,
+    CreateTemplateRequest, MAX_PARTS, MAX_SHARED_WITH, Template, TemplateBody, TemplateKind,
+    TemplateQuery, TemplateRoutine, TemplateSource, TemplateTask, TemplateTracker,
+    TemplateVisibility, UpdateTemplateRequest, UseTemplateRequest, UsedTemplate, after, as_goal,
+    check_text, check_visibility, clean_titles, dated_period, day_of, invalid, matches, span_days,
     template_period,
 };
 use crate::system;
@@ -81,7 +81,12 @@ struct Row {
 const COLUMNS: &str = "id, owner_id, title, description, body, visibility, package_key";
 
 impl Row {
-    fn into_template(self, source: TemplateSource, author: Option<String>) -> Template {
+    fn into_template(
+        self,
+        source: TemplateSource,
+        author: Option<String>,
+        shared_with: Vec<Uuid>,
+    ) -> Template {
         // ŞB1: one saved before as a task, routine, tracker or notebook reads as a goal template.
         let body = as_goal(self.body.0, &self.title);
         Template {
@@ -94,6 +99,7 @@ impl Row {
                 .unwrap_or(TemplateVisibility::Private),
             source,
             author,
+            shared_with,
             package: self.package_key,
         }
     }
@@ -113,11 +119,25 @@ impl TemplatesService {
     /// A stored template as `actor` sees it; `None` when they cannot (V9).
     async fn visible(&self, actor: Uuid, row: Row) -> Result<Option<Template>, AppError> {
         if row.owner_id == actor {
-            return Ok(Some(row.into_template(TemplateSource::Mine, None)));
+            let shared_with = self.shares(&[row.id]).await?.remove(&row.id);
+            return Ok(Some(row.into_template(
+                TemplateSource::Mine,
+                None,
+                shared_with.unwrap_or_default(),
+            )));
         }
-        if row.visibility != TemplateVisibility::Friends.as_str()
-            || !self.friendships.may_share(row.owner_id, actor).await?
-        {
+        // V1, ŞB3: all friends, or the friends it was shared with by name; never someone the
+        // owner is no longer friends with or who blocks or is blocked.
+        let shared = match TemplateVisibility::parse(&row.visibility) {
+            Some(TemplateVisibility::Friends) => true,
+            Some(TemplateVisibility::Selected) => self
+                .shares(&[row.id])
+                .await?
+                .get(&row.id)
+                .is_some_and(|people| people.contains(&actor)),
+            _ => false,
+        };
+        if !shared || !self.friendships.may_share(row.owner_id, actor).await? {
             return Ok(None);
         }
         let author = self
@@ -127,7 +147,11 @@ impl TemplatesService {
             .into_iter()
             .find(|f| f.user_id == row.owner_id)
             .map(|f| f.display_name);
-        Ok(Some(row.into_template(TemplateSource::Friend, author)))
+        Ok(Some(row.into_template(
+            TemplateSource::Friend,
+            author,
+            Vec::new(),
+        )))
     }
 
     /// The gallery: system templates, then the caller's own, then their friends' shared ones,
@@ -146,10 +170,12 @@ impl TemplatesService {
         .fetch_all(&self.pool)
         .await
         .map_err(internal)?;
-        out.extend(
-            own.into_iter()
-                .map(|r| r.into_template(TemplateSource::Mine, None)),
-        );
+        let ids: Vec<Uuid> = own.iter().map(|r| r.id).collect();
+        let mut shares = self.shares(&ids).await?;
+        out.extend(own.into_iter().map(|r| {
+            let shared_with = shares.remove(&r.id).unwrap_or_default();
+            r.into_template(TemplateSource::Mine, None, shared_with)
+        }));
         let friends: HashMap<Uuid, String> = self
             .friendships
             .friends(actor)
@@ -160,11 +186,14 @@ impl TemplatesService {
         if !friends.is_empty() {
             let ids: Vec<Uuid> = friends.keys().copied().collect();
             let shared = sqlx::query_as::<_, Row>(sqlx::AssertSqlSafe(format!(
-                "SELECT {COLUMNS} FROM templates WHERE owner_id = ANY($1) AND visibility = $2 \
+                "SELECT {COLUMNS} FROM templates t WHERE owner_id = ANY($1) \
+                 AND (visibility = 'friends' OR (visibility = 'selected' AND EXISTS \
+                     (SELECT 1 FROM template_shares s \
+                      WHERE s.template_id = t.id AND s.user_id = $2))) \
                  ORDER BY updated_at DESC, id LIMIT $3"
             )))
             .bind(&ids)
-            .bind(TemplateVisibility::Friends.as_str())
+            .bind(actor)
             .bind(LIST_LIMIT)
             .fetch_all(&self.pool)
             .await
@@ -173,7 +202,7 @@ impl TemplatesService {
                 // `friends` leaves out blocked people; check again in case of a race.
                 if self.friendships.may_share(row.owner_id, actor).await? {
                     let author = friends.get(&row.owner_id).cloned();
-                    out.push(row.into_template(TemplateSource::Friend, author));
+                    out.push(row.into_template(TemplateSource::Friend, author, Vec::new()));
                 }
             }
         }
@@ -301,6 +330,9 @@ impl TemplatesService {
             .await?;
         let visibility = request.visibility.unwrap_or_default();
         check_visibility(visibility)?;
+        let shared_with = self
+            .check_shared_with(actor, visibility, request.shared_with.as_deref())
+            .await?;
         let (title, description) = check_text(
             request.title.as_deref().unwrap_or(&item.title),
             request
@@ -311,6 +343,7 @@ impl TemplatesService {
         let body = self.body_of(actor, &item).await?;
         let now = self.clock.now();
         let id = Uuid::now_v7();
+        let mut tx = self.pool.begin().await.map_err(internal)?;
         sqlx::query(
             "INSERT INTO templates \
              (id, owner_id, kind, title, description, body, visibility, created_at, updated_at) \
@@ -324,9 +357,11 @@ impl TemplatesService {
         .bind(Json(&body))
         .bind(visibility.as_str())
         .bind(now)
-        .execute(&self.pool)
+        .execute(&mut *tx)
         .await
         .map_err(internal)?;
+        set_shares(&mut tx, id, &shared_with).await?;
+        tx.commit().await.map_err(internal)?;
         Ok(Template {
             id,
             kind: body.kind(),
@@ -336,8 +371,62 @@ impl TemplatesService {
             visibility,
             source: TemplateSource::Mine,
             author: None,
+            shared_with,
             package: None,
         })
+    }
+
+    /// The people each of `ids` is shared with by name.
+    async fn shares(&self, ids: &[Uuid]) -> Result<HashMap<Uuid, Vec<Uuid>>, AppError> {
+        if ids.is_empty() {
+            return Ok(HashMap::new());
+        }
+        let rows: Vec<(Uuid, Uuid)> = sqlx::query_as(
+            "SELECT template_id, user_id FROM template_shares \
+             WHERE template_id = ANY($1) ORDER BY template_id, user_id",
+        )
+        .bind(ids)
+        .fetch_all(&self.pool)
+        .await
+        .map_err(internal)?;
+        let mut out: HashMap<Uuid, Vec<Uuid>> = HashMap::new();
+        for (template, user) in rows {
+            out.entry(template).or_default().push(user);
+        }
+        Ok(out)
+    }
+
+    /// The friends a template shared by name goes to (ŞB3): at least one, each a friend the
+    /// caller may share with (V1); none for any other visibility.
+    async fn check_shared_with(
+        &self,
+        actor: Uuid,
+        visibility: TemplateVisibility,
+        people: Option<&[Uuid]>,
+    ) -> Result<Vec<Uuid>, AppError> {
+        if visibility != TemplateVisibility::Selected {
+            return Ok(Vec::new());
+        }
+        let mut people: Vec<Uuid> = people.unwrap_or_default().to_vec();
+        people.sort_unstable();
+        people.dedup();
+        if people.is_empty() || people.len() > MAX_SHARED_WITH {
+            return Err(invalid(
+                "shared_with",
+                FieldErrorCode::OutOfRange,
+                "choose at least one friend",
+            ));
+        }
+        for person in &people {
+            if !self.friendships.may_share(actor, *person).await? {
+                return Err(invalid(
+                    "shared_with",
+                    FieldErrorCode::Invalid,
+                    "a template can be shared only with friends",
+                ));
+            }
+        }
+        Ok(people)
     }
 
     /// The caller's own template, or the right error for someone else's (V9).
@@ -381,7 +470,21 @@ impl TemplatesService {
         let visibility = request
             .visibility
             .map_or(row.visibility.clone(), |v| v.as_str().to_owned());
+        let chosen = TemplateVisibility::parse(&visibility).unwrap_or_default();
+        // The list changes when it is sent or when the template stops being shared by name.
+        let shared_with = if chosen == TemplateVisibility::Selected {
+            match request.shared_with.as_deref() {
+                Some(people) => Some(self.check_shared_with(actor, chosen, Some(people)).await?),
+                None if row.visibility != visibility => {
+                    Some(self.check_shared_with(actor, chosen, None).await?)
+                }
+                None => None,
+            }
+        } else {
+            Some(Vec::new())
+        };
         let now: DateTime<Utc> = self.clock.now();
+        let mut tx = self.pool.begin().await.map_err(internal)?;
         let row = sqlx::query_as::<_, Row>(sqlx::AssertSqlSafe(format!(
             "UPDATE templates SET title = $2, description = $3, visibility = $4, updated_at = $5 \
              WHERE id = $1 RETURNING {COLUMNS}"
@@ -391,10 +494,15 @@ impl TemplatesService {
         .bind(&description)
         .bind(&visibility)
         .bind(now)
-        .fetch_one(&self.pool)
+        .fetch_one(&mut *tx)
         .await
         .map_err(internal)?;
-        Ok(row.into_template(TemplateSource::Mine, None))
+        if let Some(people) = &shared_with {
+            set_shares(&mut tx, id, people).await?;
+        }
+        tx.commit().await.map_err(internal)?;
+        let shared_with = self.shares(&[id]).await?.remove(&id).unwrap_or_default();
+        Ok(row.into_template(TemplateSource::Mine, None, shared_with))
     }
 
     /// Deletes one of the caller's templates; objects made from it stay.
@@ -555,6 +663,31 @@ impl TemplatesService {
     }
 }
 
+/// Replaces the people `template` is shared with by name.
+async fn set_shares(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    template: Uuid,
+    people: &[Uuid],
+) -> Result<(), AppError> {
+    sqlx::query("DELETE FROM template_shares WHERE template_id = $1")
+        .bind(template)
+        .execute(&mut **tx)
+        .await
+        .map_err(internal)?;
+    if !people.is_empty() {
+        sqlx::query(
+            "INSERT INTO template_shares (template_id, user_id) \
+             SELECT $1, unnest($2::uuid[])",
+        )
+        .bind(template)
+        .bind(people)
+        .execute(&mut **tx)
+        .await
+        .map_err(internal)?;
+    }
+    Ok(())
+}
+
 /// The account deletion hook (HS2): a person's templates go with their account. Templates are
 /// structure only, so nothing is handed over.
 #[derive(Clone)]
@@ -562,6 +695,12 @@ pub struct ForgetTemplates(pub PgPool);
 
 impl ForgetTemplates {
     async fn forget(&self, user: Uuid) -> Result<(), AppError> {
+        // Shares to the person go too; shares of their own templates go with the templates.
+        sqlx::query("DELETE FROM template_shares WHERE user_id = $1")
+            .bind(user)
+            .execute(&self.0)
+            .await
+            .map_err(internal)?;
         sqlx::query("DELETE FROM templates WHERE owner_id = $1")
             .bind(user)
             .execute(&self.0)
