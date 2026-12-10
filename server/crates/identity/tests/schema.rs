@@ -13,12 +13,10 @@ use uuid::Uuid;
 async fn insert_user(pool: &PgPool, email: &str) -> Uuid {
     let id = Uuid::now_v7();
     let username = format!("u{}", &id.simple().to_string()[12..]);
-    sqlx::query(
-        "INSERT INTO users (id, email, username, username_key, display_name) VALUES ($1, $2, $3, $3, 'Test')",
-    )
-    .bind(id)
-    .bind(email)
-    .bind(username)
+    sqlx::query("INSERT INTO users (id, email, username, username_key) VALUES ($1, $2, $3, $3)")
+        .bind(id)
+        .bind(email)
+        .bind(username)
         .execute(pool)
         .await
         .unwrap();
@@ -111,7 +109,7 @@ async fn non_v7_ids_are_rejected() {
     let user = insert_user(db.pool(), "b@x.test").await;
     for bad in [V4, NON_RFC, Uuid::nil()] {
         let result =
-            sqlx::query("INSERT INTO users (id, email, username, username_key, display_name) VALUES ($1, 'a@x.test', 'a_x', 'a_x', 'A')")
+            sqlx::query("INSERT INTO users (id, email, username, username_key) VALUES ($1, 'a@x.test', 'a_x', 'a_x')")
                 .bind(bad)
                 .execute(db.pool())
                 .await
@@ -135,7 +133,7 @@ async fn email_is_unique_case_insensitively() {
     insert_user(db.pool(), "Ada@Example.test").await;
 
     let result = sqlx::query(
-        "INSERT INTO users (id, email, username, username_key, display_name) VALUES ($1, 'ada@example.TEST', 'ada2', 'ada2', 'Ada')",
+        "INSERT INTO users (id, email, username, username_key) VALUES ($1, 'ada@example.TEST', 'ada2', 'ada2')",
     )
     .bind(Uuid::now_v7())
     .execute(db.pool())
@@ -299,7 +297,7 @@ async fn ak6_username_is_unique_regardless_of_case_and_turkish_letters() {
         let pool = db.pool().clone();
         async move {
             sqlx::query(
-                "INSERT INTO users (id, email, username, username_key, display_name) VALUES ($1, $2, $3, $4, $3)",
+                "INSERT INTO users (id, email, username, username_key) VALUES ($1, $2, $3, $4)",
             )
             .bind(Uuid::now_v7())
             .bind(email)

@@ -229,15 +229,7 @@ async fn d3_links_carry_no_weight_and_old_weights_are_not_read() {
     let again = w.goals.link(w.ali, goal, task).await.unwrap();
     assert_eq!(again.links.len(), 1);
     w.goals.link(w.ali, goal, routine).await.unwrap();
-    // A weight stored before D3 changed is ignored: both items count the same.
-    sqlx::query(
-        "INSERT INTO goal_links (goal_id, item_id, weight, updated_at) VALUES ($1, $2, 9, now())",
-    )
-    .bind(goal)
-    .bind(routine)
-    .execute(w.db.pool())
-    .await
-    .unwrap();
+    // D3: both items count the same.
     w.fixed.set(task, 1.0, 1.0, 1.0);
     w.fixed.set(routine, 0.0, 10.0, 10.0);
     let today = NaiveDate::from_ymd_opt(2026, 11, 26).unwrap();

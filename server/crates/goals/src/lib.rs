@@ -3,7 +3,7 @@
 //! See ARCHITECTURE §5.7, §7.3 and PRD D1–D6. A goal is an `items` row plus a detail row here;
 //! links between items live in `items` (B1) and are only reached through
 //! [`items::ItemsService`] (ADR-0007).
-//! Every linked item weighs the same (D3); the retired `goal_links` table is no longer read.
+//! Every linked item weighs the same (D3); there are no link weights.
 
 mod access_requests;
 mod active;

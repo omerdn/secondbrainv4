@@ -18,7 +18,7 @@ use social::{DECLINE_COOLDOWN, Friendships, REQUESTS_PER_DAY};
 use uuid::Uuid;
 
 struct World {
-    db: TestDb,
+    _db: TestDb,
     clock: Arc<FixedClock>,
     identity: IdentityService,
     items: ItemsService,
@@ -45,7 +45,7 @@ impl World {
         let items =
             ItemsService::new(pool, clock.clone(), access).with_sharing(Arc::new(social.clone()));
         Self {
-            db,
+            _db: db,
             clock,
             identity,
             items,
@@ -404,13 +404,8 @@ async fn ak6_an_older_account_is_shown_to_others_by_its_username() {
     let w = World::new().await;
     let ada = w.user("ada@example.com", "ada").await;
     let bob = w.user("bob@example.com", "bob").await;
-    // An account from before usernames (T7.7.12) still has its old shown name in the column.
-    sqlx::query("UPDATE users SET display_name = 'Ada Lovelace' WHERE id = $1")
-        .bind(ada)
-        .execute(w.db.pool())
-        .await
-        .unwrap();
-
+    // Accounts from before usernames (T7.7.12) lost their old shown name with the column
+    // (T7.7.46); everyone is shown by their username.
     w.social.send(ada, "bob").await.unwrap();
     let incoming = w.social.incoming(bob).await.unwrap();
     assert_eq!(incoming[0].from_name, "ada");
