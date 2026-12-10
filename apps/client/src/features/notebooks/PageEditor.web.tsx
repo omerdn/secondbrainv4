@@ -5,11 +5,14 @@ import type { Presence } from "@/lib/editor/collab";
 export function PageEditor({
   pageId,
   user,
+  readOnly = false,
   onPresence,
 }: {
   pageId: string;
   user: { id: string; name: string };
+  /** Without EDIT on the page (V3: a linked item's watcher), it opens read-only. */
+  readOnly?: boolean;
   onPresence?: (people: Presence[]) => void;
 }) {
-  return <CollabEditor pageId={pageId} user={user} onPresence={onPresence} />;
+  return <CollabEditor pageId={pageId} user={user} readOnly={readOnly} onPresence={onPresence} />;
 }

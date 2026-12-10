@@ -265,7 +265,8 @@ const INHERITED: Perms = Perms::VIEW.union(Perms::EDIT);
 ///   [`TeamVisibility::Assignees`] mode only the creator, assignees, watchers and managers and
 ///   above get their role's permissions (V12).
 /// - Page in a notebook: whatever the user may do on the notebook, capped at view + edit.
-/// - Page linked to items: view + edit for everyone who can view **any** of them (V2, V3).
+/// - Page linked to items: everyone who can view **any** of them views it; those who can edit
+///   one also edit it (V2, V3: owner and assignees edit, watchers view).
 /// - An item of an add-on module turned off for its owner ([`ItemAttrs::switched_off`], M1):
 ///   nobody, so neither do pages that inherit from it alone.
 ///
@@ -346,8 +347,14 @@ fn compute(
             }
             Relation::LinkedTo => {
                 for (user, access) in compute(graph, subject, visiting) {
+                    // V3: the role on the item decides; its owner and assignees edit the page,
+                    // its watchers only view it.
                     if access.perms.contains(Perms::VIEW) {
-                        grant(user, INHERITED, Reason::Linked { item_id: subject });
+                        grant(
+                            user,
+                            access.perms & INHERITED,
+                            Reason::Linked { item_id: subject },
+                        );
                     }
                 }
             }

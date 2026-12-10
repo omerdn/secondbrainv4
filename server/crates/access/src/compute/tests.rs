@@ -150,6 +150,32 @@ fn notebook_access_is_capped_at_view_and_edit_on_pages() {
 }
 
 #[test]
+fn v3_linked_access_follows_the_role_on_the_item() {
+    // The task's owner and assignee edit the page; its watcher only views it. None gets more
+    // than view + edit (V3).
+    let g: AccessGraph = [
+        t(PAGE, R::Owner, CAN),
+        t(PAGE, R::LinkedTo, TASK),
+        t(TASK, R::Owner, ALI),
+        t(TASK, R::Assignee, AYSE),
+        t(TASK, R::Watcher, MEHMET),
+    ]
+    .into_iter()
+    .collect();
+    let a = compute_access(&g, PAGE);
+    assert_eq!(perms(&a, ALI), VE);
+    assert_eq!(perms(&a, AYSE), VE);
+    assert_eq!(perms(&a, MEHMET), Perms::VIEW);
+    assert_eq!(a[&MEHMET].reasons, [Reason::Linked { item_id: TASK }]);
+    // A watcher who is also an assignee of another linked item edits through that one.
+    let mut g = g;
+    g.add(t(PAGE, R::LinkedTo, TASK2));
+    g.add(t(TASK2, R::Owner, DENIZ));
+    g.add(t(TASK2, R::Assignee, MEHMET));
+    assert_eq!(perms(&compute_access(&g, PAGE), MEHMET), VE);
+}
+
+#[test]
 fn removing_a_link_drops_inherited_access() {
     // V8 at the function level: without the tuple, the access is gone.
     let mut g: AccessGraph = [t(PAGE, R::Owner, ALI), t(TASK, R::Owner, AYSE)]
@@ -413,7 +439,7 @@ proptest! {
                 let target_access = compute(&g, target, &mut visiting);
                 for (u, ta) in &target_access {
                     let expected = if relation == R::LinkedTo {
-                        if ta.perms.contains(Perms::VIEW) { VE } else { Perms::NONE }
+                        if ta.perms.contains(Perms::VIEW) { ta.perms & VE } else { Perms::NONE }
                     } else {
                         ta.perms & VE
                     };
@@ -528,7 +554,7 @@ fn m1_a_switched_off_module_item_is_seen_by_nobody_nor_through_its_pages() {
     ]
     .into_iter()
     .collect();
-    assert_eq!(perms(&compute_access(&g, PAGE), AYSE), VE);
+    assert_eq!(perms(&compute_access(&g, PAGE), AYSE), Perms::VIEW);
 
     g.set_item(
         TASK,

@@ -16,7 +16,11 @@ import { renderApp } from "./support/router";
 jest.mock("@/lib/editor/CollabEditor", () => {
   const { Text: MockText } = jest.requireActual<typeof RN>("react-native");
   return {
-    CollabEditor: ({ pageId }: { pageId: string }) => <MockText>{`editor ${pageId}`}</MockText>,
+    CollabEditor: ({ pageId, readOnly }: { pageId: string; readOnly?: boolean }) => (
+      <MockText accessibilityHint={readOnly === true ? "read-only" : "editable"}>
+        {`editor ${pageId}`}
+      </MockText>
+    ),
   };
 });
 
@@ -289,6 +293,24 @@ describe("page screen", () => {
     });
     expect(screen.queryByRole("button", { name: "Sil" })).toBeNull();
     expect(screen.getByRole("button", { name: "Yeniden adlandır" })).toBeTruthy();
+    // An editor edits (V3).
+    expect(screen.getByText("editor p1").props.accessibilityHint).toBe("editable");
+  });
+
+  it("opens read-only for someone who may only view it (V3)", async () => {
+    const permissions = ["view"];
+    const server = fakeServer({
+      "GET /me": () => json(200, user),
+      "GET /pages/p1": () => json(200, pageOf("p1", "Görev notu")),
+      "GET /items/p1/links": () => json(200, []),
+      "GET /access/items/p1/explanation": () =>
+        json(200, { permissions, reasons: [{ kind: "linked", item_id: "t1" }] }),
+    });
+    await open(server, "/pages/p1");
+    await waitFor(() => {
+      expect(screen.getByText("editor p1").props.accessibilityHint).toBe("read-only");
+    });
+    expect(screen.queryByRole("button", { name: "Yeniden adlandır" })).toBeNull();
   });
 
   it("says when a page is not there", async () => {
