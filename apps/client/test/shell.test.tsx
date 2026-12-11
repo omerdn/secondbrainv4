@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 import { render } from "@testing-library/react-native";
-import { act, fireEvent, screen } from "expo-router/testing-library";
+import { act, fireEvent, screen, within } from "expo-router/testing-library";
 import { useWindowDimensions } from "react-native";
 
 import {
@@ -105,14 +105,25 @@ describe("phone layout (< md)", () => {
     expect(screen.getByRole("tab", { name: "Görevler" })).toBeSelected();
   });
 
-  it("reaches the other sections through More", async () => {
+  it("reaches the other sections through the More drawer (UX6)", async () => {
     await signedIn("/");
     await header("Bugün");
     await act(() => fireEvent.press(screen.getByRole("tab", { name: "Daha fazla" })));
-    expect(await header("Daha fazla")).toBeOnTheScreen();
-    await act(() => fireEvent.press(screen.getByRole("link", { name: "Hedefler" })));
+    const drawer = screen.getByTestId("nav-drawer");
+    expect(within(drawer).getByRole("header", { name: "Odak" })).toBeOnTheScreen();
+    await act(() => fireEvent.press(within(drawer).getByRole("link", { name: "Hedefler" })));
     expect(await header("Hedefler")).toBeOnTheScreen();
+    expect(screen.queryByTestId("nav-drawer")).toBeNull();
     expect(screen.getByRole("tab", { name: "Daha fazla" })).toBeSelected();
+  });
+
+  it("has the round add button between the tabs (UX6)", async () => {
+    await signedIn("/");
+    await header("Bugün");
+    await act(() => fireEvent.press(screen.getByRole("button", { name: "Yeni ekle" })));
+    for (const kind of ["Görev", "Rutin", "Hedef"]) {
+      expect(screen.getByRole("menuitem", { name: kind })).toBeOnTheScreen();
+    }
   });
 });
 
@@ -194,6 +205,37 @@ describe("wide layout (≥ md)", () => {
     await header("Ayarlar");
     expect(screen.getByText(i18n.t("settings.account"))).toBeOnTheScreen();
     expect(screen.getByRole("button", { name: i18n.t("auth.session.signOut") })).toBeOnTheScreen();
+  });
+
+  it("groups the sidebar into Odak, Takip and Düzen, archive and trash below (UX6)", async () => {
+    setWidth(1280);
+    await signedIn("/");
+    await header("Bugün");
+    const group = (key: string) => screen.getByTestId(`nav-group-${key}`);
+    expect(within(group("focus")).getByRole("header", { name: "Odak" })).toBeOnTheScreen();
+    for (const name of ["Bugün", "Görevler", "Rutinler", "Hedefler"]) {
+      expect(within(group("focus")).getByRole("link", { name })).toBeOnTheScreen();
+    }
+    for (const name of ["Takipler", "Çalışma oturumu", "Defterler"]) {
+      expect(within(group("track")).getByRole("link", { name })).toBeOnTheScreen();
+    }
+    for (const name of ["Takımlar", "Arkadaşlar", "Şablonlar", "Etiketler", "Görünümler"]) {
+      expect(within(group("organize")).getByRole("link", { name })).toBeOnTheScreen();
+    }
+    for (const name of ["Arşiv", "Çöp kutusu"]) {
+      expect(screen.getByRole("link", { name })).toBeOnTheScreen();
+      expect(within(group("organize")).queryByRole("link", { name })).toBeNull();
+    }
+  });
+
+  it("opens a creation window from Yeni ekle (UX6)", async () => {
+    setWidth(1280);
+    await signedIn("/");
+    await header("Bugün");
+    expect(screen.queryByText(i18n.t("tasks.new"))).toBeNull();
+    await act(() => fireEvent.press(screen.getByRole("button", { name: "Yeni ekle" })));
+    await act(() => fireEvent.press(screen.getByRole("menuitem", { name: "Görev" })));
+    expect((await screen.findAllByText(i18n.t("tasks.new"))).length).toBeGreaterThan(0);
   });
 
   it("navigates from the sidebar", async () => {

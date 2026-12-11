@@ -1,4 +1,4 @@
-import { IconButton, type IconMeaning, layout } from "@secondbrain/ui";
+import { IconButton, type IconMeaning, layout, themes, useScheme } from "@secondbrain/ui";
 import { type Href, usePathname, useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
@@ -8,21 +8,20 @@ import { isActive, type Section } from "./nav";
 import { SearchEntry } from "./SearchEntry";
 import { type ShellAccount, UserMenu } from "./UserMenu";
 
-/** What sits on the right of the top bar on wide screens, in order (PRD UX4, T7.6.8). */
+/** What sits on the right of the top bar on wide screens, in order (PRD UX6, E7.8). */
 export const topBarDestinations: readonly {
-  key: Extract<Section, "calendar" | "friends" | "notifications">;
+  key: Extract<Section, "calendar" | "notifications">;
   href: string;
   icon: IconMeaning;
 }[] = [
   { key: "calendar", href: "/calendar", icon: "calendar" },
-  { key: "friends", href: "/friends", icon: "friends" },
   { key: "notifications", href: "/notifications", icon: "notifications" },
 ];
 
 /**
- * The row above every screen (PRD UX4, T7.6.8). Wide: search on the left; calendar, friends,
- * notifications (with live counts) and the account menu on the right. Phones keep their tab bar
- * and "More"; their row has search, notifications and the account menu only.
+ * The row above every screen (design: Topbar; PRD UX6). Wide: search (⌘K) on the left; calendar,
+ * notifications (a dot while unread) and the account menu on the right. Phones keep their tab
+ * bar; their row has search, notifications and the account menu only.
  */
 export function TopBar({
   compact,
@@ -36,6 +35,7 @@ export function TopBar({
   onSignOut: () => void;
 }) {
   const { t } = useTranslation();
+  const c = themes[useScheme()];
   const shown = compact
     ? topBarDestinations.filter((d) => d.key === "notifications")
     : topBarDestinations;
@@ -43,14 +43,24 @@ export function TopBar({
     <View
       accessibilityLabel={t("shell.topBar")}
       testID="top-bar"
-      className={
+      className="flex-row items-center"
+      style={
         compact
-          ? "flex-row items-center gap-1 px-4 pt-2"
-          : "flex-row items-center gap-2 border-b border-border bg-background px-4"
+          ? { gap: 4, paddingHorizontal: 16, paddingTop: 8 }
+          : {
+              height: layout.topBarHeight,
+              gap: 4,
+              paddingHorizontal: 40,
+              backgroundColor: c.bg,
+              borderBottomWidth: 1,
+              borderBottomColor: c.border,
+            }
       }
-      style={compact ? undefined : { height: layout.topBarHeight }}
     >
-      <View className={compact ? "flex-1" : "max-w-md flex-1"}>
+      <View
+        className="flex-1"
+        style={compact ? undefined : { flexGrow: 10, maxWidth: 480, marginRight: 12 }}
+      >
         {onSearch === undefined ? null : (
           <SearchEntry onPress={onSearch} variant={compact ? "bar" : "top"} />
         )}
@@ -60,7 +70,9 @@ export function TopBar({
         <TopBarLink key={d.key} destination={d} />
       ))}
       {account === null ? null : (
-        <UserMenu account={account} onSignOut={onSignOut} compact={compact} />
+        <View style={compact ? undefined : { marginLeft: 8 }}>
+          <UserMenu account={account} onSignOut={onSignOut} compact={compact} />
+        </View>
       )}
     </View>
   );
@@ -72,25 +84,41 @@ function TopBarLink({ destination }: { destination: (typeof topBarDestinations)[
   const pathname = usePathname();
   const count = useNavBadge(destination.key);
   const name = t(`nav.${destination.key}`);
+  const c = themes[useScheme()];
   const label =
-    count === 0
-      ? name
-      : destination.key === "notifications"
-        ? t("shell.notificationsUnread", { count })
-        : destination.key === "friends"
-          ? t("shell.friendsRequests", { count })
-          : name;
+    count > 0 && destination.key === "notifications"
+      ? t("shell.notificationsUnread", { count })
+      : name;
   return (
-    <IconButton
-      testID={`top-bar-${destination.key}`}
-      icon={destination.icon}
-      label={label}
-      badge={count}
-      selected={isActive(pathname, destination.href)}
-      onPress={() => {
-        const href = destination.href as Href;
-        router.navigate(href);
-      }}
-    />
+    <View className="relative">
+      <IconButton
+        testID={`top-bar-${destination.key}`}
+        icon={destination.icon}
+        label={label}
+        size="lg"
+        selected={isActive(pathname, destination.href)}
+        onPress={() => {
+          const href = destination.href as Href;
+          router.navigate(href);
+        }}
+      />
+      {count > 0 ? (
+        // Design: a quiet dot; the count is in the button's name.
+        <View
+          testID={`nav-badge-${destination.key}`}
+          pointerEvents="none"
+          className="absolute"
+          style={{
+            top: 12,
+            right: 13,
+            width: 8,
+            height: 8,
+            borderRadius: 4,
+            backgroundColor: c.danger,
+            boxShadow: `0 0 0 2px ${c.bg}`,
+          }}
+        />
+      ) : null}
+    </View>
   );
 }

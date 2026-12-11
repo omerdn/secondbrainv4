@@ -104,11 +104,12 @@ describe("friends screen (AK1)", () => {
     const server = social();
     await open(server);
     expect(await screen.findByText("Ayşe seninle arkadaş olmak istiyor.")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Arkadaşlar, 1 istek" })).toBeTruthy();
+    // The sidebar entry carries the count (UX6: friends left the top bar for Düzen).
+    expect(screen.getByRole("link", { name: "Arkadaşlar, 1 istek" })).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Ayşe isteğini kabul et" }));
     expect(await screen.findByRole("button", { name: "Ayşe profilini aç" })).toBeTruthy();
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: "Arkadaşlar" })).toBeTruthy();
+      expect(screen.getByRole("link", { name: "Arkadaşlar" })).toBeTruthy();
     });
   });
 

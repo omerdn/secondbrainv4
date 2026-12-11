@@ -29,6 +29,10 @@ export interface DrawerProps {
   footer?: ReactNode;
   /** Panel width on wide screens (design "Görev detayı": 540). */
   width?: number;
+  /** `left`: the navigation drawer of narrow screens (PRD UX6); full width is capped there. */
+  side?: "left" | "right";
+  /** Replaces the 64 px header and the padded body, for panels that draw their own (menus). */
+  bare?: boolean;
 }
 
 /**
@@ -44,12 +48,20 @@ export function Drawer({
   children,
   footer,
   width = 540,
+  side = "right",
+  bare = false,
 }: DrawerProps) {
   const window = useWindowDimensions();
   const c = themes[useScheme()];
   const fx = useEffects();
   const wide = window.width >= DIALOG_WINDOW_MIN_WIDTH;
-  const panelWidth = wide ? Math.min(width, window.width) : window.width;
+  const panelWidth =
+    side === "left"
+      ? Math.min(width, window.width - 56)
+      : wide
+        ? Math.min(width, window.width)
+        : window.width;
+  const offset = Math.min(48, panelWidth) * (side === "left" ? -1 : 1);
   const progress = useEntrance(visible, motion.page);
   return (
     <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
@@ -71,8 +83,8 @@ export function Drawer({
           style={{
             position: "absolute",
             top: 0,
-            right: 0,
             bottom: 0,
+            ...(side === "left" ? { left: 0 } : { right: 0 }),
             width: panelWidth,
             backgroundColor: c.surface,
             boxShadow: fx.shadowDrawer,
@@ -80,45 +92,51 @@ export function Drawer({
               {
                 translateX: progress.interpolate({
                   inputRange: [0, 1],
-                  outputRange: [Math.min(48, panelWidth), 0],
+                  outputRange: [offset, 0],
                 }),
               },
             ],
             opacity: progress,
           }}
         >
-          <View
-            className="flex-row items-center"
-            style={{
-              height: 64,
-              gap: 6,
-              paddingLeft: 24,
-              paddingRight: 16,
-              borderBottomWidth: 1,
-              borderBottomColor: c.divider,
-            }}
-          >
-            <View className="flex-1 flex-row items-center" style={{ gap: 8 }}>
-              {header}
-            </View>
-            <IconButton icon="close" label={closeLabel} onPress={onClose} />
-          </View>
-          <ScrollView
-            testID="drawer-body"
-            style={{ flex: 1 }}
-            contentContainerStyle={{ padding: 24 }}
-            keyboardShouldPersistTaps="handled"
-          >
-            {children}
-          </ScrollView>
-          {footer !== undefined ? (
-            <View
-              style={{ padding: 16, borderTopWidth: 1, borderTopColor: c.divider }}
-              className="flex-row items-center justify-end gap-2"
-            >
-              {footer}
-            </View>
-          ) : null}
+          {bare ? (
+            children
+          ) : (
+            <>
+              <View
+                className="flex-row items-center"
+                style={{
+                  height: 64,
+                  gap: 6,
+                  paddingLeft: 24,
+                  paddingRight: 16,
+                  borderBottomWidth: 1,
+                  borderBottomColor: c.divider,
+                }}
+              >
+                <View className="flex-1 flex-row items-center" style={{ gap: 8 }}>
+                  {header}
+                </View>
+                <IconButton icon="close" label={closeLabel} onPress={onClose} />
+              </View>
+              <ScrollView
+                testID="drawer-body"
+                style={{ flex: 1 }}
+                contentContainerStyle={{ padding: 24 }}
+                keyboardShouldPersistTaps="handled"
+              >
+                {children}
+              </ScrollView>
+              {footer !== undefined ? (
+                <View
+                  style={{ padding: 16, borderTopWidth: 1, borderTopColor: c.divider }}
+                  className="flex-row items-center justify-end gap-2"
+                >
+                  {footer}
+                </View>
+              ) : null}
+            </>
+          )}
         </Animated.View>
       </ThemeScope>
     </Modal>

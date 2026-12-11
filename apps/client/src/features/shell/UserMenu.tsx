@@ -4,9 +4,13 @@ import {
   cx,
   Icon,
   IconButton,
+  StatePressable,
   Text,
+  themes,
   ThemeScope,
   useEntrance,
+  useScheme,
+  webTransition,
 } from "@secondbrain/ui";
 import { type Href, useRouter } from "expo-router";
 import { type ReactNode, useState } from "react";
@@ -54,24 +58,38 @@ export function UserMenu({
     router.navigate(href);
   };
   const label = t("shell.userMenu", { name: account.name });
+  const colors = themes[useScheme()];
   return (
     <>
       {compact ? (
         <IconButton icon="person" label={label} onPress={() => setOpen(true)} selected={open} />
       ) : (
-        <Pressable
+        <StatePressable
           accessibilityRole="button"
           accessibilityLabel={label}
           accessibilityState={{ expanded: open }}
           onPress={() => setOpen(true)}
-          className="min-h-10 flex-row items-center gap-2 rounded-md px-2 active:opacity-70"
+          className="flex-row items-center"
+          style={({ hovered, pressed }) => ({
+            height: 44,
+            gap: 10,
+            paddingLeft: 4,
+            paddingRight: 8,
+            borderRadius: 12,
+            backgroundColor: pressed
+              ? colors["surface-pressed"]
+              : hovered || open
+                ? colors["surface-2"]
+                : "transparent",
+            ...webTransition(),
+          })}
         >
           <Avatar name={account.name} url={account.avatarUrl} size="sm" />
-          <Text numberOfLines={1} className="max-w-40 font-medium">
+          <Text numberOfLines={1} weight={600} style={{ maxWidth: 160 }}>
             {account.name}
           </Text>
-          <Icon icon="expand" size={16} tone="muted" />
-        </Pressable>
+          <Icon icon="expand" size={16} strokeWidth={2} color={colors["ink-muted"]} />
+        </StatePressable>
       )}
       <Modal transparent visible={open} onRequestClose={close} animationType="none">
         <ThemeScope>
