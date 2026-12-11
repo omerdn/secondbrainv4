@@ -1,5 +1,4 @@
-import Ionicons from "@expo/vector-icons/Ionicons";
-import { cx, Text, themes, useScheme } from "@secondbrain/ui";
+import { cx, Icon, Text, themes, useScheme } from "@secondbrain/ui";
 import { useTranslation } from "react-i18next";
 import { Platform, Pressable, View } from "react-native";
 
@@ -17,7 +16,7 @@ export function SearchEntry({ onPress, variant }: { onPress: () => void; variant
         "bg-surface",
       )}
     >
-      <Ionicons name="search-outline" size={18} color={colors.muted} />
+      <Icon icon="search" size={18} color={colors.muted} />
       <View className="flex-1">
         <Text tone="muted" numberOfLines={1}>
           {t("search.open")}

@@ -1,5 +1,4 @@
-import Ionicons from "@expo/vector-icons/Ionicons";
-import { cx, Text, themes, useScheme } from "@secondbrain/ui";
+import { cx, Icon, Text, themes, useScheme } from "@secondbrain/ui";
 import { type Href, Link, useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Pressable, View } from "react-native";
@@ -46,7 +45,7 @@ export function NavItem({
         variant === "list" && "py-3",
       )}
     >
-      <Ionicons name={destination.icon} size={iconSize} color={tint} />
+      <Icon icon={destination.icon} size={iconSize} color={tint} />
       <View className={variant === "tab" ? undefined : "flex-1"}>
         <Text
           variant={variant === "tab" ? "caption" : "body"}

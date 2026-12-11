@@ -1,14 +1,21 @@
-import Ionicons from "@expo/vector-icons/Ionicons";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 
-import { ICON_HINT_MS, IconButton, icons } from "../src";
+import { Icon, ICON_HINT_MS, IconButton, icons } from "../src";
 
-describe("icon dictionary (UX1)", () => {
-  it("maps every meaning to a real Ionicons glyph or a short letter", () => {
-    const glyphs = (Ionicons as unknown as { glyphMap: Record<string, number> }).glyphMap;
+describe("icon dictionary (UX1, ADR-0031)", () => {
+  it("draws every meaning as valid line art on the 24 grid, or a short letter", () => {
     for (const [meaning, glyph] of Object.entries(icons)) {
-      if (glyph.kind === "ion") {
-        expect([meaning, glyph.name in glyphs]).toEqual([meaning, true]);
+      if (glyph.kind === "path") {
+        // Only path commands and numbers; every coordinate stays on the grid.
+        expect([meaning, /^[MmLlHhVvCcSsQqAaZz0-9.\s,-]*$/.test(glyph.d)]).toEqual([meaning, true]);
+        expect([meaning, glyph.d.length > 0 || (glyph.dots?.length ?? 0) > 0]).toEqual([
+          meaning,
+          true,
+        ]);
+        for (const [cx, cy] of glyph.dots ?? []) {
+          expect(cx).toBeGreaterThanOrEqual(0);
+          expect(cy).toBeLessThanOrEqual(24);
+        }
       } else {
         expect(glyph.text.length).toBeGreaterThan(0);
         expect(glyph.text.length).toBeLessThanOrEqual(2);
@@ -17,12 +24,17 @@ describe("icon dictionary (UX1)", () => {
   });
 
   it("keeps the shared metaphors fixed", () => {
-    expect(icons.delete).toEqual({ kind: "ion", name: "trash-outline" });
-    expect(icons.settings).toEqual({ kind: "ion", name: "settings-outline" });
-    expect(icons.members).toEqual({ kind: "ion", name: "people-outline" });
-    expect(icons.add).toEqual({ kind: "ion", name: "add" });
+    expect(icons.delete).toEqual(icons.trash);
+    expect(icons.members).toEqual(icons.teams);
+    expect(icons.add).toEqual({ kind: "path", d: "M12 5v14M5 12h14" });
+    expect(icons.more).toMatchObject({ kind: "path", dots: expect.any(Array) as unknown });
     expect(icons.bold).toMatchObject({ kind: "text", text: "B" });
     expect(icons.italic).toMatchObject({ kind: "text", text: "I" });
+  });
+
+  it("draws a meaning as an svg hidden from screen readers", async () => {
+    await render(<Icon icon="today" />);
+    expect(screen.getByTestId("icon-today", { includeHiddenElements: true })).toBeTruthy();
   });
 });
 

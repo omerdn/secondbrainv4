@@ -1,5 +1,4 @@
-import Ionicons from "@expo/vector-icons/Ionicons";
-import { EmptyState, layout, Text, themes, useScheme } from "@secondbrain/ui";
+import { EmptyState, Icon, layout, Text, themes, useScheme } from "@secondbrain/ui";
 import { createContext, type ReactNode, useContext, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { ScrollView, View } from "react-native";
@@ -67,11 +66,7 @@ export function PlaceholderScreen({ section }: { section: Section }) {
   return (
     <Screen title={t(`nav.${section}`)}>
       <EmptyState
-        icon={
-          icon !== undefined ? (
-            <Ionicons name={icon} size={40} color={colors.muted} accessibilityElementsHidden />
-          ) : undefined
-        }
+        icon={icon !== undefined ? <Icon icon={icon} size={40} color={colors.muted} /> : undefined}
         title={t("common.comingSoon.title")}
         description={t(`common.comingSoon.sections.${section}`)}
       />

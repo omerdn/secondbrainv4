@@ -15,7 +15,7 @@ registerModule({
   key: "budget",
   label: (t) => t("budget.title"),
   href: "/budget",
-  icon: "wallet-outline",
+  icon: "wallet",
   HomeWidget: BudgetWidget,
   CardBody: BudgetCardBody,
 });
@@ -24,7 +24,7 @@ registerModule({
   key: "series",
   label: (t) => t("series.title"),
   href: "/series",
-  icon: "tv-outline",
+  icon: "watch",
   CardBody: SeriesCardBody,
 });
 
@@ -32,7 +32,7 @@ registerModule({
   key: "books",
   label: (t) => t("books.title"),
   href: "/books",
-  icon: "book-outline",
+  icon: "book",
   CardBody: BooksCardBody,
 });
 
@@ -40,7 +40,7 @@ registerModule({
   key: "calories",
   label: (t) => t("calories.title"),
   href: "/calories",
-  icon: "nutrition-outline",
+  icon: "nutrition",
   HomeWidget: CaloriesWidget,
   CardBody: CaloriesCardBody,
 });
@@ -49,7 +49,7 @@ registerModule({
   key: "belongings",
   label: (t) => t("belongings.title"),
   href: "/belongings",
-  icon: "file-tray-stacked-outline",
+  icon: "inbox",
   CardBody: BelongingsCardBody,
 });
 

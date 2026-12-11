@@ -16,7 +16,6 @@
     "test": "jest"
   },
   "devDependencies": {
-    "@expo/vector-icons": "^15.1.1",
     "@secondbrain/config": "workspace:*",
     "@testing-library/react-native": "^14.1.0",
     "@types/jest": "^30.0.0",
@@ -35,15 +34,16 @@
     "react-native": "0.88.1",
     "react-native-css-interop": "0.2.7",
     "react-native-safe-area-context": "~5.11.1",
+    "react-native-svg": "15.16.0",
     "react-native-web": "^0.21.4",
     "typescript": "~6.0.3"
   },
   "peerDependencies": {
-    "@expo/vector-icons": "*",
     "nativewind": "^4.2.7",
     "react": "*",
     "react-native": "*",
-    "react-native-safe-area-context": "*"
+    "react-native-safe-area-context": "*",
+    "react-native-svg": "*"
   },
   "dependencies": {
     "@expo-google-fonts/bricolage-grotesque": "0.4.2",
