@@ -138,7 +138,6 @@ import type {
   Subtask,
   Tag,
   TaggedItemIds,
-  TagOrder,
   Task,
   Tracker,
   TrackerEntry,
@@ -394,7 +393,7 @@ export function endpoints(api: ApiClient) {
       list: () => api.get<Tag[]>("/tags"),
       /** Saves the caller's own order of tags; the strip follows it (E5a, T7.6.17). */
       setOrder: (body: SetTagOrderRequest, options?: MutationOptions) =>
-        api.put<TagOrder>("/tags/order", body, options),
+        api.put<void>("/tags/order", body, options),
       create: (body: CreateTagRequest, options?: MutationOptions) =>
         api.post<Tag>("/tags", body, options),
       update: (id: string, body: UpdateTagRequest, options?: MutationOptions) =>

@@ -199,8 +199,6 @@ export type * from "./generated/SummaryRoutine";
 export type * from "./generated/SummarySession";
 export type * from "./generated/SyncedItem";
 export type * from "./generated/Tag";
-export type * from "./generated/TagOrder";
-export type * from "./generated/TagOrderMode";
 export type * from "./generated/TaggedItemIds";
 export type * from "./generated/Task";
 export type * from "./generated/Team";

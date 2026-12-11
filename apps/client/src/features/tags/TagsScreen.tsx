@@ -258,8 +258,7 @@ export function TagsScreen() {
   // The strip follows this order (E5a, T7.6.17). The new order shows at once; a failed save
   // brings back the server's.
   const reorder = useIdempotentMutation<unknown, string[]>(
-    (ids, idempotencyKey) =>
-      api.tags.setOrder({ mode: "custom", tag_ids: ids }, { idempotencyKey }),
+    (ids, idempotencyKey) => api.tags.setOrder({ tag_ids: ids }, { idempotencyKey }),
     {
       onMutate: (ids) => {
         client.setQueryData<Tag[]>(["tags"], (current) =>
