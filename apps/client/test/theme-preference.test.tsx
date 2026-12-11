@@ -4,6 +4,12 @@ import { act, fireEvent, screen, waitFor } from "expo-router/testing-library";
 import { Text } from "react-native";
 
 import { AppTheme } from "@/features/appearance";
+import {
+  forcedScheme,
+  nextSwitch,
+  parseThemePreference,
+  scheduledScheme,
+} from "@/features/appearance/preference";
 
 import { fakeServer, json, memoryTokenStore, user } from "./support/api";
 import { renderApp } from "./support/router";
@@ -72,12 +78,12 @@ describe("theme choice (UX8)", () => {
     mockSystemScheme = "dark";
     await openSettings();
     await screen.findByText("Tema");
-    await fireEvent.press(option("Açık"));
-    expect(option("Açık").props.accessibilityState).toMatchObject({ checked: true });
+    await fireEvent.press(option("Gündüz"));
+    expect(option("Gündüz").props.accessibilityState).toMatchObject({ checked: true });
     expect(appliedScheme()).toBe("light");
     expect(mockStored.get("pref.theme")).toBe("light");
 
-    await fireEvent.press(option("Koyu"));
+    await fireEvent.press(option("Akşam"));
     expect(appliedScheme()).toBe("dark");
     expect(mockStored.get("pref.theme")).toBe("dark");
 
@@ -91,7 +97,7 @@ describe("theme choice (UX8)", () => {
     await openSettings();
     await screen.findByText("Tema");
     await waitFor(() => {
-      expect(option("Koyu").props.accessibilityState).toMatchObject({ checked: true });
+      expect(option("Akşam").props.accessibilityState).toMatchObject({ checked: true });
     });
     expect(appliedScheme()).toBe("dark");
   });
@@ -105,6 +111,48 @@ describe("theme choice (UX8)", () => {
     });
     expect(option("Sistem").props.accessibilityState).toMatchObject({ checked: true });
     expect(appliedScheme()).toBe("light");
+  });
+
+  it("offers Otomatik and remembers it", async () => {
+    await openSettings();
+    await screen.findByText("Tema");
+    await fireEvent.press(option("Otomatik"));
+    expect(option("Otomatik").props.accessibilityState).toMatchObject({ checked: true });
+    expect(mockStored.get("pref.theme")).toBe("auto");
+  });
+
+  it("switches Otomatik at 19:00 and 07:00 while the app is open (T7.8.7)", async () => {
+    jest.useFakeTimers();
+    try {
+      // The injected clock follows the fake timers' time.
+      jest.setSystemTime(new Date(2026, 11, 11, 18, 59, 30));
+      mockStored.set("pref.theme", "auto");
+      await render(
+        <AppTheme clock={() => new Date()}>
+          <Text>app</Text>
+        </AppTheme>,
+      );
+      const scheme = () => {
+        const value = appliedBackground(rtl.getByTestId("theme-root").props.style);
+        return value === background("dark") ? "dark" : "light";
+      };
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(scheme()).toBe("light");
+      await act(async () => {
+        jest.advanceTimersByTime(60_000);
+        await Promise.resolve();
+      });
+      expect(scheme()).toBe("dark");
+      await act(async () => {
+        jest.advanceTimersByTime(12 * 60 * 60_000);
+        await Promise.resolve();
+      });
+      expect(scheme()).toBe("light");
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it("gives modals (ThemeScope) the chosen theme", async () => {
@@ -121,5 +169,33 @@ describe("theme choice (UX8)", () => {
         background("dark"),
       );
     });
+  });
+});
+
+describe("Otomatik schedule (UX8)", () => {
+  const at = (hour: number, minute = 0) => new Date(2026, 11, 11, hour, minute);
+
+  it("is Akşam from 19:00 to 07:00 by the device clock", () => {
+    expect(scheduledScheme(at(6, 59))).toBe("dark");
+    expect(scheduledScheme(at(7))).toBe("light");
+    expect(scheduledScheme(at(18, 59))).toBe("light");
+    expect(scheduledScheme(at(19))).toBe("dark");
+    expect(scheduledScheme(at(0))).toBe("dark");
+  });
+
+  it("finds the next switch", () => {
+    expect(nextSwitch(at(3))).toEqual(at(7));
+    expect(nextSwitch(at(7))).toEqual(at(19));
+    expect(nextSwitch(at(19, 30))).toEqual(new Date(2026, 11, 12, 7));
+    // Across a month's end.
+    expect(nextSwitch(new Date(2026, 11, 31, 20))).toEqual(new Date(2027, 0, 1, 7));
+  });
+
+  it("forces a scheme only when not following the system", () => {
+    expect(forcedScheme("system", at(20))).toBeUndefined();
+    expect(forcedScheme("light", at(20))).toBe("light");
+    expect(forcedScheme("auto", at(20))).toBe("dark");
+    expect(forcedScheme("auto", at(9))).toBe("light");
+    expect(parseThemePreference("auto")).toBe("auto");
   });
 });

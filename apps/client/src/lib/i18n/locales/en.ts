@@ -553,8 +553,10 @@ export const en: Catalog = {
       title: "Theme",
       hint: "Your choice applies to this device only.",
       system: "System",
-      light: "Light",
-      dark: "Dark",
+      light: "Day",
+      dark: "Evening",
+      auto: "Automatic",
+      autoHint: "Automatic: Evening at 19:00, Day at 07:00.",
     },
   },
   board: {

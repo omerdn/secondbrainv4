@@ -5,7 +5,7 @@ import { View } from "react-native";
 import { useThemePreference } from "./AppTheme";
 import { THEME_PREFERENCES } from "./preference";
 
-/** Settings: follow the system, or always light or dark on this device (PRD UX8, T7.6.16). */
+/** Settings: the system, Gündüz, Akşam or Otomatik on this device (PRD UX8, T7.6.16, T7.8.7). */
 export function ThemeSetting() {
   const { t } = useTranslation();
   const [preference, choose] = useThemePreference();
@@ -15,6 +15,9 @@ export function ThemeSetting() {
         <Text variant="label">{t("settings.theme.title")}</Text>
         <Text variant="caption" tone="muted">
           {t("settings.theme.hint")}
+        </Text>
+        <Text variant="caption" tone="muted">
+          {t("settings.theme.autoHint")}
         </Text>
       </View>
       <View className="flex-row flex-wrap gap-2" accessibilityRole="radiogroup">
