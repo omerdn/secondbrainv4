@@ -24,6 +24,18 @@ export const easing = {
   bounce: Easing.bezier(0.34, 1.36, 0.64, 1),
 } as const;
 
+/**
+ * Motion of design language 1.0 (ADR-0031, `--dur-*` and `--ease-out` in the hand-off package):
+ * state changes 150 ms (`fast`) or 200 ms (`base`), page changes 240 ms, one ease-out curve.
+ * The older tokens above give way to these as screens move to the design (T7.8.19).
+ */
+export const motion = {
+  fast: 150,
+  base: 200,
+  page: 240,
+  easeOut: Easing.bezier(0.2, 0.8, 0.2, 1),
+} as const;
+
 /** True while the system asks for reduced motion; animations then jump to their end state. */
 export function useReducedMotion(): boolean {
   const [reduced, setReduced] = useState(false);

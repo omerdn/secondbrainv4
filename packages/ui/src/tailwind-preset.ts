@@ -7,6 +7,8 @@
 import { colorVar } from "./theme";
 import {
   breakpoints,
+  fontFaces,
+  fontFallbacks,
   fontFamily,
   fontSize,
   fontWeight,
@@ -29,6 +31,30 @@ for (const name of [...semanticColorNames, "team", "team-foreground"]) {
   colors[name] = colorFromVar(name);
 }
 
+const weightNames: Record<number, string> = { 500: "medium", 600: "semibold", 700: "bold" };
+
+/**
+ * `font-display`, `font-body`, `font-editor` (the face's default weight) and
+ * `font-body-semibold`-style classes for the other weights (ADR-0031). A weight is a family of
+ * its own, so these replace `font-semibold` with the design faces.
+ */
+function designFontFamilies(): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  const defaults = { display: 600, body: 400, editor: 400 } as const;
+  for (const [role, faces] of Object.entries(fontFaces) as [
+    keyof typeof fontFaces,
+    Record<number, string>,
+  ][]) {
+    const fallbacks = fontFallbacks[role].split(", ");
+    for (const [weight, family] of Object.entries(faces)) {
+      const w = Number(weight);
+      const key = w === defaults[role] ? role : `${role}-${weightNames[w] ?? weight}`;
+      out[key] = [family, ...fallbacks];
+    }
+  }
+  return out;
+}
+
 /** Tailwind `theme` built from the tokens. Exported for tests. */
 export const presetTheme = {
   // Replace (not extend) so only token values exist: no stray `bg-blue-500`.
@@ -38,7 +64,11 @@ export const presetTheme = {
     ...Object.fromEntries(Object.entries(radius).map(([k, v]) => [k, px(v)])),
     DEFAULT: px(radius.md),
   },
-  fontFamily: { sans: [...fontFamily.sans], mono: [...fontFamily.mono] },
+  fontFamily: {
+    sans: [...fontFamily.sans],
+    mono: [...fontFamily.mono],
+    ...designFontFamilies(),
+  },
   fontSize: Object.fromEntries(
     Object.entries(fontSize).map(([k, [size, lineHeight]]): [string, [string, string]] => [
       k,

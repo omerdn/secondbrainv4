@@ -15,6 +15,7 @@ export * from "./components/Toast";
 export * from "./icons";
 export * from "./components/IconButton";
 export * from "./motion";
+export * from "./fonts";
 export * from "./components/InlineWarning";
 export * from "./components/DetailModal";
 export * from "./components/Layout";

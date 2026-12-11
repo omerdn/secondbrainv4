@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import appJson from "../app.json";
 import desktopConfig from "../../desktop/src-tauri/tauri.conf.json";
-import { themes } from "@secondbrain/ui";
+import { palette } from "@secondbrain/ui";
 
 import { APP_NAME } from "@/lib/app-info";
 
@@ -41,9 +41,10 @@ describe("brand assets", () => {
     }
   });
 
-  it("uses the primary indigo behind the Android icon", () => {
+  // The icon is native: it moves to the design colors with the next mobile release (ADR-0031).
+  it("uses the brand indigo behind the Android icon", () => {
     expect(appJson.expo.android.adaptiveIcon.backgroundColor.toLowerCase()).toBe(
-      themes.light.primary.toLowerCase(),
+      palette.indigo[600].toLowerCase(),
     );
   });
 });
