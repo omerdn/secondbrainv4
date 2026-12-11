@@ -189,7 +189,8 @@ describe("Toast", () => {
       </SafeAreaProvider>,
     );
     await fireEvent.press(screen.getByRole("button", { name: "Notify" }));
-    expect(screen.getByRole("alert")).toHaveTextContent("Saved");
+    // The status icon draws a glyph character too.
+    expect(screen.getByRole("alert")).toHaveTextContent(/Saved/);
     await act(() => jest.advanceTimersByTime(1000));
     expect(screen.queryByRole("alert")).toBeNull();
   });

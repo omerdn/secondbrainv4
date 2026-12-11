@@ -1,11 +1,14 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, type PressableProps, Text, View } from "react-native";
+import { ActivityIndicator, type PressableProps, Text, View } from "react-native";
 
 import { cx } from "../cx";
+import { pressState, webTransition } from "../interaction";
 import { type IconGlyph, type IconMeaning, icons } from "../icons";
 import { useScheme } from "../ThemeProvider";
 import { themes } from "../tokens";
+import { TooltipBubble, useHoverIntent } from "./Tooltip";
+import { StatePressable } from "./StatePressable";
 
 export type IconTone = "default" | "muted" | "primary" | "danger" | "warning";
 export type IconButtonSize = "sm" | "md" | "lg";
@@ -24,13 +27,14 @@ function toneColor(tone: IconTone, scheme: ReturnType<typeof useScheme>): string
     case "primary":
       return colors.primary;
     case "danger":
-      return colors.danger;
+      return colors["danger-ink"];
     case "muted":
-      return colors.muted;
+      return colors["ink-subtle"];
     case "warning":
-      return colors.warning;
+      return colors["amber-icon"];
     default:
-      return colors.foreground;
+      // Design icon buttons are quiet: secondary ink, darker on hover.
+      return colors["ink-muted"];
   }
 }
 
@@ -109,8 +113,8 @@ export interface IconButtonProps extends Omit<PressableProps, "children" | "styl
 
 /**
  * An icon-first action (PRD UX1, ADR-0028). The label is mandatory and is the accessible name; it
- * also appears as a small hint on long press and while the control has keyboard focus. Nothing
- * depends on hover (ADR-0012).
+ * also appears as the design tooltip on long press, keyboard focus and after resting the pointer
+ * 400 ms. The tooltip only repeats the name, so nothing depends on hover (ADR-0012).
  */
 export function IconButton({
   icon,
@@ -133,6 +137,8 @@ export function IconButton({
   const inactive = disabled === true || loading;
   const [hint, setHint] = useState(false);
   const [focused, setFocused] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const hoverHint = useHoverIntent(hovered);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(
     () => () => {
@@ -147,10 +153,11 @@ export function IconButton({
       setHint(false);
     }, ICON_HINT_MS);
   };
-  const tint = selected === true ? themes[scheme].primary : toneColor(tone, scheme);
+  const colors = themes[scheme];
+  const tint = selected === true ? colors.primary : toneColor(tone, scheme);
   return (
     <View className="relative">
-      <Pressable
+      <StatePressable
         accessibilityRole="button"
         accessibilityLabel={label}
         accessibilityState={{
@@ -175,15 +182,30 @@ export function IconButton({
           setFocused(false);
           onBlur?.(event);
         }}
+        onHoverIn={() => setHovered(true)}
+        onHoverOut={() => setHovered(false)}
         className={cx(
-          "flex-row items-center justify-center gap-1.5 rounded-md active:opacity-70",
+          "flex-row items-center justify-center gap-1.5",
           boxClass[size],
           variant === "labeled" ? "px-2.5" : "px-1",
-          selected === true && "bg-primary/10",
-          focused && "border-2 border-primary",
           inactive && "opacity-40",
           className,
         )}
+        style={(state) => {
+          const { hovered: over, pressed } = pressState(state);
+          return {
+            borderRadius: size === "lg" ? 12 : 10,
+            backgroundColor:
+              selected === true
+                ? colors["primary-soft"]
+                : pressed
+                  ? colors["surface-pressed"]
+                  : over
+                    ? colors["surface-2"]
+                    : "transparent",
+            ...webTransition(tone === "danger" ? colors.danger : undefined),
+          };
+        }}
         {...rest}
       >
         {loading ? (
@@ -199,7 +221,7 @@ export function IconButton({
             {shortLabel ?? label}
           </Text>
         ) : null}
-      </Pressable>
+      </StatePressable>
       {badge !== undefined && badge > 0 ? (
         <View
           pointerEvents="none"
@@ -208,21 +230,13 @@ export function IconButton({
           importantForAccessibility="no-hide-descendants"
           className="absolute -right-1 -top-1 min-w-4 items-center rounded-full bg-primary px-1"
         >
-          <Text className="text-[10px] font-semibold leading-4 text-primary-foreground">
+          <Text className="text-[10px] font-semibold leading-4 text-on-primary">
             {badge > 99 ? "99+" : String(badge)}
           </Text>
         </View>
       ) : null}
-      {(hint || focused) && variant === "icon" ? (
-        <View
-          pointerEvents="none"
-          testID="icon-button-hint"
-          className="absolute left-1/2 top-full z-50 mt-1 -translate-x-1/2 rounded bg-foreground px-2 py-0.5"
-        >
-          <Text numberOfLines={1} className="text-xs text-background">
-            {label}
-          </Text>
-        </View>
+      {(hint || focused || hoverHint) && variant === "icon" ? (
+        <TooltipBubble label={label} testID="icon-button-hint" />
       ) : null}
     </View>
   );

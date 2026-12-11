@@ -7,20 +7,32 @@ import {
   useMemo,
   useReducer,
   useRef,
+  useState,
 } from "react";
 import { Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { cx } from "../cx";
+import { useEffects } from "../effects";
+import { pressState, webTransition } from "../interaction";
+import { useScheme } from "../ThemeProvider";
+import { themes } from "../tokens";
+import { Icon } from "./IconButton";
 import { Text } from "./Text";
 
 export type ToastTone = "info" | "success" | "danger";
+
+/** One action on the toast, e.g. "Geri al" after completing something. */
+export interface ToastActionButton {
+  label: string;
+  onPress: () => void;
+}
 
 export interface ToastInput {
   message: string;
   tone?: ToastTone;
   /** Milliseconds before it disappears. */
   duration?: number;
+  action?: ToastActionButton;
 }
 
 export interface ToastItem {
@@ -28,11 +40,13 @@ export interface ToastItem {
   message: string;
   tone: ToastTone;
   duration: number;
+  action?: ToastActionButton;
 }
 
 /** Toasts shown at once; older ones are dropped. */
 export const MAX_TOASTS = 3;
-export const DEFAULT_TOAST_DURATION = 4000;
+/** Design: bottom centre, 5 seconds; the pointer over it stops the clock. */
+export const DEFAULT_TOAST_DURATION = 5000;
 
 export type ToastAction = { type: "show"; toast: ToastItem } | { type: "dismiss"; id: number };
 
@@ -62,31 +76,94 @@ export function useToast(): ToastApi {
   return api;
 }
 
-const toneClass: Record<ToastTone, string> = {
-  info: "bg-foreground",
-  success: "bg-success",
-  danger: "bg-danger",
-};
-
-const toneText: Record<ToastTone, string> = {
-  info: "text-background",
-  success: "text-success-foreground",
-  danger: "text-danger-foreground",
-};
-
 function ToastView({ toast, onDismiss }: { toast: ToastItem; onDismiss: (id: number) => void }) {
+  const c = themes[useScheme()];
+  const fx = useEffects();
+  const [paused, setPaused] = useState(false);
+  const left = useRef(toast.duration);
   useEffect(() => {
-    const timer = setTimeout(() => onDismiss(toast.id), toast.duration);
-    return () => clearTimeout(timer);
-  }, [toast.id, toast.duration, onDismiss]);
+    if (paused) return;
+    const started = Date.now();
+    const timer = setTimeout(() => onDismiss(toast.id), left.current);
+    return () => {
+      clearTimeout(timer);
+      left.current -= Date.now() - started;
+    };
+  }, [paused, toast.id, onDismiss]);
+  // `info` sits on the page surface (e.g. "Bağlantı koptu"); results sit on the inverse one.
+  const inverse = toast.tone !== "info";
   return (
     <Pressable
       accessibilityRole="alert"
       accessibilityLiveRegion={toast.tone === "danger" ? "assertive" : "polite"}
       onPress={() => onDismiss(toast.id)}
-      className={cx("w-full max-w-md rounded-lg px-4 py-3", toneClass[toast.tone])}
+      onHoverIn={() => setPaused(true)}
+      onHoverOut={() => setPaused(false)}
+      className="w-full max-w-md flex-row items-center"
+      style={{
+        gap: 10,
+        borderRadius: 14,
+        paddingVertical: 10,
+        paddingLeft: 14,
+        paddingRight: toast.action === undefined ? 14 : 10,
+        backgroundColor: inverse ? c.inverse : c.surface,
+        boxShadow: inverse ? fx.shadowToast : fx.shadowPopover,
+      }}
     >
-      <Text className={toneText[toast.tone]}>{toast.message}</Text>
+      <Icon
+        icon={
+          toast.tone === "success"
+            ? "confirm"
+            : toast.tone === "danger"
+              ? "warning"
+              : "notifications"
+        }
+        size={18}
+        color={
+          toast.tone === "success"
+            ? c["inverse-accent"]
+            : toast.tone === "danger"
+              ? c.danger
+              : c["ink-muted"]
+        }
+      />
+      <Text
+        variant="small"
+        tone="inherit"
+        className="flex-1"
+        style={{ color: inverse ? c["on-inverse"] : c.ink }}
+      >
+        {toast.message}
+      </Text>
+      {toast.action !== undefined ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={toast.action.label}
+          onPress={() => {
+            toast.action?.onPress();
+            onDismiss(toast.id);
+          }}
+          hitSlop={6}
+          style={(state) => ({
+            height: 32,
+            justifyContent: "center",
+            paddingHorizontal: 10,
+            borderRadius: 8,
+            backgroundColor: inverse ? c["inverse-2"] : c["surface-2"],
+            opacity: pressState(state).pressed ? 0.8 : 1,
+            ...webTransition(),
+          })}
+        >
+          <Text
+            variant="meta"
+            weight={700}
+            tone="inherit"
+            style={{ color: inverse ? c["inverse-accent"] : c["primary-ink"] }}
+          >
+            {toast.action.label}
+          </Text>
+        </Pressable>
+      ) : null}
     </Pressable>
   );
 }
@@ -107,6 +184,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         message: input.message,
         tone: input.tone ?? "info",
         duration: input.duration ?? DEFAULT_TOAST_DURATION,
+        ...(input.action === undefined ? {} : { action: input.action }),
       },
     });
     return id;

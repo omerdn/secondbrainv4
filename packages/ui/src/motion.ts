@@ -86,9 +86,10 @@ export function animateTo(
 
 /**
  * 0 → 1 each time `visible` turns on: the entrance of a modal, sheet, menu or panel
- * (transitions.dev modal and dropdown). Off, it is 0 at once, as the surface unmounts.
+ * (transitions.dev modal and dropdown). Off, it is 0 at once, as the surface unmounts. `ms`
+ * opts into the design motion (`motion.*` and its curve).
  */
-export function useEntrance(visible: boolean): Animated.Value {
+export function useEntrance(visible: boolean, ms?: number): Animated.Value {
   const reduced = useReducedMotion();
   const progress = useRef(new Animated.Value(visible && reduced ? 1 : 0)).current;
   useEffect(() => {
@@ -97,7 +98,8 @@ export function useEntrance(visible: boolean): Animated.Value {
       return;
     }
     progress.setValue(reduced ? 1 : 0);
-    animateTo(progress, 1, { reduced });
-  }, [visible, reduced, progress]);
+    // A duration given means a design-language surface: its 150/200/240 ms and ease-out curve.
+    animateTo(progress, 1, ms === undefined ? { reduced } : { reduced, ms, curve: motion.easeOut });
+  }, [visible, reduced, progress, ms]);
   return progress;
 }
