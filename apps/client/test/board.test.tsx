@@ -3,9 +3,15 @@ import { act, fireEvent, screen, waitFor } from "expo-router/testing-library";
 
 import {
   applyMove,
+  boardSummary,
   cardStepTarget,
   columnStepTarget,
+  dueChip,
+  endOfWeek,
+  isLate,
   moveRequest,
+  passesQuick,
+  quickFilterBoard,
   pressOpensCard,
   toDndBoard,
 } from "@/features/tasks/boardModel";
@@ -138,7 +144,82 @@ async function openMoveMenu(title: string) {
   await fireEvent(card, "accessibilityAction", { nativeEvent: { actionName: "move" } });
 }
 
+describe("quick filters (design: Görevler)", () => {
+  const today = "2026-12-10"; // a Thursday
+  const due = (id: string, day: string | null, done = 0): BoardCard => ({
+    ...card(id),
+    due_date: day,
+    subtasks_done: done,
+  });
+
+  it("ends the week on Sunday", () => {
+    expect(endOfWeek("2026-12-10")).toBe("2026-12-13");
+    expect(endOfWeek("2026-12-13")).toBe("2026-12-13");
+    expect(endOfWeek("2026-12-14")).toBe("2026-12-20");
+    expect(endOfWeek("2026-12-31")).toBe("2027-01-03");
+  });
+
+  it("keeps cards by due day; only open, past-due tasks are left behind", () => {
+    expect(passesQuick(due("a", today), "today", today)).toBe(true);
+    expect(passesQuick(due("a", "2026-12-11"), "today", today)).toBe(false);
+    expect(passesQuick(due("a", "2026-12-13"), "week", today)).toBe(true);
+    expect(passesQuick(due("a", "2026-12-14"), "week", today)).toBe(false);
+    expect(passesQuick(due("a", "2026-12-09"), "week", today)).toBe(false);
+    expect(passesQuick(due("a", null), "week", today)).toBe(false);
+    expect(isLate(due("a", "2026-12-09"), today)).toBe(true);
+    expect(isLate(due("a", "2026-12-09", 1), today)).toBe(false);
+    expect(isLate(due("a", null), today)).toBe(false);
+    expect(passesQuick(due("a", null), "all", today)).toBe(true);
+  });
+
+  it("keeps every column and counts the board", () => {
+    const dated: Board = {
+      columns: [
+        { ...board.columns[0]!, cards: [due("a", "2026-12-09"), due("b", today)] },
+        { ...board.columns[1]!, cards: [due("d", null)] },
+      ],
+    };
+    const late = quickFilterBoard(dated, "late", today);
+    expect(late.columns.map((c) => c.cards.map((x) => x.task_id))).toEqual([["a"], []]);
+    expect(quickFilterBoard(dated, "all", today)).toBe(dated);
+    expect(boardSummary(dated, today)).toEqual({ total: 3, late: 1 });
+  });
+
+  it("says the due day the design's way", () => {
+    expect(dueChip(null, today)).toEqual({ kind: "none" });
+    expect(dueChip("2026-12-09", today)).toEqual({ kind: "yesterday", days: 1 });
+    expect(dueChip("2026-12-07", today)).toEqual({ kind: "late", days: 3 });
+    expect(dueChip(today, today)).toEqual({ kind: "today", days: 0 });
+    expect(dueChip("2026-12-11", today)).toEqual({ kind: "tomorrow", days: 1 });
+    expect(dueChip("2026-12-30", today)).toEqual({ kind: "date", day: 30, month: 12 });
+  });
+});
+
 describe("kanban screen (G6)", () => {
+  it("narrows the board with a quick filter and counts what is left behind", async () => {
+    const yesterday = new Date(Date.now() - 86_400_000);
+    const pad = (n: number) => String(n).padStart(2, "0");
+    const day = `${String(yesterday.getFullYear())}-${pad(yesterday.getMonth() + 1)}-${pad(yesterday.getDate())}`;
+    const dated: Board = {
+      columns: [
+        {
+          ...board.columns[0]!,
+          cards: [{ ...card("a", "Eski"), due_date: day }, card("b", "Tarihsiz")],
+        },
+      ],
+    };
+    const server = fakeServer({ ...routes, "GET /board": () => json(200, dated) });
+    await open(server);
+    expect(await screen.findByText("2 görev · 1 tanesi geride kaldı")).toBeTruthy();
+    expect(screen.getByText("Dün")).toBeTruthy();
+    expect(screen.getByText("Tarih yok")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Dünden kalanlar, 1" }));
+    expect(screen.getByText("Eski")).toBeTruthy();
+    expect(screen.queryByText("Tarihsiz")).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Tümü" }));
+    expect(screen.getByText("Tarihsiz")).toBeTruthy();
+  });
+
   it("shows the columns with the inbox first", async () => {
     await open(fakeServer(routes));
     expect(await screen.findByRole("header", { name: "Gelen kutusu (3)" })).toBeTruthy();
@@ -184,7 +265,9 @@ describe("kanban screen (G6)", () => {
   it("adds a column", async () => {
     const server = fakeServer({ ...routes, "POST /board/columns": () => json(201, board) });
     await open(server);
-    await fireEvent.changeText(await screen.findByLabelText("Yeni sütun"), " Sonra ");
+    expect(screen.queryByLabelText("Yeni sütun")).toBeNull();
+    await fireEvent.press(await screen.findByRole("button", { name: "Sütun ekle" }));
+    await fireEvent.changeText(screen.getByLabelText("Yeni sütun"), " Sonra ");
     await fireEvent.press(screen.getByRole("button", { name: "Sütun ekle" }));
     await waitFor(() => {
       expect(mutations(server)[0]?.body).toEqual({ name: "Sonra" });
