@@ -1934,7 +1934,7 @@ fn names(tags: &[items::Tag]) -> Vec<&str> {
 }
 
 #[tokio::test]
-async fn e5a_own_order_is_the_only_order_and_use_moves_nothing() {
+async fn e5a_own_order_is_the_only_order_and_attaching_moves_nothing() {
     let w = World::new().await;
     let ali = Uuid::now_v7();
     let mut made = Vec::new();
@@ -1944,35 +1944,15 @@ async fn e5a_own_order_is_the_only_order_and_use_moves_nothing() {
     }
     // Not placed yet: oldest first, whatever the name (T7.6.17).
     assert_eq!(
-        w.items.tag_order(ali).await.unwrap().mode,
-        items::TagOrderMode::Custom
-    );
-    assert_eq!(
         names(&w.items.list_tags(ali).await.unwrap()),
         ["Gamma", "Alpha", "Beta"]
     );
-
-    // Picking or attaching a tag no longer moves it.
-    w.clock.advance(Duration::minutes(1));
-    w.items.mark_tag_used(ali, made[2].id).await.unwrap();
+    // Attaching a tag does not move it.
     let item = w.items.create(ali, World::task("T")).await.unwrap();
     w.items.attach_tag(ali, item.id, made[1].id).await.unwrap();
     assert_eq!(
         names(&w.items.list_tags(ali).await.unwrap()),
         ["Gamma", "Alpha", "Beta"]
-    );
-    assert_eq!(w.items.tag_last_used(ali, made[1].id).await.unwrap(), None);
-
-    // An older client asking for "recent" gets the own order all the same.
-    let recent = items::SetTagOrderRequest {
-        mode: items::TagOrderMode::Recent,
-        tag_ids: Some(vec![made[2].id]),
-    };
-    let saved = w.items.set_tag_order(ali, recent).await.unwrap();
-    assert_eq!(saved.mode, items::TagOrderMode::Custom);
-    assert_eq!(
-        names(&w.items.list_tags(ali).await.unwrap()),
-        ["Beta", "Gamma", "Alpha"]
     );
 }
 
@@ -1986,16 +1966,11 @@ async fn e5a_custom_order_keeps_new_tags_last() {
         made.push(w.items.create_tag(ali, tag(name)).await.unwrap());
     }
     let (a, b, c) = (made[0].id, made[1].id, made[2].id);
-    let custom = |ids: Option<Vec<Uuid>>| items::SetTagOrderRequest {
-        mode: items::TagOrderMode::Custom,
-        tag_ids: ids,
-    };
-    let saved = w
-        .items
-        .set_tag_order(ali, custom(Some(vec![c, a, b])))
+    let order = |tag_ids: Vec<Uuid>| items::SetTagOrderRequest { tag_ids };
+    w.items
+        .set_tag_order(ali, order(vec![c, a, b]))
         .await
         .unwrap();
-    assert_eq!(saved.mode, items::TagOrderMode::Custom);
     assert_eq!(
         names(&w.items.list_tags(ali).await.unwrap()),
         ["Gamma", "Alpha", "Beta"]
@@ -2009,28 +1984,20 @@ async fn e5a_custom_order_keeps_new_tags_last() {
         ["Gamma", "Alpha", "Beta", "Delta"]
     );
 
-    // No list keeps the order; a shorter list unplaces the rest (oldest first).
-    w.items.set_tag_order(ali, custom(None)).await.unwrap();
-    assert_eq!(
-        names(&w.items.list_tags(ali).await.unwrap()),
-        ["Gamma", "Alpha", "Beta", "Delta"]
-    );
-    w.items
-        .set_tag_order(ali, custom(Some(vec![d.id])))
-        .await
-        .unwrap();
+    // A shorter list unplaces the rest (oldest first).
+    w.items.set_tag_order(ali, order(vec![d.id])).await.unwrap();
     assert_eq!(
         names(&w.items.list_tags(ali).await.unwrap()),
         ["Delta", "Alpha", "Beta", "Gamma"]
     );
     assert!(matches!(
-        w.items.set_tag_order(ali, custom(Some(vec![a, a]))).await,
+        w.items.set_tag_order(ali, order(vec![a, a])).await,
         Err(AppError::Validation(_))
     ));
 }
 
 #[tokio::test]
-async fn e5a_order_and_use_are_per_person_and_leak_no_hidden_tag() {
+async fn e5a_order_is_per_person_and_leaks_no_hidden_tag() {
     let w = World::new().await;
     let (lead, member, ayse) = (Uuid::now_v7(), Uuid::now_v7(), Uuid::now_v7());
     let team = Uuid::now_v7();
@@ -2049,8 +2016,7 @@ async fn e5a_order_and_use_are_per_person_and_leak_no_hidden_tag() {
 
     // The lead's own order of a team tag, with someone else's tag slipped in.
     let request = items::SetTagOrderRequest {
-        mode: items::TagOrderMode::Custom,
-        tag_ids: Some(vec![hidden.id, sprint.id]),
+        tag_ids: vec![hidden.id, sprint.id],
     };
     w.items.set_tag_order(lead, request).await.unwrap();
     assert_eq!(names(&w.items.list_tags(lead).await.unwrap()), ["Sprint"]);
@@ -2065,33 +2031,21 @@ async fn e5a_order_and_use_are_per_person_and_leak_no_hidden_tag() {
 
     // The member's order of the same team tag stays theirs.
     let request = items::SetTagOrderRequest {
-        mode: items::TagOrderMode::Custom,
-        tag_ids: Some(vec![own.id, sprint.id]),
+        tag_ids: vec![own.id, sprint.id],
     };
     w.items.set_tag_order(member, request).await.unwrap();
     assert_eq!(
         names(&w.items.list_tags(member).await.unwrap()),
         ["Mine", "Sprint"]
     );
-    w.items.mark_tag_used(member, sprint.id).await.unwrap();
-    assert_eq!(w.items.tag_last_used(lead, sprint.id).await.unwrap(), None);
+    assert_eq!(names(&w.items.list_tags(lead).await.unwrap()), ["Sprint"]);
     assert_eq!(names(&w.items.list_tags(ayse).await.unwrap()), ["Secret"]);
-
-    // A tag one cannot see cannot be marked: the same answer as for an unknown id.
-    for id in [hidden.id, Uuid::now_v7()] {
-        assert!(matches!(
-            w.items.mark_tag_used(lead, id).await,
-            Err(AppError::NotFound)
-        ));
-    }
-    assert_eq!(w.items.tag_last_used(lead, hidden.id).await.unwrap(), None);
 }
 
 #[tokio::test]
 async fn tag_order_endpoints() {
     let w = World::new().await;
     let (_, token) = w.user("order@example.com").await;
-    let (_, other) = w.user("order-other@example.com").await;
     let mut ids = Vec::new();
     for name in ["Alpha", "Beta"] {
         let body = json_body(
@@ -2101,37 +2055,24 @@ async fn tag_order_endpoints() {
         .await;
         ids.push(body["id"].as_str().unwrap().to_owned());
     }
-    let body = json_body(w.call(Method::GET, "/tags/order", &token, None).await).await;
-    assert_eq!(body, json!({"mode": "custom"}));
-
     let response = w
         .call(
             Method::PUT,
             "/tags/order",
             &token,
-            Some(json!({"mode": "custom", "tag_ids": [ids[1], ids[0]]})),
+            Some(json!({"tag_ids": [ids[1], ids[0]]})),
         )
         .await;
-    assert_eq!(response.status(), StatusCode::OK);
-    assert_eq!(json_body(response).await, json!({"mode": "custom"}));
+    assert_eq!(response.status(), StatusCode::NO_CONTENT);
     let body = json_body(w.call(Method::GET, "/tags", &token, None).await).await;
     assert_eq!(body[0]["name"], "Beta");
     assert_eq!(body[1]["name"], "Alpha");
-    // An older client's "recent" changes nothing (T7.6.17).
-    let response = w
-        .call(
-            Method::PUT,
-            "/tags/order",
-            &other,
-            Some(json!({"mode": "recent"})),
-        )
-        .await;
-    assert_eq!(json_body(response).await, json!({"mode": "custom"}));
 
+    // The dropped traces are gone (T7.6.18).
+    let response = w.call(Method::GET, "/tags/order", &token, None).await;
+    assert_eq!(response.status(), StatusCode::METHOD_NOT_ALLOWED);
     let used = format!("/tags/{}/used", ids[0]);
     let response = w.call(Method::POST, &used, &token, None).await;
-    assert_eq!(response.status(), StatusCode::NO_CONTENT);
-    let response = w.call(Method::POST, &used, &other, None).await;
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
 
     let response = w
@@ -2139,7 +2080,7 @@ async fn tag_order_endpoints() {
             Method::PUT,
             "/tags/order",
             &token,
-            Some(json!({"mode": "custom", "tag_ids": [ids[0], ids[0]]})),
+            Some(json!({"tag_ids": [ids[0], ids[0]]})),
         )
         .await;
     assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
