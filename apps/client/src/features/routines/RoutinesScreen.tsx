@@ -1,37 +1,87 @@
 import { useApi } from "@secondbrain/api-client/react";
-import { EmptyState, IconButton, Text } from "@secondbrain/ui";
+import {
+  Button,
+  EmptyState,
+  Icon,
+  StatePressable,
+  Text,
+  themes,
+  useScheme,
+  webTransition,
+} from "@secondbrain/ui";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { View } from "react-native";
+import { useWindowDimensions, View } from "react-native";
 
+import { useCreate } from "@/features/create";
 import { Screen } from "@/features/shell";
+import { deviceTimeZone, todayIn } from "@/lib/dates";
 import { useOpenItem } from "@/lib/detail";
-import { ItemCard } from "@/lib/items";
 import { TagFilterEmpty, useTagFiltered } from "@/lib/tag-filter";
 
-import { RoutineFormSheet } from "./RoutineFormSheet";
+import { todayState } from "./card";
+import { RoutineCard } from "./RoutineCard";
 
-/** The user's routines and the way to create one (PRD R1-R3). */
+/** The user's routines as cards with today's +1 and the streak (design: Rutinler, PRD R1-R14). */
 export function RoutinesScreen() {
   const { t } = useTranslation();
   const api = useApi();
+  const c = themes[useScheme()];
   const openItem = useOpenItem();
-  const [creating, setCreating] = useState(false);
+  const create = useCreate();
+  const wide = useWindowDimensions().width >= 768;
+  const today = todayIn(deviceTimeZone());
   const routines = useQuery({
     queryKey: ["routines"],
     queryFn: () => api.items.filter({ kinds: ["routine"] }, { limit: 200 }),
   });
+  // Today's planned routines, from the same query the Today screen reads.
+  const day = useQuery({ queryKey: ["today", today], queryFn: () => api.today.get(today) });
   const shown = useTagFiltered(routines.data?.items, (item) => item.id);
-  const openRoutine = (id: string) => {
-    openItem("routine", id);
-  };
   const startCreating = () => {
-    setCreating(true);
+    create.open("routine");
   };
+  const count = routines.data?.items.length ?? 0;
+  const state = day.data === undefined ? null : todayState(day.data.routines);
+  const subtitle =
+    routines.data === undefined
+      ? null
+      : state === null
+        ? t("routines.page.count", { count })
+        : `${t("routines.page.count", { count })} · ${t(`routines.page.today.${state.state}`, {
+            done: state.done,
+            total: state.total,
+          })}`;
+
+  const header = (
+    <View
+      className="flex-row flex-wrap items-center"
+      style={{ gap: 16, paddingTop: wide ? 32 : 16 }}
+    >
+      <View>
+        <Text variant="page" aria-hidden accessibilityElementsHidden>
+          {t("nav.routines")}
+        </Text>
+        {subtitle === null ? null : (
+          <Text variant="small" tone="muted">
+            {subtitle}
+          </Text>
+        )}
+      </View>
+      {count === 0 ? null : (
+        <View style={{ marginLeft: "auto" }}>
+          <Button
+            title={t("routines.new")}
+            leading={<Icon icon="add" size={18} strokeWidth={2} color={c["on-primary"]} />}
+            onPress={startCreating}
+          />
+        </View>
+      )}
+    </View>
+  );
 
   return (
-    <Screen title={t("nav.routines")}>
+    <Screen title={t("nav.routines")} width="wide" header={header}>
       {routines.isPending ? (
         <Text tone="muted">{t("common.loading")}</Text>
       ) : routines.isError ? (
@@ -50,42 +100,61 @@ export function RoutinesScreen() {
           description={t("routines.emptyHint")}
           action={{ title: t("routines.new"), onPress: startCreating }}
         />
+      ) : shown.length === 0 ? (
+        <TagFilterEmpty />
       ) : (
-        <View className="gap-3">
-          <View className="self-start">
-            <IconButton
-              icon="add"
-              tone="primary"
-              variant="labeled"
-              label={t("routines.new")}
-              onPress={startCreating}
+        <View className="flex-row flex-wrap" style={{ gap: 20, marginTop: 4 }}>
+          {shown.map((item) => (
+            <RoutineCard
+              key={item.id}
+              item={item}
+              onOpen={() => {
+                openItem("routine", item.id);
+              }}
             />
-          </View>
-          {shown.length === 0 ? (
-            <TagFilterEmpty />
-          ) : (
-            shown.map((item) => (
-              <ItemCard
-                key={item.id}
-                item={item}
-                onPress={() => {
-                  openRoutine(item.id);
-                }}
-              />
-            ))
-          )}
+          ))}
+          <StatePressable
+            accessibilityRole="button"
+            accessibilityLabel={t("routines.page.newCard")}
+            onPress={startCreating}
+            className="items-center justify-center"
+            style={({ hovered, pressed }) => ({
+              flexGrow: 1,
+              flexShrink: 1,
+              flexBasis: 420,
+              minWidth: 0,
+              minHeight: 140,
+              gap: 6,
+              padding: 20,
+              borderRadius: 16,
+              borderWidth: 1.5,
+              borderStyle: "dashed",
+              borderColor: hovered ? c["ink-subtle"] : c["border-strong"],
+              backgroundColor: pressed ? c["surface-2"] : "transparent",
+              ...webTransition(),
+            })}
+          >
+            <View
+              aria-hidden
+              className="items-center justify-center"
+              style={{
+                width: 44,
+                height: 44,
+                borderRadius: 12,
+                backgroundColor: c["primary-soft"],
+              }}
+            >
+              <Icon icon="add" size={20} strokeWidth={2} color={c.primary} />
+            </View>
+            <Text weight={700} style={{ fontSize: 15 }}>
+              {t("routines.new")}
+            </Text>
+            <Text variant="small" tone="muted" style={{ textAlign: "center" }}>
+              {t("routines.page.newHint")}
+            </Text>
+          </StatePressable>
         </View>
       )}
-      <RoutineFormSheet
-        visible={creating}
-        onClose={() => {
-          setCreating(false);
-        }}
-        onCreated={(routine) => {
-          setCreating(false);
-          openRoutine(routine.item.id);
-        }}
-      />
     </Screen>
   );
 }

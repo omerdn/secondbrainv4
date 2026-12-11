@@ -1641,6 +1641,25 @@ export const tr = {
     },
   },
   routines: {
+    page: {
+      count_one: "{{count}} rutin",
+      count_other: "{{count}} rutin",
+      today: {
+        none: "bugün planlı rutin yok",
+        notStarted: "bugün henüz başlanmadı",
+        partly: "bugün {{done}} / {{total}} tamam",
+        allDone: "bugünün hepsi tamam",
+      },
+      newCard: "Başka bir rutin ekle",
+      newHint: "Her gün, haftanın belirli günleri ya da ayın belirli günleri",
+    },
+    card: {
+      today: "Bugün · {{done}} / {{target}}",
+      off: "Bugün tekrar yok",
+      perDay_one: "günde {{count}} kez",
+      perDay_other: "günde {{count}} kez",
+      celebrate: "Bugünkü hedef tamam!",
+    },
     steps: {
       title: "Ad",
       plan: "Tekrar",

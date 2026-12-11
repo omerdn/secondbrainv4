@@ -154,17 +154,17 @@ describe("top tag strip (E5–E7, T7.5.5)", () => {
   it("narrows a screen to items with any chosen tag and clears again", async () => {
     const server = fakeServer(routes);
     await open(server, "/routines");
-    expect(await screen.findByRole("button", { name: "Rutin: Koş" })).toBeTruthy();
+    expect(await screen.findByRole("link", { name: "Koş" })).toBeTruthy();
 
     await fireEvent.press(screen.getByRole("button", { name: "İş etiketine göre süz" }));
     await waitFor(() => {
-      expect(screen.queryByRole("button", { name: "Rutin: Koş" })).toBeNull();
+      expect(screen.queryByRole("link", { name: "Koş" })).toBeNull();
     });
-    expect(screen.getByRole("button", { name: "Rutin: Kitap oku" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Kitap oku" })).toBeTruthy();
     expect(taggedCalls(server)).toContain("/tags/item-ids?tag_ids=a");
 
     await fireEvent.press(screen.getByRole("button", { name: "Temizle" }));
-    expect(await screen.findByRole("button", { name: "Rutin: Koş" })).toBeTruthy();
+    expect(await screen.findByRole("link", { name: "Koş" })).toBeTruthy();
   });
 
   it("explains a screen with nothing under the chosen tags", async () => {
@@ -182,7 +182,7 @@ describe("top tag strip (E5–E7, T7.5.5)", () => {
     const server = fakeServer(routes);
     await open(server, "/routines");
     await waitFor(() => {
-      expect(screen.queryByRole("button", { name: "Rutin: Koş" })).toBeNull();
+      expect(screen.queryByRole("link", { name: "Koş" })).toBeNull();
     });
     await waitFor(() => {
       expect(mockSaved.get("u1")).toBe(JSON.stringify(["a"]));
@@ -193,7 +193,7 @@ describe("top tag strip (E5–E7, T7.5.5)", () => {
   it("is hidden while the user has no tags", async () => {
     const server = fakeServer({ ...routes, "GET /tags": () => json(200, []) });
     await open(server, "/routines");
-    expect(await screen.findByRole("button", { name: "Rutin: Koş" })).toBeTruthy();
+    expect(await screen.findByRole("link", { name: "Koş" })).toBeTruthy();
     expect(screen.queryByTestId("tag-strip")).toBeNull();
   });
 

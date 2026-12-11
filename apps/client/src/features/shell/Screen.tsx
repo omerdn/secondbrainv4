@@ -31,7 +31,7 @@ export function Screen({
   title: string;
   /** In a detail modal: the shown item, whose people and settings icons the modal header gets. */
   item?: string;
-  width?: "content" | "form" | "today" | "board";
+  width?: "content" | "form" | "today" | "wide" | "board";
   /**
    * Replaces the plain title with the screen's own top (Today's greeting, design: Bugün). It
    * must still name the page with a header.
@@ -57,9 +57,11 @@ export function Screen({
       ? layout.formMaxWidth
       : width === "today"
         ? 1120
-        : width === "board"
-          ? undefined
-          : layout.contentMaxWidth;
+        : width === "wide"
+          ? 1200
+          : width === "board"
+            ? undefined
+            : layout.contentMaxWidth;
   return (
     <ScrollView className="flex-1" contentContainerClassName="px-4 pb-8 md:px-8">
       <View className="w-full gap-4 self-center" style={{ maxWidth }}>

@@ -7,6 +7,7 @@ import type {
 } from "@secondbrain/api-types";
 import { act, fireEvent, screen, waitFor, within } from "expo-router/testing-library";
 
+import { currentPlan, finishedTheDay, isLive, todayState } from "@/features/routines/card";
 import {
   canMark,
   completionShare,
@@ -258,6 +259,94 @@ describe("routine plan model (R1-R3, R13)", () => {
     expect(todayIn("Europe/Istanbul", late)).toBe("2026-11-24");
     expect(todayIn("America/New_York", late)).toBe("2026-11-23");
     expect(todayIn("Not/AZone", late)).toBe("2026-11-23");
+  });
+});
+
+describe("routine cards (design: Rutinler, T7.8.9)", () => {
+  const version = (id: string, from: string, to: string | null) => ({
+    id,
+    rrule: "FREQ=DAILY",
+    daily_target: 1,
+    valid_from: from,
+    valid_to: to,
+  });
+
+  it("picks the plan in force today", () => {
+    const versions = [version("a", "2026-11-01", "2026-11-30"), version("b", "2026-12-01", null)];
+    expect(currentPlan(versions, "2026-11-15")?.id).toBe("a");
+    expect(currentPlan(versions, "2026-12-12")?.id).toBe("b");
+    expect(currentPlan([version("a", "2027-01-01", null)], "2026-12-12")?.id).toBe("a");
+    expect(currentPlan([], "2026-12-12")).toBeUndefined();
+  });
+
+  it("sums up today and spots the repeat that finishes it", () => {
+    const d = (done: number, target: number) => ({
+      day: { date: "2026-12-12", scheduled: true, target, done, complete: done >= target },
+    });
+    expect(todayState([]).state).toBe("none");
+    expect(todayState([d(0, 2), d(0, 1)]).state).toBe("notStarted");
+    expect(todayState([d(1, 2), d(0, 1)])).toEqual({ state: "partly", done: 0, total: 2 });
+    expect(todayState([d(2, 2), d(1, 1)]).state).toBe("allDone");
+    expect(finishedTheDay({ complete: false }, { complete: true })).toBe(true);
+    expect(finishedTheDay({ complete: true }, { complete: true })).toBe(false);
+    expect(finishedTheDay({ complete: false }, { complete: false })).toBe(false);
+    expect(isLive(routine)).toBe(true);
+    expect(isLive({ item: { ...item, archived_at: at } })).toBe(false);
+  });
+
+  it("adds a repeat with one tap and celebrates the last one (R4)", async () => {
+    let done = 7;
+    const todayDay = (): RoutineDay => ({
+      date: todayIn("Europe/Istanbul"),
+      scheduled: true,
+      target: 8,
+      done,
+      complete: done >= 8,
+    });
+    const server = fakeServer({
+      "GET /me": () => json(200, user),
+      "GET /items/filter": () => json(200, { items: [item], next_cursor: null }),
+      "GET /routines/r1": () => json(200, routine),
+      "GET /routines/r1/completions": () => json(200, [todayDay()]),
+      "GET /routines/r1/streak": () => json(200, { current: 3, today_pending: true }),
+      "GET /routines/r1/trackers": () => json(200, []),
+      "POST /routines/r1/completions": () => {
+        done += 1;
+        return json(201, todayDay());
+      },
+    });
+    await open(server, "/routines");
+    expect(await screen.findByText("Bugün · 7 / 8")).toBeTruthy();
+    expect(screen.getByText("Seri: 3 tekrar")).toBeTruthy();
+    expect(screen.getByText(/Günde 8 kez|günde 8 kez/)).toBeTruthy();
+    expect(screen.getByLabelText("8 tekrardan 7 yapıldı")).toBeTruthy();
+    expect(screen.queryByText("Bugünkü hedef tamam!")).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Su iç: bir tekrar ekle" }));
+    expect(await screen.findByText("Bugünkü hedef tamam!")).toBeTruthy();
+    expect(await screen.findByText("Bugün · 8 / 8")).toBeTruthy();
+    expect(server.calls.filter((c) => c.method === "POST")).toHaveLength(1);
+  });
+
+  it("offers no +1 on a day without a repeat", async () => {
+    const server = fakeServer({
+      "GET /me": () => json(200, user),
+      "GET /items/filter": () => json(200, { items: [item], next_cursor: null }),
+      "GET /routines/r1": () => json(200, routine),
+      "GET /routines/r1/completions": () =>
+        json(200, [
+          {
+            date: todayIn("Europe/Istanbul"),
+            scheduled: false,
+            target: 0,
+            done: 0,
+            complete: false,
+          },
+        ]),
+      "GET /routines/r1/streak": () => json(200, { current: 0, today_pending: false }),
+    });
+    await open(server, "/routines");
+    expect(await screen.findByText("Bugün tekrar yok")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Su iç: bir tekrar ekle" })).toBeNull();
   });
 });
 
