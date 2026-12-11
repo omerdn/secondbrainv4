@@ -855,6 +855,28 @@ Her spike'ın sonucu bir ADR olarak yazılır.
 - **T7.7.50** · Paylaşılan bir nesne değişince onu gören herkese `item.changed` gönderilmesi; ekranlar yeniden yüklemeden yenilenir (ARCHITECTURE §10.1) · backend · L (#611)
   - Olay yalnız id ve kind taşır; nesneyi göremeyen kişiye gitmez. Etiket, bağlantı ve davet gibi diğer üyelerin fark etmemesi gereken değişiklikler olay üretmez (V9, E2, G5).
 
+### E7.8 · Tasarım dili 1.0 · sahip kararı (2026-12-11) (#617)
+Kaynak: `design/` (Routune tasarım dili 1.0). Çelişkide PRD esastır (`UX14`). Veri modeli isteyen tasarım parçaları sahip onayına kadar açılmaz (ADR-0031).
+- **T7.8.1** · PRD, ADR-0031 ve ROADMAP güncellemesi; tasarım paketinin repoya alınması · docs · S (#618)
+- **T7.8.2** · Tasarım değişkenleri ve yazı tipleri (Gündüz / Akşam) · client · M (#619)
+- **T7.8.3** · Temel bileşenler ve etkileşim durumları · client · L (#620)
+- **T7.8.4** · Tasarım simge seti (react-native-svg) · client · M (#621)
+- **T7.8.5** · Kenar menü (Odak / Takip / Düzen), üst çubuk ve dar ekran çekmecesi · client · L (#622)
+- **T7.8.6** · Bugün ekranı · client · L (#623)
+- **T7.8.7** · Otomatik tema: 19:00–07:00 Akşam · client · S (#624)
+- **T7.8.8** · Görevler panosu · client · L (#625)
+- **T7.8.9** · Rutinler ekranı · client · M (#626)
+- **T7.8.10** · Hedefler ekranı · client · M (#627)
+- **T7.8.11** · Takipler ekranı · client · M (#628)
+- **T7.8.12** · Çalışma oturumu ve odak modu · client · L (#629)
+- **T7.8.13** · Defter yerleşimi ve "/" blok menüsü · client · L (#630)
+- **T7.8.14** · Yeni görev ve yeni rutin pencereleri · client · M (#631)
+- **T7.8.15** · Nesne detayı: geniş ekranda sağdan panel · client · M (#632)
+- **T7.8.16** · ⌘K komut paleti ve klavye kısayolları · client · L (#633)
+- **T7.8.17** · Tamamlama sonrası "Geri al" bildirimi · client · M (#634)
+- **T7.8.18** · Tasarımı olmayan ekranlara tasarım dilinin uygulanması · client · L (#635)
+- **T7.8.19** · Eski renk ve yazı belirteçlerinin kaldırılması (daraltma) · client · S (#636)
+
 ### Faz içi düzenlemeler (sonradan açılan)
 - **T7.0.1** · F7'nin sürüm işlerinin "release" sütununa alınması · docs · S (#405)
 - **T7.0.2** · 2026-12-04 sahip kararlarının kaydı (ADR-0026) · docs · S (#453)

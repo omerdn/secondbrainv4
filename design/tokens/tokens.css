@@ -1,0 +1,176 @@
+/* Routune tasarım dili 1.0 — CSS değişkenleri
+   Gündüz (açık) varsayılan. Akşam (koyu) için <html data-theme="aksam">
+   ya da sistem koyu temadaysa ve kullanıcı tema seçmemişse otomatik. */
+
+@import url("https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&family=Figtree:wght@400..700&family=Newsreader:opsz,wght@6..72,400..600&display=swap");
+
+:root {
+  /* Yazı tipleri */
+  --font-display: "Bricolage Grotesque", system-ui, sans-serif;
+  --font-body: "Figtree", system-ui, -apple-system, sans-serif;
+  --font-editor: "Newsreader", Georgia, serif; /* yalnızca defter metni */
+
+  /* Yazı ölçeği: boyut / satır yüksekliği */
+  --text-display: 40px;  --leading-display: 46px;   /* ekran başlığı (Bugün) */
+  --text-page: 32px;     --leading-page: 38px;      /* sayfa başlığı */
+  --text-section: 20px;  --leading-section: 28px;   /* kart / bölüm başlığı */
+  --text-item: 16px;     --leading-item: 24px;      /* öğe başlığı */
+  --text-body: 15px;     --leading-body: 24px;
+  --text-small: 14px;    --leading-small: 20px;
+  --text-meta: 13px;     --leading-meta: 20px;
+  --text-label: 12px;    --leading-label: 16px;     /* büyük harf, +0.06em */
+  --tracking-display: -0.02em;
+  --tracking-label: 0.06em;
+
+  /* Aralık (4 px taban) */
+  --space-1: 4px;  --space-2: 8px;  --space-3: 12px; --space-4: 16px;
+  --space-5: 20px; --space-6: 24px; --space-8: 32px; --space-10: 40px;
+  --space-12: 48px; --space-16: 64px;
+
+  /* Köşe yarıçapı */
+  --radius-xs: 8px;    /* çip, kbd */
+  --radius-sm: 10px;   /* menü öğesi, küçük düğme */
+  --radius-md: 12px;   /* düğme, girdi */
+  --radius-card-sm: 14px; /* pano kartı */
+  --radius-lg: 16px;   /* kart */
+  --radius-xl: 20px;   /* pencere, büyük kart */
+  --radius-full: 999px;
+
+  /* Boyutlar */
+  --control-h: 44px;       /* varsayılan düğme / dokunma alanı */
+  --control-h-dense: 40px; /* yoğun liste */
+  --sidebar-w: 248px;
+  --topbar-h: 72px;
+  --content-max: 1200px;
+
+  /* Hareket */
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
+  --dur-fast: 150ms;
+  --dur-base: 200ms;
+  --dur-page: 240ms;
+
+  /* ===== Gündüz renkleri ===== */
+  --bg: #F7F4EE;
+  --surface: #FFFFFF;
+  --surface-2: #F1ECE3;       /* kenar menü, çip zemini */
+  --surface-sunken: #EFEAE1;  /* pano sütunu */
+  --surface-hover: #FBF9F5;   /* satır üzerine gelince */
+  --segmented-bg: #EDE7DC;
+  --border: #E6DFD3;
+  --border-strong: #D9D0C1;
+  --border-hover: #C9BFAE;
+  --divider: #F0EBE2;
+
+  --ink: #1E1B17;
+  --ink-2: #3D372F;           /* menü metni */
+  --ink-muted: #5E574D;       /* yardımcı metin */
+  --ink-subtle: #6F675B;      /* etiket, placeholder */
+  --ink-disabled: #A39885;
+
+  --primary: #2F6B4F;         /* Çam */
+  --primary-hover: #265A42;
+  --primary-active: #1F4B37;
+  --on-primary: #FFFFFF;
+  --primary-soft: #E4EFE8;
+  --primary-soft-hover: #D3E6DA;
+  --primary-soft-active: #C2DCCB;
+  --primary-ink: #22513B;     /* yumuşak zemin üstü metin */
+  --primary-ink-strong: #183D2C;
+
+  --amber: #E9A23B;           /* Kehribar: kutlama, yalnızca süs */
+  --amber-soft: #FBF0DC;
+  --amber-ink: #7A4F0B;
+  --amber-icon: #9A6410;
+
+  --danger: #B4432F;          /* Kiremit: dikkat, ekranda tek yer */
+  --danger-soft: #FAEAE5;
+  --danger-soft-active: #F4D6CD;
+  --danger-ink: #9A3523;
+
+  /* Tür renkleri: renk + simge + ad birlikte kullanılır */
+  --type-gorev: #2F5FA8;  --type-gorev-soft: #E6EDF8;
+  --type-rutin: #7A4F0B;  --type-rutin-soft: #FBF0DC;
+  --type-hedef: #7A4E9E;  --type-hedef-soft: #F1E9F7;
+  --type-not: #A23F6E;    --type-not-soft: #F8E8EF;
+
+  /* Gölgeler */
+  --shadow-card: 0 1px 2px rgba(30, 27, 23, .04);
+  --shadow-card-hover: 0 6px 16px rgba(30, 27, 23, .08);
+  --shadow-active-nav: 0 1px 2px rgba(30, 27, 23, .08);
+  --shadow-popover: 0 12px 32px rgba(30, 27, 23, .14), 0 0 0 1px rgba(30, 27, 23, .06);
+  --shadow-modal: 0 24px 64px rgba(30, 27, 23, .28);
+  --shadow-drawer: -12px 0 40px rgba(30, 27, 23, .16);
+  --focus-ring: 0 0 0 2px var(--surface), 0 0 0 4px var(--primary);
+  --input-focus-ring: 0 0 0 4px var(--primary-soft);
+
+  --overlay: rgba(30, 27, 23, .42);
+  --overlay-light: rgba(30, 27, 23, .22); /* yan panel */
+}
+
+/* ===== Akşam renkleri ===== */
+:root[data-theme="aksam"] {
+  --bg: #16130F;
+  --surface: #221E18;
+  --surface-2: #2B261F;
+  --surface-sunken: #1C1914;
+  --surface-hover: #2B261F;
+  --segmented-bg: #2B261F;
+  --border: #3A342B;
+  --border-strong: #4A4337;
+  --border-hover: #5A5243;
+  --divider: #2E2922;
+
+  --ink: #F4EFE7;
+  --ink-2: #E2DACD;
+  --ink-muted: #BDB3A4;
+  --ink-subtle: #A39885;
+  --ink-disabled: #6F675B;
+
+  --primary: #7CC6A0;
+  --primary-hover: #95D4B3;
+  --primary-active: #A9DFC2;
+  --on-primary: #0F2A1D;
+  --primary-soft: #1F3A2C;
+  --primary-soft-hover: #27493A;
+  --primary-soft-active: #2F5645;
+  --primary-ink: #A9DFC2;
+  --primary-ink-strong: #C6EBD6;
+
+  --amber: #F0B14A;
+  --amber-soft: #3A2E1A;
+  --amber-ink: #F5C878;
+  --amber-icon: #F0B14A;
+
+  --danger: #EE8E78;
+  --danger-soft: #3A221C;
+  --danger-soft-active: #4A2B23;
+  --danger-ink: #F2A592;
+
+  --type-gorev: #8DB2EE;  --type-gorev-soft: #1E2A3D;
+  --type-rutin: #F5C878;  --type-rutin-soft: #3A2E1A;
+  --type-hedef: #C6A3E6;  --type-hedef-soft: #2E2238;
+  --type-not: #EE9CC0;    --type-not-soft: #3A1F2C;
+
+  --shadow-card: none;
+  --shadow-card-hover: 0 6px 16px rgba(0, 0, 0, .35);
+  --shadow-popover: 0 12px 32px rgba(0, 0, 0, .45), 0 0 0 1px rgba(244, 239, 231, .06);
+  --shadow-modal: 0 24px 64px rgba(0, 0, 0, .55);
+  --overlay: rgba(0, 0, 0, .55);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) { color-scheme: dark; }
+  /* Tema seçilmemişse koyu değerleri uygulamak için yukarıdaki
+     [data-theme="aksam"] bloğunu burada :root:not([data-theme]) ile tekrar kullan
+     ya da uygulama açılışta data-theme'i sisteme göre ayarlasın. */
+}
+
+/* Temel */
+html { font-family: var(--font-body); font-size: var(--text-body); line-height: 1.5; color: var(--ink); background: var(--bg); }
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+::placeholder { color: var(--ink-subtle); }
+.num { font-variant-numeric: tabular-nums; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

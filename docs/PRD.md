@@ -28,19 +28,21 @@ Hiçbiri birbirine bağlı değildir ve bu yüzden bağlam kopar.
 6. **Sadece çevrimiçi.** İnternet yoksa uygulama kullanılmaz (bkz. §14). Bu yüzden veri kaybı ve senkronizasyon çatışması yaşanmaz.
 
 ### 2.1 Arayüz ilkeleri *(2026-12-04, sahip kararı, E7.6, ADR-0028)*
-- `UX1` İşlemler önce **ikonla** anlatılır (ekle, sil, temizle, düzenle, kalın, italik, kapat…). Tek bir ikon ailesi ve tek bir anlam sözlüğü kullanılır. Her ikonun erişilebilirlik etiketi vardır; anlamı hover'a bağlı değildir (ADR-0012). Birincil ve geri alınamaz eylemler (kaydet, silme onayı, oturumu kapat) metinli kalır.
+- `UX1` İşlemler önce **ikonla** anlatılır (ekle, sil, temizle, düzenle, kalın, italik, kapat…). Tek bir ikon ailesi ve tek bir anlam sözlüğü kullanılır. Her ikonun erişilebilirlik etiketi vardır; anlamı hover'a bağlı değildir (ADR-0012). Birincil ve geri alınamaz eylemler (kaydet, silme onayı, oturumu kapat) metinli kalır. *(2026-12-11, sahip kararı, E7.8)* İkon ailesi, tasarım dilinin (`UX14`) kendi çizgi simge setidir; Ionicons'un yerini alır (ADR-0031).
 - `UX2` **Kritik olmayan** kural uyarıları yalnız kullanıcı kuralı çiğnemeye kalktığında, ilgili alanın yanında görünür ve ihlal kalkınca kaybolur (ör. `G2`: son alt kırılımı silmeye kalkınca). **Kritik** uyarılar her zaman ve eylemden önce görünür: veri kaybı, geri alınamaz silme ve görünürlüğün genişlemesi (ilke 3).
-- `UX3` Nesne detayları (görev, rutin, hedef, takip, modül nesneleri) ayrı sayfa yerine, açıldığı ekranın üstünde **açılır pencerede (modal)** açılır. Detayın adresi (URL) değişir ve paylaşılabilir; adresle gelindiğinde nesnenin modül ekranı arkada, modal üstte açılır. Geri, Esc ve dışarı dokunma modalı kapatır. Defter sayfaları bu kuralın dışındadır (`Y6`).
+- `UX3` Nesne detayları (görev, rutin, hedef, takip, modül nesneleri) ayrı sayfa yerine, açıldığı ekranın üstünde **açılır pencerede (modal)** açılır. Detayın adresi (URL) değişir ve paylaşılabilir; adresle gelindiğinde nesnenin modül ekranı arkada, modal üstte açılır. Geri, Esc ve dışarı dokunma modalı kapatır. Defter sayfaları bu kuralın dışındadır (`Y6`). *(2026-12-11, sahip kararı, E7.8)* Geniş ekranda detay, ortadaki pencere yerine **sağdan açılan bir panelde** (drawer) açılır; arkadaki ekran görünür kalır. Dar ekranda tam ekran açılır. Adres, geri ve Esc davranışı aynıdır.
 - `UX4` Modallar ve form pencereleri kompakttır ve geniş ekranı kullanır: alanlar uzun tek bir sütun yerine gruplar halinde yan yana dizilir. Dar ekranda tam ekran pencere olarak açılır.
 - `UX5` Detayda üyeler bir **kişi** ikonundan, nesne ayarları bir **çark** ikonundan açılır. *(2026-12-06, sahip kararı, E7.7)* Bağlantılar ve etiketler detayın ana ekranındadır (`UX12`); çarkta ana ekrana taşınmayan ayarlar kalır, kalmadıysa çark gösterilmez.
-- `UX6` Geniş ekranda uygulamanın tepesinde bir **üst çubuk** bulunur: arama, takvim, arkadaşlar, bildirimler (okunmamış rozetiyle) ve kullanıcı menüsü (ayarlar, bildirim tercihleri, hesap, çıkış). *(2026-12-06, sahip kararı, E7.7)* Ayarlar ayrı bir sayfa değil, ortada açılan bir modaldır; dar ekranda tam ekran açılır. Kenar çubuğu yalnız modüller arası gezinmeye kalır. Dar ekranda alt sekmeler ve "Daha fazla" korunur; üst satırda arama, bildirimler ve kullanıcı menüsü ikonları durur.
+- `UX6` Geniş ekranda uygulamanın tepesinde bir **üst çubuk** bulunur: arama, takvim, arkadaşlar, bildirimler (okunmamış rozetiyle) ve kullanıcı menüsü (ayarlar, bildirim tercihleri, hesap, çıkış). *(2026-12-06, sahip kararı, E7.7)* Ayarlar ayrı bir sayfa değil, ortada açılan bir modaldır; dar ekranda tam ekran açılır. Kenar çubuğu yalnız modüller arası gezinmeye kalır. Dar ekranda alt sekmeler ve "Daha fazla" korunur; üst satırda arama, bildirimler ve kullanıcı menüsü ikonları durur. *(2026-12-11, sahip kararı, E7.8)* Üst çubukta arama (⌘K), takvim, bildirimler ve kullanıcı menüsü durur; etiket şeridi üst çubuktaki yerinde kalır ve tasarım diliyle renklendirilir. Arkadaşlar kenar çubuğuna geçer. Kenar çubuğu üç gruptur: **Odak** (Bugün, Görevler, Rutinler, Hedefler), **Takip** (Takipler, Çalışma oturumu, Defterler, ek modüller), **Düzen** (Takımlar, Arkadaşlar, Şablonlar, Etiketler, Görünümler ve sabitlenmiş görünümler); Arşiv ve Çöp kutusu en altta, sessiz durur. Dar ekranda kenar çubuğu çekmeceye dönüşür; alt sekmelerin ortasında "+" (yeni ekle) bulunur.
 - `UX7` Geçişler kısa ve anlamlıdır (açılma, kapanma, sıra değişimi, uyarının girişi); sistemin "hareketi azalt" ayarında kapanır.
-- `UX8` *(2026-12-04, sahip kararı)* Ayarlar'da tema seçilir: **Sistem** (varsayılan, işletim sisteminin temasını izler), **Açık**, **Koyu**. Seçim cihaza özeldir; sunucuda tutulmaz ve uygulama yeniden açılınca korunur. Modallar dahil tüm arayüz seçilen temayı kullanır.
+- `UX8` *(2026-12-04, sahip kararı)* Ayarlar'da tema seçilir: **Sistem** (varsayılan, işletim sisteminin temasını izler), **Açık**, **Koyu**. *(2026-12-11, sahip kararı, E7.8)* Temaların adı **Gündüz** (açık) ve **Akşam** (koyu) olur. Dördüncü seçenek **Otomatik**: cihazın saatine göre 19:00'da Akşam, 07:00'de Gündüz; geçiş uygulama açıkken de olur. Seçim cihaza özeldir; sunucuda tutulmaz ve uygulama yeniden açılınca korunur. Modallar dahil tüm arayüz seçilen temayı kullanır.
 - `UX9` *(2026-12-06, sahip kararı, E7.7)* **Tarih biçimi** bir hesap tercihidir: `GG.AA.YYYY` (varsayılan), `YYYY.AA.GG`, `AA/GG/YYYY`, `YYYY-AA-GG`. Tarih gösterilen ve girilen her yer bu biçimi kullanır. Tarih alanına rakam yazılır, ayraçlar kendiliğinden gelir; yanında takvimden seçmek için bir düğme bulunur. Saat alanlarında saat ve dakika ayrı alanlardır.
 - `UX10` *(2026-12-06, sahip kararı, E7.7)* Kaydırma çubukları ince ve temaya uygundur.
 - `UX11` *(2026-12-06, sahip kararı, E7.7)* Görev, rutin ve hedef **adım adım** oluşturulur; son adımda tüm alanlar tek ekranda görünür ve düzenlenebilir. Hedefte görev, rutin ve takip arayıp bağlama isteğe bağlı adımlardır. Takip oluşturma tek ekrandır (`K5`).
 - `UX12` *(2026-12-06, sahip kararı, E7.7)* Görev, rutin, hedef ve takip detayında **bağlı nesneler**, sağdaki etiketler kutusunun altında tür ikonu ve adıyla, tıklanabilir bir liste olarak görünür.
 - `UX13` *(2026-12-06, sahip kararı, E7.7)* Kişi ekleme yerlerinde arkadaş listesi aranabilir ve kutucuklarla birden çok kişi tek seferde seçilir.
+- `UX14` *(2026-12-11, sahip kararı, E7.8)* Arayüz **Routune tasarım dili 1.0**'ı izler (`design/`, ADR-0031): renk, yazı, aralık, köşe ve gölge değerleri birebir alınır; her etkileşimli öğenin üzerine gelince, basılı, klavye odağı ve devre dışı durumları vardır; geçişler 150 ms. Tasarım bu PRD ile çelişirse **PRD esastır**. Etkileşim yine hover'a bağlı olamaz (ADR-0012): üzerine gelince yalnız görünüş değişir, eylemler hover olmadan da görünür veya bir menüden açılır.
+- `UX15` *(2026-12-11, sahip kararı, E7.8)* Ses ve ton: arayüz tek dilde konuşur (Görev, Rutin, Hedef, Not), kullanıcıya "sen" diye hitap eder, suçlamaz ("1 gün gecikti" yerine "Dün bitecekti"), düğme fiille biter. Boş bir alan neden boş olduğunu ve sonraki adımı söyler. Bağlantı kopunca "Bağlantı koptu. Yeniden bağlanınca devam edebilirsin." yazar; çevrimdışı kayıt sözü verilmez (`BP1`, ADR-0003).
 
 ## 3. Hedef kitle ve sıralama
 
@@ -54,7 +56,7 @@ Hiçbiri birbirine bağlı değildir ve bu yüzden bağlam kopar.
 |---|---|
 | **Nesne** | Uygulamadaki her takip edilebilir şeyin ortak tabanı: görev, rutin, hedef, takip, defter, sayfa ve modül nesneleri. |
 | **Görev** | Başlangıç/bitiş tarihi olabilen, en az bir alt kırılımı olan iş. |
-| **Alt kırılım** | Görevin to-do maddesi. Görevin ilerlemesi alt kırılımlardan hesaplanır. |
+| **Alt kırılım** | Görevin to-do maddesi. Görevin ilerlemesi alt kırılımlardan hesaplanır. Arayüzde **alt adım** olarak adlandırılır *(2026-12-11)*. |
 | **Rutin** | Tekrar kuralına göre tekrarlanan ve her tekrarı işaretlenen iş. |
 | **Tekrar** | Bir rutinin belirli bir güne düşen örneği (ör. "21 Kasım'daki çöp atma"). |
 | **Hedef** | Başlangıç ve bitiş tarihi zorunlu olan, bağlı nesnelerin ilerlemesinden oluşan amaç. |
@@ -133,11 +135,13 @@ Hiçbiri birbirine bağlı değildir ve bu yüzden bağlam kopar.
 - `H4` **Unutulanlar:** X gündür dokunulmayan aktif nesneler (X ayarlanabilir, varsayılan 7).
 - `H5` Son durum satırlarıyla birlikte "Kaldığın yerden devam et" listesi.
 - `H6` Açık bir Work Session varsa onun kısa görünümü.
+- `H7` *(2026-12-11, sahip kararı, E7.8)* Bugün'ün üstünde bir **hızlı ekleme** alanı bulunur (N tuşu odaklar). Tek satırdan görev oluşturmaz (`G2`): Enter, yazılan metni başlık olarak taşıyan "Yeni görev" penceresini açar. Doğal dil ayrıştırma (`#etiket`, `@yarın`) yapılmaz (§17).
 
 ### 6.2 Görevler
 - `G1` Bir görevde şunlar bulunur: başlık, açıklama, başlangıç ve bitiş tarihi (opsiyonel), etiketler, bağlı sayfalar, üyeler.
 - `G2` Her görevin **en az 1 alt kırılımı** vardır. *(2026-12-06, sahip kararı, E7.7)* Alt kırılım eklenmeden görev oluşturulamaz; kullanıcı denerse alanın yanında uyarı çıkar (`UX2`). Başlıktan otomatik alt kırılım oluşturulmaz.
 - `G3` Görevin tamamlanma yüzdesi = tamamlanan alt kırılım / toplam alt kırılım.
+- `G3a` *(2026-12-11, sahip kararı, E7.8)* Görev satırındaki daire ve klavyede **X**, görevin **tüm alt kırılımlarını** tamamlar. Ardından 5 saniyelik "Geri al" bildirimi çıkar; geri alınınca yalnız bu işlemle tamamlanan alt kırılımlar eski hâline döner.
 - `G4` Alt kırılımlara ayrıca bir veya birden fazla kişi atanabilir. Atanan kişilerden **biri** işaretlediğinde alt kırılım tamamlanmış olur.
 - `G5` Göreve ortak eklendiğinde ortağa bir davet bildirimi gider. Ortak kabul ederse eklenir, reddederse hiçbir şey olmaz.
 - `G6` **Kanban kişiseldir.**

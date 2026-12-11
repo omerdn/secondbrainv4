@@ -468,7 +468,8 @@
 
 
 ## ADR-0028 · Arayüz sadeleştirme: kabukta detay modalı, tek ikon ailesi, geniş/dar kırılımı, tasarım skill'leri
-**Durum:** Kabul · 2026-12-04 (sahip kararı: PRD `UX1`–`UX7`, `E5`, `E5a`, `E6`, `G7`, `Y6`, `W7`; epic E7.6)
+**Durum:** Kabul · 2026-12-04 (sahip kararı: PRD `UX1`–`UX7`, `E5`, `E5a`, `E6`, `G7`, `Y6`, `W7`; epic E7.6)  
+**Kısmen geçersiz (yerine ADR-0031)** · 2026-12-11: "Tek ikon ailesi: Ionicons" maddesi ve detay modalının geniş ekranda ortalanmış panel olması geçersizdir; anlam sözlüğü, adresle açılan kabuk modalı ve diğer maddeler geçerlidir.
 
 - **Bağlam:**
   - Sahip arayüzü çok metin ağırlıklı buldu: düğmeler metinli, kural uyarıları sürekli görünüyor, nesne detayları ayrı sayfada açılıyor ve yerleşim geniş ekranı verimli kullanmıyor.
@@ -519,3 +520,25 @@
 - **Bağlam:** Sahip, istemcinin tamamen Rust'a (GPUI) taşınmasını ve tek dille web, mobil ve masaüstüne çıkılmasını sordu. Araştırma (2026-12): GPUI yalnız masaüstünde olgun (crates.io 0.2.x); web desteği deneysel, mobil desteği yok, ekran okuyucu desteği yayımlanmış sürümde yok. Discord masaüstünü GPUI ile yeniden yazıyor, mobilde native arayüz kullanıyor. Ortak zengin metin editörü Rust'ta hazır değil.
 - **Karar:** İstemci tek Expo/React Native kod tabanında kalır (web, mobil; masaüstünde Tauri). Ürün bittikten sonra masaüstü için kısa bir GPUI denemesi değerlendirilebilir; web ve mobil kararı en erken 2027 ortasında yeniden açılır.
 - **Sonuçlar:** Geri bildirim işleri (E7.7) tek kod tabanında yapılır, web'de doğrulanır ve OTA ile kurulu uygulamalara gider.
+
+## ADR-0031 · Tasarım dili 1.0: belirteçler, gömülü yazı tipleri, react-native-svg simgeleri, sağ detay paneli
+**Durum:** Kabul · 2026-12-11 (sahip kararı: PRD `UX1`, `UX3`, `UX6`, `UX8`, `UX14`, `UX15`, `G3a`, `H7`; epic E7.8). ADR-0028'in ikon ve detay paneli maddelerinin yerini alır.
+
+- **Bağlam:**
+  - Sahip, uygulamanın görünümünü "Routune tasarım dili 1.0" paketine çeviriyor (`design/`: belirteçler, ekranlar, bileşen durumları). Paket referanstır, çalışan kod değildir; değerler birebir alınır.
+  - Stil sistemi NativeWind ve `packages/ui` belirteçleridir (ADR-0017). Renkler `--color-*` değişkenleriyle temaya bağlanır; mobil CSS dosyası okumaz.
+  - Tasarım kendi çizgi simgelerini kullanıyor; ADR-0028 tek ikon ailesi olarak Ionicons'u seçmişti.
+  - Tasarım kimi yerlerde PRD ile çelişiyor (tek satırdan görev, liste görünümü, hover'da görünen eylemler, çevrimdışı kayıt sözü).
+- **Karar:**
+  - **Belirteçler** `design/tokens` değerlerinden `packages/ui/src/tokens.ts`'e birebir taşınır; tek kaynak orası kalır. Gündüz açık, Akşam koyu temadır. Web'de etkin tema `<html data-theme="aksam">` ile de işaretlenir. Eski renk adları geçiş süresince yeni rollere yönlenir ve E7.8'in sonunda kaldırılır (genişlet → taşı → daralt).
+  - **Yazı tipleri** (Bricolage Grotesque, Figtree, Newsreader) `@expo-google-fonts` paketleriyle uygulamaya gömülü gelir; Google'ın sunucusundan yüklenmez (kullanıcının IP adresi üçüncü tarafa gitmez). Bu paketler native kod içermez.
+  - **Simgeler** tasarım dilinin setidir ve `react-native-svg` ile çizilir. Anlam sözlüğü `src/lib/icons.ts`'te kalır; ekranlar simge adını değil anlamı kullanır, simge düğmeleri erişilebilirlik etiketini zorunlu tutar.
+  - **Detay paneli:** geniş ekranda sağdan açılır, dar ekranda tam ekrandır (`UX3`). Adres parametresiyle açılma (ADR-0028) aynen kalır.
+  - **Çelişkide PRD esastır** (`UX14`): tek satırdan görev yok (`G2`, `H7`), yalnız kanban (`G7`), hover yalnız görünüşü değiştirir (ADR-0012), çevrimdışı kayıt sözü yok (ADR-0003).
+- **Sonuçlar:**
+  - `react-native-svg` yeni bir native pakettir. Mobil parmak izi (`runtimeVersion.policy: fingerprint`) değişir; kurulu mobil uygulamalar bu noktadan sonraki OTA güncellemelerini almaz, eski sürümle çalışmaya devam eder ve yeni görünüm onlara bir sonraki `mobile-v*` sürümüyle gider (ADR-0024, en sonda). Web ve masaüstü her deploy'da günceldir.
+  - Veri modeli isteyen tasarım parçaları (öncelik, "haftada X kez", en iyi seri, duraklatılan rutin, yeni takip türleri, odak notu, defterde görev bloğu) bu ADR'nin kapsamında değildir; her biri sahibin onayıyla ayrı iş olur.
+- **Alternatifler:**
+  - Tasarım simgelerini bir simge fontuna çevirmek: native paket gerektirmezdi ama sahip simgelerin birebir çizilmesini seçti; reddedildi.
+  - `tokens.css`'i doğrudan içe aktarmak: mobilde çalışmaz ve tek kaynak ilkesini bozar; reddedildi.
+  - Yazı tiplerini Google Fonts CDN'inden yüklemek: üçüncü tarafa istek ve gizlilik riski; reddedildi.

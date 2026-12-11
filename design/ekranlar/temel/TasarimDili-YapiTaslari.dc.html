@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Routune tasarım dili — yapı taşları</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&amp;family=Figtree:wght@400..700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2F6B4F}a:hover{color:#22513B}
+</style>
+</helmet>
+<div style="width: 1440px; min-height: 3620px; box-sizing: border-box; padding: 80px 96px; background: #F7F4EE; color: #1E1B17; font-family: 'Figtree', system-ui, -apple-system, sans-serif; font-size: 15px; line-height: 1.5; display: flex; flex-direction: column; gap: 96px">
+
+<header style="display: flex; flex-direction: column; gap: 12px">
+<span style="font-size: 13px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #2F6B4F">Routune · Tasarım dili 1.0</span>
+<h1 style="margin: 0; font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-size: 48px; line-height: 1.12; font-weight: 600; letter-spacing: -0.025em">Yapı taşları</h1>
+<p style="margin: 0; max-width: 760px; font-size: 18px; line-height: 1.55; color: #5E574D">Yazı, aralık, köşe ve bileşenler. Her ekran bu parçalardan kurulur; yeni bir parça gerekiyorsa önce burada tanımlanır.</p>
+</header>
+
+<section style="display: flex; flex-direction: column; gap: 32px">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span style="font-size: 13px; font-weight: 700; color: #6F675B">04</span>
+<h2 style="margin: 0; font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-size: 32px; line-height: 1.2; font-weight: 600; letter-spacing: -0.02em">Tipografi</h2>
+<p style="margin: 0; font-size: 17px; color: #5E574D">Başlıklarda karakterli ve sıcak bir grotesk, metinde yumuşak ve okunaklı bir sans. İkisi de Türkçe karakterleri tam destekler.</p>
+</div>
+<div style="display: flex; gap: 24px; align-items: stretch">
+<div style="flex: 0 0 380px; display: flex; flex-direction: column; gap: 16px">
+<div style="flex: 1; background: #FFFFFF; border: 1px solid #E6DFD3; border-radius: 20px; padding: 28px; display: flex; flex-direction: column; gap: 8px">
+<span style="font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-size: 88px; line-height: 1; font-weight: 600; letter-spacing: -0.03em">Ağ Şı</span>
+<span style="font-weight: 700; font-size: 17px; margin-top: 8px">Bricolage Grotesque</span>
+<span style="color: #5E574D">Ekran ve bölüm başlıkları, büyük rakamlar. 500–700.</span>
+</div>
+<div style="flex: 1; background: #FFFFFF; border: 1px solid #E6DFD3; border-radius: 20px; padding: 28px; display: flex; flex-direction: column; gap: 8px">
+<span style="font-family: 'Figtree', system-ui, sans-serif; font-size: 88px; line-height: 1; font-weight: 500">Ağ Şı</span>
+<span style="font-weight: 700; font-size: 17px; margin-top: 8px">Figtree</span>
+<span style="color: #5E574D">Gövde metni, düğmeler, etiketler, menü. 400–700.</span>
+</div>
+</div>
+<div style="flex: 1; min-width: 0; background: #FFFFFF; border: 1px solid #E6DFD3; border-radius: 20px; padding: 8px 32px; display: flex; flex-direction: column">
+<div style="display: flex; align-items: center; gap: 24px; padding: 20px 0; border-bottom: 1px solid #F0EBE2">
+<div style="flex: 0 0 220px; display: flex; flex-direction: column"><span style="font-weight: 700">Ekran başlığı</span><span style="font-size: 13px; color: #5E574D">Bricolage · 40/46 · 600 · −2%</span></div>
+<span style="font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-size: 40px; line-height: 1.15; font-weight: 600; letter-spacing: -0.02em">İyi akşamlar, Ömer</span>
+</div>
+<div style="display: flex; align-items: center; gap: 24px; padding: 20px 0; border-bottom: 1px solid #F0EBE2">
+<div style="flex: 0 0 220px; display: flex; flex-direction: column"><span style="font-weight: 700">Bölüm başlığı</span><span style="font-size: 13px; color: #5E574D">Bricolage · 20/28 · 600 · −1%</span></div>
+<span style="font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-size: 20px; line-height: 1.4; font-weight: 600; letter-spacing: -0.01em">Bugünün rutinleri</span>
+</div>
+<div style="display: flex; align-items: center; gap: 24px; padding: 20px 0; border-bottom: 1px solid #F0EBE2">
+<div style="flex: 0 0 220px; display: flex; flex-direction: column"><span style="font-weight: 700">Öğe başlığı</span><span style="font-size: 13px; color: #5E574D">Figtree · 16/24 · 600</span></div>
+<span style="font-size: 16px; line-height: 1.5; font-weight: 600">proje teslimi</span>
+</div>
+<div style="display: flex; align-items: center; gap: 24px; padding: 20px 0; border-bottom: 1px solid #F0EBE2">
+<div style="flex: 0 0 220px; display: flex; flex-direction: column"><span style="font-weight: 700">Gövde</span><span style="font-size: 13px; color: #5E574D">Figtree · 15/24 · 400</span></div>
+<span style="font-size: 15px; line-height: 1.6">Küçük bir görev planlamak için iyi bir zaman.</span>
+</div>
+<div style="display: flex; align-items: center; gap: 24px; padding: 20px 0; border-bottom: 1px solid #F0EBE2">
+<div style="flex: 0 0 220px; display: flex; flex-direction: column"><span style="font-weight: 700">Yardımcı</span><span style="font-size: 13px; color: #5E574D">Figtree · 13/20 · 500 · İkincil renk</span></div>
+<span style="font-size: 13px; line-height: 1.55; font-weight: 500; color: #5E574D">Dün bitecekti · 0/1 alt adım</span>
+</div>
+<div style="display: flex; align-items: center; gap: 24px; padding: 20px 0">
+<div style="flex: 0 0 220px; display: flex; flex-direction: column"><span style="font-weight: 700">Etiket</span><span style="font-size: 13px; color: #5E574D">Figtree · 12/16 · 600 · büyük harf · +6%</span></div>
+<span style="font-size: 12px; line-height: 1.35; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #6F675B">Takip · Düzen · Hedef</span>
+</div>
+<div style="margin: 0 0 24px; background: #F7F4EE; border-radius: 12px; padding: 14px 16px; font-size: 14px; color: #3D372F">Büyük harf dönüşümü için sayfada <strong>lang="tr"</strong> şart: “i” → “İ”, “ı” → “I”. Sayılar <strong>tabular-nums</strong> ile hizalanır (0/4, 2 dk).</div>
+</div>
+</div>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 32px">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span style="font-size: 13px; font-weight: 700; color: #6F675B">05</span>
+<h2 style="margin: 0; font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-size: 32px; line-height: 1.2; font-weight: 600; letter-spacing: -0.02em">Aralık, köşe, derinlik</h2>
+<p style="margin: 0; font-size: 17px; color: #5E574D">4 px tabanlı ölçek. Bol nefes alanı, yumuşak köşeler, neredeyse düz yüzeyler.</p>
+</div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px">
+<div style="background: #FFFFFF; border: 1px solid #E6DFD3; border-radius: 20px; padding: 28px; display: flex; flex-direction: column; gap: 16px">
+<h3 style="margin: 0; font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-size: 20px; font-weight: 600">Aralık</h3>
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: center; gap: 12px"><span style="flex: 0 0 36px; font-weight: 700; font-size: 14px">4</span><span style="width: 12px; height: 12px; border-radius: 3px; background: #2F6B4F"></span><span style="font-size: 13px; color: #5E574D">çip içi</span></div>
+<div style="display: flex; align-items: center; gap: 12px"><span style="flex: 0 0 36px; font-weight: 700; font-size: 14px">8</span><span style="width: 24px; height: 12px; border-radius: 3px; background: #2F6B4F"></span><span style="font-size: 13px; color: #5E574D">simge ile metin</span></div>
+<div style="display: flex; align-items: center; gap: 12px"><span style="flex: 0 0 36px; font-weight: 700; font-size: 14px">12</span><span style="width: 36px; height: 12px; border-radius: 3px; background: #2F6B4F"></span><span style="font-size: 13px; color: #5E574D">satır içi öğeler</span></div>
+<div style="display: flex; align-items: center; gap: 12px"><span style="flex: 0 0 36px; font-weight: 700; font-size: 14px">16</span><span style="width: 48px; height: 12px; border-radius: 3px; background: #2F6B4F"></span><span style="font-size: 13px; color: #5E574D">grup içi</span></div>
+<div style="display: flex; align-items: center; gap: 12px"><span style="flex: 0 0 36px; font-weight: 700; font-size: 14px">24</span><span style="width: 72px; height: 12px; border-radius: 3px; background: #2F6B4F"></span><span style="font-size: 13px; color: #5E574D">kart dolgusu, kartlar arası</span></div>
+<div style="display: flex; align-items: center; gap: 12px"><span style="flex: 0 0 36px; font-weight: 700; font-size: 14px">32</span><span style="width: 96px; height: 12px; border-radius: 3px; background: #2F6B4F"></span><span style="font-size: 13px; color: #5E574D">bölüm içi</span></div>
+<div style="display: flex; align-items: center; gap: 12px"><span style="flex: 0 0 36px; font-weight: 700; font-size: 14px">48</span><span style="width: 144px; height: 12px; border-radius: 3px; background: #2F6B4F"></span><span style="font-size: 13px; color: #5E574D">bölümler arası</span></div>
+<div style="display: flex; align-items: center; gap: 12px"><span style="flex: 0 0 36px; font-weight: 700; font-size: 14px">64</span><span style="width: 192px; height: 12px; border-radius: 3px; background: #2F6B4F"></span><span style="font-size: 13px; color: #5E574D">sayfa</span></div>
+</div>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E6DFD3; border-radius: 20px; padding: 28px; display: flex; flex-direction: column; gap: 16px">
+<h3 style="margin: 0; font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-size: 20px; font-weight: 600">Köşe yarıçapı</h3>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 8px"><span style="height: 72px; border-radius: 8px; background: #F1ECE3; border: 1px solid #E6DFD3"></span><span style="font-weight: 700; font-size: 14px">8 px</span><span style="font-size: 13px; color: #5E574D">çip, kısayol tuşu</span></div>
+<div style="display: flex; flex-direction: column; gap: 8px"><span style="height: 72px; border-radius: 12px; background: #F1ECE3; border: 1px solid #E6DFD3"></span><span style="font-weight: 700; font-size: 14px">12 px</span><span style="font-size: 13px; color: #5E574D">düğme, girdi</span></div>
+<div style="display: flex; flex-direction: column; gap: 8px"><span style="height: 72px; border-radius: 16px; background: #F1ECE3; border: 1px solid #E6DFD3"></span><span style="font-weight: 700; font-size: 14px">16 px</span><span style="font-size: 13px; color: #5E574D">kart</span></div>
+<div style="display: flex; flex-direction: column; gap: 8px"><span style="height: 72px; border-radius: 999px; background: #F1ECE3; border: 1px solid #E6DFD3"></span><span style="font-weight: 700; font-size: 14px">Tam</span><span style="font-size: 13px; color: #5E574D">rozet, ilerleme çubuğu</span></div>
+</div>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E6DFD3; border-radius: 20px; padding: 28px; display: flex; flex-direction: column; gap: 16px">
+<h3 style="margin: 0; font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-size: 20px; font-weight: 600">Derinlik</h3>
+<div style="background: #F7F4EE; border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 16px">
+<div style="background: #FFFFFF; border: 1px solid #E6DFD3; border-radius: 16px; box-shadow: 0 1px 2px rgba(30,27,23,.04); padding: 14px 16px; display: flex; flex-direction: column"><span style="font-weight: 700; font-size: 14px">Düz · kart</span><span style="font-size: 13px; color: #5E574D">1 px çizgi + çok hafif gölge</span></div>
+<div style="background: #FFFFFF; border-radius: 16px; box-shadow: 0 12px 32px rgba(30,27,23,.14); padding: 14px 16px; display: flex; flex-direction: column"><span style="font-weight: 700; font-size: 14px">Yüzen · menü, pencere</span><span style="font-size: 13px; color: #5E574D">0 12 32 · %14 gölge, çizgisiz</span></div>
+<div style="background: #E4EFE8; border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column"><span style="font-weight: 700; font-size: 14px; color: #183D2C">Vurgulu · davet kartı</span><span style="font-size: 13px; color: #2B4F3D">Çam açık dolgu, ekranda en fazla bir tane</span></div>
+</div>
+</div>
+</div>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 32px">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span style="font-size: 13px; font-weight: 700; color: #6F675B">06</span>
+<h2 style="margin: 0; font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-size: 32px; line-height: 1.2; font-weight: 600; letter-spacing: -0.02em">Bileşenler</h2>
+<p style="margin: 0; font-size: 17px; color: #5E574D">Routune’un en çok kullanılan altı parçası ve durumları.</p>
+</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px">
+
+<div style="background: #FFFFFF; border: 1px solid #E6DFD3; border-radius: 20px; padding: 28px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<h3 style="margin: 0; font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-size: 20px; font-weight: 600">Düğmeler</h3>
+<span style="color: #5E574D">Yükseklik 44 px, yoğun listelerde 40 px. Birincil düğme alan başına bir tane.</span>
+</div>
+<div style="background: #F7F4EE; border-radius: 14px; padding: 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+<button style="height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 18px; background: #2F6B4F; color: #FFFFFF; border: 0; border-radius: 12px; font: inherit; font-weight: 600; cursor: pointer">
+<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"></path></svg>Oturumu başlat</button>
+<button style="height: 44px; display: flex; align-items: center; gap: 6px; padding: 0 16px; background: #FFFFFF; color: #1E1B17; border: 1px solid #E6DFD3; border-radius: 12px; font: inherit; font-weight: 600; cursor: pointer">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>Bugüne taşı</button>
+<button style="height: 44px; padding: 0 14px; background: transparent; color: #5E574D; border: 0; border-radius: 12px; font: inherit; font-weight: 600; cursor: pointer">Ertele</button>
+<button aria-label="Bir tekrar ekle" style="height: 44px; min-width: 64px; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 16px; background: #E4EFE8; color: #22513B; border: 0; border-radius: 12px; font: inherit; font-weight: 700; cursor: pointer">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>1</button>
+<button aria-label="Bildirimler" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; background: #FFFFFF; border: 1px solid #E6DFD3; border-radius: 12px; color: #3D372F; cursor: pointer">
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg></button>
+</div>
+<div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; font-size: 13px; color: #5E574D">
+<span><strong style="color: #1E1B17">Birincil</strong><br>tek ana eylem</span>
+<span><strong style="color: #1E1B17">İkincil</strong><br>destekleyen</span>
+<span><strong style="color: #1E1B17">Sessiz</strong><br>vazgeçilebilir</span>
+<span><strong style="color: #1E1B17">Yumuşak</strong><br>tekrarlanan</span>
+<span><strong style="color: #1E1B17">Simge</strong><br>aria-label şart</span>
+</div>
+</div>
+
+<div style="background: #FFFFFF; border: 1px solid #E6DFD3; border-radius: 20px; padding: 28px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<h3 style="margin: 0; font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-size: 20px; font-weight: 600">Hızlı ekle</h3>
+<span style="color: #5E574D">Her ekranın üstünde, N tuşuyla odaklanır. Yazılan metin doğal dille ayrışır.</span>
+</div>
+<div style="background: #F7F4EE; border-radius: 14px; padding: 24px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; align-items: center; gap: 12px; background: #FFFFFF; border: 2px solid #2F6B4F; border-radius: 16px; padding: 9px 12px 9px 9px">
+<span style="width: 40px; height: 40px; flex: none; border-radius: 12px; background: #E4EFE8; color: #2F6B4F; display: flex; align-items: center; justify-content: center">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>
+</span>
+<label for="ornek-hizli" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Hızlı ekle örneği</label>
+<input id="ornek-hizli" type="text" value="Sunum taslağı #iş @yarın 15:00" style="flex: 1; min-width: 0; height: 40px; border: 0; background: transparent; font: inherit; font-size: 16px; color: #1E1B17; outline: none">
+<kbd style="font-family: inherit; font-size: 12px; font-weight: 600; color: #5E574D; border: 1px solid #E6DFD3; border-radius: 6px; padding: 2px 7px">Enter</kbd>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; color: #5E574D">
+<span>Algılanan:</span>
+<span style="font-weight: 600; color: #7A4F0B; background: #FBF0DC; border-radius: 8px; padding: 2px 8px">#iş etiketi</span>
+<span style="font-weight: 600; color: #2F5FA8; background: #E6EDF8; border-radius: 8px; padding: 2px 8px">Yarın, 15:00</span>
+</div>
+</div>
+</div>
+
+<div style="background: #FFFFFF; border: 1px solid #E6DFD3; border-radius: 20px; padding: 28px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<h3 style="margin: 0; font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-size: 20px; font-weight: 600">Görev satırı</h3>
+<span style="color: #5E574D">Daire tıklama alanı 44 px. Tamamlanınca satır kısa bir süre görünür kalır, sonra geri al bildirimiyle kayar.</span>
+</div>
+<div style="background: #F7F4EE; border-radius: 14px; padding: 8px 16px 8px 8px; display: flex; flex-direction: column">
+<div style="display: flex; align-items: center; gap: 6px; padding: 6px 0; border-bottom: 1px solid #E6DFD3">
+<button aria-label="sdfsdfsd görevini tamamla" style="width: 44px; height: 44px; flex: none; display: flex; align-items: center; justify-content: center; background: none; border: 0; padding: 0; cursor: pointer"><span style="width: 22px; height: 22px; border-radius: 50%; border: 2px solid #A39885; box-sizing: border-box"></span></button>
+<div style="flex: 1; display: flex; flex-direction: column"><span style="font-weight: 600; font-size: 16px">sdfsdfsd</span><span style="font-size: 13px; color: #5E574D">Bugün</span></div>
+<span style="font-size: 12px; font-weight: 600; color: #6F675B">Varsayılan</span>
+</div>
+<div style="display: flex; align-items: center; gap: 6px; padding: 6px 0; border-bottom: 1px solid #E6DFD3">
+<button aria-label="deneme8 görevini tamamla" style="width: 44px; height: 44px; flex: none; display: flex; align-items: center; justify-content: center; background: none; border: 0; padding: 0; cursor: pointer"><span style="width: 22px; height: 22px; border-radius: 50%; border: 2px solid #B4432F; box-sizing: border-box"></span></button>
+<div style="flex: 1; display: flex; flex-direction: column"><span style="font-weight: 600; font-size: 16px">deneme8</span><span style="font-size: 13px; color: #9A3523">Dün bitecekti · 0/1 alt adım</span></div>
+<span style="font-size: 12px; font-weight: 600; color: #6F675B">Geciken</span>
+</div>
+<div style="display: flex; align-items: center; gap: 6px; padding: 6px 0">
+<button aria-label="deneme8 tamamlandı, geri al" style="width: 44px; height: 44px; flex: none; display: flex; align-items: center; justify-content: center; background: none; border: 0; padding: 0; cursor: pointer"><span style="width: 22px; height: 22px; border-radius: 50%; background: #2F6B4F; color: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"></path></svg></span></button>
+<div style="flex: 1; display: flex; flex-direction: column"><span style="font-weight: 600; font-size: 16px; color: #6F675B; text-decoration: line-through">deneme8</span><span style="font-size: 13px; color: #5E574D">Tamamlandı · <a href="#" style="font-weight: 600; text-decoration: none">Geri al</a></span></div>
+<span style="font-size: 12px; font-weight: 600; color: #6F675B">Tamamlandı</span>
+</div>
+</div>
+</div>
+
+<div style="background: #FFFFFF; border: 1px solid #E6DFD3; border-radius: 20px; padding: 28px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<h3 style="margin: 0; font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-size: 20px; font-weight: 600">Rutin satırı</h3>
+<span style="color: #5E574D">Her tekrar bir çubuk. +1 tek dokunuşla sayar; son tekrarda satır kehribar rengiyle kutlanır.</span>
+</div>
+<div style="background: #F7F4EE; border-radius: 14px; padding: 4px 16px; display: flex; flex-direction: column">
+<div style="display: flex; align-items: center; gap: 16px; padding: 12px 0; border-bottom: 1px solid #E6DFD3">
+<div style="flex: 1; display: flex; flex-direction: column; gap: 8px"><span style="font-weight: 600; font-size: 16px">rutin12</span>
+<div style="display: flex; align-items: center; gap: 10px"><div role="img" aria-label="2 tekrardan 0 yapıldı" style="display: flex; gap: 4px"><span style="width: 28px; height: 6px; border-radius: 999px; background: #E6DFD3"></span><span style="width: 28px; height: 6px; border-radius: 999px; background: #E6DFD3"></span></div><span style="font-size: 13px; color: #5E574D">0 / 2 · başlanmadı</span></div></div>
+<button aria-label="rutin12: bir tekrar ekle" style="height: 44px; min-width: 64px; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 16px; background: #E4EFE8; color: #22513B; border: 0; border-radius: 12px; font: inherit; font-weight: 700; cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>1</button>
+</div>
+<div style="display: flex; align-items: center; gap: 16px; padding: 12px 0; border-bottom: 1px solid #E6DFD3">
+<div style="flex: 1; display: flex; flex-direction: column; gap: 8px"><span style="font-weight: 600; font-size: 16px">bir kişi yeterliden herkes ayrıya</span>
+<div style="display: flex; align-items: center; gap: 10px"><div role="img" aria-label="4 tekrardan 2 yapıldı" style="display: flex; gap: 4px"><span style="width: 28px; height: 6px; border-radius: 999px; background: #2F6B4F"></span><span style="width: 28px; height: 6px; border-radius: 999px; background: #2F6B4F"></span><span style="width: 28px; height: 6px; border-radius: 999px; background: #E6DFD3"></span><span style="width: 28px; height: 6px; border-radius: 999px; background: #E6DFD3"></span></div><span style="font-size: 13px; color: #5E574D">2 / 4 · devam ediyor</span></div></div>
+<button aria-label="bir kişi yeterliden herkes ayrıya: bir tekrar ekle" style="height: 44px; min-width: 64px; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 16px; background: #E4EFE8; color: #22513B; border: 0; border-radius: 12px; font: inherit; font-weight: 700; cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>1</button>
+</div>
+<div style="display: flex; align-items: center; gap: 16px; padding: 12px 0">
+<div style="flex: 1; display: flex; flex-direction: column; gap: 8px"><span style="font-weight: 600; font-size: 16px">rutin12</span>
+<div style="display: flex; align-items: center; gap: 10px"><div role="img" aria-label="2 tekrardan 2 yapıldı" style="display: flex; gap: 4px"><span style="width: 28px; height: 6px; border-radius: 999px; background: #E9A23B"></span><span style="width: 28px; height: 6px; border-radius: 999px; background: #E9A23B"></span></div><span style="font-size: 13px; color: #5E574D">2 / 2 · tamam</span></div></div>
+<span style="height: 44px; display: flex; align-items: center; gap: 6px; padding: 0 14px; background: #FBF0DC; color: #7A4F0B; border-radius: 12px; font-weight: 700; font-size: 14px"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"></path></svg>Bugünlük tamam</span>
+</div>
+</div>
+</div>
+
+<div style="background: #FFFFFF; border: 1px solid #E6DFD3; border-radius: 20px; padding: 28px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<h3 style="margin: 0; font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-size: 20px; font-weight: 600">Boş durum</h3>
+<span style="color: #5E574D">Dört parça, her zaman bu sırayla: simge, durum, neden ya da öneri, tek eylem.</span>
+</div>
+<div style="background: #F7F4EE; border-radius: 14px; padding: 24px; display: flex; gap: 24px; align-items: center">
+<div style="flex: 1; background: #FFFFFF; border: 1px solid #E6DFD3; border-radius: 16px; padding: 18px; display: flex; gap: 12px">
+<span style="width: 36px; height: 36px; flex: none; border-radius: 10px; background: #F1ECE3; color: #5E574D; display: flex; align-items: center; justify-content: center">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 22V4"></path><path d="M5 4h12l-2.5 4.5L17 13H5"></path></svg>
+</span>
+<div style="display: flex; flex-direction: column; gap: 2px">
+<span style="font-weight: 600">Şu an süren bir hedefin yok</span>
+<span style="font-size: 14px; color: #5E574D">Hedefler, rutinlerini ve görevlerini tek bir amaca bağlar.</span>
+<a href="#" style="font-size: 14px; font-weight: 600; text-decoration: none; padding: 4px 0">Hedef oluştur</a>
+</div>
+</div>
+<ol style="flex: 0 0 170px; margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: #3D372F">
+<li>Sakin simge</li>
+<li>Durum, kalın</li>
+<li>Neden ya da öneri</li>
+<li>Tek bağlantı</li>
+</ol>
+</div>
+</div>
+
+<div style="background: #FFFFFF; border: 1px solid #E6DFD3; border-radius: 20px; padding: 28px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<h3 style="margin: 0; font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-size: 20px; font-weight: 600">Gezinme öğesi</h3>
+<span style="color: #5E574D">Menü üç gruba ayrılır: Odak, Takip, Düzen. Arşiv ve Çöp kutusu en altta, sessiz.</span>
+</div>
+<div style="background: #F1ECE3; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; align-items: center; gap: 16px">
+<a href="#" style="flex: 1; display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 12px; border-radius: 10px; color: #3D372F; text-decoration: none; font-weight: 500">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"></rect><path d="M8 12l3 3 5-6"></path></svg>Görevler</a>
+<span style="flex: 0 0 120px; font-size: 12px; font-weight: 600; color: #6F675B">Varsayılan</span>
+</div>
+<div style="display: flex; align-items: center; gap: 16px">
+<a href="#" style="flex: 1; display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 12px; border-radius: 10px; background: rgba(255,255,255,.65); color: #1E1B17; text-decoration: none; font-weight: 500">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"></path><path d="M3 11V9a3 3 0 0 1 3-3h15"></path><path d="M7 22l-4-4 4-4"></path><path d="M21 13v2a3 3 0 0 1-3 3H3"></path></svg>Rutinler</a>
+<span style="flex: 0 0 120px; font-size: 12px; font-weight: 600; color: #6F675B">Üzerine gelince</span>
+</div>
+<div style="display: flex; align-items: center; gap: 16px">
+<a href="#" aria-current="page" style="flex: 1; display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 12px; border-radius: 10px; background: #FFFFFF; box-shadow: 0 1px 2px rgba(30,27,23,.08); color: #1E1B17; text-decoration: none; font-weight: 600">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2F6B4F" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg>
+<span style="flex: 1">Bugün</span>
+<span style="font-size: 12px; font-weight: 700; background: #E4EFE8; color: #22513B; border-radius: 999px; padding: 1px 8px">3</span></a>
+<span style="flex: 0 0 120px; font-size: 12px; font-weight: 600; color: #6F675B">Etkin + sayaç</span>
+</div>
+</div>
+</div>
+</div>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 32px">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span style="font-size: 13px; font-weight: 700; color: #6F675B">07</span>
+<h2 style="margin: 0; font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-size: 32px; line-height: 1.2; font-weight: 600; letter-spacing: -0.02em">Hareket ve erişilebilirlik</h2>
+<p style="margin: 0; font-size: 17px; color: #5E574D">Hareket bir şeyin olduğunu anlatmak için var; süs için değil. Herkes, her araçla kullanabilmeli.</p>
+</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px">
+<div style="background: #FFFFFF; border: 1px solid #E6DFD3; border-radius: 20px; padding: 28px; display: flex; flex-direction: column; gap: 16px">
+<h3 style="margin: 0; font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-size: 20px; font-weight: 600">Hareket</h3>
+<div style="display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; gap: 14px"><span style="flex: 0 0 110px; font-weight: 700">150–200 ms</span><span style="color: #3D372F">Durum değişimleri, ease-out. Sayfa geçişleri 240 ms.</span></div>
+<div style="display: flex; gap: 14px"><span style="flex: 0 0 110px; font-weight: 700">Tamamlama</span><span style="color: #3D372F">Daire dolar, satır kısa bir an sonra kayar; 5 saniyelik “Geri al” bildirimi çıkar.</span></div>
+<div style="display: flex; gap: 14px"><span style="flex: 0 0 110px; font-weight: 700">Kutlama</span><span style="color: #3D372F">Rutinin son tekrarında çubuklar kehribara döner. Ekrandaki tek kutlama anı budur.</span></div>
+<div style="display: flex; gap: 14px"><span style="flex: 0 0 110px; font-weight: 700">Azaltılmış</span><span style="color: #3D372F">prefers-reduced-motion açıkken tüm geçişler anında olur.</span></div>
+</div>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E6DFD3; border-radius: 20px; padding: 28px; display: flex; flex-direction: column; gap: 16px">
+<h3 style="margin: 0; font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-size: 20px; font-weight: 600">Erişilebilirlik</h3>
+<div style="display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; gap: 14px"><span style="flex: 0 0 110px; font-weight: 700">Kontrast</span><span style="color: #3D372F">Metin en az 4.5:1, büyük başlıklar 3:1. Paletteki çiftler buna göre seçildi.</span></div>
+<div style="display: flex; gap: 14px"><span style="flex: 0 0 110px; font-weight: 700">Dokunma</span><span style="color: #3D372F">Tıklama alanı en az 44 × 44 px; simge düğmelerinde aria-label.</span></div>
+<div style="display: flex; gap: 14px"><span style="flex: 0 0 110px; font-weight: 700">Klavye</span><span style="color: #3D372F">N yeni, ⌘K ara, J / K satırlar arası, X tamamla, + rutin tekrarı. Odak halkası her zaman görünür.</span></div>
+<div style="display: flex; gap: 14px"><span style="flex: 0 0 110px; font-weight: 700">Renk</span><span style="color: #3D372F">Durum hiçbir zaman yalnızca renkle anlatılmaz; her zaman metinle de söylenir.</span></div>
+</div>
+</div>
+</div>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":3620}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Routune — Defter</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&amp;family=Figtree:wght@400..700&amp;family=Newsreader:opsz,wght@6..72,400..600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F7F4EE}
+a{color:#2F6B4F}a:hover{color:#22513B}
+.nav-item:hover{background:rgba(255,255,255,.65)}
+.btn-s:hover{background:#F1ECE3}
+.btn-g:hover{background:#EDE7DC;color:#1E1B17}
+.page-h:hover{background:#F1ECE3}
+.menu-i:hover{background:#F1ECE3}
+:focus-visible{outline:2px solid #2F6B4F;outline-offset:2px}
+input::placeholder{color:#6F675B}
+@keyframes blink{50%{opacity:0}}
+</style>
+</helmet>
+<div style="min-height: 100vh; display: flex; flex-wrap: wrap; background: #F7F4EE; color: #1E1B17; font-family: 'Figtree', system-ui, -apple-system, sans-serif; font-size: 15px; line-height: 1.5">
+<div style="flex: 1 1 248px; background: #F1ECE3; border-right: 1px solid #E6DFD3">
+<dc-import name="Sidebar" active="defterler" hint-size="100%,860px"></dc-import>
+</div>
+<div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+<dc-import name="Topbar" hint-size="100%,72px"></dc-import>
+<div style="flex: 1; display: flex; flex-wrap: wrap; min-height: 0">
+
+<aside aria-label="Defter sayfaları" style="flex: 1 1 260px; max-width: 300px; background: #FBF9F5; border-right: 1px solid #E6DFD3; padding: 16px 12px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+<button class="btn-g" aria-haspopup="menu" style="height: 48px; display: flex; align-items: center; gap: 10px; padding: 0 10px; background: transparent; border: 0; border-radius: 12px; font: inherit; color: #1E1B17; cursor: pointer; text-align: left">
+<span style="width: 32px; height: 32px; flex: none; border-radius: 9px; background: #E4EFE8; color: #2F6B4F; display: flex; align-items: center; justify-content: center">
+<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5a2 2 0 0 1 2-2h5a3 3 0 0 1 3 3v15a2 2 0 0 0-2-2H2zM22 5a2 2 0 0 0-2-2h-5a3 3 0 0 0-3 3v15a2 2 0 0 1 2-2h8z"></path></svg></span>
+<span style="flex: 1; display: flex; flex-direction: column; line-height: 1.25"><span style="font-weight: 700">Defterim</span><span style="font-size: 12px; color: #5E574D">Ortak defter</span></span>
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5E574D" stroke-width="2" stroke-linecap="round"><path d="M8 9l4-4 4 4M8 15l4 4 4-4"></path></svg>
+</button>
+
+<div style="position: relative; display: flex; align-items: center">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6F675B" stroke-width="2" stroke-linecap="round" style="position: absolute; left: 12px"><path d="M4 11a7 7 0 1 0 14 0a7 7 0 1 0-14 0M20 20l-3.5-3.5"></path></svg>
+<label for="sayfa-ara" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Sayfalarda ara</label>
+<input id="sayfa-ara" type="search" placeholder="Sayfalarda ara" style="width: 100%; height: 40px; box-sizing: border-box; padding: 0 12px 0 36px; border: 1px solid #E6DFD3; border-radius: 10px; background: #FFFFFF; font: inherit; font-size: 14px; color: #1E1B17">
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 2px">
+<div style="display: flex; align-items: center; padding: 0 4px 4px 10px">
+<span style="font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #6F675B">Sayfalar</span>
+<button aria-label="Yeni sayfa" class="btn-g" style="margin-left: auto; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; background: transparent; border: 0; border-radius: 8px; color: #3D372F; cursor: pointer">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg></button>
+</div>
+<a href="#" aria-current="page" style="height: 38px; display: flex; align-items: center; gap: 10px; padding: 0 10px; border-radius: 10px; background: #FFFFFF; box-shadow: 0 1px 2px rgba(30,27,23,.08); text-decoration: none; color: #1E1B17; font-weight: 600; font-size: 14px">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2F6B4F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6"></path></svg>Başlıksız sayfa</a>
+</div>
+
+<div style="margin-top: auto; display: flex; gap: 4px; border-top: 1px solid #E6DFD3; padding-top: 12px">
+<button class="btn-g" style="flex: 1; height: 40px; display: flex; align-items: center; justify-content: center; gap: 6px; background: transparent; border: 0; border-radius: 10px; font: inherit; font-size: 13px; font-weight: 600; color: #3D372F; cursor: pointer">
+<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5.5 8a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0M2 20c0-3.3 3.1-6 7-6s7 2.7 7 6M19 8v6M16 11h6"></path></svg>Üyeler</button>
+<button class="btn-g" style="flex: 1; height: 40px; display: flex; align-items: center; justify-content: center; gap: 6px; background: transparent; border: 0; border-radius: 10px; font: inherit; font-size: 13px; font-weight: 600; color: #3D372F; cursor: pointer">
+<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0"></path><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg>Ayarlar</button>
+</div>
+</aside>
+
+<section style="flex: 999 1 520px; min-width: 0; background: #FFFFFF; display: flex; flex-direction: column">
+<div style="height: 56px; display: flex; align-items: center; gap: 12px; padding: 0 24px; border-bottom: 1px solid #F0EBE2">
+<nav aria-label="Konum" style="display: flex; align-items: center; gap: 6px; font-size: 14px; color: #5E574D">
+<a href="#" style="color: #5E574D; text-decoration: none">Defterim</a>
+<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6l6 6-6 6"></path></svg>
+<span style="color: #1E1B17; font-weight: 600">Başlıksız sayfa</span>
+</nav>
+<span style="margin-left: auto; display: flex; align-items: center; gap: 6px; font-size: 13px; color: #5E574D">
+<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#2F6B4F" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"></path></svg>Kaydedildi</span>
+<button class="btn-s" style="height: 36px; display: flex; align-items: center; gap: 6px; padding: 0 12px; background: #FFFFFF; border: 1px solid #E6DFD3; border-radius: 10px; font: inherit; font-size: 14px; font-weight: 600; color: #1E1B17; cursor: pointer">
+<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7M16 6l-4-4-4 4M12 2v14"></path></svg>Paylaş</button>
+<button aria-label="Sayfa seçenekleri" class="btn-g" style="width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; border: 0; background: transparent; border-radius: 10px; color: #5E574D; cursor: pointer">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg></button>
+</div>
+
+<div style="flex: 1; padding: 56px 32px 80px; display: flex; justify-content: center">
+<article style="width: 100%; max-width: 720px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; gap: 8px; font-size: 13px; color: #6F675B">
+<button class="btn-g" style="height: 32px; display: flex; align-items: center; gap: 6px; padding: 0 10px; background: transparent; border: 0; border-radius: 8px; font: inherit; font-size: 13px; font-weight: 600; color: #5E574D; cursor: pointer">
+<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"></path></svg>Etiket ekle</button>
+<button class="btn-g" style="height: 32px; display: flex; align-items: center; gap: 6px; padding: 0 10px; background: transparent; border: 0; border-radius: 8px; font: inherit; font-size: 13px; font-weight: 600; color: #5E574D; cursor: pointer">
+<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 22V4M5 4h12l-2.5 4.5L17 13H5"></path></svg>Hedefe bağla</button>
+</div>
+<h1 style="margin: 0; font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-size: 40px; line-height: 1.2; font-weight: 600; letter-spacing: -0.02em; color: #8A8174">Başlıksız</h1>
+<div style="position: relative; display: flex; align-items: center; gap: 2px; font-family: 'Newsreader', Georgia, serif; font-size: 19px; line-height: 1.7; color: #1E1B17">
+<span>/</span><span style="width: 2px; height: 24px; background: #2F6B4F; animation: blink 1s steps(1) infinite"></span>
+</div>
+
+<div role="listbox" aria-label="Blok ekle" style="width: 340px; background: #FFFFFF; border-radius: 16px; box-shadow: 0 12px 32px rgba(30,27,23,.14), 0 0 0 1px rgba(30,27,23,.06); padding: 8px; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #6F675B; padding: 6px 10px">Temel bloklar</span>
+<div role="option" aria-selected="true" style="display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 10px; background: #E4EFE8">
+<span style="width: 36px; height: 36px; border-radius: 9px; background: #FFFFFF; border: 1px solid #E6DFD3; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 14px; color: #1E1B17">H1</span>
+<span style="flex: 1; display: flex; flex-direction: column; line-height: 1.3"><span style="font-weight: 600; font-size: 14px">Başlık</span><span style="font-size: 12px; color: #5E574D">Büyük bölüm başlığı</span></span>
+<kbd style="font-family: inherit; font-size: 12px; color: #5E574D">#</kbd>
+</div>
+<div role="option" aria-selected="false" class="menu-i" style="display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 10px">
+<span style="width: 36px; height: 36px; border-radius: 9px; background: #FFFFFF; border: 1px solid #E6DFD3; display: flex; align-items: center; justify-content: center; color: #1E1B17"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h4a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM4.5 7l1.5 1.5 3-3M14 7h7M5 13h4a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2zM14 17h7"></path></svg></span>
+<span style="flex: 1; display: flex; flex-direction: column; line-height: 1.3"><span style="font-weight: 600; font-size: 14px">Yapılacaklar</span><span style="font-size: 12px; color: #5E574D">İşaretlenebilir liste</span></span>
+<kbd style="font-family: inherit; font-size: 12px; color: #5E574D">[]</kbd>
+</div>
+<div role="option" aria-selected="false" class="menu-i" style="display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 10px">
+<span style="width: 36px; height: 36px; border-radius: 9px; background: #FFFFFF; border: 1px solid #E6DFD3; display: flex; align-items: center; justify-content: center; color: #1E1B17"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01"></path></svg></span>
+<span style="flex: 1; display: flex; flex-direction: column; line-height: 1.3"><span style="font-weight: 600; font-size: 14px">Madde listesi</span><span style="font-size: 12px; color: #5E574D">Basit noktalı liste</span></span>
+<kbd style="font-family: inherit; font-size: 12px; color: #5E574D">-</kbd>
+</div>
+<div role="option" aria-selected="false" class="menu-i" style="display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 10px">
+<span style="width: 36px; height: 36px; border-radius: 9px; background: #FFFFFF; border: 1px solid #E6DFD3; display: flex; align-items: center; justify-content: center; color: #1E1B17"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6v12M9 8h11M9 12h11M9 16h7"></path></svg></span>
+<span style="flex: 1; display: flex; flex-direction: column; line-height: 1.3"><span style="font-weight: 600; font-size: 14px">Alıntı</span><span style="font-size: 12px; color: #5E574D">Öne çıkan bir söz ya da not</span></span>
+<kbd style="font-family: inherit; font-size: 12px; color: #5E574D">&gt;</kbd>
+</div>
+<div style="height: 1px; background: #F0EBE2; margin: 4px 6px"></div>
+<span style="font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #6F675B; padding: 6px 10px">Routune</span>
+<div role="option" aria-selected="false" class="menu-i" style="display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 10px">
+<span style="width: 36px; height: 36px; border-radius: 9px; background: #E6EDF8; display: flex; align-items: center; justify-content: center; color: #2F5FA8"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4zM8 12l3 3 5-6"></path></svg></span>
+<span style="flex: 1; display: flex; flex-direction: column; line-height: 1.3"><span style="font-weight: 600; font-size: 14px">Görev oluştur</span><span style="font-size: 12px; color: #5E574D">Satırı Gelen kutusuna gönderir</span></span>
+</div>
+<div role="option" aria-selected="false" class="menu-i" style="display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 10px">
+<span style="width: 36px; height: 36px; border-radius: 9px; background: #F1E9F7; display: flex; align-items: center; justify-content: center; color: #7A4E9E"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"></path></svg></span>
+<span style="flex: 1; display: flex; flex-direction: column; line-height: 1.3"><span style="font-weight: 600; font-size: 14px">Bağlantı ekle</span><span style="font-size: 12px; color: #5E574D">Görev, rutin ya da hedefe</span></span>
+</div>
+<div style="display: flex; gap: 12px; padding: 8px 10px 4px; font-size: 12px; color: #5E574D; border-top: 1px solid #F0EBE2; margin-top: 4px">
+<span><kbd style="font-family: inherit; font-weight: 700">↑↓</kbd> gez</span><span><kbd style="font-family: inherit; font-weight: 700">Enter</kbd> seç</span><span><kbd style="font-family: inherit; font-weight: 700">Esc</kbd> kapat</span>
+</div>
+</div>
+</article>
+</div>
+</section>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":960}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

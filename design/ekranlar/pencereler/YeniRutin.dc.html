@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Routune — Yeni rutin penceresi</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&amp;family=Figtree:wght@400..700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.btn-p:hover{background:#265A42}
+.btn-g:hover{background:#F1ECE3;color:#1E1B17}
+.chip:hover{border-color:#C9BFAE;background:#FBF9F5}
+:focus-visible{outline:2px solid #2F6B4F;outline-offset:2px}
+input::placeholder{color:#6F675B}
+</style>
+</helmet>
+<div style="width: 1440px; height: 960px; position: relative; overflow: hidden; background: #F7F4EE; font-family: 'Figtree', system-ui, -apple-system, sans-serif; font-size: 15px; line-height: 1.5; color: #1E1B17">
+
+<div aria-hidden="true" style="position: absolute; inset: 0; display: flex">
+<div style="width: 248px; background: #F1ECE3; border-right: 1px solid #E6DFD3"></div>
+<div style="flex: 1; padding: 104px 40px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-content: start">
+<div style="height: 300px; border-radius: 16px; background: #FFFFFF; border: 1px solid #E6DFD3"></div>
+<div style="height: 300px; border-radius: 16px; background: #FFFFFF; border: 1px solid #E6DFD3"></div>
+</div>
+</div>
+<div aria-hidden="true" style="position: absolute; inset: 0; background: rgba(30,27,23,.42)"></div>
+
+<div role="dialog" aria-modal="true" aria-labelledby="yr-baslik" style="position: absolute; left: 50%; top: 72px; width: 560px; margin-left: -280px; background: #FFFFFF; border-radius: 20px; box-shadow: 0 24px 64px rgba(30,27,23,.28); display: flex; flex-direction: column">
+<div style="display: flex; align-items: center; gap: 12px; padding: 20px 20px 0 28px">
+<span style="width: 36px; height: 36px; border-radius: 10px; background: #FBF0DC; color: #9A6410; display: flex; align-items: center; justify-content: center">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"></path></svg></span>
+<h2 id="yr-baslik" style="margin: 0; font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-size: 22px; font-weight: 600">Yeni rutin</h2>
+<button aria-label="Kapat" class="btn-g" style="margin-left: auto; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; background: transparent; border: 0; border-radius: 10px; color: #5E574D; cursor: pointer">
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+</div>
+
+<div style="padding: 20px 28px 8px; display: flex; flex-direction: column; gap: 22px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="yr-ad" style="font-size: 14px; font-weight: 600; color: #3D372F">Rutinin adı</label>
+<input id="yr-ad" type="text" placeholder="Örn. Sabah esnemesi" style="height: 48px; padding: 0 14px; border: 2px solid #2F6B4F; border-radius: 12px; font: inherit; font-size: 16px; color: #1E1B17; outline: none; box-shadow: 0 0 0 4px #E4EFE8">
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 10px">
+<span id="yr-siklik" style="font-size: 14px; font-weight: 600; color: #3D372F">Ne sıklıkla?</span>
+<div role="radiogroup" aria-labelledby="yr-siklik" style="display: flex; background: #F1ECE3; border-radius: 12px; padding: 4px">
+<button role="radio" aria-checked="false" style="flex: 1; height: 40px; background: transparent; border: 0; border-radius: 9px; font: inherit; font-size: 14px; font-weight: 600; color: #5E574D; cursor: pointer">Her gün</button>
+<button role="radio" aria-checked="true" style="flex: 1; height: 40px; background: #FFFFFF; border: 0; border-radius: 9px; box-shadow: 0 1px 2px rgba(30,27,23,.1); font: inherit; font-size: 14px; font-weight: 600; color: #1E1B17; cursor: pointer">Belirli günler</button>
+<button role="radio" aria-checked="false" style="flex: 1; height: 40px; background: transparent; border: 0; border-radius: 9px; font: inherit; font-size: 14px; font-weight: 600; color: #5E574D; cursor: pointer">Haftada X kez</button>
+</div>
+<div role="group" aria-label="Günler" style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px">
+<button aria-pressed="true" style="height: 44px; background: #2F6B4F; border: 0; border-radius: 12px; font: inherit; font-size: 14px; font-weight: 700; color: #FFFFFF; cursor: pointer">Pzt</button>
+<button aria-pressed="false" class="chip" style="height: 44px; background: #FFFFFF; border: 1px solid #E6DFD3; border-radius: 12px; font: inherit; font-size: 14px; font-weight: 600; color: #3D372F; cursor: pointer">Sal</button>
+<button aria-pressed="true" style="height: 44px; background: #2F6B4F; border: 0; border-radius: 12px; font: inherit; font-size: 14px; font-weight: 700; color: #FFFFFF; cursor: pointer">Çar</button>
+<button aria-pressed="false" class="chip" style="height: 44px; background: #FFFFFF; border: 1px solid #E6DFD3; border-radius: 12px; font: inherit; font-size: 14px; font-weight: 600; color: #3D372F; cursor: pointer">Per</button>
+<button aria-pressed="true" style="height: 44px; background: #2F6B4F; border: 0; border-radius: 12px; font: inherit; font-size: 14px; font-weight: 700; color: #FFFFFF; cursor: pointer">Cum</button>
+<button aria-pressed="false" class="chip" style="height: 44px; background: #FFFFFF; border: 1px solid #E6DFD3; border-radius: 12px; font: inherit; font-size: 14px; font-weight: 600; color: #3D372F; cursor: pointer">Cmt</button>
+<button aria-pressed="false" class="chip" style="height: 44px; background: #FFFFFF; border: 1px solid #E6DFD3; border-radius: 12px; font: inherit; font-size: 14px; font-weight: 600; color: #3D372F; cursor: pointer">Paz</button>
+</div>
+</div>
+
+<div style="display: flex; align-items: center; gap: 16px">
+<div style="flex: 1; display: flex; flex-direction: column">
+<span style="font-size: 14px; font-weight: 600; color: #3D372F">Günde kaç kez?</span>
+<span style="font-size: 13px; color: #5E574D">Her tekrar Bugün ekranında bir çubuk olur.</span>
+</div>
+<div role="group" aria-label="Günlük tekrar sayısı" style="display: flex; align-items: center; border: 1px solid #E6DFD3; border-radius: 12px">
+<button aria-label="Azalt" class="btn-g" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; background: transparent; border: 0; border-radius: 11px 0 0 11px; color: #3D372F; cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14"></path></svg></button>
+<output style="width: 44px; text-align: center; font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-size: 20px; font-weight: 700">1</output>
+<button aria-label="Artır" class="btn-g" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; background: transparent; border: 0; border-radius: 0 11px 11px 0; color: #3D372F; cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg></button>
+</div>
+</div>
+
+<div style="display: flex; align-items: center; gap: 16px; padding: 14px 16px; background: #F7F4EE; border-radius: 14px">
+<div style="flex: 1; display: flex; flex-direction: column">
+<span style="font-size: 14px; font-weight: 600; color: #3D372F">Hatırlatma</span>
+<span style="font-size: 13px; color: #5E574D">Seçili günlerde bildirim gönderir</span>
+</div>
+<label for="yr-saat" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Hatırlatma saati</label>
+<input id="yr-saat" type="time" value="09:00" style="height: 40px; padding: 0 10px; border: 1px solid #E6DFD3; border-radius: 10px; background: #FFFFFF; font: inherit; font-weight: 600; color: #1E1B17">
+<button role="switch" aria-checked="true" aria-label="Hatırlatma açık" style="width: 48px; height: 28px; flex: none; padding: 3px; background: #2F6B4F; border: 0; border-radius: 999px; display: flex; justify-content: flex-end; cursor: pointer"><span style="width: 22px; height: 22px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 1px 2px rgba(0,0,0,.2)"></span></button>
+</div>
+
+<div style="display: flex; align-items: center; gap: 16px">
+<span style="flex: 1; font-size: 14px; font-weight: 600; color: #3D372F">Bir hedefe bağla <span style="font-weight: 400; color: #5E574D">isteğe bağlı</span></span>
+<button class="chip" aria-haspopup="listbox" style="height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 12px; background: #FFFFFF; border: 1px dashed #D9D0C1; border-radius: 10px; font: inherit; font-size: 14px; font-weight: 600; color: #5E574D; cursor: pointer">Hedef seç<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 9l6 6 6-6"></path></svg></button>
+</div>
+</div>
+
+<div style="display: flex; align-items: center; gap: 10px; padding: 16px 20px 16px 28px; margin-top: 12px; border-top: 1px solid #E6DFD3; background: #FBF9F5; border-radius: 0 0 20px 20px">
+<span style="font-size: 13px; color: #5E574D">Pzt, Çar, Cum · günde 1 kez · 09:00</span>
+<button class="btn-g" style="margin-left: auto; height: 44px; padding: 0 16px; background: transparent; border: 0; border-radius: 12px; font: inherit; font-weight: 600; color: #5E574D; cursor: pointer">İptal</button>
+<button class="btn-p" style="height: 44px; padding: 0 18px; background: #2F6B4F; color: #FFFFFF; border: 0; border-radius: 12px; font: inherit; font-weight: 600; cursor: pointer">Rutini oluştur</button>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":960}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
