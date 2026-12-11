@@ -692,6 +692,18 @@ export const tr = {
     nudgedToday: "Bugün zaten dürttün; yarın tekrar deneyebilirsin.",
   },
   trackers: {
+    page: {
+      subtitle: "Ölçmek istediğin şeyler: sayılar, süreler, sınırlar.",
+      automatic: "Kendiliğinden tutulanlar",
+      yours: "Senin takiplerin",
+      workTime: "Çalışma süresi",
+      workTimeHint: "Çalışma oturumlarından gelir · son 7 gün",
+      details: "Ayrıntılar",
+      weekdaysShort: ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"],
+      emptyTitle: "Ne takip etmek istersin?",
+      emptyHint: "Bir kalıp seç, adını ve hedefini yaz; kayıt girdikçe ilerlemeni görürsün.",
+      summaryFailed: "Bu dönemin özeti yüklenemedi",
+    },
     deleteEntry: "Kaydı sil",
     confirmDeleteEntry: "Evet, sil",
     cancel: "Vazgeç",

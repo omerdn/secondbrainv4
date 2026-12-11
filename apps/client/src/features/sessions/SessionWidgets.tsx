@@ -17,7 +17,7 @@ import { useItemTitles } from "./itemTitles";
 import { barShare, hoursAndMinutes, type Range, RANGES, rangeOf } from "./model";
 
 /** "1 sa 20 dk", "45 dk": a total as the statistics show it. */
-function useDuration() {
+export function useDuration() {
   const { t } = useTranslation();
   return (ms: number) => {
     if (ms > 0 && ms < 60_000) return t("sessions.stats.underMinute");

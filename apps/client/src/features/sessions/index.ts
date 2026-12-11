@@ -2,3 +2,4 @@
 export { SessionScreen } from "./SessionScreen";
 export { SessionWidgets } from "./SessionWidgets";
 export { SessionGlanceCard } from "./SessionGlanceCard";
+export { WorkTimeCard } from "./WorkTimeCard";

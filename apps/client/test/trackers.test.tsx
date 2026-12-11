@@ -209,7 +209,7 @@ describe("tracker model (K1-K3)", () => {
 });
 
 describe("trackers screen (K1)", () => {
-  it("explains an empty list", async () => {
+  it("offers the presets while there is no tracker and opens the form with one chosen (K5)", async () => {
     await open(
       fakeServer({
         "GET /me": () => json(200, user),
@@ -217,7 +217,34 @@ describe("trackers screen (K1)", () => {
       }),
       "/trackers",
     );
-    expect(await screen.findByText("Henüz takibin yok")).toBeTruthy();
+    expect(await screen.findByText("Ne takip etmek istersin?")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: /^Kaç kez yaptım: / }));
+    await fireEvent.changeText(screen.getByLabelText("Hedef değer"), "3");
+    expect(screen.getByText("Her ay en az 3 kez")).toBeTruthy();
+  });
+
+  it("shows each tracker's period use and what is left (K2), beside work time (W5)", async () => {
+    const server = fakeServer({
+      ...detailRoutes,
+      "GET /items/filter": () => json(200, { items: [item], next_cursor: null }),
+      "GET /sessions/stats": () =>
+        json(200, {
+          from: "2026-12-06",
+          to: "2026-12-12",
+          days: [],
+          items: [],
+          work_ms: 90 * 60_000,
+          break_ms: 0,
+        }),
+    });
+    await open(server, "/trackers");
+    expect(await screen.findByText("30,5 TL / 100 TL kullanıldı")).toBeTruthy();
+    expect(screen.getByText("Her ay en fazla 100 TL")).toBeTruthy();
+    expect(screen.getByText("Kalan: 69,5 TL")).toBeTruthy();
+    expect(await screen.findByText("1 sa 30 dk")).toBeTruthy();
+    expect(screen.getByRole("link", { name: /^Çalışma süresi: 1 sa 30 dk/ })).toBeTruthy();
+    await fireEvent.press(screen.getByRole("link", { name: "Bütçe" }));
+    expect(await screen.findByRole("header", { name: "Bütçe" })).toBeTruthy();
   });
 
   it("creates a tracker and opens it", async () => {

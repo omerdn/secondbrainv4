@@ -687,6 +687,18 @@ export const en: Catalog = {
     nudgedToday: "You already nudged them today; try again tomorrow.",
   },
   trackers: {
+    page: {
+      subtitle: "Things you want to measure: numbers, time, limits.",
+      automatic: "Kept for you",
+      yours: "Your trackers",
+      workTime: "Work time",
+      workTimeHint: "From work sessions · last 7 days",
+      details: "Details",
+      weekdaysShort: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
+      emptyTitle: "What would you like to track?",
+      emptyHint: "Pick a shape, name it and set a target; your progress shows as you log.",
+      summaryFailed: "This period's summary could not load",
+    },
     deleteEntry: "Delete entry",
     confirmDeleteEntry: "Yes, delete",
     cancel: "Cancel",
