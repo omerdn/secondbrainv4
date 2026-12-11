@@ -19,6 +19,9 @@ import {
 
 const px = (n: number) => `${n}px`;
 
+/** `--dur-*` of the hand-off package (mirrors `motion` in motion.ts, which imports React Native). */
+const motionMs = { fast: 150, base: 200, page: 240 } as const;
+
 function colorFromVar(name: string): string {
   return `rgb(var(${colorVar(name)}) / <alpha-value>)`;
 }
@@ -76,6 +79,15 @@ export const presetTheme = {
     ]),
   ),
   fontWeight: { ...fontWeight },
+  // Not replaced, so Tailwind's own `duration-150` stays; these add the design names.
+  extend: {
+    transitionDuration: {
+      fast: `${motionMs.fast}ms`,
+      base: `${motionMs.base}ms`,
+      page: `${motionMs.page}ms`,
+    },
+    transitionTimingFunction: { out: "cubic-bezier(.2, .8, .2, 1)" },
+  },
   screens: Object.fromEntries(Object.entries(breakpoints).map(([k, v]) => [k, px(v)])),
 };
 

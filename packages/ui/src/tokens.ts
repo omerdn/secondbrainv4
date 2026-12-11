@@ -168,6 +168,60 @@ export const designThemes: Record<ColorScheme, Record<DesignColorName, Hex>> = {
 };
 
 /**
+ * State colors the design draws in its component sheets (`EtkilesimDurumlari`) but not in
+ * `tokens.css`: disabled fills, pressed surfaces, the inverse surface of tooltips and toasts.
+ * Gündüz values are the sheet's own; the sheet has no Akşam version, so the Akşam values follow
+ * the same mix over the Akşam palette (T7.8.3).
+ */
+export const stateColorNames = [
+  "surface-pressed",
+  "primary-disabled",
+  "on-primary-disabled",
+  "ink-inactive",
+  "danger-ink-active",
+  "danger-ink-disabled",
+  "inverse",
+  "inverse-2",
+  "on-inverse",
+  "on-inverse-muted",
+  "inverse-accent",
+  "switch-knob",
+] as const;
+
+export type StateColorName = (typeof stateColorNames)[number];
+
+export const stateThemes: Record<ColorScheme, Record<StateColorName, Hex>> = {
+  light: {
+    "surface-pressed": "#E6DFD3",
+    "primary-disabled": "#D7E3DC",
+    "on-primary-disabled": "#5E7A6B",
+    "ink-inactive": "#8A8174",
+    "danger-ink-active": "#7E2B1C",
+    "danger-ink-disabled": "#C79D93",
+    inverse: "#1E1B17",
+    "inverse-2": "#2B261F",
+    "on-inverse": "#F4EFE7",
+    "on-inverse-muted": "#BDB3A4",
+    "inverse-accent": "#A9DFC2",
+    "switch-knob": "#FFFFFF",
+  },
+  dark: {
+    "surface-pressed": "#3A342B",
+    "primary-disabled": "#344033",
+    "on-primary-disabled": "#58836A",
+    "ink-inactive": "#8A8170",
+    "danger-ink-active": "#F7BDAF",
+    "danger-ink-disabled": "#7A4C42",
+    inverse: "#F4EFE7",
+    "inverse-2": "#F1ECE3",
+    "on-inverse": "#1E1B17",
+    "on-inverse-muted": "#5E574D",
+    "inverse-accent": "#22513B",
+    "switch-knob": "#F4EFE7",
+  },
+};
+
+/**
  * Role names from before design language 1.0. Until every screen moves to the design roles
  * (T7.8.18, removed in T7.8.19) each one points at the design role that takes its place, so
  * screens keep working and already wear the new palette.
@@ -205,7 +259,11 @@ function legacyColors(scheme: ColorScheme): Record<LegacyColorName, Hex> {
 }
 
 /** Every color role a theme defines: the design roles and, for now, the legacy names. */
-export const semanticColorNames = [...designColorNames, ...legacyColorNames] as const;
+export const semanticColorNames = [
+  ...designColorNames,
+  ...stateColorNames,
+  ...legacyColorNames,
+] as const;
 
 export type SemanticColorName = (typeof semanticColorNames)[number];
 export type SemanticColors = Record<SemanticColorName, Hex>;
@@ -220,8 +278,8 @@ export const schemeNames: Record<ColorScheme, "gunduz" | "aksam"> = {
 
 /** Semantic colors per color scheme. */
 export const themes: Record<ColorScheme, SemanticColors> = {
-  light: { ...designThemes.light, ...legacyColors("light") },
-  dark: { ...designThemes.dark, ...legacyColors("dark") },
+  light: { ...designThemes.light, ...stateThemes.light, ...legacyColors("light") },
+  dark: { ...designThemes.dark, ...stateThemes.dark, ...legacyColors("dark") },
 };
 
 /**
@@ -240,6 +298,20 @@ export interface Effects {
   inputFocusRing: string;
   overlay: string;
   overlayLight: string;
+  /** From the component sheet (not in `tokens.css`): hovered primary button. */
+  shadowPrimaryHover: string;
+  /** Hovered board card. */
+  shadowBoardHover: string;
+  /** A card being dragged. */
+  shadowDrag: string;
+  /** Confirmation dialog. */
+  shadowDialog: string;
+  /** Toast on the inverse surface. */
+  shadowToast: string;
+  /** The selected segment of a segmented control. */
+  shadowSegment: string;
+  /** Keyboard focus ring of a dangerous action. */
+  focusRingDanger: string;
 }
 
 const dayEffects: Effects = {
@@ -253,6 +325,13 @@ const dayEffects: Effects = {
   inputFocusRing: `0 0 0 4px ${designThemes.light["primary-soft"]}`,
   overlay: "rgba(30, 27, 23, .42)",
   overlayLight: "rgba(30, 27, 23, .22)",
+  shadowPrimaryHover: "0 4px 12px rgba(47, 107, 79, .25)",
+  shadowBoardHover: "0 6px 16px rgba(30, 27, 23, .1)",
+  shadowDrag: "0 16px 32px rgba(30, 27, 23, .2)",
+  shadowDialog: "0 16px 40px rgba(30, 27, 23, .18), 0 0 0 1px rgba(30, 27, 23, .06)",
+  shadowToast: "0 12px 32px rgba(30, 27, 23, .25)",
+  shadowSegment: "0 1px 2px rgba(30, 27, 23, .1)",
+  focusRingDanger: `0 0 0 2px ${designThemes.light.surface}, 0 0 0 4px ${designThemes.light.danger}`,
 };
 
 export const effects: Record<ColorScheme, Effects> = {
@@ -266,6 +345,13 @@ export const effects: Record<ColorScheme, Effects> = {
     focusRing: `0 0 0 2px ${designThemes.dark.surface}, 0 0 0 4px ${designThemes.dark.primary}`,
     inputFocusRing: `0 0 0 4px ${designThemes.dark["primary-soft"]}`,
     overlay: "rgba(0, 0, 0, .55)",
+    shadowPrimaryHover: "0 4px 12px rgba(0, 0, 0, .35)",
+    shadowBoardHover: "0 6px 16px rgba(0, 0, 0, .35)",
+    shadowDrag: "0 16px 32px rgba(0, 0, 0, .5)",
+    shadowDialog: "0 16px 40px rgba(0, 0, 0, .5), 0 0 0 1px rgba(244, 239, 231, .06)",
+    shadowToast: "0 12px 32px rgba(0, 0, 0, .5)",
+    shadowSegment: "0 1px 2px rgba(0, 0, 0, .4)",
+    focusRingDanger: `0 0 0 2px ${designThemes.dark.surface}, 0 0 0 4px ${designThemes.dark.danger}`,
   },
 };
 

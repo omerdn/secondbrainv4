@@ -1,12 +1,26 @@
 import {
   Avatar,
+  Badge,
   Button,
   Card,
+  Checkbox,
+  type CheckState,
+  ConfirmDialog,
+  Dialog,
+  Drawer,
   EmptyState,
+  FilterPill,
+  IconButton,
   Input,
+  Menu,
+  SegmentedControl,
+  Select,
   Sheet,
+  Switch,
   TagChip,
   Text,
+  Textarea,
+  useMenu,
   useToast,
 } from "@secondbrain/ui";
 import { Redirect } from "expo-router";
@@ -39,6 +53,13 @@ function Gallery() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [email, setEmail] = useState("");
   const [selected, setSelected] = useState(false);
+  const [check, setCheck] = useState<CheckState>("mixed");
+  const [on, setOn] = useState(true);
+  const [view, setView] = useState<"pano" | "takvim" | "liste">("pano");
+  const [pill, setPill] = useState("hafta");
+  const [column, setColumn] = useState<string | null>("gelen");
+  const [dialog, setDialog] = useState<"none" | "window" | "confirm" | "drawer">("none");
+  const menu = useMenu();
 
   return (
     <SafeAreaView className="flex-1 bg-background">
@@ -53,14 +74,106 @@ function Gallery() {
           </Text>
         </Section>
 
+        <Section title="Text">
+          <Text variant="display">Günaydın</Text>
+          <Text variant="page">Görevler</Text>
+          <Text variant="section">Bu hafta</Text>
+          <Text variant="item">Haftalık raporu gönder</Text>
+          <Text variant="small" tone="muted">
+            Yardımcı metin
+          </Text>
+          <Text variant="eyebrow">Etiket</Text>
+        </Section>
+
         <Section title="Button">
           <View className="flex-row flex-wrap gap-2">
-            <Button title="Primary" onPress={() => toast.show({ message: "Primary pressed" })} />
-            <Button title="Secondary" variant="secondary" />
-            <Button title="Ghost" variant="ghost" />
-            <Button title="Danger" variant="danger" />
-            <Button title="Loading" loading />
-            <Button title="Small" size="sm" />
+            <Button title="Görev ekle" onPress={() => toast.show({ message: "Primary pressed" })} />
+            <Button title="Düzenle" variant="secondary" />
+            <Button title="Vazgeç" variant="quiet" />
+            <Button title="Tamamla" variant="soft" />
+            <Button title="Sil" variant="danger" />
+            <Button title="Çöpe at" variant="dangerQuiet" />
+            <Button title="Kaydet" loading loadingTitle="Kaydediliyor…" />
+            <Button title="Görev ekle" disabled />
+            <Button title="Küçük" size="sm" />
+          </View>
+          <View className="flex-row flex-wrap gap-2">
+            <IconButton icon="search" label="Ara" />
+            <IconButton icon="notifications" label="Bildirimler" />
+            <View ref={menu.anchorRef} collapsable={false}>
+              <IconButton icon="more" label="Kart seçenekleri" onPress={menu.show} />
+            </View>
+          </View>
+        </Section>
+
+        <Section title="Selection">
+          <Checkbox
+            checked={check}
+            onChange={(next) => setCheck(next)}
+            label="Alt adımlar (kısmen)"
+          />
+          <Checkbox checked={false} onChange={() => undefined} label="Devre dışı" disabled />
+          <Switch value={on} onChange={setOn} label="Zil sesi" />
+          <SegmentedControl
+            label="Görünüm"
+            value={view}
+            onChange={setView}
+            segments={[
+              { value: "pano", label: "Pano" },
+              { value: "takvim", label: "Takvim" },
+              { value: "liste", label: "Liste" },
+            ]}
+          />
+          <View className="flex-row flex-wrap gap-2">
+            {[
+              ["hafta", "Bu hafta"],
+              ["geciken", "Gecikenler"],
+              ["bana", "Bana atanan"],
+            ].map(([key, label]) => (
+              <FilterPill
+                key={key}
+                label={label!}
+                selected={pill === key}
+                onPress={() => setPill(key!)}
+              />
+            ))}
+          </View>
+          <View className="flex-row flex-wrap gap-2">
+            <Badge label="3" />
+            <Badge label="Görev" tone="gorev" />
+            <Badge label="Rutin" tone="rutin" />
+            <Badge label="Hedef" tone="hedef" />
+            <Badge label="Not" tone="not" />
+            <Badge label="Gecikti" tone="danger" />
+          </View>
+          <Select
+            label="Sütun"
+            value={column}
+            onChange={setColumn}
+            options={[
+              { value: "gelen", label: "Gelen kutusu" },
+              { value: "suruyor", label: "Sürüyor" },
+              { value: "bitti", label: "Bitti" },
+            ]}
+          />
+        </Section>
+
+        <Section title="Overlays">
+          <View className="flex-row flex-wrap gap-2">
+            <Button title="Pencere" variant="secondary" onPress={() => setDialog("window")} />
+            <Button title="Onay" variant="secondary" onPress={() => setDialog("confirm")} />
+            <Button title="Çekmece" variant="secondary" onPress={() => setDialog("drawer")} />
+            <Button
+              title="Geri al bildirimi"
+              variant="secondary"
+              onPress={() =>
+                toast.show({
+                  message: "Haftalık raporu gönder tamamlandı",
+                  tone: "success",
+                  action: { label: "Geri al", onPress: () => undefined },
+                })
+              }
+            />
           </View>
         </Section>
 
@@ -74,6 +187,8 @@ function Gallery() {
             keyboardType="email-address"
           />
           <Input label="Display name" error="must not be blank" />
+          <Input label="Disabled" value="Değiştirilemez" editable={false} />
+          <Textarea label="Notlar" placeholder="Bir not ekle" />
         </Section>
 
         <Section title="Card">
@@ -146,6 +261,55 @@ function Gallery() {
       >
         <Text tone="muted">Sheet content goes here.</Text>
       </Sheet>
+      <Menu
+        visible={menu.open}
+        onClose={menu.hide}
+        anchorRef={menu.anchorRef}
+        label="Kart seçenekleri"
+        entries={[
+          { label: "Aç", shortcut: "↵", onPress: () => undefined },
+          { label: "Yarına taşı", onPress: () => undefined },
+          "separator",
+          { label: "Çöpe at", shortcut: "⌫", danger: true, onPress: () => undefined },
+        ]}
+      />
+      <Dialog
+        visible={dialog === "window"}
+        onClose={() => setDialog("none")}
+        title="Yeni görev"
+        subtitle="Gelen kutusuna eklenecek"
+        closeLabel="Pencereyi kapat"
+        footer={
+          <>
+            <Button title="Vazgeç" variant="quiet" onPress={() => setDialog("none")} />
+            <Button title="Görev ekle" onPress={() => setDialog("none")} />
+          </>
+        }
+      >
+        <Input label="Başlık" placeholder="Görev adı" />
+      </Dialog>
+      <ConfirmDialog
+        visible={dialog === "confirm"}
+        onCancel={() => setDialog("none")}
+        onConfirm={() => setDialog("none")}
+        title="“Sürüyor” sütunu silinsin mi?"
+        message="İçindeki 1 görev Gelen kutusuna taşınır. Bu işlem geri alınamaz."
+        confirmLabel="Sütunu sil"
+        cancelLabel="Vazgeç"
+      />
+      <Drawer
+        visible={dialog === "drawer"}
+        onClose={() => setDialog("none")}
+        title="Görev detayı"
+        closeLabel="Paneli kapat"
+        header={
+          <Text variant="small" tone="muted">
+            Görevler / Sürüyor
+          </Text>
+        }
+      >
+        <Text variant="page">Haftalık raporu gönder</Text>
+      </Drawer>
     </SafeAreaView>
   );
 }
