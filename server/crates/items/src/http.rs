@@ -19,9 +19,7 @@
 //! | POST   | `/tags` | 201 [`Tag`]; body [`CreateTagRequest`]; 409 for a taken name |
 //! | POST   | `/teams/{team_id}/tags` | 201 [`Tag`]; body [`CreateTagRequest`]; 404 outside the team, 403 without "manage tags" (E3) |
 //! | GET    | `/tags` | 200 `Tag[]`: own and team tags the caller can see, in their strip order (E4, E5a) |
-//! | GET    | `/tags/order` | 200 [`TagOrder`]: the caller's strip order (E5a) |
-//! | PUT    | `/tags/order` | 200 [`TagOrder`]; body [`SetTagOrderRequest`]; ids the caller cannot see are ignored |
-//! | POST   | `/tags/{id}/used` | 204; the caller used a visible tag (idempotent); 404 if not visible |
+//! | PUT    | `/tags/order` | 204; body [`SetTagOrderRequest`]: the caller's own strip order (E5a); ids the caller cannot see are ignored |
 //! | PATCH  | `/tags/{id}` | 200 [`Tag`]; body [`UpdateTagRequest`]; 404 if not visible, 403 for a team tag without "manage tags" |
 //! | DELETE | `/tags/{id}` | 204; as PATCH |
 //! | GET    | `/tags/{id}/items?state=…` | 200 `Item[]`: accessible items with the tag (E4) |
@@ -69,7 +67,7 @@ use crate::links::ItemLink;
 use crate::model::{CreateItemRequest, Item, ListQuery, UpdateItemRequest};
 use crate::modules::{ModuleState, SetModuleRequest};
 use crate::service::ItemsService;
-use crate::tag_order::{SetTagOrderRequest, TagOrder};
+use crate::tag_order::SetTagOrderRequest;
 use crate::tags::{CreateTagRequest, Tag, TaggedItemIds, UpdateTagRequest};
 use crate::team_items::{AddTeamMemberRequest, CreateTeamItemRequest, SetTeamVisibilityRequest};
 use crate::views::{CreateSavedViewRequest, SavedView, UpdateSavedViewRequest};
@@ -114,8 +112,7 @@ pub fn router(state: ItemsHttpState) -> Router {
         .route("/teams/{team_id}/tags", post(create_team_tag))
         .route("/tags/{id}", patch(update_tag).delete(delete_tag))
         .route("/tags/item-ids", get(tagged_item_ids))
-        .route("/tags/order", get(tag_order).put(set_tag_order))
-        .route("/tags/{id}/used", post(mark_tag_used))
+        .route("/tags/order", put(set_tag_order))
         .route("/tags/{id}/items", get(items_by_tag))
         .route("/items/{id}/links", get(item_links))
         .route(
@@ -517,42 +514,17 @@ async fn list_tags(
         .await
         .map(Json)
 }
-
-async fn tag_order(
-    State(state): State<ItemsHttpState>,
-    Authenticated(auth): Authenticated,
-) -> Result<Json<TagOrder>, AppError> {
-    state
-        .items
-        .tag_order(auth.user_id.as_uuid())
-        .await
-        .map(Json)
-}
-
 async fn set_tag_order(
     State(state): State<ItemsHttpState>,
     Authenticated(auth): Authenticated,
     Json(request): Json<SetTagOrderRequest>,
-) -> Result<Json<TagOrder>, AppError> {
-    state
-        .items
-        .set_tag_order(auth.user_id.as_uuid(), request)
-        .await
-        .map(Json)
-}
-
-async fn mark_tag_used(
-    State(state): State<ItemsHttpState>,
-    Authenticated(auth): Authenticated,
-    Path(id): Path<Uuid>,
 ) -> Result<StatusCode, AppError> {
     state
         .items
-        .mark_tag_used(auth.user_id.as_uuid(), id)
+        .set_tag_order(auth.user_id.as_uuid(), request)
         .await?;
     Ok(StatusCode::NO_CONTENT)
 }
-
 async fn update_tag(
     State(state): State<ItemsHttpState>,
     Authenticated(auth): Authenticated,

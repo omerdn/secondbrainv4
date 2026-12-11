@@ -347,7 +347,6 @@ impl ItemsService {
             "DELETE FROM invitations WHERE from_user = $1 OR to_user = $1",
             "DELETE FROM tags WHERE owner_user_id = $1",
             "DELETE FROM tag_usage WHERE user_id = $1",
-            "DELETE FROM tag_order_prefs WHERE user_id = $1",
             "DELETE FROM saved_views WHERE user_id = $1",
             "DELETE FROM activity_reactions WHERE user_id = $1",
         ] {

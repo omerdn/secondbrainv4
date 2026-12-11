@@ -39,7 +39,7 @@ const orderServer = () => {
         const ids = body.tag_ids;
         list = ids.flatMap((id) => list.filter((x) => x.id === id));
       }
-      return json(200, { mode: "custom" });
+      return json(204);
     },
     "GET /tags/item-ids": () => json(200, { item_ids: [], truncated: false }),
   });
@@ -102,7 +102,7 @@ describe("own tag order (E5a, T7.6.17)", () => {
     await fireEvent.press(up);
     await waitFor(() => {
       expect(writes(server.calls)).toEqual([
-        { path: "PUT /tags/order", body: { mode: "custom", tag_ids: ["b", "a", "c"] } },
+        { path: "PUT /tags/order", body: { tag_ids: ["b", "a", "c"] } },
       ]);
     });
     // Ev now leads: it can no longer go up.
