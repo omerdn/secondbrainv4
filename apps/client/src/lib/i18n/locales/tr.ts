@@ -557,8 +557,10 @@ export const tr = {
       title: "Tema",
       hint: "Seçimin yalnız bu cihazda geçerli.",
       system: "Sistem",
-      light: "Açık",
-      dark: "Koyu",
+      light: "Gündüz",
+      dark: "Akşam",
+      auto: "Otomatik",
+      autoHint: "Otomatik: 19:00'da Akşam, 07:00'de Gündüz.",
     },
   },
   board: {
