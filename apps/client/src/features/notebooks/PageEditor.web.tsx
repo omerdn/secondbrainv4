@@ -7,12 +7,23 @@ export function PageEditor({
   user,
   readOnly = false,
   onPresence,
+  onLinkItem,
 }: {
   pageId: string;
   user: { id: string; name: string };
   /** Without EDIT on the page (V3: a linked item's watcher), it opens read-only. */
   readOnly?: boolean;
   onPresence?: (people: Presence[]) => void;
+  /** "Nesneye bağla" in the "/" menu; left out without LINK on the page (V4). */
+  onLinkItem?: (() => void) | undefined;
 }) {
-  return <CollabEditor pageId={pageId} user={user} readOnly={readOnly} onPresence={onPresence} />;
+  return (
+    <CollabEditor
+      pageId={pageId}
+      user={user}
+      readOnly={readOnly}
+      onPresence={onPresence}
+      onLinkItem={onLinkItem}
+    />
+  );
 }

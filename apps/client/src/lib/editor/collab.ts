@@ -31,6 +31,11 @@ export interface CollabEditorProps {
   readOnly?: boolean;
   /** Who else has the page open, each time it changes (Y3); the page's top bar shows them. */
   onPresence?: (people: Presence[]) => void;
+  /**
+   * Opens the page's item picker from the "/" menu (B1); left out when the person may not link
+   * the page (V4). Web only: on mobile the picker is in the page's top bar.
+   */
+  onLinkItem?: (() => void) | undefined;
 }
 
 /** Someone else with the page open, as their awareness state says (Y3, T3.4.2). */

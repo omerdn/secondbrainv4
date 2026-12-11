@@ -39,6 +39,8 @@ import {
   ServerLineAttributes,
 } from "../src/lib/editor/schema";
 
+import { SLASH_CSS, SlashMenu } from "../src/lib/editor/slashMenu";
+
 type Post = (message: ToNative) => void;
 let post: Post | null = null;
 
@@ -109,6 +111,13 @@ function applyTheme(theme: StartOptions["theme"]) {
   root.setProperty("--muted", theme.muted);
   root.setProperty("--border", theme.border);
   root.setProperty("--accent", theme.primary);
+  root.setProperty("--slash-bg", theme.surface);
+  root.setProperty("--slash-ink", theme.foreground);
+  root.setProperty("--slash-muted", theme.muted);
+  root.setProperty("--slash-subtle", theme.muted);
+  root.setProperty("--slash-border", theme.border);
+  root.setProperty("--slash-hover", theme.surfaceHover);
+  root.setProperty("--slash-selected", theme.selected);
 }
 
 const CollabRelayBridge = new BridgeExtension<object, object, ToWeb | ToNative>({
@@ -193,6 +202,8 @@ function Editor() {
         ServerLineAttributes,
         EmbedNode,
         LinkPreviewNode,
+        // Linking the page to an item stays in the page's top bar on mobile.
+        SlashMenu.configure({ labels: () => options?.slash ?? null }),
         Collaboration.configure({ document: doc, field: PAGE_FIELD }),
         CollaborationCaret.configure({ provider, user: { name: "…", color: "#2563eb" } }),
       ],
@@ -214,6 +225,7 @@ function Editor() {
 }
 
 const PAGE_CSS = `
+html { --slash-font: -apple-system, system-ui, sans-serif; --slash-shadow: 0 12px 32px rgba(30,27,23,.14), 0 0 0 1px rgba(30,27,23,.06); }
 html, body { background: var(--bg, #fff); color: var(--fg, #111827); }
 .ProseMirror { outline: none; min-height: 240px; padding: 8px 12px; color: var(--fg, #111827); caret-color: var(--accent, #4f46e5); }
 .ProseMirror[contenteditable="false"] { opacity: 0.7; }
@@ -236,7 +248,7 @@ html, body { background: var(--bg, #fff); color: var(--fg, #111827); }
 .collaboration-carets__label { position: absolute; top: -1.4em; left: -1px; padding: 0 4px; border-radius: 3px 3px 3px 0; font: 600 11px -apple-system, sans-serif; white-space: nowrap; color: #fff; pointer-events: none; }
 `;
 const style = document.createElement("style");
-style.textContent = PAGE_CSS;
+style.textContent = PAGE_CSS + SLASH_CSS;
 document.head.appendChild(style);
 
 const root = document.getElementById("root");

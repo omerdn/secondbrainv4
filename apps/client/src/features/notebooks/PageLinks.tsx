@@ -27,12 +27,20 @@ function iconOf(kind: string): (typeof PAGE_TARGET_KINDS)[number] {
  * who will not see it and, when the person linking owns the item, offers to add them to it.
  * Editors without LINK are told that only the owner links.
  */
-export function PageLinks({ pageId }: { pageId: string }) {
+export function PageLinks({
+  pageId,
+  picking,
+  onPicking,
+}: {
+  pageId: string;
+  /** The picker is also opened from the editor's "/" menu, so the page holds its state. */
+  picking: boolean;
+  onPicking: (open: boolean) => void;
+}) {
   const { t } = useTranslation();
   const api = useApi();
   const client = useQueryClient();
   const router = useRouter();
-  const [picking, setPicking] = useState(false);
   const [query, setQuery] = useState("");
   const [target, setTarget] = useState<Item | null>(null);
   const [ownerOnly, setOwnerOnly] = useState(false);
@@ -67,7 +75,7 @@ export function PageLinks({ pageId }: { pageId: string }) {
       onSuccess: async () => {
         await refresh();
         setTarget(null);
-        setPicking(false);
+        onPicking(false);
         setQuery("");
         const next = openAfter.current;
         openAfter.current = null;
@@ -127,9 +135,10 @@ export function PageLinks({ pageId }: { pageId: string }) {
         <IconButton
           icon="link"
           size="sm"
+          variant="labeled"
           label={t("notebooks.links.add")}
           onPress={() => {
-            setPicking(true);
+            onPicking(true);
           }}
         />
       ) : canEdit ? (
@@ -137,6 +146,7 @@ export function PageLinks({ pageId }: { pageId: string }) {
         <IconButton
           icon="link"
           size="sm"
+          variant="labeled"
           label={t("notebooks.links.add")}
           onPress={() => {
             setOwnerOnly((shown) => !shown);
@@ -156,7 +166,7 @@ export function PageLinks({ pageId }: { pageId: string }) {
       <Sheet
         visible={picking && target === null}
         onClose={() => {
-          setPicking(false);
+          onPicking(false);
         }}
         title={t("notebooks.links.pick")}
         closeLabel={t("tags.close")}
