@@ -1,9 +1,51 @@
 import { useColorScheme, vars } from "nativewind";
-import { createContext, type ReactNode, useContext, useMemo } from "react";
-import { StyleSheet, View } from "react-native";
+import { createContext, type ReactNode, useContext, useEffect, useMemo } from "react";
+import { Platform, StyleSheet, View } from "react-native";
 
-import { teamVars, themeVars } from "./theme";
-import type { ColorScheme } from "./tokens";
+import { teamVars, themeCss, themeVars } from "./theme";
+import { type ColorScheme, schemeNames } from "./tokens";
+
+const STYLE_ID = "routune-theme";
+
+/**
+ * On the web, puts the theme on the page itself (ADR-0031): the variables as a style sheet and
+ * the scheme as `<html data-theme="aksam">` (Gündüz has no attribute). Native has no document;
+ * there the `vars()` style below is all there is.
+ */
+function useDocumentTheme(scheme: ColorScheme): void {
+  useEffect(() => {
+    // `document` exists only on the web; this package compiles without the DOM types.
+    const doc = (globalThis as { document?: PageDocument }).document;
+    if (Platform.OS !== "web" || doc === undefined) return;
+    if (doc.getElementById(STYLE_ID) === null) {
+      const style = doc.createElement("style");
+      style.id = STYLE_ID;
+      style.textContent = themeCss();
+      doc.head.appendChild(style);
+    }
+    const data = doc.documentElement.dataset;
+    if (scheme === "dark") {
+      data["theme"] = schemeNames.dark;
+    } else {
+      delete data["theme"];
+    }
+  }, [scheme]);
+}
+
+/** The few DOM members {@link useDocumentTheme} uses. */
+interface PageElement {
+  id: string;
+  textContent: string | null;
+  dataset: Record<string, string | undefined>;
+  appendChild(child: PageElement): unknown;
+}
+
+interface PageDocument {
+  getElementById(id: string): PageElement | null;
+  createElement(tag: string): PageElement;
+  head: PageElement;
+  documentElement: PageElement;
+}
 
 interface ThemeContextValue {
   scheme: ColorScheme;
@@ -38,6 +80,7 @@ export function ThemeProvider({ scheme, teamColor, children }: ThemeProviderProp
     [resolved, teamColor],
   );
   const value = useMemo(() => ({ scheme: resolved, style }), [resolved, style]);
+  useDocumentTheme(resolved);
   return (
     <ThemeContext.Provider value={value}>
       <View testID="theme-root" style={[styles.fill, style]}>

@@ -9,8 +9,14 @@
 import {
   type ColorScheme,
   DEFAULT_TEAM_COLOR,
+  type Effects,
+  effects,
+  fontFaces,
+  fontFallbacks,
+  type FontRole,
   type Hex,
   palette,
+  schemeNames,
   semanticColorNames,
   themes,
 } from "./tokens";
@@ -114,4 +120,39 @@ export function teamVars(teamColor: string | null | undefined): ThemeVars {
     [colorVar("team")]: rgbChannels(team),
     [colorVar("team-foreground")]: rgbChannels(readableForeground(team)),
   };
+}
+
+/** CSS custom property name of an effect, e.g. `shadowCard` → `--shadow-card`. */
+export function effectVar(name: keyof Effects): `--${string}` {
+  return `--${name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`;
+}
+
+function declarations(scheme: ColorScheme): string {
+  const colors = Object.entries(themeVars({ scheme })).map(([k, v]) => `${k}: ${v};`);
+  const fx = Object.entries(effects[scheme]).map(
+    ([k, v]) => `${effectVar(k as keyof Effects)}: ${v};`,
+  );
+  const fonts = (Object.keys(fontFaces) as FontRole[]).map(
+    (role) => `--font-${role}: ${fontStack(role)};`,
+  );
+  return [...colors, ...fx, ...fonts].join(" ");
+}
+
+/**
+ * The theme as a style sheet for the web (ADR-0031): Gündüz on `:root`, Akşam on
+ * `:root[data-theme="aksam"]`, as in the hand-off package. With it the variables reach the
+ * page itself and portals outside the React tree, not only the {@link ThemeProvider} subtree.
+ */
+export function themeCss(): string {
+  return [
+    `:root { color-scheme: light; ${declarations("light")} }`,
+    `:root[data-theme="${schemeNames.dark}"] { color-scheme: dark; ${declarations("dark")} }`,
+  ].join("\n");
+}
+
+/** CSS font stack for a design face at its regular weight, with the web fallbacks. */
+export function fontStack(role: FontRole): string {
+  const faces = fontFaces[role] as Record<number, string>;
+  const regular = faces[400] ?? faces[600] ?? "";
+  return `${regular}, ${fontFallbacks[role]}`;
 }

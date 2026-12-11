@@ -3,6 +3,43 @@
 @tailwind utilities;
 
 /*
+ * Base page styles of design language 1.0 (T7.8.2, ADR-0031), from `design/tokens/tokens.css`.
+ * The variables come from the theme style sheet the ThemeProvider puts on the page: Gündüz on
+ * `:root`, Akşam on `:root[data-theme="aksam"]`.
+ */
+@layer base {
+  html {
+    font-family: var(--font-body);
+    font-size: 15px;
+    line-height: 1.5;
+    color: rgb(var(--color-ink));
+    background: rgb(var(--color-bg));
+  }
+
+  :focus-visible {
+    outline: 2px solid rgb(var(--color-primary));
+    outline-offset: 2px;
+  }
+
+  ::placeholder {
+    color: rgb(var(--color-ink-subtle));
+  }
+
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+/*
  * Thin scrollbars that follow the theme (T7.7.9, UX10, web only). The colors are the theme's
  * `--color-*` variables, so light and dark need nothing apart; a scrolled area's bar grows a
  * little clearer while the pointer is over it. Native platforms keep their own.
