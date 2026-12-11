@@ -306,3 +306,53 @@ async fn r6_fixed_assignees_drop_the_swaps() {
     w.routines.update(w.ali, id, again).await.unwrap();
     assert_eq!(w.turns(id, 20, 23).await, before);
 }
+
+#[tokio::test]
+async fn matrix_a_rotation_counts_like_a_pool_whoever_has_the_turn() {
+    // T7.7.8: turns change who is reminded, not how a day completes (R5, R6).
+    let w = World::new().await;
+    let id = w
+        .rotating(RoutineRotation::EveryOccurrence, &[w.ayse, w.can])
+        .await;
+    let today = w.turns(id, 20, 20).await;
+    let other = if today == [w.ayse] { w.can } else { w.ayse };
+    let done = w
+        .routines
+        .complete(
+            other,
+            id,
+            routines::CompleteRoutineRequest {
+                date: Some(day(20)),
+                count: None,
+                entries: None,
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!((done.done, done.target, done.complete), (1, 1, true));
+    // Turning it off changes nothing for the day.
+    w.routines
+        .update(
+            w.ali,
+            id,
+            UpdateRoutineRequest {
+                rotation: Some(None),
+                ..UpdateRoutineRequest::default()
+            },
+        )
+        .await
+        .unwrap();
+    let day = w
+        .routines
+        .days(
+            w.ali,
+            id,
+            routines::RoutineDaysQuery {
+                from: Some(day(20)),
+                to: Some(day(20)),
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!((day[0].done, day[0].target, day[0].complete), (1, 1, true));
+}
