@@ -31,7 +31,7 @@ export function Screen({
   title: string;
   /** In a detail modal: the shown item, whose people and settings icons the modal header gets. */
   item?: string;
-  width?: "content" | "form" | "today";
+  width?: "content" | "form" | "today" | "board";
   /**
    * Replaces the plain title with the screen's own top (Today's greeting, design: Bugün). It
    * must still name the page with a header.
@@ -51,9 +51,15 @@ export function Screen({
   }, [setItem, item]);
   // In a detail modal (UX3) the modal draws the title and scrolls; the screen is just its body.
   if (inModal) return <View className="gap-4">{children}</View>;
-  // Today is drawn 1120 wide (design: Bugün masaüstü).
+  // Today is drawn 1120 wide (design: Bugün masaüstü); the task board takes the whole width.
   const maxWidth =
-    width === "form" ? layout.formMaxWidth : width === "today" ? 1120 : layout.contentMaxWidth;
+    width === "form"
+      ? layout.formMaxWidth
+      : width === "today"
+        ? 1120
+        : width === "board"
+          ? undefined
+          : layout.contentMaxWidth;
   return (
     <ScrollView className="flex-1" contentContainerClassName="px-4 pb-8 md:px-8">
       <View className="w-full gap-4 self-center" style={{ maxWidth }}>

@@ -1,5 +1,5 @@
 import type { BoardColumn, UpdateBoardColumnRequest } from "@secondbrain/api-types";
-import { Button, IconButton, Input, Text } from "@secondbrain/ui";
+import { Button, IconButton, Input, Text, themes, useScheme } from "@secondbrain/ui";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, View } from "react-native";
@@ -36,6 +36,7 @@ export function ColumnHeader({
   onDelete,
 }: ColumnHeaderProps) {
   const { t } = useTranslation();
+  const c = themes[useScheme()];
   const [renaming, setRenaming] = useState(false);
   const [name, setName] = useState(column.name);
   const [coloring, setColoring] = useState(false);
@@ -83,20 +84,30 @@ export function ColumnHeader({
               setRenaming(true);
             }}
           >
-            {column.color === null ? null : (
-              <View
-                className="h-3 w-3 rounded-full"
-                style={{ backgroundColor: column.color }}
-                importantForAccessibility="no"
-              />
-            )}
-            <Text variant="label" accessibilityRole="header" className="flex-1" numberOfLines={1}>
-              {title} ({column.cards.length})
+            <View
+              style={{
+                width: 8,
+                height: 8,
+                borderRadius: 4,
+                backgroundColor: column.color ?? c["ink-inactive"],
+              }}
+              importantForAccessibility="no"
+              aria-hidden
+            />
+            <Text
+              accessibilityRole="header"
+              accessibilityLabel={`${title} (${String(column.cards.length)})`}
+              weight={700}
+              numberOfLines={1}
+              style={{ fontSize: 15, lineHeight: 22, flexShrink: 1 }}
+            >
+              {title}
+            </Text>
+            <Text variant="meta" weight={600} tone="muted" numeric aria-hidden>
+              {String(column.cards.length)}
             </Text>
           </Pressable>
         )}
-      </View>
-      <View className="flex-row items-center gap-1">
         <IconButton
           icon="color"
           size="sm"
@@ -131,7 +142,6 @@ export function ColumnHeader({
                 if (right !== null) onUpdate({ after_column_id: right });
               }}
             />
-            <View className="flex-1" />
             <IconButton
               icon="delete"
               size="sm"

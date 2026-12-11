@@ -6,7 +6,18 @@ import type {
   MoveBoardTaskRequest,
   UpdateBoardColumnRequest,
 } from "@secondbrain/api-types";
-import { Button, EmptyState, Input, Sheet, Text } from "@secondbrain/ui";
+import {
+  Button,
+  EmptyState,
+  Icon,
+  Input,
+  Sheet,
+  StatePressable,
+  Text,
+  themes,
+  useScheme,
+  webTransition,
+} from "@secondbrain/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ComponentRef, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -34,9 +45,13 @@ import {
   applyMove,
   cardStepTarget,
   columnStepTarget,
+  dueChip,
   filterBoard,
+  isLate,
   moveRequest,
   pressOpensCard,
+  type QuickFilter,
+  quickFilterBoard,
   toDndBoard,
 } from "./boardModel";
 import {
@@ -48,7 +63,7 @@ import {
 } from "./dragLayer";
 
 const BOARD_KEY = ["board"];
-const COLUMN_WIDTH = 256;
+const COLUMN_WIDTH = 300;
 const COLUMN_MAX_HEIGHT = 480;
 /** A card until it is measured. */
 const CARD_HEIGHT_ESTIMATE = 72;
@@ -77,20 +92,100 @@ interface Drag {
   origin: Rect;
 }
 
-function CardBody({ card }: { card: BoardCard }) {
+/** A task card (design: Görevler): ring, title, steps and the due day. */
+function CardBody({ card, today }: { card: BoardCard; today: string }) {
   const { t } = useTranslation();
+  const c = themes[useScheme()];
+  const late = isLate(card, today);
+  const chip = dueChip(card.due_date, today);
+  const ready = card.subtasks_total > 0 && card.subtasks_done === card.subtasks_total;
+  const share = card.subtasks_total === 0 ? 0 : card.subtasks_done / card.subtasks_total;
+  const months = t("board.monthsShort", { returnObjects: true }) as readonly string[];
+  const chipText =
+    chip.kind === "none"
+      ? t("board.noDate")
+      : chip.kind === "date"
+        ? `${chip.day} ${months[chip.month - 1] ?? ""}`
+        : t(`board.due.${chip.kind}`, { count: chip.days });
   return (
-    <View className="gap-1 rounded-md border border-border bg-surface-raised p-3">
-      <Text>{card.title}</Text>
-      <View className="flex-row justify-between gap-2">
-        <Text variant="caption" tone="muted">
-          {t("board.progress", { done: card.subtasks_done, total: card.subtasks_total })}
+    <View
+      className="flex-row"
+      style={{
+        gap: 4,
+        backgroundColor: c.surface,
+        borderWidth: 1,
+        borderColor: c.border,
+        borderRadius: 14,
+        paddingVertical: 12,
+        paddingLeft: 6,
+        paddingRight: 14,
+      }}
+    >
+      <View aria-hidden className="items-center" style={{ width: 40, paddingTop: 1 }}>
+        <View
+          style={{
+            width: 20,
+            height: 20,
+            borderRadius: 10,
+            borderWidth: 2,
+            borderColor: late ? c.danger : c["ink-disabled"],
+            backgroundColor: ready ? c.primary : "transparent",
+          }}
+        />
+      </View>
+      <View className="flex-1" style={{ gap: 10 }}>
+        <Text weight={600} style={{ fontSize: 15, lineHeight: 22 }}>
+          {card.title}
         </Text>
-        {card.due_date !== null ? (
-          <Text variant="caption" tone="muted">
-            {card.due_date}
-          </Text>
+        {share > 0 ? (
+          <View
+            aria-hidden
+            style={{ height: 4, borderRadius: 999, backgroundColor: c["segmented-bg"] }}
+          >
+            <View
+              style={{
+                height: 4,
+                width: `${Math.round(share * 100)}%`,
+                borderRadius: 999,
+                backgroundColor: c.primary,
+              }}
+            />
+          </View>
         ) : null}
+        <View className="flex-row items-center" style={{ gap: 8 }}>
+          <View className="flex-row items-center" style={{ gap: 6 }}>
+            <Icon icon="subtasks" size={14} color={ready ? c["primary-ink"] : c["ink-muted"]} />
+            <Text
+              variant="meta"
+              weight={ready ? 600 : 400}
+              tone={ready ? "primary" : "muted"}
+              numeric
+            >
+              {ready
+                ? t("board.progressDone", { done: card.subtasks_done, total: card.subtasks_total })
+                : t("board.progress", { done: card.subtasks_done, total: card.subtasks_total })}
+            </Text>
+          </View>
+          <View
+            style={{
+              marginLeft: "auto",
+              borderRadius: 8,
+              paddingHorizontal: chip.kind === "none" ? 0 : 8,
+              paddingVertical: 2,
+              backgroundColor:
+                chip.kind === "none" ? "transparent" : late ? c["danger-soft"] : c["surface-2"],
+            }}
+          >
+            <Text
+              variant="meta"
+              weight={chip.kind === "none" ? 400 : late ? 700 : 600}
+              tone={chip.kind === "none" ? "subtle" : late ? "danger" : "strong"}
+              style={{ fontSize: 12 }}
+            >
+              {chipText}
+            </Text>
+          </View>
+        </View>
       </View>
     </View>
   );
@@ -98,6 +193,7 @@ function CardBody({ card }: { card: BoardCard }) {
 
 function DraggableCard({
   card,
+  today,
   lifted,
   offset,
   registerRef,
@@ -108,6 +204,7 @@ function DraggableCard({
   onMenu,
 }: {
   card: BoardCard;
+  today: string;
   lifted: boolean;
   offset: DragOffset;
   registerRef: (view: HostInstance | null) => void;
@@ -152,7 +249,7 @@ function DraggableCard({
           }}
           onPress={onOpen}
         >
-          <CardBody card={card} />
+          <CardBody card={card} today={today} />
         </Pressable>
       </View>
     </DragHandle>
@@ -398,7 +495,7 @@ type ColumnChange =
   | { type: "update"; id: string; body: UpdateBoardColumnRequest }
   | { type: "delete"; id: string };
 
-function BoardColumns({ board }: { board: Board }) {
+function BoardColumns({ board, today }: { board: Board; today: string }) {
   const { t } = useTranslation();
   const api = useApi();
   const client = useQueryClient();
@@ -407,6 +504,8 @@ function BoardColumns({ board }: { board: Board }) {
   const [target, setTarget] = useState<DropTarget | null>(null);
   const [menuCardId, setMenuCardId] = useState<string | null>(null);
   const [newColumn, setNewColumn] = useState("");
+  const [addingColumn, setAddingColumn] = useState(false);
+  const c = themes[useScheme()];
   const [failed, setFailed] = useState(false);
 
   const rootRef = useRef<HostInstance>(null);
@@ -460,6 +559,7 @@ function BoardColumns({ board }: { board: Board }) {
       onSuccess: async (_next, change) => {
         if (change.type === "create") {
           setNewColumn("");
+          setAddingColumn(false);
         }
         await client.invalidateQueries({ queryKey: BOARD_KEY });
       },
@@ -658,12 +758,14 @@ function BoardColumns({ board }: { board: Board }) {
                 }}
                 collapsable={false}
                 testID={`column-${column.id}`}
-                className="gap-2 self-start rounded-lg border border-border bg-surface p-3"
-                style={
-                  column.color === null
-                    ? { width: COLUMN_WIDTH }
-                    : { width: COLUMN_WIDTH, borderTopWidth: 4, borderTopColor: column.color }
-                }
+                className="self-start"
+                style={{
+                  width: COLUMN_WIDTH,
+                  gap: 10,
+                  padding: 12,
+                  borderRadius: 16,
+                  backgroundColor: c["surface-sunken"],
+                }}
               >
                 <ColumnHeader
                   key={`${column.id}:${column.name}`}
@@ -691,6 +793,7 @@ function BoardColumns({ board }: { board: Board }) {
                   renderCard={(card) => (
                     <DraggableCard
                       card={card}
+                      today={today}
                       lifted={draggedId === card.task_id}
                       offset={offset}
                       registerRef={(view) => {
@@ -715,23 +818,75 @@ function BoardColumns({ board }: { board: Board }) {
               </View>
             );
           })}
-          <View className="gap-2 self-start" style={{ width: COLUMN_WIDTH }}>
-            <Input
-              label={t("board.newColumn")}
-              value={newColumn}
-              maxLength={60}
-              onChangeText={setNewColumn}
-            />
-            <Button
-              title={t("board.addColumn")}
-              variant="secondary"
-              size="sm"
-              disabled={columnChange.isPending || newColumn.trim() === ""}
-              onPress={() => {
-                columnChange.mutate({ type: "create", name: newColumn.trim() });
+          {addingColumn ? (
+            <View
+              className="self-start"
+              style={{
+                width: COLUMN_WIDTH,
+                gap: 8,
+                padding: 12,
+                borderRadius: 16,
+                backgroundColor: c["surface-sunken"],
               }}
-            />
-          </View>
+            >
+              <Input
+                label={t("board.newColumn")}
+                value={newColumn}
+                maxLength={60}
+                autoFocus
+                onChangeText={setNewColumn}
+                onSubmitEditing={() => {
+                  if (newColumn.trim() !== "") {
+                    columnChange.mutate({ type: "create", name: newColumn.trim() });
+                  }
+                }}
+              />
+              <View className="flex-row" style={{ gap: 8 }}>
+                <Button
+                  title={t("board.addColumn")}
+                  size="dense"
+                  disabled={columnChange.isPending || newColumn.trim() === ""}
+                  onPress={() => {
+                    columnChange.mutate({ type: "create", name: newColumn.trim() });
+                  }}
+                />
+                <Button
+                  title={t("board.cancel")}
+                  variant="quiet"
+                  size="dense"
+                  onPress={() => {
+                    setAddingColumn(false);
+                    setNewColumn("");
+                  }}
+                />
+              </View>
+            </View>
+          ) : (
+            <StatePressable
+              accessibilityRole="button"
+              accessibilityLabel={t("board.addColumn")}
+              onPress={() => {
+                setAddingColumn(true);
+              }}
+              className="flex-row items-center justify-center self-start"
+              style={({ hovered, pressed }) => ({
+                width: COLUMN_WIDTH,
+                height: 64,
+                gap: 8,
+                borderRadius: 16,
+                borderWidth: 1.5,
+                borderStyle: "dashed",
+                borderColor: hovered ? c["ink-subtle"] : c["border-strong"],
+                backgroundColor: pressed ? c["surface-2"] : "transparent",
+                ...webTransition(),
+              })}
+            >
+              <Icon icon="add" size={18} color={c["ink-muted"]} />
+              <Text weight={600} tone="muted" style={{ fontSize: 15 }}>
+                {t("board.addColumn")}
+              </Text>
+            </StatePressable>
+          )}
         </ScrollView>
       </View>
       {failed ? (
@@ -741,7 +896,7 @@ function BoardColumns({ board }: { board: Board }) {
       ) : null}
       {drag !== null ? (
         <DragOverlay origin={drag.origin} offset={offset}>
-          <CardBody card={drag.card} />
+          <CardBody card={drag.card} today={today} />
         </DragOverlay>
       ) : null}
       <MoveCardSheet
@@ -757,8 +912,8 @@ function BoardColumns({ board }: { board: Board }) {
   );
 }
 
-/** The personal kanban (PRD G6, ADR-0018). */
-export function KanbanBoard() {
+/** The personal kanban (PRD G6, ADR-0018), narrowed by the tag strip and a quick filter. */
+export function KanbanBoard({ quick = "all", today }: { quick?: QuickFilter; today: string }) {
   const { t } = useTranslation();
   const api = useApi();
   const board = useQuery({ queryKey: BOARD_KEY, queryFn: api.board.get });
@@ -780,5 +935,10 @@ export function KanbanBoard() {
     );
   }
   // Moves name the visible card to land after, so a filtered board still moves correctly.
-  return <BoardColumns board={filterBoard(board.data, ids)} />;
+  return (
+    <BoardColumns
+      board={quickFilterBoard(filterBoard(board.data, ids), quick, today)}
+      today={today}
+    />
+  );
 }
