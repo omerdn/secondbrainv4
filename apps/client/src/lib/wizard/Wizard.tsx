@@ -33,7 +33,7 @@ export function useWizard(steps: readonly WizardStep[]) {
   };
 }
 
-/** "Adım 2 / 5 · Alt kırılımlar": where the user is (UX11). */
+/** "Adım 2 / 5 · Alt adımlar": where the user is (UX11). */
 export function WizardProgress({ index, steps }: { index: number; steps: readonly WizardStep[] }) {
   const { t } = useTranslation();
   const step = steps[index];

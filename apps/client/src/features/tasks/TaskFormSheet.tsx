@@ -2,7 +2,7 @@ import { useApi, useIdempotentMutation } from "@secondbrain/api-client/react";
 import type { CreateTaskRequest, Task } from "@secondbrain/api-types";
 import { IconButton, InlineWarning, Input, Sheet, SplitLayout, Text } from "@secondbrain/ui";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
@@ -43,10 +43,13 @@ export function TaskFormSheet({
   visible,
   onClose,
   onCreated,
+  initialTitle,
 }: {
   visible: boolean;
   onClose: () => void;
   onCreated: (task: Task) => void;
+  /** Quick add on Today (PRD H7): the typed text becomes the title; nothing is parsed. */
+  initialTitle?: string;
 }) {
   const { t } = useTranslation();
   const api = useApi();
@@ -89,6 +92,11 @@ export function TaskFormSheet({
     { key: "summary", title: t("tasks.steps.summary") },
   ];
   const wizard = useWizard(steps);
+  useEffect(() => {
+    if (visible && initialTitle !== undefined && initialTitle.length > 0) {
+      setDraft((current) => ({ ...current, title: initialTitle }));
+    }
+  }, [visible, initialTitle]);
   const reset = () => {
     setPlacement(null);
     setDraft(emptyDraft);

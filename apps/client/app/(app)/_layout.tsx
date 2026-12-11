@@ -2,7 +2,7 @@ import { Slot } from "expo-router";
 import { useState } from "react";
 
 import { SessionGate, useSession, VerifyEmailBanner } from "@/features/auth";
-import { CreateHost, type CreateKind, useNewShortcut } from "@/features/create";
+import { CreateProvider, useCreate } from "@/features/create";
 import { DetailHost } from "@/features/detail";
 import { useIncomingCount } from "@/features/friends";
 import { DesktopTray } from "@/features/glance";
@@ -17,7 +17,9 @@ import { TagFilterProvider, TagStrip } from "@/lib/tag-filter";
 export default function AppLayout() {
   return (
     <SessionGate require="signedIn">
-      <Shell />
+      <CreateProvider>
+        <Shell />
+      </CreateProvider>
     </SessionGate>
   );
 }
@@ -29,11 +31,7 @@ function Shell() {
     setSearching(true);
   };
   useSearchShortcut(openSearch);
-  const [creating, setCreating] = useState<CreateKind | null>(null);
-  // "N" opens the most common window, a new task (PRD H7); the button offers every kind.
-  useNewShortcut(() => {
-    setCreating("task");
-  });
+  const create = useCreate();
   const unread = useUnreadCount();
   const requests = useIncomingCount();
   // The gate above renders this only when signed in.
@@ -54,18 +52,14 @@ function Shell() {
         sidebarExtra={<PinnedViews />}
         topBar={<TagStrip />}
         onSearch={openSearch}
-        onCreate={setCreating}
+        onCreate={(kind) => {
+          create.open(kind);
+        }}
         badges={{ notifications: unread, friends: requests }}
       >
         <VerifyEmailBanner />
         <Slot />
         <DetailHost />
-        <CreateHost
-          kind={creating}
-          onClose={() => {
-            setCreating(null);
-          }}
-        />
         <SettingsHost />
         <DesktopTray />
         <SearchSheet

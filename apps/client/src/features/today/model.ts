@@ -40,3 +40,62 @@ export function filterToday(today: Today, ids: ReadonlySet<string> | null): Toda
     resume: keepTagged(today.resume, ids, byItem),
   };
 }
+
+/** Which greeting fits the hour (design: Bugün): morning 05–12, day 12–18, evening otherwise. */
+export function greetingOf(hour: number): "morning" | "day" | "evening" {
+  if (hour >= 5 && hour < 12) return "morning";
+  if (hour >= 12 && hour < 18) return "day";
+  return "evening";
+}
+
+/** The first word of a display name, for the greeting ("Ömer Dindar" → "Ömer"). */
+export function firstName(name: string): string {
+  return name.trim().split(/\s+/)[0] ?? "";
+}
+
+/**
+ * The day's progress on the hero ring: today's routines and the overdue tasks are the work;
+ * a routine counts once complete. Overdue tasks leave the list when done, so they never count
+ * as done here.
+ */
+export function dayProgress(today: Pick<Today, "routines" | "overdue">): {
+  done: number;
+  total: number;
+} {
+  const done = today.routines.filter((r) => r.day.complete).length;
+  return { done, total: today.routines.length + today.overdue.length };
+}
+
+/** What the one-line summary under the greeting says. */
+export type SummaryKind = "both" | "routines" | "tasks" | "done" | "empty";
+
+export function summaryOf(today: Pick<Today, "routines" | "overdue">): {
+  kind: SummaryKind;
+  routines: number;
+  tasks: number;
+} {
+  const routines = today.routines.filter((r) => !r.day.complete).length;
+  const tasks = today.overdue.length;
+  const kind: SummaryKind =
+    routines > 0 && tasks > 0
+      ? "both"
+      : routines > 0
+        ? "routines"
+        : tasks > 0
+          ? "tasks"
+          : today.routines.length > 0
+            ? "done"
+            : "empty";
+  return { kind, routines, tasks };
+}
+
+/** "Cuma, 11 Aralık" from `YYYY-MM-DD`, with the catalog's day and month names. */
+export function longDay(
+  day: string,
+  weekdays: readonly string[],
+  months: readonly string[],
+): string {
+  const [y, m, d] = day.split("-").map(Number) as [number, number, number];
+  const weekday = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  return `${weekdays[weekday] ?? ""}, ${d} ${months[m - 1] ?? ""}`;
+}

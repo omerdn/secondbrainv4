@@ -508,7 +508,7 @@ describe("team items (V7, V12, TK4, T5.2.5)", () => {
     await fireEvent.press(await screen.findByRole("button", { name: "Yeni görev" }));
     await fireEvent.changeText(screen.getByLabelText("Başlık"), "Rapor");
     await fireEvent.press(screen.getByRole("button", { name: "İleri" }));
-    await fireEvent.changeText(screen.getByLabelText("Alt kırılım 1"), "Taslak");
+    await fireEvent.changeText(screen.getByLabelText("Alt adım 1"), "Taslak");
     await toSummary();
     // Personal by default; the team brings its mode and people.
     expect(await screen.findByRole("button", { name: "Ben" })).toBeTruthy();

@@ -25,12 +25,18 @@ export function Screen({
   title,
   item,
   width = "content",
+  header,
   children,
 }: {
   title: string;
   /** In a detail modal: the shown item, whose people and settings icons the modal header gets. */
   item?: string;
-  width?: "content" | "form";
+  width?: "content" | "form" | "today";
+  /**
+   * Replaces the plain title with the screen's own top (Today's greeting, design: Bugün). It
+   * must still name the page with a header.
+   */
+  header?: ReactNode;
   children: ReactNode;
 }) {
   const frame = useContext(ScreenFrameContext);
@@ -45,18 +51,38 @@ export function Screen({
   }, [setItem, item]);
   // In a detail modal (UX3) the modal draws the title and scrolls; the screen is just its body.
   if (inModal) return <View className="gap-4">{children}</View>;
-  const maxWidth = width === "form" ? layout.formMaxWidth : layout.contentMaxWidth;
+  // Today is drawn 1120 wide (design: Bugün masaüstü).
+  const maxWidth =
+    width === "form" ? layout.formMaxWidth : width === "today" ? 1120 : layout.contentMaxWidth;
   return (
     <ScrollView className="flex-1" contentContainerClassName="px-4 pb-8 md:px-8">
       <View className="w-full gap-4 self-center" style={{ maxWidth }}>
-        <Text variant="title" className="pt-4 md:pt-8">
-          {title}
-        </Text>
+        {header === undefined ? (
+          <Text variant="title" className="pt-4 md:pt-8">
+            {title}
+          </Text>
+        ) : (
+          <>
+            {/* The page keeps its name for screen readers; the custom top is what is seen. */}
+            <Text variant="title" style={visuallyHidden}>
+              {title}
+            </Text>
+            {header}
+          </>
+        )}
         {children}
       </View>
     </ScrollView>
   );
 }
+
+const visuallyHidden = {
+  position: "absolute",
+  width: 1,
+  height: 1,
+  overflow: "hidden",
+  opacity: 0,
+} as const;
 
 /** Stand-in for a section that later tasks fill in: its icon and what it will hold. */
 export function PlaceholderScreen({ section }: { section: Section }) {

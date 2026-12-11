@@ -11,13 +11,23 @@ import type { CreateKind } from "./kinds";
  * The creation windows "Yeni ekle" opens from anywhere (PRD UX6): the same forms the section
  * screens use. A created item opens in its detail, as from its own screen.
  */
-export function CreateHost({ kind, onClose }: { kind: CreateKind | null; onClose: () => void }) {
+export function CreateHost({
+  kind,
+  title,
+  onClose,
+}: {
+  kind: CreateKind | null;
+  /** A task's title from the quick add (PRD H7). */
+  title?: string;
+  onClose: () => void;
+}) {
   const client = useQueryClient();
   const openItem = useOpenItem();
   return (
     <>
       <TaskFormSheet
         visible={kind === "task"}
+        {...(title === undefined ? {} : { initialTitle: title })}
         onClose={onClose}
         onCreated={(task) => {
           onClose();
