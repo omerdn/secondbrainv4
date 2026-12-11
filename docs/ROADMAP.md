@@ -858,6 +858,7 @@ Her spike'ın sonucu bir ADR olarak yazılır.
 ### Faz içi düzenlemeler (sonradan açılan)
 - **T7.0.1** · F7'nin sürüm işlerinin "release" sütununa alınması · docs · S (#405)
 - **T7.0.2** · 2026-12-04 sahip kararlarının kaydı (ADR-0026) · docs · S (#453)
+- **T7.0.3** · Paylaşım kartı mor gradyan yerine düz marka renginde (unslop-anything taraması) · client · S (#615)
 ---
 
 ## Backlog (faza atanmamış)

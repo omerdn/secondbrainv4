@@ -1,3 +1,5 @@
+import { themes } from "@secondbrain/ui";
+
 import type { ShareCard, ShareOutcome } from "./types";
 
 const WIDTH = 1080;
@@ -9,10 +11,8 @@ export function drawCard(canvas: HTMLCanvasElement, card: ShareCard): void {
   canvas.height = HEIGHT;
   const ctx = canvas.getContext("2d");
   if (ctx === null) return;
-  const gradient = ctx.createLinearGradient(0, 0, WIDTH, HEIGHT);
-  gradient.addColorStop(0, "#4F46E5");
-  gradient.addColorStop(1, "#9333EA");
-  ctx.fillStyle = gradient;
+  // The brand color, flat: white text on it passes WCAG AA.
+  ctx.fillStyle = themes.light.primary;
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
   ctx.fillStyle = "#FFFFFF";
   ctx.textBaseline = "top";
