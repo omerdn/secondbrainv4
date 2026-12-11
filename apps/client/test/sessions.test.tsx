@@ -244,21 +244,122 @@ beforeEach(async () => {
 });
 
 describe("session screen (W1-W4)", () => {
-  it("opens a session with the chosen pomodoro lengths", async () => {
+  it("opens a session with the chosen length and starts its first slice at once (W1-W3)", async () => {
+    const running: SessionTimer = {
+      state: "running",
+      mode: "pomodoro",
+      item_id: null,
+      started_at: new Date().toISOString(),
+      accumulated_ms: 0,
+      planned_ms: 50 * MIN,
+    };
     const server = fakeServer({
       "GET /me": () => json(200, user),
       "POST /sessions": () => json(200, session(stopped)),
+      "POST /sessions/s1/timer": () => json(200, session(running)),
     });
     await open(server);
-    await fireEvent.changeText(await screen.findByLabelText("Çalışma (dk)"), "50");
-    await fireEvent.changeText(screen.getByLabelText("Kısa mola (dk)"), "0");
-    await fireEvent.press(screen.getByRole("button", { name: "Oturum başlat" }));
-    expect(screen.getByText("Süreler 1 ile 240 dakika arasında tam sayı olmalı.")).toBeTruthy();
-    await fireEvent.changeText(screen.getByLabelText("Kısa mola (dk)"), "10");
-    await fireEvent.press(screen.getByRole("button", { name: "Oturum başlat" }));
-    expect(await screen.findByRole("button", { name: "Başlat" })).toBeTruthy();
-    expect(server.calls.find((c) => c.method === "POST")?.body).toEqual({
-      pomodoro: { work_ms: 50 * MIN, short_break_ms: 10 * MIN, long_break_ms: 15 * MIN },
+    await fireEvent.press(await screen.findByRole("radio", { name: "50 dakika" }));
+    await fireEvent.press(screen.getByRole("button", { name: "50 dakikalık oturumu başlat" }));
+    expect(await screen.findByRole("button", { name: "Duraklat" })).toBeTruthy();
+    const posts = server.calls.filter((c) => c.method === "POST");
+    expect(posts[0]?.body).toEqual({
+      pomodoro: { work_ms: 50 * MIN, short_break_ms: 5 * MIN, long_break_ms: 15 * MIN },
+    });
+    expect(posts[1]?.body).toEqual({ command: "start", mode: "pomodoro", planned_ms: 50 * MIN });
+    // The two calls are one action: each carries its own key, the second derived from the first.
+    const key = (call: (typeof posts)[number] | undefined) =>
+      Object.entries(call?.headers ?? {}).find(
+        ([name]) => name.toLowerCase() === "idempotency-key",
+      )?.[1];
+    expect(key(posts[1])).toBe(`${key(posts[0]) ?? ""}-start`);
+  });
+
+  it("starts an open-ended session as a stopwatch on the chosen item (W2, W3)", async () => {
+    const server = fakeServer({
+      "GET /me": () => json(200, user),
+      "POST /sessions": () => json(200, session(stopped)),
+      "POST /sessions/s1/timer": () =>
+        json(
+          200,
+          session({
+            ...stopped,
+            state: "running",
+            mode: "stopwatch",
+            started_at: new Date().toISOString(),
+          }),
+        ),
+      "GET /items/filter": () =>
+        json(200, { items: [item("i1", "task", "Rapor")], next_cursor: null }),
+      "GET /items/i1": () => json(200, item("i1", "task", "Rapor")),
+    });
+    await open(server);
+    await fireEvent.press(await screen.findByRole("radio", { name: "Serbest, süre sınırı yok" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Nesne seç" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Görev: Rapor" }));
+    expect(await screen.findByText("Rapor")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Serbest oturumu başlat" }));
+    await screen.findByRole("button", { name: "Duraklat" });
+    const start = server.calls.filter((c) => c.method === "POST")[1];
+    expect(start?.body).toEqual({ command: "start", mode: "stopwatch", item_id: "i1" });
+  });
+
+  it("leaves focus mode when the slice ends, so the next start opens on the screen", async () => {
+    const running = (): SessionTimer => ({
+      state: "running",
+      mode: "pomodoro",
+      item_id: null,
+      started_at: new Date().toISOString(),
+      accumulated_ms: 0,
+      planned_ms: 25 * MIN,
+    });
+    let timer = running();
+    const server = fakeServer({
+      "GET /me": () => json(200, user),
+      "GET /sessions/current": () => json(200, session(timer)),
+      "POST /sessions/s1/timer": () => {
+        timer = timer.state === "running" ? stopped : running();
+        return json(200, session(timer));
+      },
+    });
+    await open(server);
+    await fireEvent.press(await screen.findByRole("button", { name: "Odak modu" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Bitir" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Başlat" }));
+    await screen.findByRole("button", { name: "Duraklat" });
+    expect(screen.queryByText("Üzerinde çalıştığın")).toBeNull();
+  });
+
+  it("shows the running slice in focus mode and pauses it from there", async () => {
+    const now = Date.now();
+    const running: SessionTimer = {
+      state: "running",
+      mode: "pomodoro",
+      item_id: null,
+      started_at: iso(now - 5 * MIN),
+      accumulated_ms: 0,
+      planned_ms: 25 * MIN,
+    };
+    const server = fakeServer({
+      "GET /me": () => json(200, user),
+      "GET /sessions/current": () => json(200, session(running, { server_time: iso(now) })),
+      "POST /sessions/s1/timer": () =>
+        json(
+          200,
+          session({ ...running, state: "paused", started_at: null, accumulated_ms: 5 * MIN }),
+        ),
+    });
+    await open(server);
+    await fireEvent.press(await screen.findByRole("button", { name: "Odak modu" }));
+    expect(await screen.findByText("Üzerinde çalıştığın")).toBeTruthy();
+    expect(screen.getByText("kaldı · Pomodoro")).toBeTruthy();
+    const pauses = screen.getAllByRole("button", { name: "Duraklat" });
+    await fireEvent.press(pauses[pauses.length - 1]!);
+    expect(await screen.findAllByRole("button", { name: "Devam et" })).not.toHaveLength(0);
+    expect(server.calls.find((c) => c.method === "POST")?.body).toEqual({ command: "pause" });
+    await fireEvent.press(screen.getByRole("button", { name: "Pencereyi küçült, oturum sürsün" }));
+    await waitFor(() => {
+      expect(screen.queryByText("Üzerinde çalıştığın")).toBeNull();
     });
   });
 

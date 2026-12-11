@@ -1337,6 +1337,33 @@ export const en: Catalog = {
     saveFailed: "Could not save. Try again.",
   },
   sessions: {
+    form: {
+      length: "Work length",
+      minutes_one: "{{count}} minute",
+      minutes_other: "{{count}} minutes",
+      open: "Open-ended, no time limit",
+      unit: "minutes",
+      free: "open",
+      breakHint:
+        "A {{minutes}}-minute break is suggested after each slice. Change the lengths in the session's settings.",
+      openHint: "The clock counts up until you stop it.",
+      item: "What will you work on?",
+      optional: "Optional",
+      start_one: "Start a {{count}}-minute session",
+      start_other: "Start a {{count}}-minute session",
+      startOpen: "Start an open-ended session",
+    },
+    focus: {
+      open: "Focus mode",
+      title: "Focus mode",
+      minimise: "Minimise; the session keeps going",
+      on: "Working on",
+      left: "left · {{mode}}",
+      stop: "Finish",
+    },
+    page: {
+      subtitle: "Focus and your time is logged; nothing is completed for you.",
+    },
     shared: {
       title: "Session with friends",
       hint: "Everyone sees the same timer; each picks their own item and keeps their own log.",

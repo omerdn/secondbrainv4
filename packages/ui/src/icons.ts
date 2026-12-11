@@ -136,6 +136,7 @@ export const icons = {
   evening: path("M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"), // design
   star: path("M12 2l2.9 6.3 6.9.7-5.2 4.6 1.5 6.8L12 17l-6.1 3.4 1.5-6.8L2.2 9l6.9-.7z"), // design
   minimize: path("M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"), // design
+  maximize: path("M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"),
   // Modules (PRD M*): each module names one of these.
   wallet: path(
     "M4 6h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11M16 13h.01",
