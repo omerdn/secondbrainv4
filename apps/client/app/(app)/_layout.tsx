@@ -2,6 +2,7 @@ import { Slot } from "expo-router";
 import { useState } from "react";
 
 import { SessionGate, useSession, VerifyEmailBanner } from "@/features/auth";
+import { CreateHost, type CreateKind, useNewShortcut } from "@/features/create";
 import { DetailHost } from "@/features/detail";
 import { useIncomingCount } from "@/features/friends";
 import { DesktopTray } from "@/features/glance";
@@ -12,7 +13,7 @@ import { AppShell } from "@/features/shell";
 import { PinnedViews } from "@/features/views";
 import { TagFilterProvider, TagStrip } from "@/lib/tag-filter";
 
-/** Every signed-in screen: session gate (T0.4.5) + app shell (T0.4.6) + global search (T2.7.6) + menu bar glance (T7.3.2). */
+/** Every signed-in screen: session gate (T0.4.5) + app shell (T0.4.6) + global search (T2.7.6) + menu bar glance (T7.3.2) + "Yeni ekle" (T7.8.5). */
 export default function AppLayout() {
   return (
     <SessionGate require="signedIn">
@@ -28,6 +29,11 @@ function Shell() {
     setSearching(true);
   };
   useSearchShortcut(openSearch);
+  const [creating, setCreating] = useState<CreateKind | null>(null);
+  // "N" opens the most common window, a new task (PRD H7); the button offers every kind.
+  useNewShortcut(() => {
+    setCreating("task");
+  });
   const unread = useUnreadCount();
   const requests = useIncomingCount();
   // The gate above renders this only when signed in.
@@ -48,11 +54,18 @@ function Shell() {
         sidebarExtra={<PinnedViews />}
         topBar={<TagStrip />}
         onSearch={openSearch}
+        onCreate={setCreating}
         badges={{ notifications: unread, friends: requests }}
       >
         <VerifyEmailBanner />
         <Slot />
         <DetailHost />
+        <CreateHost
+          kind={creating}
+          onClose={() => {
+            setCreating(null);
+          }}
+        />
         <SettingsHost />
         <DesktopTray />
         <SearchSheet

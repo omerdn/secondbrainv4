@@ -14,6 +14,11 @@ import type { PressState } from "../interaction";
 export interface StatePressableProps extends Omit<PressableProps, "style" | "children"> {
   /** Drawn from the current state; a plain object reaches the view even with `className`. */
   style?: StyleProp<ViewStyle> | ((state: PressState) => StyleProp<ViewStyle>);
+  /**
+   * Like a function `style`, under a name wrappers leave alone: expo-router's `Link asChild`
+   * merges `style` into an array, which would drop a function.
+   */
+  stateStyle?: (state: PressState) => StyleProp<ViewStyle>;
   children?: React.ReactNode | ((state: PressState) => React.ReactNode);
   className?: string;
   ref?: Ref<ComponentRef<typeof View>> | undefined;
@@ -25,6 +30,7 @@ export interface StatePressableProps extends Omit<PressableProps, "style" | "chi
  */
 export function StatePressable({
   style,
+  stateStyle,
   children,
   onHoverIn,
   onHoverOut,
@@ -54,7 +60,7 @@ export function StatePressable({
         setPressed(false);
         onPressOut?.(e);
       }}
-      style={typeof style === "function" ? style(state) : style}
+      style={[typeof style === "function" ? style(state) : style, stateStyle?.(state)]}
     >
       {typeof children === "function" ? children(state) : children}
     </Pressable>

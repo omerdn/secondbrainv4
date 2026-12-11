@@ -40,6 +40,8 @@ const threeDots = [
  * (`"delete"`), never for a drawing, so a metaphor changes in one place.
  */
 export const icons = {
+  /** The Routune mark (design): a loop around a point. */
+  logo: path(`M20 12a8 8 0 1 1-3-6.2M20 4v4h-4${circle(12, 12, 2.5)}`), // design
   // Common actions
   add: path("M12 5v14M5 12h14"), // design
   remove: path(`${ring}M8 12h8`),

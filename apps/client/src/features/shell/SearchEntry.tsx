@@ -1,32 +1,53 @@
-import { cx, Icon, Text, themes, useScheme } from "@secondbrain/ui";
+import { cx, Icon, StatePressable, Text, themes, useScheme, webTransition } from "@secondbrain/ui";
 import { useTranslation } from "react-i18next";
-import { Platform, Pressable, View } from "react-native";
+import { Platform, View } from "react-native";
 
-/** The touchable way into global search (T2.7.6); on web it also shows the shortcut. */
+/**
+ * The touchable way into global search (T2.7.6), drawn as the design's search field: 44 px,
+ * a search icon, a placeholder and the ⌘K hint on the web. Pressing it opens the search window.
+ */
 export function SearchEntry({ onPress, variant }: { onPress: () => void; variant: "top" | "bar" }) {
   const { t } = useTranslation();
-  const colors = themes[useScheme()];
+  const c = themes[useScheme()];
   return (
-    <Pressable
+    <StatePressable
       accessibilityRole="button"
       accessibilityLabel={t("search.open")}
       onPress={onPress}
-      className={cx(
-        "flex-row items-center gap-3 rounded-md border border-border px-3 py-2 active:opacity-70",
-        "bg-surface",
-      )}
+      className={cx("flex-row items-center")}
+      style={({ hovered, pressed }) => ({
+        height: 44,
+        gap: 10,
+        paddingLeft: 14,
+        paddingRight: 12,
+        borderRadius: 12,
+        borderWidth: 1,
+        borderColor: hovered ? c["border-hover"] : c.border,
+        backgroundColor: pressed ? c["surface-2"] : hovered ? c["surface-hover"] : c.surface,
+        ...webTransition(),
+      })}
     >
-      <Icon icon="search" size={18} color={colors.muted} />
+      <Icon icon="search" size={18} strokeWidth={2} color={c["ink-subtle"]} />
       <View className="flex-1">
-        <Text tone="muted" numberOfLines={1}>
-          {t("search.open")}
+        <Text tone="subtle" numberOfLines={1}>
+          {t("search.placeholderShort")}
         </Text>
       </View>
       {Platform.OS === "web" && variant === "top" ? (
-        <Text variant="caption" tone="muted">
-          {t("search.shortcut")}
-        </Text>
+        <View
+          aria-hidden
+          style={{
+            backgroundColor: c["surface-2"],
+            borderRadius: 6,
+            paddingHorizontal: 7,
+            paddingVertical: 2,
+          }}
+        >
+          <Text variant="meta" weight={600} tone="muted" style={{ fontSize: 12 }}>
+            {t("search.shortcut")}
+          </Text>
+        </View>
       ) : null}
-    </Pressable>
+    </StatePressable>
   );
 }

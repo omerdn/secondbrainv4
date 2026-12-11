@@ -83,6 +83,11 @@ export const en: Catalog = {
     signOutConfirm: "Sign out?",
     signOutHint: "Your session on this device ends.",
     cancel: "Cancel",
+    new: "Add new",
+    newHint: "Creates a task, routine or goal",
+    newKinds: { task: "Task", routine: "Routine", goal: "Goal" },
+    groups: { focus: "Focus", track: "Track", organize: "Organize" },
+    menu: "Menu",
   },
 
   tagFilter: {
@@ -1143,6 +1148,7 @@ export const en: Catalog = {
   search: {
     open: "Search",
     shortcut: "⌘K / Ctrl K",
+    placeholderShort: "Search tasks, routines or notes",
     title: "Search",
     label: "What are you looking for?",
     hint: "Searches titles, descriptions, tags and page contents. Start with # to see tags only.",

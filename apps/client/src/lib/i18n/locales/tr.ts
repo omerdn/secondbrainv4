@@ -84,6 +84,11 @@ export const tr = {
     signOutConfirm: "Çıkış yapılsın mı?",
     signOutHint: "Bu cihazdaki oturumun kapanır.",
     cancel: "Vazgeç",
+    new: "Yeni ekle",
+    newHint: "Görev, rutin ya da hedef oluşturur",
+    newKinds: { task: "Görev", routine: "Rutin", goal: "Hedef" },
+    groups: { focus: "Odak", track: "Takip", organize: "Düzen" },
+    menu: "Menü",
   },
 
   tagFilter: {
@@ -1150,6 +1155,7 @@ export const tr = {
   search: {
     open: "Ara",
     shortcut: "⌘K / Ctrl K",
+    placeholderShort: "Görev, rutin ya da not ara",
     title: "Ara",
     label: "Ne arıyorsun?",
     hint: "Başlık, açıklama, etiket ve sayfa içeriklerinde arar. # ile başlarsan yalnız etiketleri önerir.",
