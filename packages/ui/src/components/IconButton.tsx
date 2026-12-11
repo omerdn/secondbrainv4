@@ -1,6 +1,6 @@
-import Ionicons from "@expo/vector-icons/Ionicons";
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, type PressableProps, Text, View } from "react-native";
+import { ActivityIndicator, Platform, type PressableProps, Text, View } from "react-native";
+import Svg, { Circle, Path } from "react-native-svg";
 
 import { cx } from "../cx";
 import { pressState, webTransition } from "../interaction";
@@ -45,31 +45,50 @@ const letterStyle = {
   mono: "font-mono font-semibold",
 } as const;
 
-/** Draws a dictionary meaning (PRD UX1). Decorative: the control around it carries the label. */
+/**
+ * Draws a dictionary meaning (PRD UX1) as design-language line art (ADR-0031): a 24-unit grid,
+ * round caps and joins. Decorative: the control around it carries the label.
+ */
 export function Icon({
   icon,
   size = 20,
   color,
   tone = "default",
+  strokeWidth = 1.8,
 }: {
   icon: IconMeaning;
   size?: number;
   /** Overrides the tone colour. */
   color?: string;
   tone?: IconTone;
+  /** Line weight in grid units (design: 1.8 in menus, 2–2.2 on small buttons). */
+  strokeWidth?: number;
 }) {
   const scheme = useScheme();
   const tint = color ?? toneColor(tone, scheme);
   const glyph: IconGlyph = icons[icon];
-  if (glyph.kind === "ion") {
+  if (glyph.kind === "path") {
     return (
-      <Ionicons
-        name={glyph.name}
-        size={size}
-        color={tint}
-        accessibilityElementsHidden
-        importantForAccessibility="no"
-      />
+      <Svg
+        testID={`icon-${icon}`}
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke={tint}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        // react-native-svg hands its props to the DOM on the web, which knows only `aria-hidden`.
+        {...(Platform.OS === "web"
+          ? { "aria-hidden": true }
+          : { accessibilityElementsHidden: true, importantForAccessibility: "no" as const })}
+      >
+        {glyph.d.length > 0 ? <Path d={glyph.d} /> : null}
+        {glyph.dots?.map(([cx, cy, r]) => (
+          <Circle key={`${cx}-${cy}`} cx={cx} cy={cy} r={r} fill={tint} stroke="none" />
+        ))}
+      </Svg>
     );
   }
   return (

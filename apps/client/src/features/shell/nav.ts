@@ -1,9 +1,9 @@
-import type Ionicons from "@expo/vector-icons/Ionicons";
-import type { ComponentProps } from "react";
+import type { IconMeaning } from "@secondbrain/ui";
 
 import type { Catalog } from "@/lib/i18n/locales/tr";
 
-export type IconName = ComponentProps<typeof Ionicons>["name"];
+/** A meaning from the shared icon dictionary (PRD UX1, ADR-0031). */
+export type IconName = IconMeaning;
 
 /** Section key; its label is `nav.<key>` in the catalogs. */
 export type Section = keyof Catalog["nav"];
@@ -30,35 +30,35 @@ export interface ModuleDestination {
  * will register more destinations through the module registry (ARCHITECTURE §13).
  */
 export const destinations: readonly Destination[] = [
-  { key: "today", href: "/", icon: "today-outline", tab: true },
-  { key: "tasks", href: "/tasks", icon: "checkbox-outline", tab: true },
-  { key: "routines", href: "/routines", icon: "repeat-outline", tab: true },
-  { key: "goals", href: "/goals", icon: "flag-outline", tab: false },
-  { key: "trackers", href: "/trackers", icon: "stats-chart-outline", tab: false },
-  { key: "notebooks", href: "/notebooks", icon: "book-outline", tab: true },
-  { key: "session", href: "/session", icon: "timer-outline", tab: false },
-  { key: "notifications", href: "/notifications", icon: "notifications-outline", tab: false },
-  { key: "friends", href: "/friends", icon: "people-outline", tab: false },
-  { key: "teams", href: "/teams", icon: "people-circle-outline", tab: false },
-  { key: "calendar", href: "/calendar", icon: "calendar-outline", tab: false },
-  { key: "templates", href: "/templates", icon: "copy-outline", tab: false },
-  { key: "tags", href: "/tags", icon: "pricetags-outline", tab: false },
-  { key: "views", href: "/views", icon: "funnel-outline", tab: false },
-  { key: "archive", href: "/archive", icon: "archive-outline", tab: false },
-  { key: "trash", href: "/trash", icon: "trash-outline", tab: false },
+  { key: "today", href: "/", icon: "today", tab: true },
+  { key: "tasks", href: "/tasks", icon: "task", tab: true },
+  { key: "routines", href: "/routines", icon: "routine", tab: true },
+  { key: "goals", href: "/goals", icon: "goal", tab: false },
+  { key: "trackers", href: "/trackers", icon: "tracker", tab: false },
+  { key: "notebooks", href: "/notebooks", icon: "notebook", tab: true },
+  { key: "session", href: "/session", icon: "session", tab: false },
+  { key: "notifications", href: "/notifications", icon: "notifications", tab: false },
+  { key: "friends", href: "/friends", icon: "friends", tab: false },
+  { key: "teams", href: "/teams", icon: "teams", tab: false },
+  { key: "calendar", href: "/calendar", icon: "calendar", tab: false },
+  { key: "templates", href: "/templates", icon: "templates", tab: false },
+  { key: "tags", href: "/tags", icon: "tag", tab: false },
+  { key: "views", href: "/views", icon: "views", tab: false },
+  { key: "archive", href: "/archive", icon: "archive", tab: false },
+  { key: "trash", href: "/trash", icon: "trash", tab: false },
 ];
 
 export const settings: Destination = {
   key: "settings",
   href: "/settings",
-  icon: "settings-outline",
+  icon: "settings",
   tab: false,
 };
 
 export const more: Destination = {
   key: "more",
   href: "/more",
-  icon: "ellipsis-horizontal",
+  icon: "more",
   tab: true,
 };
 

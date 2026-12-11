@@ -69,7 +69,7 @@ const budget = {
   key: "budget",
   label: () => "Bütçe",
   href: "/budget",
-  icon: "wallet-outline" as const,
+  icon: "wallet" as const,
   HomeWidget: () => <Text>Bu ay 1.200 ₺ harcadın</Text>,
   CardBody: ({ item }: { item: Item }) => <Text>{`${item.title}: 300 ₺`}</Text>,
 };

@@ -1,7 +1,7 @@
-import type Ionicons from "@expo/vector-icons/Ionicons";
 import type { Item } from "@secondbrain/api-types";
+import type { IconMeaning } from "@secondbrain/ui";
 import type { TFunction } from "i18next";
-import type { ComponentProps, ComponentType } from "react";
+import type { ComponentType } from "react";
 
 /**
  * What an add-on module tells the core app (PRD M1, ARCHITECTURE §13, T6.1.2). Modules live in
@@ -15,7 +15,7 @@ export interface ClientModule {
   label: (t: TFunction) => string;
   /** Its own screen; the route file wraps it in `ModuleRoute`. */
   href: string;
-  icon: ComponentProps<typeof Ionicons>["name"];
+  icon: IconMeaning;
   /** Shown on the home screen while the module is available. */
   HomeWidget?: ComponentType;
   /** Shown inside the item card of the module's items. */
