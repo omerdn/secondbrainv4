@@ -17,6 +17,7 @@ import { useTranslation } from "react-i18next";
 import { AccessibilityInfo, Animated, View } from "react-native";
 
 import { todayIn } from "@/lib/dates";
+import { StatusLineText, useStatusLine } from "@/lib/items";
 
 import { currentPlan, finishedTheDay, isLive, MAX_SEGMENTS } from "./card";
 import { describePlan } from "./describe";
@@ -29,6 +30,7 @@ import { useTrackerAmounts } from "./TrackerAmounts";
  */
 export function RoutineCard({ item, onOpen }: { item: Item; onOpen: () => void }) {
   const id = item.id;
+  const line = useStatusLine(id);
   const { t, i18n } = useTranslation();
   const api = useApi();
   const client = useQueryClient();
@@ -133,6 +135,7 @@ export function RoutineCard({ item, onOpen }: { item: Item; onOpen: () => void }
               {planText}
             </Text>
           )}
+          {line === null ? null : <StatusLineText line={line} today={today ?? undefined} />}
         </View>
       </StatePressable>
       <View
