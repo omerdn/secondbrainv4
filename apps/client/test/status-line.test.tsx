@@ -65,4 +65,16 @@ describe("latest status line (S3)", () => {
     // The other card has no line: nothing is invented for it.
     expect(screen.getAllByTestId("status-line")).toHaveLength(1);
   });
+
+  it("shows on routine cards too", async () => {
+    const routine = { ...goal("r1", "Su iç"), kind: "routine" as const };
+    const server = fakeServer({
+      "GET /me": () => json(200, user),
+      "GET /items/filter": () => json(200, { items: [routine], next_cursor: null }),
+      "GET /process-lines": () =>
+        json(200, [{ item_id: "r1", line: { text: "Bugün 3 bardak", date: null } }]),
+    });
+    await renderApp(server.api, "/routines", { tokenStore: memoryTokenStore("t") });
+    expect(await screen.findByText("Bugün 3 bardak")).toBeTruthy();
+  });
 });

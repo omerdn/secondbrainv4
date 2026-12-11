@@ -1632,6 +1632,25 @@ export const en: Catalog = {
     },
   },
   routines: {
+    page: {
+      count_one: "{{count}} routine",
+      count_other: "{{count}} routines",
+      today: {
+        none: "none planned today",
+        notStarted: "not started today",
+        partly: "{{done}} / {{total}} done today",
+        allDone: "all done today",
+      },
+      newCard: "Add another routine",
+      newHint: "Every day, on certain weekdays or on certain days of the month",
+    },
+    card: {
+      today: "Today · {{done}} / {{target}}",
+      off: "No repeat today",
+      perDay_one: "{{count}} time a day",
+      perDay_other: "{{count}} times a day",
+      celebrate: "Today's goal is done!",
+    },
     steps: {
       title: "Name",
       plan: "Repeat",
