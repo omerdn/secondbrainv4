@@ -15,7 +15,7 @@ use uuid::Uuid;
 use crate::invitations::InvitationRole;
 use crate::service::ItemsService;
 use crate::team_items::TeamAction;
-use crate::touch::{self, TouchAction};
+use crate::touch::TouchAction;
 
 /// What happened.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -296,7 +296,7 @@ impl ItemsService {
         item: Uuid,
         action: TouchAction,
     ) -> sqlx::Result<()> {
-        touch::apply(conn, item, action, self.clock.now()).await
+        self.touched(conn, item, action).await
     }
 
     /// Records that `actor` completed an item (A1), for the modules that own completion. Call it
@@ -311,7 +311,8 @@ impl ItemsService {
         item: Uuid,
     ) -> sqlx::Result<()> {
         let now = self.clock.now();
-        touch::apply(&mut *conn, item, TouchAction::Completed, now).await?;
+        self.touched(&mut *conn, item, TouchAction::Completed)
+            .await?;
         let event = NewActivity::new(Some(actor), item, ActivityKind::Completed);
         record(conn, now, event).await
     }
@@ -328,7 +329,8 @@ impl ItemsService {
         tracker: Uuid,
     ) -> sqlx::Result<()> {
         let now = self.clock.now();
-        touch::apply(&mut *conn, tracker, TouchAction::EntryLogged, now).await?;
+        self.touched(&mut *conn, tracker, TouchAction::EntryLogged)
+            .await?;
         let event = NewActivity::new(Some(actor), tracker, ActivityKind::Recorded);
         record(conn, now, event).await
     }
@@ -345,7 +347,7 @@ impl ItemsService {
         item: Uuid,
     ) -> sqlx::Result<()> {
         let now = self.clock.now();
-        touch::apply(&mut *conn, item, TouchAction::Edited, now).await?;
+        self.touched(&mut *conn, item, TouchAction::Edited).await?;
         let event = NewActivity::new(Some(actor), item, ActivityKind::Assigned);
         record(conn, now, event).await
     }

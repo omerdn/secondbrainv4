@@ -10,10 +10,21 @@ import { fakeLinks, fakeNetwork } from "./support/connectivity";
 const event = (name: string, data: unknown) => ({ name, data });
 
 describe("invalidation rules (ARCHITECTURE §10.1)", () => {
-  it("item.changed invalidates every query of that kind", () => {
+  it("item.changed invalidates every query of that kind and the screens across kinds", () => {
     expect(
       invalidationsFor(event("item.changed", { id: "1", kind: "task" }), defaultRules),
-    ).toEqual([["task"], ["item", "1"], ["items"]]);
+    ).toEqual([
+      ["task"],
+      ["tasks"],
+      ["item", "1"],
+      ["items"],
+      ["today"],
+      ["calendar"],
+      ["board"],
+      ["activity"],
+      ["links"],
+      ["access"],
+    ]);
   });
 
   it("notification.new invalidates notifications", () => {

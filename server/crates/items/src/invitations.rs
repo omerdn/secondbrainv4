@@ -16,7 +16,7 @@ use uuid::Uuid;
 
 use crate::activity::{self, ActivityKind, NewActivity};
 use crate::service::{ItemsService, LIST_LIMIT};
-use crate::touch::{self, TouchAction};
+use crate::touch::TouchAction;
 
 /// Most invitations one person can send per [`INVITE_WINDOW`] (ARCHITECTURE §15). Answered ones
 /// count too, so declining does not give the sender another try.
@@ -460,7 +460,7 @@ impl ItemsService {
             activity::record(&mut tx, now, event)
                 .await
                 .map_err(internal)?;
-            touch::apply(&mut tx, item_id, TouchAction::MemberJoined, now)
+            self.touched(&mut tx, item_id, TouchAction::MemberJoined)
                 .await
                 .map_err(internal)?;
         }

@@ -2196,6 +2196,7 @@ dependencies = [
  "identity",
  "jobs",
  "kernel",
+ "realtime",
  "serde",
  "serde_json",
  "sqlx",

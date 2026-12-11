@@ -475,14 +475,9 @@ impl ItemsService {
             activity::record(&mut *conn, now, event)
                 .await
                 .map_err(internal)?;
-            crate::touch::apply(
-                &mut *conn,
-                item,
-                crate::touch::TouchAction::MemberJoined,
-                now,
-            )
-            .await
-            .map_err(internal)?;
+            self.touched(&mut *conn, item, crate::touch::TouchAction::MemberJoined)
+                .await
+                .map_err(internal)?;
         }
         if added && user != actor {
             let event = TeamMemberAdded {

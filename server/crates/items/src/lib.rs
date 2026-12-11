@@ -2,6 +2,7 @@
 //! trash, add-on modules (M1) and the access facts `compute_access` needs about items.
 
 mod activity;
+mod changes;
 mod context;
 pub mod deletion;
 mod filters;
@@ -24,6 +25,7 @@ mod touched;
 mod views;
 
 pub use activity::{ACTIVITY_FILTER_MAX_VALUES, Activity, ActivityFilter, ActivityKind};
+pub use changes::{CHANGED_EVENT, announces};
 pub use context::ItemsAccessContext;
 pub use deletion::{OwnedSharedItem, OwnershipTransferred, TransferOwnershipRequest};
 pub use filters::{

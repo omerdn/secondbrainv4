@@ -23,6 +23,7 @@ mod v09_hidden_links;
 mod v10_access_loss;
 mod v11_access_explanation;
 mod v12_team_visibility_mode;
+mod v13_change_events;
 mod y2_team_notebooks;
 
 /// Every rule file, keyed by rule id, for the suite's own consistency checks.

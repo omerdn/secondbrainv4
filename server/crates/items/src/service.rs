@@ -103,6 +103,8 @@ pub struct ItemsService {
     pub(crate) teams: Arc<dyn TeamDirectory>,
     pub(crate) protected: Arc<dyn crate::invitations::ProtectedItems>,
     pub(crate) modules: crate::modules::ModuleRegistry,
+    /// Sends `item.changed` to an item's viewers (T7.7.50).
+    pub(crate) notifier: realtime::Notifier,
 }
 
 impl ItemsService {
@@ -115,6 +117,7 @@ impl ItemsService {
             teams: Arc::new(NoTeams),
             protected: Arc::new(crate::invitations::NothingProtected),
             modules: crate::modules::ModuleRegistry::default(),
+            notifier: realtime::Notifier::default(),
         }
     }
 
@@ -122,6 +125,13 @@ impl ItemsService {
     #[must_use]
     pub fn with_sharing(mut self, sharing: Arc<dyn SharingPolicy>) -> Self {
         self.sharing = sharing;
+        self
+    }
+
+    /// Replaces where `item.changed` goes; the default is the app's notification channel.
+    #[must_use]
+    pub fn with_notifier(mut self, notifier: realtime::Notifier) -> Self {
+        self.notifier = notifier;
         self
     }
 
@@ -206,7 +216,10 @@ impl ItemsService {
             .await
             .map_err(internal)?;
         let event = NewActivity::new(Some(actor), id, ActivityKind::Created);
-        activity::record(conn, now, event).await.map_err(internal)?;
+        activity::record(&mut *conn, now, event)
+            .await
+            .map_err(internal)?;
+        self.announce(conn, id).await.map_err(internal)?;
         Ok(row.into())
     }
 
@@ -329,7 +342,7 @@ impl ItemsService {
         };
         let now = self.clock.now();
         let mut tx = self.pool.begin().await.map_err(internal)?;
-        touch::apply(&mut tx, id, TouchAction::Edited, now)
+        self.touched(&mut tx, id, TouchAction::Edited)
             .await
             .map_err(internal)?;
         let row = sqlx::query_as::<_, ItemRow>(sqlx::AssertSqlSafe(format!(
@@ -383,6 +396,9 @@ impl ItemsService {
                 .await
                 .map_err(internal)?;
         }
+        if was_archived.is_some_and(|was| was != archived) {
+            self.announce(&mut tx, id).await.map_err(internal)?;
+        }
         let row = sqlx::query_as::<_, ItemRow>(sqlx::AssertSqlSafe(format!(
             "UPDATE items SET archived_at = CASE WHEN $2 THEN COALESCE(archived_at, $3) END,
                               updated_at = $3
@@ -433,6 +449,9 @@ impl ItemsService {
             touch::apply(&mut tx, id, TouchAction::Restored, now)
                 .await
                 .map_err(internal)?;
+        }
+        if was_trashed.is_some_and(|was| was != trashed) {
+            self.announce(&mut tx, id).await.map_err(internal)?;
         }
         let row = sqlx::query_as::<_, ItemRow>(sqlx::AssertSqlSafe(format!(
             "UPDATE items SET deleted_at = CASE WHEN $2 THEN COALESCE(deleted_at, $3) END,
