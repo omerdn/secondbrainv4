@@ -218,3 +218,18 @@ export function participantName(
   if (id === me) return labels.you;
   return friends.find((f) => f.user_id === id)?.display_name ?? labels.someone;
 }
+
+/** The last seven local days ending `today`, oldest first, each with its work time (0 when none). */
+export function lastWeek(
+  today: string,
+  days: readonly { date: string; work_ms: number }[],
+): { date: string; work_ms: number }[] {
+  const { from } = rangeOf(today, 7);
+  const byDay = new Map(days.map((day) => [day.date, day.work_ms]));
+  return Array.from({ length: 7 }, (_, i) => {
+    const at = new Date(`${from}T00:00:00Z`);
+    at.setUTCDate(at.getUTCDate() + i);
+    const date = at.toISOString().slice(0, 10);
+    return { date, work_ms: byDay.get(date) ?? 0 };
+  });
+}

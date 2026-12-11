@@ -15,6 +15,7 @@ import {
   formatClock,
   hoursAndMinutes,
   invitable,
+  lastWeek,
   parseMinutes,
   participantName,
   presetStart,
@@ -529,6 +530,18 @@ describe("statistics arithmetic (W5)", () => {
     expect(hoursAndMinutes(-5)).toEqual({ hours: 0, minutes: 0 });
     expect(rangeOf("2026-11-26", 7)).toEqual({ from: "2026-11-20", to: "2026-11-26" });
     expect(rangeOf("2026-03-01", 30)).toEqual({ from: "2026-01-31", to: "2026-03-01" });
+    // The Trackers page's work time card: seven days, the quiet ones at zero.
+    const week = lastWeek("2026-12-12", [{ date: "2026-12-10", work_ms: 5 }]);
+    expect(week.map((day) => day.date)).toEqual([
+      "2026-12-06",
+      "2026-12-07",
+      "2026-12-08",
+      "2026-12-09",
+      "2026-12-10",
+      "2026-12-11",
+      "2026-12-12",
+    ]);
+    expect(week.map((day) => day.work_ms)).toEqual([0, 0, 0, 0, 5, 0, 0]);
     expect(barShare(30, 60)).toBe(0.5);
     expect(barShare(30, 0)).toBe(0);
   });

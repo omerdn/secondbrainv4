@@ -2,7 +2,7 @@ import { useApi, useIdempotentMutation } from "@secondbrain/api-client/react";
 import type { CreateTrackerRequest, Tracker } from "@secondbrain/api-types";
 import { Button, Input, FieldRow, Sheet, SplitLayout, TagChip, Text } from "@secondbrain/ui";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
@@ -66,10 +66,13 @@ function Choice<T extends string>({
  */
 export function TrackerFormSheet({
   visible,
+  initialPreset,
   onClose,
   onCreated,
 }: {
   visible: boolean;
+  /** The preset chosen before the window opened, such as from the Trackers page's tiles. */
+  initialPreset?: Preset;
   onClose: () => void;
   onCreated: (tracker: Tracker) => void;
 }) {
@@ -102,6 +105,15 @@ export function TrackerFormSheet({
     },
   );
   const [advanced, setAdvanced] = useState(false);
+  const countUnit = t("trackers.countUnit");
+  useEffect(() => {
+    if (!visible || initialPreset === undefined) return;
+    setForm((current) => ({
+      ...current,
+      ...presetSettings(initialPreset),
+      unit: initialPreset === "count" && current.unit.trim() === "" ? countUnit : current.unit,
+    }));
+  }, [visible, initialPreset, countUnit]);
   const update = (changes: Partial<TrackerForm>) => {
     setForm((current) => ({ ...current, ...changes }));
   };
