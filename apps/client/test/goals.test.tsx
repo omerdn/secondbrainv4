@@ -2,13 +2,16 @@ import type { Goal, GoalProgress, Item } from "@secondbrain/api-types";
 import { act, fireEvent, screen, waitFor } from "expo-router/testing-library";
 
 import {
+  daysLeft,
   dateErrors,
   datesRequest,
   emptyGoalForm,
   equalShares,
   goalErrors,
+  goalPhase,
   goalRequest,
   emptyPicks,
+  linkCounts,
   linkCandidates,
   paceTone,
   percent,
@@ -212,6 +215,60 @@ describe("goal progress display (D4, D6)", () => {
       "/goals/g1",
     );
     expect(await screen.findByText("İlerleme yüklenemedi")).toBeTruthy();
+  });
+});
+
+describe("goals page (design: Hedefler, D4, T7.8.10)", () => {
+  it("sorts goals by their end day and counts what is linked", () => {
+    expect(goalPhase({ end_date: "2026-12-31" }, "2026-12-12")).toBe("running");
+    expect(goalPhase({ end_date: "2026-12-12" }, "2026-12-12")).toBe("running");
+    expect(goalPhase({ end_date: "2026-12-11" }, "2026-12-12")).toBe("ended");
+    expect(daysLeft("2026-12-31", "2026-12-12")).toBe(19);
+    expect(daysLeft("2026-12-12", "2026-12-12")).toBe(0);
+    expect(daysLeft("2026-12-10", "2026-12-12")).toBe(-2);
+    expect(linkCounts([link(task), link(routine), link(page)])).toEqual({
+      tasks: 1,
+      routines: 1,
+      other: 1,
+    });
+  });
+
+  it("shows each goal with both indicators and its links, on its tab", async () => {
+    const running = item("g1", "goal", "Kitap yılı");
+    const ended = item("g2", "goal", "Kasım koşusu");
+    const server = fakeServer({
+      "GET /me": () => json(200, user),
+      "GET /items/filter": () => json(200, { items: [running, ended], next_cursor: null }),
+      "GET /goals/g1": () =>
+        json(200, { ...goal([link(task), link(routine)]), end_date: "2099-12-31" }),
+      "GET /goals/g2": () =>
+        json(200, {
+          ...goal(),
+          item: ended,
+          start_date: "2020-11-01",
+          end_date: "2020-11-30",
+        }),
+      "GET /goals/g1/progress": () =>
+        json(200, { ...noProgress, actual: 0.3, expected: 0.4, pace: 0.75 }),
+      "GET /goals/g2/progress": () => json(200, noProgress),
+    });
+    await open(server, "/goals");
+    expect(await screen.findByText("Gerçekleşen: %30")).toBeTruthy();
+    expect(screen.getByText("Tempo: plana göre %75")).toBeTruthy();
+    expect(screen.getByText("Bağlı görevler")).toBeTruthy();
+    expect(screen.getByText("Hedefler nasıl işler?")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Kasım koşusu" })).toBeNull();
+    expect(await screen.findByRole("tab", { name: "Süresi dolan, 1" })).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole("tab", { name: "Süresi dolan, 1" }));
+    expect(await screen.findByRole("link", { name: "Kasım koşusu" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Kitap yılı" })).toBeNull();
+    expect(await screen.findByText("Süresi doldu")).toBeTruthy();
+    expect(screen.getByText("Bu hedefe henüz bir şey bağlanmadı")).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole("link", { name: "Kasım koşusu" }));
+    // The detail opens with each item's contribution (D6).
+    expect(await screen.findByText("Katkılar")).toBeTruthy();
   });
 });
 

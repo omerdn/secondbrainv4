@@ -1,6 +1,7 @@
 /** Goal forms and links (PRD D1-D3, T2.3.3). Pure; days are `YYYY-MM-DD` strings. */
 import type {
   CreateGoalRequest,
+  Goal,
   GoalLink,
   Item,
   ItemFilter,
@@ -167,4 +168,29 @@ export function paceTone(pace: number): PaceTone {
     return "ahead";
   }
   return pace >= 0.8 ? "onTrack" : "behind";
+}
+
+/** Which tab of the Goals page a goal sits on (design: Hedefler): running until its end day. */
+export type GoalPhase = "running" | "ended";
+
+export function goalPhase(goal: Pick<Goal, "end_date">, today: string): GoalPhase {
+  return goal.end_date < today ? "ended" : "running";
+}
+
+/** Days from `today` to the goal's end day; negative once it has passed. */
+export function daysLeft(endDate: string, today: string): number {
+  return Math.round(
+    (Date.parse(`${endDate}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000,
+  );
+}
+
+/** How many tasks, routines and other items are linked (pages included in "other"). */
+export function linkCounts(links: readonly GoalLink[]): {
+  tasks: number;
+  routines: number;
+  other: number;
+} {
+  const tasks = links.filter((link) => link.item.kind === "task").length;
+  const routines = links.filter((link) => link.item.kind === "routine").length;
+  return { tasks, routines, other: links.length - tasks - routines };
 }
