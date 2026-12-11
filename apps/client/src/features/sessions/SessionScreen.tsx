@@ -10,11 +10,16 @@ import {
   Button,
   Card,
   EmptyState,
+  Icon,
   IconButton,
   Input,
   Sheet,
+  StatePressable,
   Text,
+  themes,
   useBreakpoint,
+  useScheme,
+  webTransition,
 } from "@secondbrain/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
@@ -29,6 +34,7 @@ import { useDevicePref } from "@/lib/device-prefs";
 import { kindLabel } from "@/lib/items";
 
 import { endAlert } from "./endAlert";
+import { ClockRing, FocusMode } from "./FocusMode";
 import type { AlertPermission } from "./endAlertTypes";
 import { useItemTitles } from "./itemTitles";
 import { SessionWidgets } from "./SessionWidgets";
@@ -127,8 +133,16 @@ export function SessionScreen({
     void client.invalidateQueries({ queryKey: ["sessions"] });
     router.replace(listHref);
   };
-  const open = useIdempotentMutation<WorkSession, PomodoroConfig>(
-    (pomodoro, idempotencyKey) => api.sessions.open({ pomodoro }, { idempotencyKey }),
+  // "25 dakikalık oturumu başlat": the session opens and its first slice starts at once (W1-W3).
+  const open = useIdempotentMutation<WorkSession, OpenChoice>(
+    async ({ pomodoro, start }, idempotencyKey) => {
+      const opened = await api.sessions.open({ pomodoro }, { idempotencyKey });
+      return api.sessions.command(
+        opened.id,
+        { command: "start", ...start },
+        { idempotencyKey: `${idempotencyKey}-start` },
+      );
+    },
     { onSuccess: settle },
   );
 
@@ -168,8 +182,8 @@ export function SessionScreen({
           <OpenForm
             busy={open.isPending}
             failed={open.isError}
-            onOpen={(pomodoro) => {
-              open.mutate(pomodoro);
+            onOpen={(choice) => {
+              open.mutate(choice);
             }}
           />
         )
@@ -191,8 +205,19 @@ export function SessionScreen({
 
   // W5 next to the session (§6.7, T7.6.14): a narrow column on wide screens that folds away and
   // stays folded on this device; folded sections under the session on phones.
+  const header = (
+    <View style={{ paddingTop: compact ? 16 : 32 }}>
+      <Text variant="page" aria-hidden accessibilityElementsHidden>
+        {t("nav.session")}
+      </Text>
+      <Text variant="small" tone="muted">
+        {t("sessions.page.subtitle")}
+      </Text>
+    </View>
+  );
+
   return (
-    <Screen title={t("nav.session")}>
+    <Screen title={t("nav.session")} width="wide" header={header}>
       {compact ? (
         <>
           {main}
@@ -236,7 +261,22 @@ export function SessionScreen({
 /** Width of the statistics column on wide screens. */
 const WIDGETS_WIDTH = 300;
 
-/** Pomodoro lengths, then "Oturum başlat" (W1, W2). */
+/** What "start" sends: the session's lengths and its first slice. */
+interface OpenChoice {
+  pomodoro: PomodoroConfig;
+  start: { mode: "pomodoro" | "stopwatch"; planned_ms?: number; item_id?: string };
+}
+
+/** The work lengths offered first (design: Çalışma oturumu); `null` counts up with no end. */
+const LENGTHS = [25, 50, 90, null] as const;
+const SHORT_BREAK = 5;
+const LONG_BREAK = 15;
+
+/**
+ * "Yeni oturum" (design: Çalışma oturumu; W1-W3): a work length or open-ended, an optional item,
+ * then one button that opens the session and starts it. Break lengths and what happens at zero
+ * stay in the session's settings (W2, W8).
+ */
 function OpenForm({
   busy,
   failed,
@@ -244,51 +284,143 @@ function OpenForm({
 }: {
   busy: boolean;
   failed: boolean;
-  onOpen: (pomodoro: PomodoroConfig) => void;
+  onOpen: (choice: OpenChoice) => void;
 }) {
   const { t } = useTranslation();
-  const [work, setWork] = useState("25");
-  const [short, setShort] = useState("5");
-  const [long, setLong] = useState("15");
-  const [invalid, setInvalid] = useState(false);
+  const c = themes[useScheme()];
+  const [length, setLength] = useState<number | null>(25);
+  const [item, setItem] = useState<{ id: string; title: string } | null>(null);
+  const [picking, setPicking] = useState(false);
   const submit = () => {
-    const minutes = [work, short, long].map(parseMinutes);
-    if (minutes.some((m) => m === null)) {
-      setInvalid(true);
-      return;
-    }
-    setInvalid(false);
-    const [w = 25, s = 5, l = 15] = minutes.map((m) => m ?? 0);
-    onOpen({ work_ms: w * 60_000, short_break_ms: s * 60_000, long_break_ms: l * 60_000 });
+    const work = length ?? 25;
+    onOpen({
+      pomodoro: {
+        work_ms: work * 60_000,
+        short_break_ms: SHORT_BREAK * 60_000,
+        long_break_ms: LONG_BREAK * 60_000,
+      },
+      start: {
+        ...(length === null
+          ? { mode: "stopwatch" as const }
+          : { mode: "pomodoro" as const, planned_ms: work * 60_000 }),
+        ...(item === null ? {} : { item_id: item.id }),
+      },
+    });
   };
-  const fields = [
-    { label: t("sessions.lengths.work"), value: work, set: setWork },
-    { label: t("sessions.lengths.shortBreak"), value: short, set: setShort },
-    { label: t("sessions.lengths.longBreak"), value: long, set: setLong },
-  ];
   return (
-    <Card className="gap-3">
-      <Text variant="heading">{t("sessions.startTitle")}</Text>
-      <Text tone="muted">{t("sessions.startHint")}</Text>
-      <View className="flex-row flex-wrap gap-3">
-        {fields.map((field) => (
-          <View key={field.label} className="min-w-24 flex-1">
-            <Input
-              label={field.label}
-              value={field.value}
-              keyboardType="number-pad"
-              maxLength={3}
-              onChangeText={field.set}
-            />
-          </View>
-        ))}
+    <View
+      style={{
+        gap: 20,
+        padding: 24,
+        backgroundColor: c.surface,
+        borderWidth: 1,
+        borderColor: c.border,
+        borderRadius: 20,
+      }}
+    >
+      <Text variant="section" style={{ fontSize: 24, lineHeight: 30 }}>
+        {t("sessions.startTitle")}
+      </Text>
+      <View style={{ gap: 10 }}>
+        <Text weight={600}>{t("sessions.form.length")}</Text>
+        <View role="radiogroup" className="flex-row" style={{ gap: 10 }}>
+          {LENGTHS.map((minutes) => {
+            const selected = length === minutes;
+            const label =
+              minutes === null
+                ? t("sessions.form.open")
+                : t("sessions.form.minutes", { count: minutes });
+            return (
+              <StatePressable
+                key={String(minutes)}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: selected }}
+                aria-checked={selected}
+                accessibilityLabel={label}
+                onPress={() => {
+                  setLength(minutes);
+                }}
+                className="flex-1 items-center justify-center"
+                style={({ hovered }) => ({
+                  height: 72,
+                  gap: 2,
+                  borderRadius: 14,
+                  borderWidth: selected ? 2 : 1,
+                  borderColor: selected ? c.primary : hovered ? c["border-strong"] : c.border,
+                  backgroundColor: selected ? c["primary-soft"] : c.surface,
+                  ...webTransition(),
+                })}
+              >
+                <Text
+                  aria-hidden
+                  variant="section"
+                  weight={700}
+                  numeric
+                  tone="inherit"
+                  style={{
+                    fontSize: 22,
+                    lineHeight: 28,
+                    color: selected ? c["primary-ink"] : c.ink,
+                  }}
+                >
+                  {minutes === null ? "∞" : String(minutes)}
+                </Text>
+                <Text aria-hidden variant="meta" weight={selected ? 600 : 400} tone="muted">
+                  {minutes === null ? t("sessions.form.free") : t("sessions.form.unit")}
+                </Text>
+              </StatePressable>
+            );
+          })}
+        </View>
+        <Text variant="meta" tone="muted">
+          {length === null
+            ? t("sessions.form.openHint")
+            : t("sessions.form.breakHint", { minutes: SHORT_BREAK })}
+        </Text>
       </View>
-      {invalid ? <Text tone="danger">{t("sessions.errors.minutes")}</Text> : null}
+      <View style={{ gap: 8 }}>
+        <Text weight={600}>
+          {t("sessions.form.item")}{" "}
+          <Text weight={400} tone="muted">
+            {t("sessions.form.optional")}
+          </Text>
+        </Text>
+        <View className="flex-row flex-wrap items-center" style={{ gap: 8 }}>
+          {item === null ? null : <Text weight={600}>{item.title}</Text>}
+          <Button
+            title={item === null ? t("sessions.pickItem") : t("sessions.changeItem")}
+            variant="secondary"
+            size="dense"
+            onPress={() => {
+              setPicking(true);
+            }}
+          />
+        </View>
+      </View>
       {failed ? <Text tone="danger">{t("sessions.saveFailed")}</Text> : null}
-      <View className="self-start">
-        <Button title={t("sessions.open")} loading={busy} disabled={busy} onPress={submit} />
-      </View>
-    </Card>
+      <Button
+        title={
+          length === null
+            ? t("sessions.form.startOpen")
+            : t("sessions.form.start", { count: length })
+        }
+        leading={<Icon icon="start" size={18} color={c["on-primary"]} />}
+        loading={busy}
+        disabled={busy}
+        onPress={submit}
+      />
+      <ItemPicker
+        visible={picking}
+        current={item?.id ?? null}
+        onClose={() => {
+          setPicking(false);
+        }}
+        onPick={(id, title) => {
+          setPicking(false);
+          setItem(id === null ? null : { id, title: title ?? "" });
+        }}
+      />
+    </View>
   );
 }
 
@@ -334,6 +466,12 @@ function Timer({
   // A countdown counting down; resuming after a pause schedules the alert again.
   const counting = running && face.countdown && !face.overtime;
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [focus, setFocus] = useState(false);
+  // A slice that ended (here, at zero or on another device) leaves focus mode for good: the next
+  // start opens on the session screen.
+  useEffect(() => {
+    if (timer.state === "stopped") setFocus(false);
+  }, [timer.state]);
   // A fresh form, with the session's current settings, each time the sheet opens.
   const [settingsRound, setSettingsRound] = useState(0);
   const log = segmentLog(session.segments, timer, now);
@@ -379,6 +517,12 @@ function Timer({
       body: item ?? t("sessions.timeUp"),
     },
   });
+  const c = themes[useScheme()];
+  // How much of a countdown has gone; a stopwatch or a stopped clock has no end to measure.
+  const share =
+    timer.state === "stopped" || timer.planned_ms === null || timer.planned_ms <= 0
+      ? null
+      : 1 - face.ms / timer.planned_ms;
   const modeLabel =
     timer.state === "stopped" || timer.mode === null
       ? t("sessions.stopped")
@@ -386,13 +530,33 @@ function Timer({
 
   return (
     <View className="gap-4">
-      <Card className="items-center gap-3">
-        <View className="w-full flex-row items-center justify-between">
-          <View className="w-8" />
-          <Text variant="caption" tone="muted">
+      <View
+        className="items-center"
+        style={{
+          gap: 14,
+          padding: 24,
+          backgroundColor: c.surface,
+          borderWidth: 1,
+          borderColor: c.border,
+          borderRadius: 20,
+        }}
+      >
+        <View className="w-full flex-row items-center" style={{ gap: 8 }}>
+          <Text variant="eyebrow" tone="muted" style={{ flex: 1 }}>
             {modeLabel}
             {timer.state === "paused" ? ` · ${t("sessions.paused")}` : ""}
           </Text>
+          {timer.state === "stopped" ? null : (
+            <Button
+              title={t("sessions.focus.open")}
+              variant="quiet"
+              size="sm"
+              leading={<Icon icon="maximize" size={16} color={c.ink} />}
+              onPress={() => {
+                setFocus(true);
+              }}
+            />
+          )}
           <IconButton
             icon="settings"
             size="sm"
@@ -403,14 +567,17 @@ function Timer({
             }}
           />
         </View>
-        <Text
-          accessibilityRole="timer"
-          accessibilityLabel={t("sessions.clock")}
-          className="font-semibold tabular-nums"
-          style={CLOCK_STYLE}
-        >
-          {shown}
-        </Text>
+        <ClockRing size={240} share={share}>
+          <Text
+            accessibilityRole="timer"
+            accessibilityLabel={t("sessions.clock")}
+            weight={600}
+            numeric
+            style={CLOCK_STYLE}
+          >
+            {shown}
+          </Text>
+        </ClockRing>
         {runningOver ? (
           <Text tone="muted">
             {onEnd === "continue"
@@ -501,7 +668,36 @@ function Timer({
           </View>
         )}
         {command.isError ? <Text tone="danger">{t("sessions.saveFailed")}</Text> : null}
-      </Card>
+      </View>
+
+      <FocusMode
+        visible={focus && timer.state !== "stopped"}
+        clock={shown}
+        share={share}
+        caption={
+          timer.state === "paused"
+            ? t("sessions.paused")
+            : face.countdown && !runningOver
+              ? t("sessions.focus.left", { mode: modeLabel })
+              : modeLabel
+        }
+        item={item}
+        running={running}
+        canResume={timer.state === "paused"}
+        busy={busy}
+        onPause={() => {
+          send({ command: "pause" });
+        }}
+        onResume={() => {
+          send({ command: "resume" });
+        }}
+        onStop={() => {
+          send({ command: "stop" });
+        }}
+        onMinimise={() => {
+          setFocus(false);
+        }}
+      />
 
       <SettingsSheet
         key={settingsRound}
@@ -616,7 +812,7 @@ function ItemPicker({
   visible: boolean;
   current: string | null;
   onClose: () => void;
-  onPick: (itemId: string | null) => void;
+  onPick: (itemId: string | null, title?: string) => void;
 }) {
   const { t } = useTranslation();
   const api = useApi();
@@ -674,7 +870,7 @@ function ItemPicker({
                 accessibilityRole="button"
                 accessibilityLabel={`${kind}: ${item.title}`}
                 onPress={() => {
-                  onPick(item.id);
+                  onPick(item.id, item.title);
                 }}
                 className="gap-0.5 rounded-md border border-border p-3"
               >

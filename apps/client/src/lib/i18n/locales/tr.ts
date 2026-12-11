@@ -1345,6 +1345,33 @@ export const tr = {
     saveFailed: "Kaydedilemedi. Tekrar dene.",
   },
   sessions: {
+    form: {
+      length: "Çalışma süresi",
+      minutes_one: "{{count}} dakika",
+      minutes_other: "{{count}} dakika",
+      open: "Serbest, süre sınırı yok",
+      unit: "dakika",
+      free: "serbest",
+      breakHint:
+        "Her dilimin ardından {{minutes}} dakikalık mola önerilir. Süreleri oturumun ayarlarından değiştirebilirsin.",
+      openHint: "Süre ileri doğru sayar; sen durdurana kadar sürer.",
+      item: "Neyin üzerinde çalışacaksın?",
+      optional: "İsteğe bağlı",
+      start_one: "{{count}} dakikalık oturumu başlat",
+      start_other: "{{count}} dakikalık oturumu başlat",
+      startOpen: "Serbest oturumu başlat",
+    },
+    focus: {
+      open: "Odak modu",
+      title: "Odak modu",
+      minimise: "Pencereyi küçült, oturum sürsün",
+      on: "Üzerinde çalıştığın",
+      left: "kaldı · {{mode}}",
+      stop: "Bitir",
+    },
+    page: {
+      subtitle: "Odaklan, süren kendiliğinden kaydedilsin; hiçbir şey kendiliğinden tamamlanmaz.",
+    },
     shared: {
       title: "Arkadaşlarla oturum",
       hint: "Aynı zamanlayıcı herkeste; herkes kendi nesnesini seçer ve kendi log'unu tutar.",
