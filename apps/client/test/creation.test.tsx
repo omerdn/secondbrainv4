@@ -155,7 +155,7 @@ describe("step-by-step task creation (UX11)", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Geri" }));
     expect(screen.getByLabelText("Başlık").props.value).toBe("Raporu yaz");
     await fireEvent.press(screen.getByRole("button", { name: "İleri" }));
-    await fireEvent.changeText(screen.getByLabelText("Alt kırılım 1"), "Taslak");
+    await fireEvent.changeText(screen.getByLabelText("Alt adım 1"), "Taslak");
     await fireEvent.press(screen.getByRole("button", { name: "İleri" }));
     // Notes are optional; only my own pages are offered.
     expect(await screen.findByRole("checkbox", { name: "Toplantı notu" })).toBeTruthy();
@@ -187,7 +187,7 @@ describe("step-by-step task creation (UX11)", () => {
     await fireEvent.press(await screen.findByRole("button", { name: "Yeni görev" }));
     await fireEvent.changeText(screen.getByLabelText("Başlık"), "Raporu yaz");
     await fireEvent.press(screen.getByRole("button", { name: "İleri" }));
-    await fireEvent.changeText(screen.getByLabelText("Alt kırılım 1"), "Taslak");
+    await fireEvent.changeText(screen.getByLabelText("Alt adım 1"), "Taslak");
     await toSummary();
     await fireEvent.changeText(screen.getByLabelText("Başlık"), "  ");
     await fireEvent.press(screen.getByRole("button", { name: "Oluştur" }));
@@ -203,7 +203,7 @@ describe("step-by-step task creation (UX11)", () => {
     await fireEvent.press(await screen.findByRole("button", { name: "Yeni görev" }));
     await fireEvent.changeText(screen.getByLabelText("Başlık"), "Raporu yaz");
     await fireEvent.press(screen.getByRole("button", { name: "İleri" }));
-    await fireEvent.changeText(screen.getByLabelText("Alt kırılım 1"), "Taslak");
+    await fireEvent.changeText(screen.getByLabelText("Alt adım 1"), "Taslak");
     await fireEvent.press(screen.getByRole("button", { name: "İleri" }));
     await fireEvent.press(await screen.findByRole("checkbox", { name: "Toplantı notu" }));
     await fireEvent.press(screen.getByRole("button", { name: "İleri" }));
@@ -244,7 +244,7 @@ describe("step-by-step task creation (UX11)", () => {
     await fireEvent.press(await screen.findByRole("button", { name: "Yeni görev" }));
     await fireEvent.changeText(screen.getByLabelText("Başlık"), "Raporu yaz");
     await fireEvent.press(screen.getByRole("button", { name: "İleri" }));
-    await fireEvent.changeText(screen.getByLabelText("Alt kırılım 1"), "Taslak");
+    await fireEvent.changeText(screen.getByLabelText("Alt adım 1"), "Taslak");
     await toSummary();
     await fireEvent.press(await screen.findByRole("checkbox", { name: "Toplantı notu" }));
     await fireEvent.press(screen.getByRole("checkbox", { name: "Can" }));
@@ -277,7 +277,7 @@ describe("step-by-step task creation (UX11)", () => {
     await fireEvent.press(await screen.findByRole("button", { name: "Yeni görev" }));
     await fireEvent.changeText(screen.getByLabelText("Başlık"), "Raporu yaz");
     await fireEvent.press(screen.getByRole("button", { name: "İleri" }));
-    await fireEvent.changeText(screen.getByLabelText("Alt kırılım 1"), "Taslak");
+    await fireEvent.changeText(screen.getByLabelText("Alt adım 1"), "Taslak");
     await toSummary();
     await fireEvent.press(await screen.findByRole("checkbox", { name: "Ayşe" }));
     await fireEvent.press(screen.getByRole("button", { name: "Oluştur" }));
@@ -294,7 +294,7 @@ describe("step-by-step task creation (UX11)", () => {
     await fireEvent.press(await screen.findByRole("button", { name: "Yeni görev" }));
     await fireEvent.changeText(screen.getByLabelText("Başlık"), "Raporu yaz");
     await fireEvent.press(screen.getByRole("button", { name: "İleri" }));
-    await fireEvent.changeText(screen.getByLabelText("Alt kırılım 1"), "Taslak");
+    await fireEvent.changeText(screen.getByLabelText("Alt adım 1"), "Taslak");
     await toSummary();
     await fireEvent.press(await screen.findByRole("checkbox", { name: "Ayşe" }));
     await fireEvent.press(screen.getByRole("button", { name: "Oluştur" }));
