@@ -415,3 +415,183 @@ async fn r5a_a_routine_without_a_mode_history_keeps_its_current_mode() {
     let day = w.mark(w.ayse, id, day(20)).await;
     assert_eq!((day.done, day.target, day.complete), (1, 3, false));
 }
+
+// --- T7.7.8: the shared routine matrix (PRD R5, R5a, R6, R7, R9, R10) --------------------------
+//
+// The expected results were approved by the owner on #518 (2026-12-11). Membership is not kept by
+// date: a member counts as if they had always been on the routine, from the day they join. So
+// in each-person mode a join or a removal also re-reads past days with the members of today.
+
+fn undo_on(date: NaiveDate) -> routines::UndoCompletionQuery {
+    routines::UndoCompletionQuery { date: Some(date) }
+}
+
+async fn revoke(w: &World, id: Uuid, person: Uuid) {
+    let mut tx = w.db.pool().begin().await.unwrap();
+    w.access
+        .revoke(&mut tx, RelationTuple::new(id, Relation::Assignee, person))
+        .await
+        .unwrap();
+    tx.commit().await.unwrap();
+}
+
+async fn join(w: &World, id: Uuid, person: Uuid) {
+    let mut tx = w.db.pool().begin().await.unwrap();
+    w.access
+        .grant(&mut tx, RelationTuple::new(id, Relation::Assignee, person))
+        .await
+        .unwrap();
+    tx.commit().await.unwrap();
+}
+
+#[tokio::test]
+async fn matrix_each_person_to_pool_sums_todays_marks_and_keeps_past_days() {
+    let w = World::new().await;
+    // Each person from the start: Ali, Ayşe and Can must each do 1.
+    let id = w.shared(Some(CompletionMode::Individual), 1).await;
+    w.mark(w.ayse, id, day(19)).await;
+    w.mark(w.ali, id, day(20)).await;
+    assert_eq!(days(&w, id, 19, 20).await, [(1, 3, false), (1, 3, false)]);
+    w.routines
+        .update(w.ali, id, mode(CompletionMode::Pool))
+        .await
+        .unwrap();
+    // Today becomes a pool of 1 that Ali's mark fills; yesterday stays each person's.
+    assert_eq!(days(&w, id, 19, 20).await, [(1, 3, false), (1, 1, true)]);
+    // A mark three days back is read with that day's mode.
+    let back = w.mark(w.ayse, id, day(17)).await;
+    assert_eq!((back.done, back.target, back.complete), (1, 3, false));
+}
+
+#[tokio::test]
+async fn matrix_a_pool_takes_a_new_members_marks_and_keeps_its_target() {
+    let w = World::new().await;
+    let id = with_ayse(&w, 2).await;
+    w.mark(w.ali, id, day(20)).await;
+    join(&w, id, w.can).await;
+    // The target stays 2; Can's mark adds to the one counter.
+    let today = w.mark(w.can, id, day(20)).await;
+    assert_eq!((today.done, today.target, today.complete), (2, 2, true));
+    // Three days back too, though Can was not on the routine then.
+    let back = w.mark(w.can, id, day(17)).await;
+    assert_eq!((back.done, back.target), (1, 2));
+}
+
+#[tokio::test]
+async fn matrix_each_person_counts_a_new_member_from_the_day_they_join() {
+    let w = World::new().await;
+    let id = with_ayse(&w, 1).await;
+    w.routines
+        .update(w.ali, id, mode(CompletionMode::Individual))
+        .await
+        .unwrap();
+    for person in [w.ali, w.ayse] {
+        w.mark(person, id, day(20)).await;
+    }
+    assert_eq!(days(&w, id, 20, 20).await, [(2, 2, true)]);
+    join(&w, id, w.can).await;
+    // Owner decision: Can counts from today, so today waits for Can.
+    assert_eq!(days(&w, id, 20, 20).await, [(2, 3, false)]);
+    let done = w.mark(w.can, id, day(20)).await;
+    assert_eq!((done.done, done.target, done.complete), (3, 3, true));
+    // Accepted: membership is not kept by date, so past days are read with today's members.
+    let past = days(&w, id, 20, 20).await;
+    assert_eq!(past, [(3, 3, true)]);
+}
+
+#[tokio::test]
+async fn matrix_a_removed_member_keeps_their_pool_marks_and_cannot_mark_again() {
+    let w = World::new().await;
+    let id = with_ayse(&w, 2).await;
+    w.mark(w.ayse, id, day(20)).await;
+    w.mark(w.ayse, id, day(19)).await;
+    revoke(&w, id, w.ayse).await;
+    // Work done is not erased (R6).
+    assert_eq!(days(&w, id, 19, 20).await, [(1, 2, false), (1, 2, false)]);
+    assert!(matches!(
+        w.routines.complete(w.ayse, id, on(day(20))).await,
+        Err(kernel::AppError::NotFound)
+    ));
+    // The owner can still mark three days back.
+    let back = w.mark(w.ali, id, day(17)).await;
+    assert_eq!((back.done, back.target), (1, 2));
+}
+
+#[tokio::test]
+async fn matrix_each_person_stops_counting_a_removed_member_from_today() {
+    let w = World::new().await;
+    let id = w.shared(Some(CompletionMode::Individual), 1).await;
+    // Ali and Ayşe did theirs today, Can did not.
+    for person in [w.ali, w.ayse] {
+        w.mark(person, id, day(20)).await;
+    }
+    assert_eq!(days(&w, id, 20, 20).await, [(2, 3, false)]);
+    revoke(&w, id, w.can).await;
+    // Owner decision: Can is not counted from today, so today is complete.
+    assert_eq!(days(&w, id, 20, 20).await, [(2, 2, true)]);
+}
+
+#[tokio::test]
+async fn matrix_undo_reopens_the_day_and_moves_the_streak() {
+    let w = World::new().await;
+    let id = with_ayse(&w, 1).await;
+    for d in 18..=20 {
+        w.mark(w.ayse, id, day(d)).await;
+    }
+    let streak = w.routines.streak(w.ali, id).await.unwrap();
+    assert_eq!((streak.current, streak.today_pending), (3, false));
+    // Today taken back: the day reopens and waits, the streak is not broken yet.
+    let today = w
+        .routines
+        .undo_completion(w.ayse, id, undo_on(day(20)))
+        .await
+        .unwrap();
+    assert_eq!((today.done, today.target, today.complete), (0, 1, false));
+    let streak = w.routines.streak(w.ali, id).await.unwrap();
+    assert_eq!((streak.current, streak.today_pending), (2, true));
+    // Yesterday taken back: the streak breaks there.
+    w.routines
+        .undo_completion(w.ayse, id, undo_on(day(19)))
+        .await
+        .unwrap();
+    let streak = w.routines.streak(w.ali, id).await.unwrap();
+    assert_eq!(streak.current, 0);
+    // Three days back can be taken back, four cannot (R7).
+    assert!(
+        w.routines
+            .undo_completion(w.ayse, id, undo_on(day(17)))
+            .await
+            .is_ok()
+    );
+    assert!(matches!(
+        w.routines
+            .undo_completion(w.ayse, id, undo_on(day(16)))
+            .await,
+        Err(kernel::AppError::Validation(_))
+    ));
+}
+
+#[tokio::test]
+async fn matrix_undo_takes_back_only_ones_own_mark() {
+    let w = World::new().await;
+    let id = with_ayse(&w, 2).await;
+    w.routines
+        .update(w.ali, id, mode(CompletionMode::Individual))
+        .await
+        .unwrap();
+    w.mark(w.ayse, id, day(20)).await;
+    w.mark(w.ali, id, day(20)).await;
+    // Ali's undo takes back his own mark, never Ayşe's.
+    let after = w
+        .routines
+        .undo_completion(w.ali, id, undo_on(day(20)))
+        .await
+        .unwrap();
+    assert_eq!((after.done, after.target), (1, 4));
+    let again = w
+        .routines
+        .undo_completion(w.ali, id, undo_on(day(20)))
+        .await
+        .unwrap();
+    assert_eq!(again.done, 1, "nothing of Ali's is left; Ayşe's stays");
+}
