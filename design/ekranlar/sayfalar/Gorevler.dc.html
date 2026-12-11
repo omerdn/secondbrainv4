@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Routune — Görevler</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&amp;family=Figtree:wght@400..700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F7F4EE}
+a{color:#2F6B4F}a:hover{color:#22513B}
+.nav-item:hover{background:rgba(255,255,255,.65)}
+.btn-p:hover{background:#265A42}.btn-p:active{background:#1F4B37}
+.btn-s:hover{background:#F1ECE3}
+.btn-g:hover{background:#EDE7DC;color:#1E1B17}
+.card-h:hover{box-shadow:0 6px 16px rgba(30,27,23,.08);border-color:#D9D0C1}
+.add-col:hover{background:#F1ECE3;border-color:#C9BFAE}
+:focus-visible{outline:2px solid #2F6B4F;outline-offset:2px}
+input::placeholder{color:#6F675B}
+</style>
+</helmet>
+<div style="min-height: 100vh; display: flex; flex-wrap: wrap; background: #F7F4EE; color: #1E1B17; font-family: 'Figtree', system-ui, -apple-system, sans-serif; font-size: 15px; line-height: 1.5">
+<div style="flex: 1 1 248px; background: #F1ECE3; border-right: 1px solid #E6DFD3">
+<dc-import name="Sidebar" active="gorevler" hint-size="100%,860px"></dc-import>
+</div>
+<div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+<dc-import name="Topbar" hint-size="100%,72px"></dc-import>
+<main style="padding: 32px 40px 48px; display: flex; flex-direction: column; gap: 20px; min-width: 0">
+
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px">
+<div style="display: flex; flex-direction: column">
+<h1 style="margin: 0; font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-size: 32px; line-height: 1.2; font-weight: 600; letter-spacing: -0.02em">Görevler</h1>
+<span style="font-size: 14px; color: #5E574D">3 görev · 1’i dünden kaldı</span>
+</div>
+<div style="margin-left: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+<div role="group" aria-label="Görünüm" style="display: flex; background: #EDE7DC; border-radius: 12px; padding: 4px">
+<button aria-pressed="true" style="height: 36px; display: flex; align-items: center; gap: 6px; padding: 0 12px; background: #FFFFFF; border: 0; border-radius: 9px; box-shadow: 0 1px 2px rgba(30,27,23,.1); font: inherit; font-size: 14px; font-weight: 600; color: #1E1B17; cursor: pointer">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM15 3h4a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"></path></svg>Pano</button>
+<button aria-pressed="false" class="btn-g" style="height: 36px; display: flex; align-items: center; gap: 6px; padding: 0 12px; background: transparent; border: 0; border-radius: 9px; font: inherit; font-size: 14px; font-weight: 600; color: #5E574D; cursor: pointer">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"></path></svg>Liste</button>
+</div>
+<button class="btn-s" style="height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 14px; background: #FFFFFF; border: 1px solid #E6DFD3; border-radius: 12px; font: inherit; font-size: 14px; font-weight: 600; color: #1E1B17; cursor: pointer">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h18l-7 8.5V19l-4 2v-8.5z"></path></svg>Filtrele</button>
+<button class="btn-p" style="height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 16px; background: #2F6B4F; color: #FFFFFF; border: 0; border-radius: 12px; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Yeni görev</button>
+</div>
+</div>
+
+<div style="display: flex; gap: 8px; flex-wrap: wrap">
+<button aria-pressed="true" style="height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid #1E1B17; background: #1E1B17; color: #FFFFFF; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer">Tümü</button>
+<button aria-pressed="false" class="btn-s" style="height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid #E6DFD3; background: #FFFFFF; color: #3D372F; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer">Bugün</button>
+<button aria-pressed="false" class="btn-s" style="height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid #E6DFD3; background: #FFFFFF; color: #3D372F; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer">Bu hafta</button>
+<button aria-pressed="false" class="btn-s" style="height: 36px; display: flex; align-items: center; gap: 6px; padding: 0 14px; border-radius: 999px; border: 1px solid #E6DFD3; background: #FFFFFF; color: #3D372F; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer">Dünden kalanlar <span style="font-size: 12px; font-weight: 700; color: #9A3523; background: #FAEAE5; border-radius: 999px; padding: 0 7px">1</span></button>
+</div>
+
+<div style="display: flex; gap: 16px; align-items: flex-start; overflow-x: auto; padding-bottom: 8px">
+
+<section aria-label="Gelen kutusu" style="flex: 0 0 300px; background: #EFEAE1; border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 10px; box-sizing: border-box">
+<div style="display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 8px">
+<span style="width: 8px; height: 8px; border-radius: 50%; background: #8A8174"></span>
+<h2 style="margin: 0; font-size: 15px; font-weight: 700">Gelen kutusu</h2>
+<span style="font-size: 13px; font-weight: 600; color: #5E574D">2</span>
+<button aria-label="Gelen kutusu sütun seçenekleri" class="btn-g" style="margin-left: auto; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; border: 0; background: transparent; border-radius: 10px; color: #5E574D; cursor: pointer">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg></button>
+</div>
+
+<article class="card-h" style="background: #FFFFFF; border: 1px solid #E6DFD3; border-radius: 14px; padding: 12px 14px 12px 6px; display: flex; gap: 4px; cursor: grab">
+<button aria-label="deneme8 görevini tamamla" style="width: 40px; height: 40px; flex: none; margin-top: -8px; display: flex; align-items: center; justify-content: center; background: none; border: 0; padding: 0; cursor: pointer"><span style="width: 20px; height: 20px; border-radius: 50%; border: 2px solid #B4432F; box-sizing: border-box"></span></button>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+<span style="font-size: 15px; font-weight: 600">deneme8</span>
+<div style="display: flex; align-items: center; gap: 8px">
+<span style="display: flex; align-items: center; gap: 6px; font-size: 13px; color: #5E574D">
+<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6h12M9 12h12M9 18h12M4 6l1 1 2-2M4 12h1M4 18h1"></path></svg>0/1</span>
+<span style="margin-left: auto; font-size: 12px; font-weight: 700; color: #9A3523; background: #FAEAE5; border-radius: 8px; padding: 2px 8px">Dün</span>
+</div>
+</div>
+</article>
+
+<article class="card-h" style="background: #FFFFFF; border: 1px solid #E6DFD3; border-radius: 14px; padding: 12px 14px 12px 6px; display: flex; gap: 4px; cursor: grab">
+<button aria-label="sdfsdfsd görevini tamamla" style="width: 40px; height: 40px; flex: none; margin-top: -8px; display: flex; align-items: center; justify-content: center; background: none; border: 0; padding: 0; cursor: pointer"><span style="width: 20px; height: 20px; border-radius: 50%; border: 2px solid #A39885; box-sizing: border-box"></span></button>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+<span style="font-size: 15px; font-weight: 600">sdfsdfsd</span>
+<div style="display: flex; align-items: center; gap: 8px">
+<span style="display: flex; align-items: center; gap: 6px; font-size: 13px; color: #5E574D">
+<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6h12M9 12h12M9 18h12M4 6l1 1 2-2M4 12h1M4 18h1"></path></svg>0/1</span>
+<span style="margin-left: auto; font-size: 12px; color: #6F675B">Tarih yok</span>
+</div>
+</div>
+</article>
+
+<button class="btn-g" style="height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 10px; background: transparent; border: 0; border-radius: 10px; font: inherit; font-size: 14px; font-weight: 600; color: #5E574D; cursor: pointer">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Görev ekle</button>
+</section>
+
+<section aria-label="Sürüyor" style="flex: 0 0 300px; background: #EFEAE1; border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 10px; box-sizing: border-box">
+<div style="display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 8px">
+<span style="width: 8px; height: 8px; border-radius: 50%; background: #2F5FA8"></span>
+<h2 style="margin: 0; font-size: 15px; font-weight: 700">Sürüyor</h2>
+<span style="font-size: 13px; font-weight: 600; color: #5E574D">1</span>
+<button aria-label="Sürüyor sütun seçenekleri" class="btn-g" style="margin-left: auto; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; border: 0; background: transparent; border-radius: 10px; color: #5E574D; cursor: pointer">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg></button>
+</div>
+
+<article class="card-h" style="background: #FFFFFF; border: 1px solid #E6DFD3; border-radius: 14px; padding: 12px 14px 12px 6px; display: flex; gap: 4px; cursor: grab">
+<button aria-label="test görevi görevini tamamla" style="width: 40px; height: 40px; flex: none; margin-top: -8px; display: flex; align-items: center; justify-content: center; background: none; border: 0; padding: 0; cursor: pointer"><span style="width: 20px; height: 20px; border-radius: 50%; border: 2px solid #A39885; box-sizing: border-box"></span></button>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+<span style="font-size: 15px; font-weight: 600">test görevi</span>
+<div role="img" aria-label="Alt adımların hepsi bitti" style="height: 4px; border-radius: 999px; background: #2F6B4F"></div>
+<div style="display: flex; align-items: center; gap: 8px">
+<span style="display: flex; align-items: center; gap: 6px; font-size: 13px; color: #22513B; font-weight: 600">
+<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6h12M9 12h12M9 18h12M4 6l1 1 2-2M4 12l1 1 2-2M4 18h1"></path></svg>1/1 · tamamlamaya hazır</span>
+<span style="margin-left: auto; font-size: 12px; font-weight: 600; color: #3D372F; background: #F1ECE3; border-radius: 8px; padding: 2px 8px">30 Ara</span>
+</div>
+</div>
+</article>
+
+<button class="btn-g" style="height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 10px; background: transparent; border: 0; border-radius: 10px; font: inherit; font-size: 14px; font-weight: 600; color: #5E574D; cursor: pointer">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Görev ekle</button>
+</section>
+
+<button class="add-col" style="flex: 0 0 300px; height: 64px; display: flex; align-items: center; justify-content: center; gap: 8px; background: transparent; border: 1.5px dashed #D9D0C1; border-radius: 16px; font: inherit; font-size: 15px; font-weight: 600; color: #5E574D; cursor: pointer">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Sütun ekle</button>
+</div>
+
+<p style="margin: 0; font-size: 13px; color: #6F675B; display: flex; align-items: center; gap: 8px">
+<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20"></path></svg>
+Kartları sürükleyerek sütunlar arasında taşı. Kısayol: kartı seç, ardından ← → tuşları.</p>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":960}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

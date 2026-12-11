@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Routune — Yeni görev penceresi</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&amp;family=Figtree:wght@400..700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.btn-p:hover{background:#265A42}
+.btn-g:hover{background:#F1ECE3;color:#1E1B17}
+.chip:hover{border-color:#C9BFAE;background:#FBF9F5}
+:focus-visible{outline:2px solid #2F6B4F;outline-offset:2px}
+input::placeholder,textarea::placeholder{color:#6F675B}
+</style>
+</helmet>
+<div style="width: 1440px; height: 960px; position: relative; overflow: hidden; background: #F7F4EE; font-family: 'Figtree', system-ui, -apple-system, sans-serif; font-size: 15px; line-height: 1.5; color: #1E1B17">
+
+<div aria-hidden="true" style="position: absolute; inset: 0; display: flex">
+<div style="width: 248px; background: #F1ECE3; border-right: 1px solid #E6DFD3"></div>
+<div style="flex: 1; padding: 104px 40px; display: flex; gap: 16px">
+<div style="width: 300px; height: 300px; border-radius: 16px; background: #EFEAE1"></div>
+<div style="width: 300px; height: 200px; border-radius: 16px; background: #EFEAE1"></div>
+<div style="width: 300px; height: 64px; border-radius: 16px; border: 1.5px dashed #D9D0C1"></div>
+</div>
+</div>
+<div aria-hidden="true" style="position: absolute; inset: 0; background: rgba(30,27,23,.42)"></div>
+
+<div role="dialog" aria-modal="true" aria-labelledby="yg-baslik" style="position: absolute; left: 50%; top: 88px; width: 600px; margin-left: -300px; background: #FFFFFF; border-radius: 20px; box-shadow: 0 24px 64px rgba(30,27,23,.28); display: flex; flex-direction: column">
+<div style="display: flex; align-items: center; gap: 12px; padding: 20px 20px 0 28px">
+<h2 id="yg-baslik" style="margin: 0; font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-size: 22px; font-weight: 600">Yeni görev</h2>
+<span style="font-size: 13px; color: #5E574D">Gelen kutusuna eklenecek</span>
+<button aria-label="Kapat" class="btn-g" style="margin-left: auto; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; background: transparent; border: 0; border-radius: 10px; color: #5E574D; cursor: pointer">
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+</div>
+
+<div style="padding: 16px 28px 8px; display: flex; flex-direction: column; gap: 4px">
+<label for="yg-ad" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Görevin adı</label>
+<input id="yg-ad" type="text" placeholder="Ne yapılacak?" style="height: 52px; border: 0; border-bottom: 2px solid #2F6B4F; padding: 0; font: inherit; font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-size: 24px; font-weight: 600; color: #1E1B17; outline: none; background: transparent">
+<label for="yg-not" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Not</label>
+<textarea id="yg-not" rows="2" placeholder="Not ekle (isteğe bağlı)" style="margin-top: 8px; border: 0; padding: 8px 0; resize: none; font: inherit; font-size: 15px; color: #1E1B17; outline: none; background: transparent"></textarea>
+</div>
+
+<div style="padding: 0 28px; display: flex; flex-direction: column">
+<div style="display: flex; align-items: center; gap: 16px; padding: 10px 0; border-top: 1px solid #F0EBE2">
+<span style="flex: 0 0 96px; display: flex; align-items: center; gap: 8px; font-size: 14px; color: #5E574D">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM15 3h4a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"></path></svg>Sütun</span>
+<button class="chip" aria-haspopup="listbox" style="height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 12px; background: #FFFFFF; border: 1px solid #E6DFD3; border-radius: 10px; font: inherit; font-size: 14px; font-weight: 600; color: #1E1B17; cursor: pointer"><span style="width: 8px; height: 8px; border-radius: 50%; background: #8A8174"></span>Gelen kutusu<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#5E574D" stroke-width="2" stroke-linecap="round"><path d="M6 9l6 6 6-6"></path></svg></button>
+</div>
+<div style="display: flex; align-items: center; gap: 16px; padding: 10px 0; border-top: 1px solid #F0EBE2">
+<span style="flex: 0 0 96px; display: flex; align-items: center; gap: 8px; font-size: 14px; color: #5E574D">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 4h12a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3zM16 2v4M8 2v4M3 10h18"></path></svg>Tarih</span>
+<div role="radiogroup" aria-label="Bitiş tarihi" style="display: flex; gap: 6px; flex-wrap: wrap">
+<button role="radio" aria-checked="true" style="height: 36px; padding: 0 12px; background: #E4EFE8; border: 1px solid #2F6B4F; border-radius: 10px; font: inherit; font-size: 14px; font-weight: 600; color: #183D2C; cursor: pointer">Bugün</button>
+<button role="radio" aria-checked="false" class="chip" style="height: 36px; padding: 0 12px; background: #FFFFFF; border: 1px solid #E6DFD3; border-radius: 10px; font: inherit; font-size: 14px; font-weight: 600; color: #1E1B17; cursor: pointer">Yarın</button>
+<button role="radio" aria-checked="false" class="chip" style="height: 36px; padding: 0 12px; background: #FFFFFF; border: 1px solid #E6DFD3; border-radius: 10px; font: inherit; font-size: 14px; font-weight: 600; color: #1E1B17; cursor: pointer">Hafta sonu</button>
+<button class="chip" style="height: 36px; display: flex; align-items: center; gap: 6px; padding: 0 12px; background: #FFFFFF; border: 1px solid #E6DFD3; border-radius: 10px; font: inherit; font-size: 14px; font-weight: 600; color: #5E574D; cursor: pointer">Tarih seç…</button>
+</div>
+</div>
+<div style="display: flex; align-items: center; gap: 16px; padding: 10px 0; border-top: 1px solid #F0EBE2">
+<span style="flex: 0 0 96px; display: flex; align-items: center; gap: 8px; font-size: 14px; color: #5E574D">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 22V4M5 4h12l-2.5 4.5L17 13H5"></path></svg>Hedef</span>
+<button class="chip" aria-haspopup="listbox" style="height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 12px; background: #FFFFFF; border: 1px dashed #D9D0C1; border-radius: 10px; font: inherit; font-size: 14px; font-weight: 600; color: #5E574D; cursor: pointer">Hedef seç<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 9l6 6 6-6"></path></svg></button>
+</div>
+<div style="display: flex; align-items: center; gap: 16px; padding: 10px 0; border-top: 1px solid #F0EBE2">
+<span style="flex: 0 0 96px; display: flex; align-items: center; gap: 8px; font-size: 14px; color: #5E574D">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"></path></svg>Etiketler</span>
+<button class="chip" style="height: 36px; display: flex; align-items: center; gap: 6px; padding: 0 12px; background: #FFFFFF; border: 1px dashed #D9D0C1; border-radius: 10px; font: inherit; font-size: 14px; font-weight: 600; color: #5E574D; cursor: pointer">
+<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Etiket ekle</button>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; padding: 12px 0 16px; border-top: 1px solid #F0EBE2">
+<span style="display: flex; align-items: center; gap: 8px; font-size: 14px; color: #5E574D">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6h12M9 12h12M9 18h12M4 6l1 1 2-2M4 12h1M4 18h1"></path></svg>Alt adımlar</span>
+<div style="display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 12px; border-radius: 10px; background: #F7F4EE">
+<span style="width: 18px; height: 18px; border-radius: 50%; border: 2px solid #A39885; box-sizing: border-box"></span>
+<label for="yg-alt" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Alt adım ekle</label>
+<input id="yg-alt" type="text" placeholder="Alt adım ekle, Enter ile bir sonrakine geç" style="flex: 1; height: 36px; border: 0; background: transparent; font: inherit; font-size: 14px; color: #1E1B17; outline: none">
+</div>
+</div>
+</div>
+
+<div style="display: flex; align-items: center; gap: 10px; padding: 16px 20px 16px 28px; border-top: 1px solid #E6DFD3; background: #FBF9F5; border-radius: 0 0 20px 20px">
+<label style="display: flex; align-items: center; gap: 8px; font-size: 14px; color: #3D372F; cursor: pointer">
+<input type="checkbox" style="width: 18px; height: 18px; accent-color: #2F6B4F; margin: 0">Bir tane daha ekle</label>
+<button class="btn-g" style="margin-left: auto; height: 44px; padding: 0 16px; background: transparent; border: 0; border-radius: 12px; font: inherit; font-weight: 600; color: #5E574D; cursor: pointer">İptal</button>
+<button class="btn-p" style="height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 18px; background: #2F6B4F; color: #FFFFFF; border: 0; border-radius: 12px; font: inherit; font-weight: 600; cursor: pointer">Görevi ekle<kbd style="font-family: inherit; font-size: 12px; font-weight: 600; background: rgba(255,255,255,.18); border-radius: 6px; padding: 1px 6px">⌘↵</kbd></button>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":960}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
