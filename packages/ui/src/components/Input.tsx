@@ -161,3 +161,52 @@ export type TextareaProps = Omit<InputProps, "multiline">;
 export function Textarea(props: TextareaProps) {
   return <Input {...props} multiline />;
 }
+
+export interface HeadlineInputProps extends Omit<TextInputProps, "style"> {
+  /** Accessible name; the placeholder is what is seen. */
+  label: string;
+  error?: string | null | undefined;
+}
+
+/** The name of the thing being made, typed large on a single underline (design "Yeni görev"). */
+export function HeadlineInput({ label, error, onFocus, onBlur, ...rest }: HeadlineInputProps) {
+  const c = themes[useScheme()];
+  const [focused, setFocused] = useState(false);
+  const invalid = typeof error === "string" && error.length > 0;
+  return (
+    <View style={{ gap: 6 }}>
+      <TextInput
+        accessibilityLabel={label}
+        aria-invalid={invalid}
+        placeholderTextColor={c["ink-subtle"]}
+        onFocus={(e) => {
+          setFocused(true);
+          onFocus?.(e);
+        }}
+        onBlur={(e) => {
+          setFocused(false);
+          onBlur?.(e);
+        }}
+        style={[
+          {
+            height: 52,
+            borderBottomWidth: 2,
+            borderColor: invalid ? c.danger : focused ? c.primary : c["border-strong"],
+            fontFamily: fontFor("display", 600),
+            fontSize: 24,
+            color: c.ink,
+            ...webTransition(),
+          },
+          // The underline draws focus.
+          { outlineStyle: "none" } as object,
+        ]}
+        {...rest}
+      />
+      {invalid ? (
+        <Text variant="meta" tone="danger" accessibilityRole="alert">
+          {error}
+        </Text>
+      ) : null}
+    </View>
+  );
+}

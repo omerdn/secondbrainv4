@@ -8,6 +8,7 @@ import {
   draftOf,
   emptyDraft,
   itemPatch,
+  quickDueDays,
 } from "@/features/tasks/model";
 import { addDays, isDay } from "@/lib/dates";
 import { i18n } from "@/lib/i18n";
@@ -85,6 +86,21 @@ beforeEach(async () => {
   resetCredentials();
   await act(async () => {
     await i18n.changeLanguage("tr");
+  });
+});
+
+describe("quick due days (T7.8.14)", () => {
+  it("offers the coming Saturday only when it is neither today nor tomorrow", () => {
+    // 2026-12-07 is a Monday.
+    expect(quickDueDays("2026-12-07")).toEqual([
+      { key: "today", day: "2026-12-07" },
+      { key: "tomorrow", day: "2026-12-08" },
+      { key: "weekend", day: "2026-12-12" },
+    ]);
+    expect(quickDueDays("2026-12-10").at(-1)).toEqual({ key: "weekend", day: "2026-12-12" });
+    for (const day of ["2026-12-11", "2026-12-12", "2026-12-13"]) {
+      expect(quickDueDays(day).map(({ key }) => key)).toEqual(["today", "tomorrow"]);
+    }
   });
 });
 
@@ -172,6 +188,52 @@ describe("tasks screen", () => {
     await waitFor(() => {
       expect(screen.queryByText(warning)).toBeNull();
     });
+  });
+
+  it("goes to the next subtask line with Enter and adds one at the end (T7.8.14)", async () => {
+    const server = fakeServer({
+      ...routes,
+      "GET /items/filter": () => json(200, { items: [], next_cursor: null }),
+    });
+    await open(server, "/tasks");
+    await fireEvent.press(await screen.findByRole("button", { name: "Yeni görev" }));
+    expect(screen.getByText("Gelen kutusuna eklenecek")).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText("Başlık"), "Raporu yaz");
+    await fireEvent.press(screen.getByRole("button", { name: "İleri" }));
+    // An empty last line adds nothing.
+    await fireEvent(screen.getByLabelText("Alt adım 1"), "submitEditing");
+    expect(screen.queryByLabelText("Alt adım 2")).toBeNull();
+    await fireEvent.changeText(screen.getByLabelText("Alt adım 1"), "Taslak");
+    await fireEvent(screen.getByLabelText("Alt adım 1"), "submitEditing");
+    expect(screen.getByLabelText("Alt adım 2")).toBeTruthy();
+    // From a line in the middle it only moves on.
+    await fireEvent(screen.getByLabelText("Alt adım 1"), "submitEditing");
+    expect(screen.queryByLabelText("Alt adım 3")).toBeNull();
+  });
+
+  it("keeps the window open with an empty form to add another one (T7.8.14)", async () => {
+    const server = fakeServer({
+      ...routes,
+      "GET /items/filter": () => json(200, { items: [], next_cursor: null }),
+      "POST /tasks": () => json(201, task),
+    });
+    await open(server, "/tasks");
+    await fireEvent.press(await screen.findByRole("button", { name: "Yeni görev" }));
+    await fireEvent.changeText(screen.getByLabelText("Başlık"), "Raporu yaz");
+    await fireEvent.press(screen.getByRole("button", { name: "İleri" }));
+    await fireEvent.changeText(screen.getByLabelText("Alt adım 1"), "Taslak");
+    await fireEvent.press(screen.getByRole("button", { name: "İleri" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Atla" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Bitiş: Bugün" }));
+    await fireEvent.press(screen.getByRole("button", { name: "İleri" }));
+    await fireEvent.press(screen.getByRole("checkbox", { name: "Bir tane daha ekle" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Oluştur" }));
+    await waitFor(() => {
+      expect(screen.getByLabelText("Başlık").props.value).toBe("");
+    });
+    expect(screen.getByText(/^".*" oluşturuldu\.$/)).toBeTruthy();
+    expect(screen.getByText("Adım 1 / 5")).toBeTruthy();
+    expect(mutation(server)).toHaveLength(1);
   });
 
   it("keeps the form when creating fails", async () => {

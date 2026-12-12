@@ -20,6 +20,7 @@ import {
   completionChoice,
   describeCompletion,
   describePlan,
+  planLine,
   distributiveTr,
 } from "@/features/routines/describe";
 import {
@@ -254,6 +255,14 @@ describe("routine plan model (R1-R3, R13)", () => {
     expect(describePlan("nonsense", t, "tr")).toBe("Özel plan");
   });
 
+  it("sums the plan being typed up in one line, without what is unfinished (T7.8.14)", () => {
+    const t = i18n.t.bind(i18n);
+    const form = { ...emptyForm("2026-11-23", "Europe/Istanbul"), reminders: ["09:00"] };
+    expect(planLine(form, t, "tr")).toBe("Her gün · günde 1 kez · 09:00");
+    expect(planLine({ ...form, interval: "", dailyTarget: "" }, t, "tr")).toBe("09:00");
+    expect(planLine({ ...form, frequency: "weekly" }, t, "tr")).toBe("günde 1 kez · 09:00");
+  });
+
   it("finds today in the routine's zone", () => {
     const late = new Date("2026-11-23T22:30:00Z");
     expect(todayIn("Europe/Istanbul", late)).toBe("2026-11-24");
@@ -375,11 +384,13 @@ describe("routines screen (R1-R3, R13)", () => {
     // Every field is also on the summary, still editable (UX11).
     await fireEvent.press(screen.getByRole("button", { name: "İleri" }));
     await toSummary();
-    await fireEvent.press(screen.getByRole("button", { name: "Haftalık" }));
+    await fireEvent.press(screen.getByRole("radio", { name: "Haftalık" }));
     expect(screen.getByText("Önizleme için planı tamamla.")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Pzt" }));
     await fireEvent.press(screen.getByRole("button", { name: "Per" }));
-    await fireEvent.changeText(screen.getByLabelText("Günlük hedef (kaç kez)"), "8");
+    expect(screen.getByRole("button", { name: "Günlük hedefi azalt" })).toBeDisabled();
+    await fireEvent.changeText(screen.getByLabelText("Günlük hedef (kaç kez)"), "7");
+    await fireEvent.press(screen.getByRole("button", { name: "Günlük hedefi artır" }));
     await fireEvent.changeText(screen.getByLabelText("Başlangıç"), "23.11.2026");
     await fireEvent.changeText(screen.getByLabelText("Saat dilimi"), "Europe/Istanbul");
     // R13, T7.7.11: hour and minute are separate fields; no ":" is typed.
@@ -418,12 +429,12 @@ describe("routines screen (R1-R3, R13)", () => {
     // Every field is also on the summary, still editable (UX11).
     await fireEvent.press(screen.getByRole("button", { name: "İleri" }));
     await toSummary();
-    await fireEvent.press(screen.getByRole("button", { name: "Aylık" }));
+    await fireEvent.press(screen.getByRole("radio", { name: "Aylık" }));
     await fireEvent.press(screen.getByRole("button", { name: "Son gün" }));
     expect(
       within(screen.getByLabelText("Sonraki tekrarlar")).getByText("Her ay: Son gün"),
     ).toBeTruthy();
-    await fireEvent.press(screen.getByRole("button", { name: "Yıllık" }));
+    await fireEvent.press(screen.getByRole("radio", { name: "Yıllık" }));
     await fireEvent.press(screen.getByRole("button", { name: "Mart" }));
     await fireEvent.changeText(screen.getByLabelText("Gün"), "8");
     await fireEvent.press(screen.getByRole("button", { name: "Tarihi ekle" }));

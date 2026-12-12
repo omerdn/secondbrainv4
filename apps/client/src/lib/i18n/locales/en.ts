@@ -610,6 +610,7 @@ export const en: Catalog = {
     deleteColumn: "Delete column",
   },
   wizard: {
+    cancel: "Cancel",
     progress: "Step {{current}} of {{total}}",
     back: "Back",
     skip: "Skip",
@@ -627,6 +628,19 @@ export const en: Catalog = {
     shareConfirm: "Create and share",
   },
   tasks: {
+    titlePlaceholder: "What needs doing?",
+    descriptionPlaceholder: "Add a note (optional)",
+    toInbox: "Goes to your inbox",
+    subtaskPlaceholder: "Add a subtask, Enter for the next one",
+    another: "Add another one",
+    created: '"{{title}}" was created.',
+    quickDue: {
+      label: "Quick due:",
+      today: "Today",
+      tomorrow: "Tomorrow",
+      weekend: "Weekend",
+      for: "Due: {{day}}",
+    },
     summary_one: "{{count}} task",
     summary_other: "{{count}} tasks",
     summaryLate_one: "{{count}} task · {{late}} left behind",
@@ -1726,6 +1740,10 @@ export const en: Catalog = {
     },
   },
   routines: {
+    titleExample: "E.g. Morning stretch",
+    targetHint: "Raise it for things spread over the day, like water",
+    targetLess: "Lower the daily target",
+    targetMore: "Raise the daily target",
     page: {
       count_one: "{{count}} routine",
       count_other: "{{count}} routines",

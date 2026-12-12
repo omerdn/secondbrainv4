@@ -614,6 +614,7 @@ export const tr = {
     deleteColumn: "Sütunu sil",
   },
   wizard: {
+    cancel: "Vazgeç",
     progress: "Adım {{current}} / {{total}}",
     back: "Geri",
     skip: "Atla",
@@ -631,6 +632,19 @@ export const tr = {
     shareConfirm: "Oluştur ve paylaş",
   },
   tasks: {
+    titlePlaceholder: "Ne yapılacak?",
+    descriptionPlaceholder: "Not ekle (isteğe bağlı)",
+    toInbox: "Gelen kutusuna eklenecek",
+    subtaskPlaceholder: "Alt adım ekle, Enter ile bir sonrakine geç",
+    another: "Bir tane daha ekle",
+    created: '"{{title}}" oluşturuldu.',
+    quickDue: {
+      label: "Hızlı bitiş:",
+      today: "Bugün",
+      tomorrow: "Yarın",
+      weekend: "Hafta sonu",
+      for: "Bitiş: {{day}}",
+    },
     summary_one: "{{count}} görev",
     summary_other: "{{count}} görev",
     summaryLate_one: "{{count}} görev · {{late}} tanesi geride kaldı",
@@ -1735,6 +1749,10 @@ export const tr = {
     },
   },
   routines: {
+    titleExample: "Örn. Sabah esnemesi",
+    targetHint: "Su gibi gün içine yayılanlar için artır",
+    targetLess: "Günlük hedefi azalt",
+    targetMore: "Günlük hedefi artır",
     page: {
       count_one: "{{count}} rutin",
       count_other: "{{count}} rutin",

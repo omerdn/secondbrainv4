@@ -1,6 +1,20 @@
 import { useApi, useIdempotentMutation } from "@secondbrain/api-client/react";
 import type { CreateRoutineRequest, Routine } from "@secondbrain/api-types";
-import { IconButton, Input, Sheet, SplitLayout, TagChip, Text } from "@secondbrain/ui";
+import {
+  FieldRow,
+  Icon,
+  IconButton,
+  Input,
+  NumberStepper,
+  SegmentedControl,
+  SplitLayout,
+  StatePressable,
+  TagChip,
+  Text,
+  themes,
+  useScheme,
+  webTransition,
+} from "@secondbrain/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -14,21 +28,16 @@ import {
   PagesField,
   useShareAfterCreate,
 } from "@/lib/creation";
-import {
-  firstInvalid,
-  useWizard,
-  WizardFooter,
-  WizardProgress,
-  type WizardStep,
-} from "@/lib/wizard";
+import { firstInvalid, useWizard, type WizardStep, WizardWindow } from "@/lib/wizard";
 import { attachTags, TagSelect, useAttachWarning } from "@/lib/tags";
 import { type Placement, TeamPlacementFields, teamField } from "@/lib/teams";
 
 import { deviceTimeZone, todayIn, DateField, useDateFormat } from "@/lib/dates";
 
-import { describePlan, formatDay, formatMonthDay, monthName } from "./describe";
+import { describePlan, formatDay, formatMonthDay, monthName, planLine } from "./describe";
 import {
   addReminder,
+  DAILY_TARGET_MAX,
   buildRrule,
   emptyForm,
   FREQUENCIES,
@@ -102,6 +111,47 @@ function PlanPreview({ form }: { form: RoutineForm }) {
   );
 }
 
+/** One weekday of the plan: filled when chosen (design "Belirli günler"). */
+function DayToggle({
+  label,
+  selected,
+  onPress,
+}: {
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+}) {
+  const c = themes[useScheme()];
+  return (
+    <StatePressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ selected }}
+      aria-pressed={selected}
+      onPress={onPress}
+      className="flex-1 items-center justify-center"
+      style={({ hovered }) => ({
+        height: 44,
+        borderRadius: 12,
+        borderWidth: 1,
+        borderColor: selected ? c.primary : hovered ? c["border-hover"] : c.border,
+        backgroundColor: selected ? c.primary : c.surface,
+        ...webTransition(),
+      })}
+    >
+      <Text
+        variant="small"
+        weight={selected ? 700 : 600}
+        tone="inherit"
+        numberOfLines={1}
+        style={{ color: selected ? c["on-primary"] : c["ink-2"] }}
+      >
+        {label}
+      </Text>
+    </StatePressable>
+  );
+}
+
 /**
  * Creates a routine step by step (PRD UX11): title, plan, daily target and reminders, pages to
  * link (optional), then tags, team and members, and a summary where everything stays editable
@@ -117,6 +167,7 @@ export function RoutineFormSheet({
   onCreated: (routine: Routine) => void;
 }) {
   const { t, i18n } = useTranslation();
+  const c = themes[useScheme()];
   const api = useApi();
   const client = useQueryClient();
   const initial = () => {
@@ -256,6 +307,7 @@ export function RoutineFormSheet({
     <View className="gap-3">
       <Input
         label={t("routines.fields.title")}
+        placeholder={t("routines.titleExample")}
         value={form.title}
         error={errorOf("title")}
         onChangeText={(title) => {
@@ -268,18 +320,18 @@ export function RoutineFormSheet({
     <View className="gap-3">
       <View className="gap-1.5">
         <Label>{t("routines.fields.frequency")}</Label>
-        <View className="flex-row flex-wrap gap-2">
-          {FREQUENCIES.map((frequency) => (
-            <TagChip
-              key={frequency}
-              label={t(`routines.frequency.${frequency}`)}
-              selected={form.frequency === frequency}
-              onPress={() => {
-                update({ frequency });
-              }}
-            />
-          ))}
-        </View>
+        <SegmentedControl
+          fill
+          label={t("routines.fields.frequency")}
+          segments={FREQUENCIES.map((value) => ({
+            value,
+            label: t(`routines.frequency.${value}`),
+          }))}
+          value={form.frequency}
+          onChange={(frequency) => {
+            update({ frequency });
+          }}
+        />
       </View>
       <Input
         label={t("routines.fields.interval", {
@@ -296,9 +348,9 @@ export function RoutineFormSheet({
       {form.frequency === "weekly" ? (
         <View className="gap-1.5">
           <Label>{t("routines.fields.weekdays")}</Label>
-          <View className="flex-row flex-wrap gap-2">
+          <View className="flex-row" style={{ gap: 6 }}>
             {WEEKDAYS.map((code) => (
-              <TagChip
+              <DayToggle
                 key={code}
                 label={t(`routines.weekday.${code}`)}
                 selected={form.weekdays.includes(code)}
@@ -375,38 +427,50 @@ export function RoutineFormSheet({
           <FieldError message={errorOf("yearlyDates")} />
         </View>
       ) : null}
-      <DateField
-        label={t("routines.fields.startDate")}
-        value={form.startDate}
-        error={errorOf("startDate")}
-        onChange={(startDate) => {
-          update({ startDate });
-        }}
-      />
-      <DateField
-        label={t("routines.fields.endDate")}
-        value={form.endDate}
-        error={errorOf("endDate")}
-        onChange={(endDate) => {
-          update({ endDate });
-        }}
-      />
+      <FieldRow>
+        <DateField
+          label={t("routines.fields.startDate")}
+          value={form.startDate}
+          error={errorOf("startDate")}
+          onChange={(startDate) => {
+            update({ startDate });
+          }}
+        />
+        <DateField
+          label={t("routines.fields.endDate")}
+          value={form.endDate}
+          error={errorOf("endDate")}
+          onChange={(endDate) => {
+            update({ endDate });
+          }}
+        />
+      </FieldRow>
       <PlanPreview form={form} />
     </View>
   );
   const targetSection = (
     <View className="gap-3">
-      <Input
+      <NumberStepper
         label={t("routines.fields.dailyTarget")}
+        hint={t("routines.targetHint")}
         value={form.dailyTarget}
-        keyboardType="number-pad"
-        maxLength={3}
+        max={DAILY_TARGET_MAX}
+        decreaseLabel={t("routines.targetLess")}
+        increaseLabel={t("routines.targetMore")}
         error={errorOf("dailyTarget")}
         onChangeText={(dailyTarget) => {
           update({ dailyTarget });
         }}
       />
-      <View className="gap-1.5">
+      <View
+        style={{
+          gap: 8,
+          paddingHorizontal: 16,
+          paddingVertical: 14,
+          borderRadius: 14,
+          backgroundColor: c.bg,
+        }}
+      >
         <TimeField
           label={t("routines.fields.reminder")}
           hour={hour}
@@ -506,31 +570,39 @@ export function RoutineFormSheet({
 
   return (
     <>
-      <Sheet
+      <WizardWindow
         visible={visible}
         onClose={onClose}
         title={t("routines.new")}
-        closeLabel={t("tags.close")}
-        size="wide"
-        footer={
-          <WizardFooter
-            wizard={wizard}
-            finishLabel={t("routines.create")}
-            busy={create.isPending}
-            onFinish={submit}
-          />
+        icon={
+          <View
+            className="items-center justify-center"
+            style={{
+              width: 36,
+              height: 36,
+              borderRadius: 10,
+              backgroundColor: c["type-rutin-soft"],
+            }}
+          >
+            <Icon icon="routine" size={18} strokeWidth={2} color={c["amber-icon"]} />
+          </View>
+        }
+        steps={steps}
+        wizard={wizard}
+        finishLabel={t("routines.create")}
+        busy={create.isPending}
+        onFinish={submit}
+        error={create.isError ? t("routines.saveFailed") : undefined}
+        note={
+          wizard.index === 0 ? null : (
+            <Text variant="meta" weight={400} tone="muted" numberOfLines={2}>
+              {planLine(form, t, i18n.language)}
+            </Text>
+          )
         }
       >
-        <View className="gap-4">
-          <WizardProgress index={wizard.index} steps={steps} />
-          {body}
-          {create.isError ? (
-            <Text tone="danger" accessibilityRole="alert">
-              {t("routines.saveFailed")}
-            </Text>
-          ) : null}
-        </View>
-      </Sheet>
+        {body}
+      </WizardWindow>
       {dialog}
     </>
   );

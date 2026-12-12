@@ -1,6 +1,6 @@
 import { useApi, useIdempotentMutation } from "@secondbrain/api-client/react";
 import type { CreateGoalRequest, Goal } from "@secondbrain/api-types";
-import { FieldRow, Input, Sheet, SplitLayout, Text, useToast } from "@secondbrain/ui";
+import { FieldRow, Input, SplitLayout, Text, useToast } from "@secondbrain/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -11,13 +11,7 @@ import { DateField } from "@/lib/dates";
 import { useSession } from "@/features/auth";
 import { attachTags, TagSelect, useAttachWarning } from "@/lib/tags";
 import { type Placement, TeamPlacementFields, teamField } from "@/lib/teams";
-import {
-  firstInvalid,
-  useWizard,
-  WizardFooter,
-  WizardProgress,
-  type WizardStep,
-} from "@/lib/wizard";
+import { firstInvalid, useWizard, type WizardStep, WizardWindow } from "@/lib/wizard";
 
 import { GoalPicksField } from "./GoalPicksField";
 import {
@@ -266,30 +260,18 @@ export function GoalFormSheet({
   })();
 
   return (
-    <Sheet
+    <WizardWindow
       visible={visible}
       onClose={onClose}
       title={t("goals.new")}
-      closeLabel={t("tags.close")}
-      size="wide"
-      footer={
-        <WizardFooter
-          wizard={wizard}
-          finishLabel={t("goals.create")}
-          busy={create.isPending}
-          onFinish={submit}
-        />
-      }
+      steps={steps}
+      wizard={wizard}
+      finishLabel={t("goals.create")}
+      busy={create.isPending}
+      onFinish={submit}
+      error={create.isError ? t("goals.saveFailed") : undefined}
     >
-      <View className="gap-4">
-        <WizardProgress index={wizard.index} steps={steps} />
-        {body}
-        {create.isError ? (
-          <Text tone="danger" accessibilityRole="alert">
-            {t("goals.saveFailed")}
-          </Text>
-        ) : null}
-      </View>
-    </Sheet>
+      {body}
+    </WizardWindow>
   );
 }

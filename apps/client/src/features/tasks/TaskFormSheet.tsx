@@ -1,6 +1,6 @@
 import { useApi, useIdempotentMutation } from "@secondbrain/api-client/react";
 import type { CreateTaskRequest, Task } from "@secondbrain/api-types";
-import { IconButton, InlineWarning, Input, Sheet, SplitLayout, Text } from "@secondbrain/ui";
+import { Checkbox, SplitLayout, Text, useToast } from "@secondbrain/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -16,13 +16,7 @@ import {
 } from "@/lib/creation";
 import { attachTags, TagSelect, useAttachWarning } from "@/lib/tags";
 import { type Placement, TeamPlacementFields, teamField } from "@/lib/teams";
-import {
-  firstInvalid,
-  useWizard,
-  WizardFooter,
-  WizardProgress,
-  type WizardStep,
-} from "@/lib/wizard";
+import { firstInvalid, useWizard, type WizardStep, WizardWindow } from "@/lib/wizard";
 
 import {
   createRequest,
@@ -32,6 +26,7 @@ import {
   emptyDraft,
   type TaskDraft,
 } from "./model";
+import { SubtaskRows } from "./SubtaskRows";
 import { TaskFields } from "./TaskFields";
 
 /**
@@ -64,6 +59,9 @@ export function TaskFormSheet({
   const [errors, setErrors] = useState<DraftErrors>({});
   const [tagIds, setTagIds] = useState<string[]>([]);
   const [extras, setExtras] = useState<CreationExtras>(() => emptyExtras("assignee"));
+  // "Bir tane daha ekle": creating keeps the window open with an empty form.
+  const [another, setAnother] = useState(false);
+  const toast = useToast();
   const warnUntagged = useAttachWarning();
   const { share, dialog } = useShareAfterCreate();
   const changeDraft = (changes: Partial<TaskDraft>) => {
@@ -121,11 +119,23 @@ export function TaskFormSheet({
         await client.invalidateQueries({ queryKey: ["tasks"] });
         share(task.item.id, extras, key, () => {
           reset();
+          if (another) {
+            void client.invalidateQueries({ queryKey: ["board"] });
+            toast.show({
+              message: t("tasks.created", { title: task.item.title }),
+              tone: "success",
+            });
+            return;
+          }
           onCreated(task);
         });
       },
     },
   );
+  const close = () => {
+    setAnother(false);
+    onClose();
+  };
   const submit = () => {
     const invalid = firstInvalid(steps);
     if (invalid !== null) {
@@ -139,45 +149,25 @@ export function TaskFormSheet({
   };
 
   const textSection = (
-    <TaskFields parts="text" draft={draft} errors={errors} onChange={changeDraft} />
+    <TaskFields
+      creating
+      autoFocus={!wizard.onSummary}
+      parts="text"
+      draft={draft}
+      errors={errors}
+      onChange={changeDraft}
+    />
   );
   const subtasksSection = (
-    <View className="gap-3">
-      {subtasks.map((title, index) => (
-        <View key={index} className="flex-row items-end gap-2">
-          <Input
-            className="flex-1"
-            label={t("tasks.subtaskNumber", { number: index + 1 })}
-            value={title}
-            maxLength={500}
-            onChangeText={(value) => {
-              if (value.trim() !== "") setSubtaskMissing(false);
-              setSubtasks((rows) => rows.map((row, at) => (at === index ? value : row)));
-            }}
-          />
-          <IconButton
-            icon="delete"
-            tone="danger"
-            label={t("tasks.remove")}
-            accessibilityLabel={t("tasks.removeNumber", { number: index + 1 })}
-            onPress={() => {
-              setSubtasks((rows) => rows.filter((_, at) => at !== index));
-            }}
-          />
-        </View>
-      ))}
-      <View className="self-start">
-        <IconButton
-          icon="add"
-          tone="primary"
-          label={t("tasks.addSubtask")}
-          onPress={() => {
-            setSubtasks((rows) => [...rows, ""]);
-          }}
-        />
-      </View>
-      <InlineWarning visible={subtaskMissing} message={t("tasks.subtasksRequired")} />
-    </View>
+    <SubtaskRows
+      autoFocus={!wizard.onSummary}
+      rows={subtasks}
+      missing={subtaskMissing}
+      onChange={(rows) => {
+        if (subtaskTitles(rows).length > 0) setSubtaskMissing(false);
+        setSubtasks(rows);
+      }}
+    />
   );
   const pagesSection = (
     <PagesField
@@ -189,7 +179,7 @@ export function TaskFormSheet({
     />
   );
   const datesSection = (
-    <TaskFields parts="dates" draft={draft} errors={errors} onChange={changeDraft} />
+    <TaskFields creating parts="dates" draft={draft} errors={errors} onChange={changeDraft} />
   );
   const peopleSection = (
     <>
@@ -243,31 +233,25 @@ export function TaskFormSheet({
   })();
   return (
     <>
-      <Sheet
+      <WizardWindow
         visible={visible}
-        onClose={onClose}
+        onClose={close}
         title={t("tasks.new")}
-        closeLabel={t("tags.close")}
-        size="wide"
-        footer={
-          <WizardFooter
-            wizard={wizard}
-            finishLabel={t("tasks.create")}
-            busy={create.isPending}
-            onFinish={submit}
-          />
+        subtitle={placement === null ? t("tasks.toInbox") : undefined}
+        steps={steps}
+        wizard={wizard}
+        finishLabel={t("tasks.create")}
+        busy={create.isPending}
+        onFinish={submit}
+        error={create.isError ? t("tasks.saveFailed") : undefined}
+        note={
+          wizard.onSummary ? (
+            <Checkbox checked={another} label={t("tasks.another")} onChange={setAnother} />
+          ) : null
         }
       >
-        <View className="gap-4">
-          <WizardProgress index={wizard.index} steps={steps} />
-          {body}
-          {create.isError ? (
-            <Text tone="danger" accessibilityRole="alert">
-              {t("tasks.saveFailed")}
-            </Text>
-          ) : null}
-        </View>
-      </Sheet>
+        {body}
+      </WizardWindow>
       {dialog}
     </>
   );
