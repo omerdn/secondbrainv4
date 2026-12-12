@@ -26,8 +26,12 @@ Yardımcı değişkenler: `SPIKE_LOGIN="sunucu|e-posta|şifre"` doğrudan giriş
 1. Son çalışmanın `slint-spike-windows` paketini indirip açın.
 2. `slint-spike.exe` dosyasını çalıştırın. İmzasız olduğu için SmartScreen uyarırsa "Ek bilgi → Yine de çalıştır".
 3. `VCRUNTIME140.dll` eksik derse Microsoft Visual C++ Redistributable (x64) kurulmalıdır.
-4. Sunucu adresi hazır gelir (`https://api.routune.dev`). Kendi hesabınızla girin; uygulama yalnız okur, görevlerinizi listeler.
-5. Bakılacaklar: pencere açılıyor mu, Türkçe harfler ve yazı netliği, kaydırma, "Akşam" düğmesi, boştayken Görev Yöneticisi'nde CPU.
+4. Sunucu adresi hazır gelir (`https://api.routune.dev`); kendi hesabınızla girin. **Dikkat:** "Sayfa" sekmesinde yazdıklarınız ve "Pano"da taşıdığınız kartlar gerçek hesabınıza kaydolur. Önce web'den boş bir deneme sayfası açın ve yalnız onda yazın; panoda taşıdığınız kartı geri koyun.
+5. **Görevler:** pencere açılıyor mu, Türkçe harfler ve yazı netliği, kaydırma, "Akşam" düğmesi.
+6. **Sayfa:** deneme sayfasında yazma, Enter, fareyle seçme, Ctrl+B, Ctrl+C / Ctrl+V, Ctrl+Z.
+7. **Pano:** bir kartı fareyle başka sütuna taşıyın; alt kenarda bekleyince sütun kayıyor mu.
+8. **Narrator** (Ctrl+Win+Enter ile açılır ve kapanır): Tab ile gezinirken düğme adlarını ve alanları okuyor mu.
+9. Boştayken Görev Yöneticisi'nde CPU.
 
 ## Editör denemesi (T8.1.3)
 
@@ -38,3 +42,7 @@ Kod `src/editor/` altındadır: `doc.rs` (belge), `layout.rs` (yerleşim), `core
 - `SPIKE_TYPE=200` 200 tuşa basar ve gecikmeyi yazar. `SPIKE_COUNT=letters|enter` yalnız `Q` yazar (kayıp sayımı), `SPIKE_STORM=1` karışık işlem yapar, `SPIKE_DUMP=dosya` sonda belgeyi yazar.
 
 Web editörüyle eş zamanlı denemede iki istemci **aynı sunucu sürecine** bağlanmalıdır; düzenleme odaları sunucunun belleğindedir.
+
+## Pano denemesi (T8.1.5)
+
+Kurallar `src/board.rs`, görünüm `ui/board.slint`. `SPIKE_TAB=4` panoyu açar. `SPIKE_DEMO=board|board-mid|board-edge` kart taşır, `SPIKE_BENCH=1` kaydırıp kare sürelerini yazar (`SLINT_BACKEND=winit-femtovg` ile; Skia macOS'ta bildirim vermez). Android'de kare hızı ölçerken emülatör `-gpu host` ile açılmalıdır; varsayılan yazılımsal çizimde her uygulama yaklaşık 6 kare/sn'dir.
