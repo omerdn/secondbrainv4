@@ -1,6 +1,6 @@
 import type { CreateTaskRequest, Task, UpdateTaskRequest } from "@secondbrain/api-types";
 
-import { isDay } from "@/lib/dates";
+import { addDays, isDay } from "@/lib/dates";
 
 export interface TaskDraft {
   title: string;
@@ -10,6 +10,24 @@ export interface TaskDraft {
 }
 
 export const emptyDraft: TaskDraft = { title: "", description: "", startDate: "", dueDate: "" };
+
+/**
+ * The due days offered with one press (design "Yeni görev"): today, tomorrow and the coming
+ * Saturday, left out when it is already one of the two or today is Sunday.
+ */
+export function quickDueDays(
+  today: string,
+): { key: "today" | "tomorrow" | "weekend"; day: string }[] {
+  const weekday = new Date(`${today}T00:00:00Z`).getUTCDay();
+  const days: { key: "today" | "tomorrow" | "weekend"; day: string }[] = [
+    { key: "today", day: today },
+    { key: "tomorrow", day: addDays(today, 1) },
+  ];
+  if (weekday >= 1 && weekday <= 4) {
+    days.push({ key: "weekend", day: addDays(today, 6 - weekday) });
+  }
+  return days;
+}
 
 export type DraftField = "title" | "startDate" | "dueDate";
 export type DraftError = "required" | "invalidDay" | "dueBeforeStart";

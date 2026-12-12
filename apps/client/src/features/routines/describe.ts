@@ -4,7 +4,7 @@ import type { TFunction } from "i18next";
 
 import { formatDayAs } from "@/lib/dates";
 
-import { parseRules, WEEKDAYS } from "./recurrence";
+import { buildRrule, parseRules, type RoutineForm, WEEKDAYS } from "./recurrence";
 
 /** `day` (`YYYY-MM-DD`) with its weekday in the language and the date in `format`, e.g. "Pzt 23.11.2026". */
 export function formatDay(day: string, locale: string, format: DateFormat): string {
@@ -113,4 +113,18 @@ export function describeCompletion(
     count: target,
     each: locale.startsWith("tr") ? distributiveTr(target) : String(target),
   });
+}
+
+/** The plan being typed in one line, e.g. "Her hafta: Pzt, Çar · günde 1 kez · 09:00". */
+export function planLine(form: RoutineForm, t: TFunction, locale: string): string {
+  const interval = Number(form.interval.trim());
+  const rrule = Number.isInteger(interval) && interval >= 1 ? buildRrule(form, interval) : "";
+  const target = Number(form.dailyTarget.trim());
+  return [
+    rrule === "" ? "" : describePlan(rrule, t, locale),
+    Number.isInteger(target) && target >= 1 ? t("routines.card.perDay", { count: target }) : "",
+    form.reminders.join(", "),
+  ]
+    .filter((part) => part !== "")
+    .join(" · ");
 }

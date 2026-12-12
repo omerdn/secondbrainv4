@@ -45,6 +45,7 @@ export const icons = {
   // Common actions
   add: path("M12 5v14M5 12h14"), // design
   remove: path(`${ring}M8 12h8`),
+  minus: path("M5 12h14"), // design
   delete: path(trash),
   clear: path(`${ring}M9 9l6 6M15 9l-6 6`),
   close: path("M6 6l12 12M18 6L6 18"), // design

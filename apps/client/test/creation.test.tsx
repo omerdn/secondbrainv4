@@ -317,7 +317,7 @@ describe("step-by-step routine creation (UX11)", () => {
     expect(screen.getByText("Adım 1 / 6")).toBeTruthy();
     await fireEvent.changeText(screen.getByLabelText("Ad"), "Su iç");
     await fireEvent.press(screen.getByRole("button", { name: "İleri" }));
-    await fireEvent.press(screen.getByRole("button", { name: "Haftalık" }));
+    await fireEvent.press(screen.getByRole("radio", { name: "Haftalık" }));
     await fireEvent.press(screen.getByRole("button", { name: "İleri" }));
     // A weekly plan needs a day; the plan's dates are on the same step as their checks.
     expect(screen.getByText("Adım 2 / 6")).toBeTruthy();

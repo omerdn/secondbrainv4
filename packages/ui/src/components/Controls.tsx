@@ -1,8 +1,9 @@
-import type { ReactNode } from "react";
-import { type PressableProps, View, type ViewStyle } from "react-native";
+import { type ReactNode, useState } from "react";
+import { type PressableProps, TextInput, View, type ViewStyle } from "react-native";
 
 import { cx } from "../cx";
 import { useEffects } from "../effects";
+import { fontFor } from "../fonts";
 import { pressState, webTransition } from "../interaction";
 import { useScheme } from "../ThemeProvider";
 import { type SemanticColorName, themes } from "../tokens";
@@ -174,6 +175,8 @@ export interface SegmentedControlProps<T extends string> {
   segments: readonly Segment<T>[];
   value: T;
   onChange: (next: T) => void;
+  /** The segments share the whole width (design "Yeni rutin"), instead of hugging their text. */
+  fill?: boolean;
   className?: string;
 }
 
@@ -183,6 +186,7 @@ export function SegmentedControl<T extends string>({
   segments,
   value,
   onChange,
+  fill = false,
   className,
 }: SegmentedControlProps<T>) {
   const c = themes[useScheme()];
@@ -191,7 +195,7 @@ export function SegmentedControl<T extends string>({
     <View
       accessibilityRole="radiogroup"
       accessibilityLabel={label}
-      className={cx("flex-row self-start", className)}
+      className={cx("flex-row", !fill && "self-start", className)}
       style={{ backgroundColor: c["segmented-bg"], borderRadius: 12, padding: 4 }}
     >
       {segments.map((segment) => {
@@ -204,13 +208,13 @@ export function SegmentedControl<T extends string>({
             accessibilityState={{ selected, checked: selected }}
             aria-pressed={selected}
             onPress={() => onChange(segment.value)}
-            className="flex-row items-center"
+            className={cx("flex-row items-center", fill && "flex-1 justify-center")}
             style={(state) => {
               const { hovered } = pressState(state);
               return {
-                height: 36,
+                height: fill ? 40 : 36,
                 gap: 6,
-                paddingHorizontal: 12,
+                paddingHorizontal: fill ? 4 : 12,
                 borderRadius: 9,
                 backgroundColor: selected ? c.surface : hovered ? c["surface-2"] : "transparent",
                 boxShadow: selected ? fx.shadowSegment : undefined,
@@ -346,6 +350,115 @@ export function Badge({ label, tone = "primary", accessibilityLabel, className }
       >
         {label}
       </Text>
+    </View>
+  );
+}
+
+export interface NumberStepperProps {
+  /** Names the field and is shown before it. */
+  label: string;
+  hint?: string;
+  /** What is typed; the caller checks it, so an unfinished number is kept. */
+  value: string;
+  onChangeText: (value: string) => void;
+  min?: number;
+  max: number;
+  decreaseLabel: string;
+  increaseLabel: string;
+  error?: string | undefined;
+}
+
+/** A small whole number with − and + beside it (design "Günde kaç kez?"); it can also be typed. */
+export function NumberStepper({
+  label,
+  hint,
+  value,
+  onChangeText,
+  min = 1,
+  max,
+  decreaseLabel,
+  increaseLabel,
+  error,
+}: NumberStepperProps) {
+  const c = themes[useScheme()];
+  const [focused, setFocused] = useState(false);
+  const typed = Number.parseInt(value, 10);
+  const current = Number.isNaN(typed) ? min : typed;
+  const set = (next: number) => onChangeText(String(Math.min(max, Math.max(min, next))));
+  const step = (icon: "minus" | "add", name: string, delta: number, disabled: boolean) => (
+    <StatePressable
+      accessibilityRole="button"
+      accessibilityLabel={name}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={() => set(current + delta)}
+      className="items-center justify-center"
+      style={(state) => ({
+        width: 44,
+        height: 44,
+        borderRadius: 11,
+        opacity: disabled ? 0.4 : 1,
+        backgroundColor: pressState(state).hovered ? c["segmented-bg"] : "transparent",
+        ...webTransition(),
+      })}
+    >
+      <Icon icon={icon} size={16} strokeWidth={2.2} color={c["ink-2"]} />
+    </StatePressable>
+  );
+  return (
+    <View style={{ gap: 6 }}>
+      <View className="flex-row items-center" style={{ gap: 16 }}>
+        <View className="flex-1">
+          <Text variant="small" weight={600}>
+            {label}
+          </Text>
+          {hint === undefined ? null : (
+            <Text variant="meta" weight={400} tone="muted">
+              {hint}
+            </Text>
+          )}
+        </View>
+        <View
+          className="flex-row items-center"
+          style={{
+            borderWidth: 1,
+            borderColor: error !== undefined ? c.danger : focused ? c.primary : c.border,
+            borderRadius: 12,
+          }}
+        >
+          {step("minus", decreaseLabel, -1, current <= min)}
+          <TextInput
+            accessibilityLabel={label}
+            aria-invalid={error !== undefined}
+            value={value}
+            onChangeText={onChangeText}
+            keyboardType="number-pad"
+            inputMode="numeric"
+            maxLength={String(max).length}
+            selectTextOnFocus
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
+            style={[
+              {
+                width: 48,
+                height: 44,
+                textAlign: "center",
+                fontFamily: fontFor("display", 700),
+                fontSize: 20,
+                color: c.ink,
+              },
+              // The box around the three draws focus.
+              { outlineStyle: "none" } as object,
+            ]}
+          />
+          {step("add", increaseLabel, 1, current >= max)}
+        </View>
+      </View>
+      {error === undefined ? null : (
+        <Text variant="meta" tone="danger" accessibilityRole="alert">
+          {error}
+        </Text>
+      )}
     </View>
   );
 }

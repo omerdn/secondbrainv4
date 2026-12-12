@@ -1,10 +1,10 @@
-import { FieldRow, Input } from "@secondbrain/ui";
+import { FieldRow, FilterPill, HeadlineInput, Input, Text } from "@secondbrain/ui";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
-import { DateField } from "@/lib/dates";
+import { DateField, deviceTimeZone, todayIn } from "@/lib/dates";
 
-import type { DraftErrors, DraftField, TaskDraft } from "./model";
+import { type DraftErrors, type DraftField, quickDueDays, type TaskDraft } from "./model";
 
 /**
  * Title, description and dates (PRD G1), shared by the create form and the detail screen. The
@@ -15,11 +15,17 @@ export function TaskFields({
   errors,
   onChange,
   parts = "all",
+  creating = false,
+  autoFocus = false,
 }: {
   draft: TaskDraft;
   errors: DraftErrors;
   onChange: (changes: Partial<TaskDraft>) => void;
   parts?: "all" | "text" | "dates";
+  /** The creation window: the title typed large, and due days offered with one press. */
+  creating?: boolean;
+  /** Puts the cursor in the large title as the window opens. */
+  autoFocus?: boolean;
 }) {
   const { t } = useTranslation();
   const errorOf = (field: DraftField) => {
@@ -30,17 +36,34 @@ export function TaskFields({
     <View className="gap-3">
       {parts !== "dates" ? (
         <>
-          <Input
-            label={t("tasks.fields.title")}
-            value={draft.title}
-            maxLength={500}
-            error={errorOf("title")}
-            onChangeText={(title) => {
-              onChange({ title });
-            }}
-          />
+          {creating ? (
+            <HeadlineInput
+              label={t("tasks.fields.title")}
+              placeholder={t("tasks.titlePlaceholder")}
+              autoFocus={autoFocus}
+              value={draft.title}
+              maxLength={500}
+              error={errorOf("title")}
+              onChangeText={(title) => {
+                onChange({ title });
+              }}
+            />
+          ) : (
+            <Input
+              label={t("tasks.fields.title")}
+              value={draft.title}
+              maxLength={500}
+              error={errorOf("title")}
+              onChangeText={(title) => {
+                onChange({ title });
+              }}
+            />
+          )}
           <Input
             label={t("tasks.fields.description")}
+            {...(creating
+              ? { hideLabel: true, placeholder: t("tasks.descriptionPlaceholder") }
+              : {})}
             value={draft.description}
             multiline
             onChangeText={(description) => {
@@ -68,6 +91,24 @@ export function TaskFields({
             }}
           />
         </FieldRow>
+      ) : null}
+      {creating && parts !== "text" ? (
+        <View className="flex-row flex-wrap items-center gap-2">
+          <Text variant="meta" weight={400} tone="muted">
+            {t("tasks.quickDue.label")}
+          </Text>
+          {quickDueDays(todayIn(deviceTimeZone())).map(({ key, day }) => (
+            <FilterPill
+              key={key}
+              label={t(`tasks.quickDue.${key}`)}
+              accessibilityLabel={t("tasks.quickDue.for", { day: t(`tasks.quickDue.${key}`) })}
+              selected={draft.dueDate === day}
+              onPress={() => {
+                onChange({ dueDate: draft.dueDate === day ? "" : day });
+              }}
+            />
+          ))}
+        </View>
       ) : null}
     </View>
   );

@@ -33,6 +33,8 @@ export interface DialogProps {
   children: ReactNode;
   footer?: ReactNode;
   closeLabel: string;
+  /** A tile before the title, e.g. the routine's icon (design "Yeni rutin"). */
+  icon?: ReactNode;
   /** Window width on wide screens (design "Yeni görev": 600). */
   width?: number;
 }
@@ -46,6 +48,7 @@ export function Dialog({
   onClose,
   title,
   subtitle,
+  icon,
   children,
   footer,
   closeLabel,
@@ -98,7 +101,8 @@ export function Dialog({
                 className="flex-row items-center"
                 style={{ gap: 12, paddingTop: 20, paddingRight: 20, paddingLeft: 28 }}
               >
-                <Text variant="section" style={{ fontSize: 22 }}>
+                {icon}
+                <Text variant="section" accessibilityRole="header" style={{ fontSize: 22 }}>
                   {title}
                 </Text>
                 {subtitle !== undefined ? (
@@ -132,7 +136,10 @@ export function Dialog({
                     paddingHorizontal: 28,
                     paddingVertical: 16,
                     borderTopWidth: 1,
-                    borderTopColor: c.divider,
+                    borderTopColor: c.border,
+                    backgroundColor: c["surface-hover"],
+                    borderBottomLeftRadius: floating ? 20 : 0,
+                    borderBottomRightRadius: floating ? 20 : 0,
                   }}
                 >
                   {footer}
