@@ -51,6 +51,8 @@ jobs:
           workspaces: client
       # No `+crt-static`: there is no prebuilt Skia for it and building Skia here fails.
       - run: cargo build --release --locked
+      # Against the real Credential Manager.
+      - run: cargo test --locked -p client-platform
       - uses: actions/upload-artifact@v5
         with:
           name: routune-windows

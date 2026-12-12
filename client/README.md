@@ -35,6 +35,14 @@ Kurallar `crates/app/tests/workspace_layout.rs` ile korunur: bağımlılık yön
 - Testlerde `Timing` ile süreler kısaltılır; gerçek soketli örnekler `crates/core/tests/connection.rs`'dedir.
 - `log` crate'inin en ayrıntılı seviyesi derlemede kapalıdır: WebSocket kütüphanesi orada token'ı yazar.
 
+## Oturumun saklanması (`client_platform::session`)
+
+- Kabuk açılışta bir kez `keep(session, TokenStore::default())` çağırır: son oturumu geri getirir, sonra her girişi saklar, oturum bitince siler. Döndüğünde ilk ekran seçilebilir.
+- Depo: macOS ve iOS'ta Keychain, Windows'ta Credential Manager, Android'de Keystore anahtarıyla şifreli dosya. Depo çalışmazsa token hiçbir yere yazılmaz; oturum uygulama kapanana kadar sürer.
+- Hiçbir çağrı sistem penceresi açmaz. Çağrılar yavaş olabilir; arayüz iş parçacığında yapılmaz.
+- **macOS:** kayıt, onu yazan derlemenin imzasına bağlıdır. Ücretli Apple kimliği olmadan her yeni sürüm "başka uygulama" sayılır: eski sürümün ve eski masaüstü uygulamasının kaydını okuyamaz, kullanıcı bir kez yeniden giriş yapar. Karar T8.8.4'te.
+- **Windows:** eski masaüstü uygulamasının oturumu devralınır.
+
 ## Yeni özellik eklemek
 
 1. `crates/features/<ad>` (paket `feature-<ad>`) oluşturun; `features/tasks` örnektir.
