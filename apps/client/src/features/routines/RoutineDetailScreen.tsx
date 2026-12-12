@@ -80,7 +80,9 @@ export function RoutineDetailScreen({ id }: { id: string }) {
             <CheckInCard routine={routine.data} />
             <SharedRoutineCard routine={routine.data} />
             <Card className="gap-2">
-              <Text variant="label">{t("routines.preview")}</Text>
+              <Text variant="small" weight={600}>
+                {t("routines.preview")}
+              </Text>
               {upcoming.length === 0 ? (
                 <Text tone="muted">{t("routines.noPreview")}</Text>
               ) : (
@@ -96,7 +98,9 @@ export function RoutineDetailScreen({ id }: { id: string }) {
         aside={
           <>
             <Card className="gap-2">
-              <Text variant="label">{t("routines.plan")}</Text>
+              <Text variant="small" weight={600}>
+                {t("routines.plan")}
+              </Text>
               <Text>{describePlan(rrule, t, i18n.language)}</Text>
               <Text tone="muted">{t("routines.targetPerDay", { count: daily_target })}</Text>
               <Text tone="muted">
@@ -110,7 +114,9 @@ export function RoutineDetailScreen({ id }: { id: string }) {
               <Text tone="muted">{t("routines.timezone", { zone: timezone })}</Text>
             </Card>
             <Card className="gap-2">
-              <Text variant="label">{t("routines.reminders")}</Text>
+              <Text variant="small" weight={600}>
+                {t("routines.reminders")}
+              </Text>
               <Text tone="muted">
                 {reminder_times.length === 0
                   ? t("routines.noReminders")

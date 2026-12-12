@@ -53,7 +53,7 @@ export function AppShell({
   const closeDrawer = () => setDrawerOpen(false);
   return (
     <NavBadgesContext.Provider value={badges}>
-      <View className={compact ? "flex-1 bg-background" : "flex-1 flex-row bg-background"}>
+      <View className={compact ? "flex-1 bg-bg" : "flex-1 flex-row bg-bg"}>
         {compact ? null : (
           <Sidebar extra={sidebarExtra} {...(onCreate === undefined ? {} : { onCreate })} />
         )}

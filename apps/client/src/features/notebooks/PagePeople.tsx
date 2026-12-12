@@ -88,7 +88,7 @@ export function PagePeople({
             {person.here ? (
               <View
                 testID={`present-${person.id}`}
-                className="absolute rounded-full border border-background bg-success"
+                className="absolute rounded-full border border-bg bg-primary"
                 style={{ width: 10, height: 10, right: -2, bottom: -2 }}
               />
             ) : null}

@@ -301,7 +301,7 @@ describe("kanban screen (G6)", () => {
     });
 
     await fireEvent.press(screen.getByRole("button", { name: "Sütun rengi: Bitti" }));
-    await fireEvent.press(await screen.findByRole("radio", { name: "#22c55e" }));
+    await fireEvent.press(await screen.findByRole("radio", { name: "Yeşil" }));
     await waitFor(() => {
       expect(mutations(server)[1]?.body).toEqual({ color: "#22c55e" });
     });
@@ -341,8 +341,8 @@ describe("kanban screen (G6)", () => {
     });
     await open(server);
     await fireEvent.press(await screen.findByRole("button", { name: "Sütun rengi: Gelen kutusu" }));
-    expect(await screen.findByRole("radio", { name: "#3b82f6" })).toBeChecked();
-    await fireEvent.press(screen.getByRole("button", { name: "Renksiz" }));
+    expect(await screen.findByRole("radio", { name: "Mavi" })).toBeChecked();
+    await fireEvent.press(screen.getByRole("radio", { name: "Renksiz" }));
     await waitFor(() => {
       expect(mutations(server)[0]?.body).toEqual({ color: "" });
     });

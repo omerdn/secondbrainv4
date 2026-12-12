@@ -38,7 +38,7 @@ export function SessionGlanceCard({
     <Card onPress={onPress} accessibilityLabel={t("sessions.glance")}>
       <View className="flex-row items-center justify-between gap-3">
         <View className="gap-0.5">
-          <Text variant="caption" tone="muted">
+          <Text variant="meta" tone="muted">
             {t("sessions.glance")}
           </Text>
           <Text>
@@ -47,7 +47,7 @@ export function SessionGlanceCard({
           </Text>
         </View>
         {timer.state === "stopped" ? null : (
-          <Text variant="heading" className="tabular-nums" testID="session-glance-clock">
+          <Text variant="section" className="tabular-nums" testID="session-glance-clock">
             {formatClock(face.ms, face.countdown)}
           </Text>
         )}

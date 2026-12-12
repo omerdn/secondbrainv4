@@ -86,7 +86,7 @@ function People<K extends string>({ module, entry, me }: CardProps<K>) {
   );
   return (
     <View className="gap-2 border-t border-border pt-2">
-      <Text variant="caption" tone="muted">
+      <Text variant="meta" tone="muted">
         {t(`${ns}.together`)}
       </Text>
       {ordered.map((person) => {
@@ -152,8 +152,8 @@ function EntryCard<K extends string>({ module, entry, me }: CardProps<K>) {
     <Card className="gap-2">
       <View className="flex-row flex-wrap items-center justify-between gap-2">
         <View className="flex-1">
-          <Text className="font-semibold">{item.title}</Text>
-          <Text variant="caption" tone="muted">
+          <Text weight={600}>{item.title}</Text>
+          <Text variant="meta" tone="muted">
             {module.kindLabel(t, entry.kind)}
           </Text>
         </View>
@@ -273,7 +273,9 @@ function NewEntry<K extends string>({ module }: { module: ProgressModule<K> }) {
     error?.field === field ? t(`${ns}.errors.${error.error}`) : undefined;
   return (
     <Card className="gap-3">
-      <Text variant="label">{t(`${ns}.new`)}</Text>
+      <Text variant="small" weight={600}>
+        {t(`${ns}.new`)}
+      </Text>
       <View accessibilityRole="radiogroup" className="flex-row gap-2">
         {module.kinds.map((option) => (
           <Pressable

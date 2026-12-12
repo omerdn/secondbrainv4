@@ -67,11 +67,11 @@ export function TagStrip() {
     <IconButton icon="clear" label={t("tagFilter.clear")} onPress={filter.clear} />
   ) : null;
   const notice = filter.failed ? (
-    <Text variant="caption" tone="danger" className="text-center">
+    <Text variant="meta" tone="danger" className="text-center">
       {t("tagFilter.failed")}
     </Text>
   ) : filter.truncated ? (
-    <Text variant="caption" tone="muted" className="text-center">
+    <Text variant="meta" tone="muted" className="text-center">
       {t("tagFilter.truncated")}
     </Text>
   ) : null;

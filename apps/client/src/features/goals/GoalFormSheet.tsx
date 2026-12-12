@@ -215,7 +215,9 @@ export function GoalFormSheet({
           }}
           className="gap-0.5 rounded-md border border-border p-3 active:opacity-70"
         >
-          <Text variant="label">{t(`goals.steps.${kind}`)}</Text>
+          <Text variant="small" weight={600}>
+            {t(`goals.steps.${kind}`)}
+          </Text>
           <Text tone="muted">
             {picks[kind].length === 0
               ? t("goals.nothingPicked")

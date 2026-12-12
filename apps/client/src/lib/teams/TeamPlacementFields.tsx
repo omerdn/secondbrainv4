@@ -11,7 +11,7 @@ import { TEAMS_LIST_KEY } from "./TeamBadge";
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <View className="gap-1">
-      <Text variant="caption" tone="muted">
+      <Text variant="meta" tone="muted">
         {label}
       </Text>
       <View className="flex-row flex-wrap gap-2">{children}</View>

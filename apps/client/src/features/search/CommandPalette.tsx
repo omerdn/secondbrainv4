@@ -29,7 +29,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useOpenItem } from "@/lib/detail";
-import { kindLabel } from "@/lib/items";
+import { kindLabel, KindTile } from "@/lib/items";
 import { isTauri } from "@/lib/platform";
 import { step } from "@/lib/shortcuts";
 import { suggestTags, useTagFilter } from "@/lib/tag-filter";
@@ -43,16 +43,6 @@ export const SEARCH_DEBOUNCE_MS = 250;
 /** Design: 640 wide, 120 from the top; below this width it fills the screen. */
 const WIDTH = 640;
 const FLOATING_FROM = 720;
-
-const tiles = {
-  task: ["type-gorev-soft", "type-gorev"],
-  routine: ["type-rutin-soft", "type-rutin"],
-  goal: ["type-hedef-soft", "type-hedef"],
-  page: ["type-not-soft", "type-not"],
-  notebook: ["type-not-soft", "type-not"],
-  tracker: ["primary-soft", "primary-ink"],
-} as const;
-type Tile = keyof typeof tiles;
 
 type Option =
   { type: "hit"; id: string; hit: SearchHit } | { type: "command"; id: string; command: Command };
@@ -176,7 +166,7 @@ export function CommandPalette({
           <HitBody hit={option.hit} term={term} selected={selected} />
         ) : (
           <>
-            <RowTile icon={option.command.icon} />
+            <CommandTile icon={option.command.icon} />
             <Text className="flex-1">{option.command.label}</Text>
             {Platform.OS === "web" && option.command.keys !== undefined ? (
               <Keys text={option.command.keys} />
@@ -421,17 +411,15 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function RowTile({ icon, kind }: { icon: IconMeaning; kind?: string }) {
+function CommandTile({ icon }: { icon: IconMeaning }) {
   const c = themes[useScheme()];
-  const [bg, fg] =
-    kind !== undefined && kind in tiles ? tiles[kind as Tile] : (["surface-2", "ink-2"] as const);
   return (
     <View
       aria-hidden
       className="items-center justify-center"
-      style={{ width: 32, height: 32, borderRadius: 9, backgroundColor: c[bg] }}
+      style={{ width: 32, height: 32, borderRadius: 9, backgroundColor: c["surface-2"] }}
     >
-      <Icon icon={icon} size={16} strokeWidth={2} color={c[fg]} />
+      <Icon icon={icon} size={16} strokeWidth={2} color={c["ink-2"]} />
     </View>
   );
 }
@@ -455,7 +443,7 @@ function HitBody({ hit, term, selected }: { hit: SearchHit; term: string; select
   ].filter((part) => part !== null);
   return (
     <>
-      <RowTile icon={label} kind={label} />
+      <KindTile kind={hit.item.kind} size={32} />
       <View className="flex-1">
         <Text numberOfLines={2}>
           {before}

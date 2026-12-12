@@ -63,7 +63,7 @@ export function PagesField({
                     checked ? "border-primary bg-primary" : "border-border",
                   )}
                 >
-                  {checked ? <Text variant="caption">✓</Text> : null}
+                  {checked ? <Text variant="meta">✓</Text> : null}
                 </View>
                 <Text className="flex-1" numberOfLines={1}>
                   {page.title}
@@ -92,7 +92,9 @@ export function MembersField({
   const friends = useQuery({ queryKey: ["friends", "list"], queryFn: () => api.friends.list() });
   return (
     <View className="gap-2">
-      <Text variant="label">{t("members.title")}</Text>
+      <Text variant="small" weight={600}>
+        {t("members.title")}
+      </Text>
       {friends.isPending ? (
         <Text tone="muted">{t("common.loading")}</Text>
       ) : (friends.data ?? []).length === 0 ? (

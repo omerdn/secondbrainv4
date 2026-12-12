@@ -133,7 +133,7 @@ export function ShareConfirmDialog({
               <View className="gap-1">
                 <Text>{t("share.people")}</Text>
                 {preview.data.people.map((person) => (
-                  <Text key={person.id} className="font-semibold">
+                  <Text weight={600} key={person.id}>
                     {person.display_name ?? knownNames[person.id] ?? t("share.unknownPerson")}
                   </Text>
                 ))}
@@ -155,7 +155,7 @@ export function ShareConfirmDialog({
             <View className="gap-1">
               <Text>{t("share.losingPeople")}</Text>
               {(preview.data.losing_people ?? []).map((person) => (
-                <Text key={person.id} className="font-semibold">
+                <Text weight={600} key={person.id}>
                   {person.display_name ?? knownNames[person.id] ?? t("share.unknownPerson")}
                 </Text>
               ))}
@@ -173,7 +173,7 @@ export function ShareConfirmDialog({
             <View className="gap-1">
               {notSeeing === undefined ? null : <Text>{notSeeing.note}</Text>}
               {(preview.data.not_seeing ?? []).map((person) => (
-                <Text key={person.id} className="font-semibold">
+                <Text weight={600} key={person.id}>
                   {person.display_name ?? knownNames[person.id] ?? t("share.unknownPerson")}
                 </Text>
               ))}

@@ -33,7 +33,9 @@ export function ItemTagsCard({
   const colorOf = useTagColors(tags.data);
   return (
     <Card className="gap-3">
-      <Text variant="label">{t("nav.tags")}</Text>
+      <Text variant="small" weight={600}>
+        {t("nav.tags")}
+      </Text>
       {tags.isPending ? (
         <Text tone="muted">{t("common.loading")}</Text>
       ) : tags.isError ? (

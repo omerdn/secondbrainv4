@@ -24,7 +24,9 @@ export function CaloriesWidget() {
         router.push(href);
       }}
     >
-      <Text variant="label">{t("calories.title")}</Text>
+      <Text variant="small" weight={600}>
+        {t("calories.title")}
+      </Text>
       <Text tone={today.over_limit ? "danger" : "default"}>
         {t("calories.todayOf", { value: today.value ?? "0", limit: today.target_value })}
       </Text>

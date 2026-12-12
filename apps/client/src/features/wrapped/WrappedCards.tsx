@@ -37,13 +37,17 @@ function WrappedCard({ period, share }: { period: WrappedPeriod; share: Share })
   return (
     <Card className="gap-3" testID={`wrapped-${period}`}>
       <View className="gap-1">
-        <Text className="text-lg font-semibold">{wrappedTitle(w, t, i18n.language)}</Text>
+        <Text variant="section" weight={600}>
+          {wrappedTitle(w, t, i18n.language)}
+        </Text>
         <Text tone="muted">{wrappedRange(w, i18n.language)}</Text>
       </View>
       <View className="flex-row flex-wrap gap-3">
         {wrappedStats(w, t).map((stat) => (
           <View key={stat.label} className="min-w-[45%] flex-1 gap-0.5">
-            <Text className="text-xl font-bold">{stat.value}</Text>
+            <Text variant="section" weight={700}>
+              {stat.value}
+            </Text>
             <Text tone="muted">{stat.label}</Text>
           </View>
         ))}

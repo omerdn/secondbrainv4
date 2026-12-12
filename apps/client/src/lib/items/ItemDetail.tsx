@@ -39,7 +39,7 @@ export interface ItemDetailProps {
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <View className="gap-2">
-      <Text variant="label" tone="muted">
+      <Text variant="small" weight={600} tone="muted">
         {title}
       </Text>
       {children}
@@ -99,16 +99,16 @@ export function ItemDetail({
   return (
     <View className="gap-6">
       <View className="flex-row flex-wrap items-center gap-2">
-        <Text variant="label" tone="muted">
+        <Text variant="small" weight={600} tone="muted">
           {t(`items.kinds.${kindLabel(item.kind)}`)}
         </Text>
         {item.archived_at !== null ? (
-          <Text variant="label" tone="muted">
+          <Text variant="small" weight={600} tone="muted">
             · {t("items.state.archived")}
           </Text>
         ) : null}
         {item.deleted_at !== null ? (
-          <Text variant="label" tone="danger">
+          <Text variant="small" weight={600} tone="danger">
             · {t("items.state.trash")}
           </Text>
         ) : null}

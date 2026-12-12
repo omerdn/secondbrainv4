@@ -267,7 +267,7 @@ export function NotebookWorkspace({
           </ScrollView>
         </View>
         {remove.isError ? (
-          <Text variant="caption" tone="danger" accessibilityRole="alert">
+          <Text variant="meta" tone="danger" accessibilityRole="alert">
             {isOwnerOnly(remove.error) ? t("notebooks.ownerOnly") : t("notebooks.saveFailed")}
           </Text>
         ) : null}
@@ -426,7 +426,7 @@ function NotebookSwitcher({
             {current.item.title}
           </Text>
           <Text
-            variant="caption"
+            variant="meta"
             tone="muted"
             numberOfLines={1}
             style={{ fontSize: 12, lineHeight: 15 }}
@@ -484,7 +484,7 @@ function NotebookSwitcher({
                 </Text>
                 {notebook.shared ? <SharedBadge /> : null}
                 {notebook.is_default ? (
-                  <Text variant="caption" tone="muted">
+                  <Text variant="meta" tone="muted">
                     {t("notebooks.default")}
                   </Text>
                 ) : null}
@@ -575,7 +575,9 @@ function SharedBadge() {
   const { t } = useTranslation();
   return (
     <View className="rounded-full bg-primary-soft px-2 py-0.5">
-      <Text className="text-xs font-semibold text-primary-ink">{t("notebooks.shared")}</Text>
+      <Text variant="meta" weight={600} className="text-primary-ink">
+        {t("notebooks.shared")}
+      </Text>
     </View>
   );
 }

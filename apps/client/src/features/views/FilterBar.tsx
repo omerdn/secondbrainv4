@@ -20,11 +20,11 @@ import {
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <View className="gap-1">
-      <Text variant="caption" tone="muted">
+    <View className="gap-1 md:flex-row md:gap-3">
+      <Text variant="meta" weight={600} tone="muted" className="md:w-24" style={{ paddingTop: 3 }}>
         {label}
       </Text>
-      <View className="flex-row flex-wrap gap-2">{children}</View>
+      <View className="flex-1 flex-row flex-wrap gap-2">{children}</View>
     </View>
   );
 }

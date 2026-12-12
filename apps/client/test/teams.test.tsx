@@ -147,7 +147,7 @@ describe("teams list (TK1, TK2, TK7)", () => {
     await screen.findByText("# Ekip");
     const create = () => screen.getAllByRole("button", { name: "Takım oluştur" });
     await fireEvent.changeText(screen.getByLabelText("Takım adı"), " Ofis ");
-    await fireEvent.press(screen.getByRole("button", { name: "#0ea5e9" }));
+    await fireEvent.press(screen.getByRole("radio", { name: "Gök mavisi" }));
     await fireEvent.press(create()[0]!);
     await waitFor(() => {
       expect(s.calls.find((call) => call.method === "POST")?.body).toEqual({

@@ -1,7 +1,8 @@
-import { Pressable, Text, View } from "react-native";
+import { Pressable, View } from "react-native";
 
 import { cx } from "../cx";
 import { TeamScope } from "../ThemeProvider";
+import { Text } from "./Text";
 
 export interface TagChipProps {
   label: string;
@@ -42,9 +43,9 @@ export function TagChip({
     <View
       className={cx(
         "flex-row items-center self-start rounded-full",
-        team ? "bg-team" : "border bg-surface",
-        !team && (selected ? "border-primary" : "border-border"),
-        team && selected && "border-2 border-foreground",
+        team ? "bg-team" : "border",
+        !team && (selected ? "border-primary bg-primary-soft" : "border-border bg-surface"),
+        team && selected && "border-2 border-ink",
       )}
     >
       <Pressable
@@ -65,10 +66,11 @@ export function TagChip({
           />
         ) : null}
         <Text
-          className={cx(
-            "text-xs",
-            team ? "font-semibold text-team-foreground" : "font-medium text-foreground",
-          )}
+          variant="meta"
+          weight={600}
+          tone="inherit"
+          className={team ? "text-team-foreground" : selected ? "text-primary-ink" : "text-ink-2"}
+          style={{ fontSize: 12, lineHeight: 16 }}
         >
           {team ? `# ${label}` : label}
         </Text>
@@ -82,7 +84,14 @@ export function TagChip({
           className="-ml-1 justify-center pr-2"
           style={{ minHeight: MIN_TARGET, minWidth: MIN_TARGET / 2 }}
         >
-          <Text className={cx("text-xs", team ? "text-team-foreground" : "text-muted")}>✕</Text>
+          <Text
+            variant="meta"
+            tone="inherit"
+            className={team ? "text-team-foreground" : "text-ink-muted"}
+            style={{ fontSize: 12, lineHeight: 16 }}
+          >
+            ✕
+          </Text>
         </Pressable>
       ) : null}
     </View>

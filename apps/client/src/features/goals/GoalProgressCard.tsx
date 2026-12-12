@@ -24,7 +24,7 @@ function Bar({ share, marker }: { share: number; marker?: number }) {
       />
       {marker !== undefined ? (
         <View
-          className="absolute bg-foreground"
+          className="absolute bg-ink"
           style={{
             height: BAR_HEIGHT,
             width: 2,
@@ -43,31 +43,31 @@ function BreakdownRow({ part }: { part: GoalItemProgress }) {
     new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 }).format(value);
   return (
     <View className="gap-1 border-t border-border pt-3">
-      <Text variant="caption" tone="muted">
+      <Text variant="meta" tone="muted">
         {t(`items.kinds.${kindLabel(part.item.kind)}`)}
       </Text>
-      <Text className="font-semibold">{part.item.title}</Text>
+      <Text weight={600}>{part.item.title}</Text>
       {part.not_started ? (
-        <Text tone="muted" variant="caption">
+        <Text tone="muted" variant="meta">
           {t("goals.notStarted")}
         </Text>
       ) : (
         <View className="gap-1">
           <Bar share={part.actual} marker={part.expected} />
-          <Text variant="caption">
+          <Text variant="meta">
             {t("goals.itemActual", {
               actual: percent(part.actual),
               expected: percent(part.expected),
             })}
           </Text>
-          <Text variant="caption" tone="muted">
+          <Text variant="meta" tone="muted">
             {t("goals.itemFigures", {
               done: number(part.done),
               total: number(part.total),
               expected: number(part.expected_to_date),
             })}
           </Text>
-          <Text variant="caption" tone="muted">
+          <Text variant="meta" tone="muted">
             {t("goals.itemContribution", {
               contribution: percent(part.contribution),
               share: percent(part.share),
@@ -116,19 +116,21 @@ export function GoalProgressCard({ goalId }: { goalId: string }) {
   const tone = paceTone(pace);
   return (
     <Card className="gap-4">
-      <Text variant="label">{t("goals.progress")}</Text>
+      <Text variant="small" weight={600}>
+        {t("goals.progress")}
+      </Text>
       <View className="flex-row flex-wrap gap-6">
         <View className="gap-1">
-          <Text variant="heading">{t("goals.actual", { percent: percent(actual) })}</Text>
-          <Text variant="caption" tone="muted">
+          <Text variant="section">{t("goals.actual", { percent: percent(actual) })}</Text>
+          <Text variant="meta" tone="muted">
             {t("goals.actualHint")}
           </Text>
         </View>
         <View className="gap-1">
-          <Text variant="heading" tone={TONE[tone]}>
+          <Text variant="section" tone={TONE[tone]}>
             {t("goals.pace", { percent: percent(pace) })}
           </Text>
-          <Text variant="caption" tone="muted">
+          <Text variant="meta" tone="muted">
             {t(`goals.paceTone.${tone}`)} ·{" "}
             {t("goals.expectedToDate", { percent: percent(expected) })}
           </Text>
@@ -136,7 +138,9 @@ export function GoalProgressCard({ goalId }: { goalId: string }) {
       </View>
       <Bar share={actual} marker={expected} />
       <View className="gap-3">
-        <Text variant="label">{t("goals.breakdown")}</Text>
+        <Text variant="small" weight={600}>
+          {t("goals.breakdown")}
+        </Text>
         {items.length === 0 ? (
           <Text tone="muted">{t("goals.noBreakdown")}</Text>
         ) : (

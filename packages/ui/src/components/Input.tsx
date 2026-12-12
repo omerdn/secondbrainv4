@@ -123,7 +123,8 @@ export function Input({
   return (
     <View className={cx(className)} style={{ gap: 6 }}>
       <Text
-        variant="label"
+        variant="small"
+        weight={600}
         tone="strong"
         nativeID={`${id}-label`}
         className={cx(hideLabel && "absolute h-px w-px overflow-hidden opacity-0")}

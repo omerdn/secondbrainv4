@@ -103,7 +103,7 @@ describe("notification center (BL1)", () => {
       }),
     ).toBeTruthy();
     expect(screen.getByRole("button", { name: "Bildirimler, 1 okunmamış" })).toBeTruthy();
-    await fireEvent.press(screen.getByRole("tab", { name: "Okundu" }));
+    await fireEvent.press(screen.getByRole("radio", { name: "Okundu" }));
     expect(await screen.findByText('Ada seni bir görev için davet etti: "Eski"')).toBeTruthy();
   });
 
@@ -322,7 +322,7 @@ describe("notification center (BL1)", () => {
       expect(screen.queryByText('Ada seni bir görev için davet etti: "Bir"')).toBeNull();
     });
     expect(screen.getByText("Bildirim yok")).toBeTruthy();
-    await fireEvent.press(screen.getByRole("tab", { name: "Okundu" }));
+    await fireEvent.press(screen.getByRole("radio", { name: "Okundu" }));
     expect(await screen.findByText('Ada seni bir görev için davet etti: "Bir"')).toBeTruthy();
     expect(screen.getByText('Ada seni bir görev için davet etti: "İki"')).toBeTruthy();
     expect(server.calls.some((c) => c.path === "/notifications?read=true")).toBe(true);
@@ -354,7 +354,7 @@ describe("notification center (BL1)", () => {
     };
     const { server } = center([answered]);
     await renderApp(server.api, "/notifications", { tokenStore: memoryTokenStore("t") });
-    await fireEvent.press(await screen.findByRole("tab", { name: "Okundu" }));
+    await fireEvent.press(await screen.findByRole("radio", { name: "Okundu" }));
     expect(await screen.findByText("Daveti reddettin.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Kabul et" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Reddet" })).toBeNull();

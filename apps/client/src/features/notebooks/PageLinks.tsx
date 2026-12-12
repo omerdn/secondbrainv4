@@ -115,7 +115,7 @@ export function PageLinks({
             className="flex-row items-center gap-1 active:opacity-70"
           >
             <Icon icon={iconOf(l.item.kind)} size={14} tone="muted" />
-            <Text variant="caption" numberOfLines={1} className="max-w-40">
+            <Text variant="meta" numberOfLines={1} className="max-w-40">
               {l.item.title}
             </Text>
           </Pressable>
@@ -154,12 +154,12 @@ export function PageLinks({
         />
       ) : null}
       {ownerOnly && !canLink ? (
-        <Text variant="caption" tone="muted" accessibilityRole="alert">
+        <Text variant="meta" tone="muted" accessibilityRole="alert">
           {t("notebooks.links.ownerOnly")}
         </Text>
       ) : null}
       {link.isError || unlink.isError ? (
-        <Text variant="caption" tone="danger" accessibilityRole="alert">
+        <Text variant="meta" tone="danger" accessibilityRole="alert">
           {t("notebooks.saveFailed")}
         </Text>
       ) : null}
@@ -192,7 +192,7 @@ export function PageLinks({
                 >
                   <Icon icon={iconOf(item.kind)} size={18} tone="muted" />
                   <Text className="flex-1">{item.title}</Text>
-                  <Text variant="caption" tone="muted">
+                  <Text variant="meta" tone="muted">
                     {kind}
                   </Text>
                 </Pressable>

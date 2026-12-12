@@ -2,7 +2,6 @@ import type { ActiveGoal, DueTask, Item, ResumeItem } from "@secondbrain/api-typ
 import {
   Icon,
   type IconMeaning,
-  type DesignColorName,
   StatePressable,
   Text,
   themes,
@@ -17,7 +16,7 @@ import Svg, { Circle } from "react-native-svg";
 
 import { TaskRing } from "@/lib/complete-task";
 import { navItem } from "@/lib/shortcuts";
-import { kindLabel, StatusLineText } from "@/lib/items";
+import { kindLook, KindTile, kindLabel, StatusLineText } from "@/lib/items";
 
 import { daysFrom, percent } from "./model";
 
@@ -265,36 +264,6 @@ export function GoalRow({
   );
 }
 
-const kindLook: Record<string, { icon: IconMeaning; bg: DesignColorName; fg: DesignColorName }> = {
-  task: { icon: "task", bg: "type-gorev-soft", fg: "type-gorev" },
-  routine: { icon: "routine", bg: "type-rutin-soft", fg: "type-rutin" },
-  goal: { icon: "goal", bg: "type-hedef-soft", fg: "type-hedef" },
-  page: { icon: "page", bg: "type-not-soft", fg: "type-not" },
-  notebook: { icon: "notebook", bg: "type-not-soft", fg: "type-not" },
-  tracker: { icon: "tracker", bg: "primary-soft", fg: "primary-ink" },
-};
-const moduleLook = { icon: "module" as const, bg: "surface-2" as const, fg: "ink-muted" as const };
-
-/** The kind's tile (design: 40 px, 12 px corners, the kind's soft color). */
-export function KindTile({ kind, size = 40 }: { kind: string; size?: number }) {
-  const c = themes[useScheme()];
-  const look = kindLook[kind] ?? moduleLook;
-  return (
-    <View
-      aria-hidden
-      className="items-center justify-center"
-      style={{
-        width: size,
-        height: size,
-        borderRadius: size >= 40 ? 12 : 10,
-        backgroundColor: c[look.bg],
-      }}
-    >
-      <Icon icon={look.icon} size={18} color={c[look.fg]} />
-    </View>
-  );
-}
-
 /** An item with its kind and, for Resume, its last status line and "Devam et" (H5, H4). */
 export function ItemRow({
   item,
@@ -314,7 +283,7 @@ export function ItemRow({
 }) {
   const { t } = useTranslation();
   const c = themes[useScheme()];
-  const look = kindLook[item.kind] ?? moduleLook;
+  const look = kindLook(item.kind);
   return (
     <RowLink
       item={item}

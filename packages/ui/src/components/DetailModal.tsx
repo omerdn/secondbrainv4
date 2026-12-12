@@ -79,7 +79,7 @@ export function DetailModal({
                 accessibilityRole="button"
                 accessibilityLabel={closeLabel}
                 onPress={onClose}
-                className="flex-1 bg-foreground/40"
+                className="flex-1 bg-ink/40"
               />
             </Animated.View>
             <Animated.View
@@ -97,13 +97,13 @@ export function DetailModal({
                 role="dialog"
                 aria-label={title}
                 className={cx(
-                  "flex-1 bg-background",
+                  "flex-1 bg-bg",
                   panel ? "overflow-hidden rounded-xl border border-border" : undefined,
                 )}
                 style={panel ? undefined : { paddingTop: insets.top }}
               >
                 <View className="flex-row items-center gap-2 border-b border-border px-4 py-2 md:px-6">
-                  <Text variant="heading" numberOfLines={1} className="flex-1">
+                  <Text variant="section" numberOfLines={1} className="flex-1">
                     {title}
                   </Text>
                   {actions}

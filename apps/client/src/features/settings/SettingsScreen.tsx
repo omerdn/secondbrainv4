@@ -1,6 +1,6 @@
 import { useIdempotentMutation, useApi } from "@secondbrain/api-client/react";
 import type { DateFormat } from "@secondbrain/api-types";
-import { Button, Card, Text } from "@secondbrain/ui";
+import { Button, Card, SegmentedControl, Text } from "@secondbrain/ui";
 import { useTranslation } from "react-i18next";
 import { type Href, useRouter } from "expo-router";
 import { View } from "react-native";
@@ -39,47 +39,44 @@ export function SettingsScreen() {
     <Screen title={t("nav.settings")} width="form">
       <AccountCard />
       <Card className="gap-3">
-        <Text variant="label">{t("settings.language")}</Text>
-        <View className="flex-row gap-2" accessibilityRole="radiogroup">
-          {LANGUAGES.map((language) => (
-            <Button
-              key={language}
-              title={t(`settings.languages.${language}`)}
-              variant={current === language ? "primary" : "secondary"}
-              accessibilityRole="radio"
-              accessibilityState={{ checked: current === language }}
-              loading={setLocale.isPending && setLocale.variables === language}
-              onPress={() => {
-                if (current !== language) setLocale.mutate(language);
-              }}
-            />
-          ))}
-        </View>
+        <Text variant="small" weight={600}>
+          {t("settings.language")}
+        </Text>
+        <SegmentedControl
+          label={t("settings.language")}
+          segments={LANGUAGES.map((language) => ({
+            value: language,
+            label: t(`settings.languages.${language}`),
+          }))}
+          // The choice moves at once; a failed save puts it back.
+          value={(setLocale.isPending ? setLocale.variables : current) ?? "tr"}
+          onChange={(language) => {
+            if (current !== language && !setLocale.isPending) setLocale.mutate(language);
+          }}
+        />
         {setLocale.isError ? <Text tone="danger">{t("settings.languageFailed")}</Text> : null}
       </Card>
       {state.status === "signedIn" ? (
         <Card className="gap-3">
           <View className="gap-1">
-            <Text variant="label">{t("settings.dateFormat.title")}</Text>
-            <Text variant="caption" tone="muted">
+            <Text variant="small" weight={600}>
+              {t("settings.dateFormat.title")}
+            </Text>
+            <Text variant="meta" tone="muted">
               {t("settings.dateFormat.hint")}
             </Text>
           </View>
-          <View className="flex-row flex-wrap gap-2" accessibilityRole="radiogroup">
-            {DATE_FORMATS.map((format) => (
-              <Button
-                key={format}
-                title={formatDayAs(DATE_EXAMPLE, format)}
-                variant={dateFormat === format ? "primary" : "secondary"}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: dateFormat === format }}
-                loading={setDateFormat.isPending && setDateFormat.variables === format}
-                onPress={() => {
-                  if (dateFormat !== format) setDateFormat.mutate(format);
-                }}
-              />
-            ))}
-          </View>
+          <SegmentedControl
+            label={t("settings.dateFormat.title")}
+            segments={DATE_FORMATS.map((format) => ({
+              value: format,
+              label: formatDayAs(DATE_EXAMPLE, format),
+            }))}
+            value={setDateFormat.isPending ? setDateFormat.variables : state.user.date_format}
+            onChange={(format) => {
+              if (dateFormat !== format && !setDateFormat.isPending) setDateFormat.mutate(format);
+            }}
+          />
           {setDateFormat.isError ? (
             <Text tone="danger">{t("settings.dateFormat.failed")}</Text>
           ) : null}
@@ -87,7 +84,9 @@ export function SettingsScreen() {
       ) : null}
       <ThemeSetting />
       <Card className="gap-2">
-        <Text variant="label">{t("settings.legal")}</Text>
+        <Text variant="small" weight={600}>
+          {t("settings.legal")}
+        </Text>
         <View className="flex-row flex-wrap gap-2">
           {(["privacy", "kvkk", "terms"] as const).map((kind) => {
             const href = `/legal/${kind}` as Href;

@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { ScrollView, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 const KINDS: readonly LegalDocumentKind[] = ["privacy", "kvkk", "terms"];
 
@@ -34,31 +35,37 @@ export function LegalScreen() {
     enabled: known !== undefined,
   });
   return (
-    <ScrollView contentContainerClassName="mx-auto w-full max-w-2xl gap-4 p-6">
-      {doc.data ? (
-        <>
-          {blocksOf(doc.data.body).map((block, index) => (
-            <Text key={index} variant={block.heading ? "heading" : "body"}>
-              {block.text}
-            </Text>
-          ))}
-          <Text tone="muted">{t("auth.legal.version", { version: doc.data.version })}</Text>
-        </>
-      ) : (
-        <Text tone="muted">
-          {known === undefined || doc.isError ? t("auth.legal.missing") : t("common.loading")}
-        </Text>
-      )}
-      <View className="items-start">
-        <IconButton
-          icon="close"
-          label={t("auth.legal.close")}
-          onPress={() => {
-            if (router.canGoBack()) router.back();
-            else router.replace("/");
-          }}
-        />
-      </View>
-    </ScrollView>
+    <SafeAreaView className="flex-1 bg-bg">
+      <ScrollView contentContainerClassName="mx-auto w-full max-w-2xl gap-4 p-6">
+        <View className="items-end">
+          <IconButton
+            icon="close"
+            label={t("auth.legal.close")}
+            onPress={() => {
+              if (router.canGoBack()) router.back();
+              else router.replace("/");
+            }}
+          />
+        </View>
+
+        {doc.data ? (
+          <>
+            {blocksOf(doc.data.body).map((block, index) => (
+              <Text
+                key={index}
+                variant={!block.heading ? "body" : index === 0 ? "page" : "section"}
+              >
+                {block.text}
+              </Text>
+            ))}
+            <Text tone="muted">{t("auth.legal.version", { version: doc.data.version })}</Text>
+          </>
+        ) : (
+          <Text tone="muted">
+            {known === undefined || doc.isError ? t("auth.legal.missing") : t("common.loading")}
+          </Text>
+        )}
+      </ScrollView>
+    </SafeAreaView>
   );
 }

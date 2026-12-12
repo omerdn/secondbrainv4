@@ -243,7 +243,9 @@ export function SessionScreen({
           ) : (
             <View testID="session-widgets" className="gap-2" style={{ width: WIDGETS_WIDTH }}>
               <View className="flex-row items-center justify-between">
-                <Text variant="label">{t("sessions.stats.title")}</Text>
+                <Text variant="small" weight={600}>
+                  {t("sessions.stats.title")}
+                </Text>
                 <IconButton
                   icon="forward"
                   size="sm"
@@ -618,7 +620,7 @@ function Timer({
           />
         </View>
         {running ? (
-          <Text variant="caption" tone="muted">
+          <Text variant="meta" tone="muted">
             {t("sessions.pauseToSwitch")}
           </Text>
         ) : null}
@@ -737,7 +739,7 @@ function Timer({
       {session.shared ? <Participants session={session} me={me} /> : null}
 
       <Card className="gap-2">
-        <Text variant="heading">{t("sessions.log")}</Text>
+        <Text variant="section">{t("sessions.log")}</Text>
         {log.length === 0 ? (
           <Text tone="muted">{t("sessions.emptyLog")}</Text>
         ) : (
@@ -763,7 +765,7 @@ function Timer({
                   {entry.current ? `${what} · ${t("sessions.now")}` : what}
                   {paused}
                 </Text>
-                <Text variant="caption" tone="muted">
+                <Text variant="meta" tone="muted">
                   {times}
                 </Text>
               </View>
@@ -894,7 +896,7 @@ function ItemPicker({
                 }}
                 className="gap-0.5 rounded-md border border-border p-3"
               >
-                <Text variant="caption" tone="muted">
+                <Text variant="meta" tone="muted">
                   {kind}
                 </Text>
                 <Text>{item.title}</Text>
@@ -988,7 +990,9 @@ function SettingsSheet({
             </View>
           ))}
         </View>
-        <Text variant="label">{t("sessions.settings.onEnd")}</Text>
+        <Text variant="small" weight={600}>
+          {t("sessions.settings.onEnd")}
+        </Text>
         <View className="flex-row flex-wrap gap-2">
           {(["stop", "continue"] as const).map((choice) => (
             <Pressable
@@ -1031,7 +1035,9 @@ function DeviceAlerts({ ring, onRing }: { ring: boolean; onRing: (ring: boolean)
   }, []);
   return (
     <View className="gap-2 border-t border-border pt-3">
-      <Text variant="label">{t("sessions.settings.device")}</Text>
+      <Text variant="small" weight={600}>
+        {t("sessions.settings.device")}
+      </Text>
       <Pressable
         accessibilityRole="switch"
         accessibilityState={{ checked: ring }}

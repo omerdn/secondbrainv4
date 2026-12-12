@@ -1,6 +1,14 @@
 import { useApi, useIdempotentMutation } from "@secondbrain/api-client/react";
 import type { InvitationAnswer, Notification, WeeklySummary } from "@secondbrain/api-types";
-import { Button, Card, EmptyState, IconButton, Text } from "@secondbrain/ui";
+import {
+  Button,
+  Card,
+  EmptyState,
+  Icon,
+  IconButton,
+  SegmentedControl,
+  Text,
+} from "@secondbrain/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type Href, useRouter } from "expo-router";
 import type { TFunction } from "i18next";
@@ -47,7 +55,18 @@ export function NotificationsScreen() {
 
   return (
     <Screen title={t("nav.notifications")}>
-      <View className="flex-row flex-wrap gap-2">
+      <View className="flex-row items-center gap-2">
+        <View className="flex-1">
+          <SegmentedControl
+            label={t("nav.notifications")}
+            segments={(["unread", "read"] as const).map((option) => ({
+              value: option,
+              label: t(`notifications.tabs.${option}`),
+            }))}
+            value={tab}
+            onChange={setTab}
+          />
+        </View>
         <IconButton
           icon="readAll"
           label={t("notifications.readAll")}
@@ -61,21 +80,6 @@ export function NotificationsScreen() {
           label={t("notifications.preferences")}
           onPress={openPreferences}
         />
-      </View>
-      <View className="flex-row gap-2" accessibilityRole="tablist">
-        {(["unread", "read"] as const).map((option) => (
-          <Button
-            key={option}
-            size="sm"
-            title={t(`notifications.tabs.${option}`)}
-            variant={tab === option ? "primary" : "secondary"}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: tab === option }}
-            onPress={() => {
-              setTab(option);
-            }}
-          />
-        ))}
       </View>
       {list.isPending ? (
         <Text tone="muted">{t("common.loading")}</Text>
@@ -91,9 +95,18 @@ export function NotificationsScreen() {
         />
       ) : list.data.notifications.length === 0 ? (
         tab === "unread" ? (
-          <EmptyState title={t("notifications.empty")} description={t("notifications.emptyHint")} />
+          <EmptyState
+            framed
+            icon={<Icon icon="notifications" />}
+            title={t("notifications.empty")}
+            description={t("notifications.emptyHint")}
+          />
         ) : (
-          <EmptyState title={t("notifications.readEmpty")} />
+          <EmptyState
+            framed
+            icon={<Icon icon="notifications" />}
+            title={t("notifications.readEmpty")}
+          />
         )
       ) : (
         <View className="gap-2">
@@ -139,7 +152,7 @@ function NotificationRow({
     if (path !== null) openPath(path);
   };
   return (
-    <Card className={unread ? "gap-2 border-primary" : "gap-2"}>
+    <Card className="gap-2" style={{ paddingVertical: 16, paddingHorizontal: 20 }}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={unread ? t("notifications.unreadLabel", { text }) : text}
@@ -148,9 +161,11 @@ function NotificationRow({
       >
         <View className="flex-row items-center gap-2">
           {unread ? <View testID="unread-dot" className="h-2 w-2 rounded-full bg-primary" /> : null}
-          <Text className={unread ? "flex-1 font-semibold" : "flex-1"}>{text}</Text>
+          <Text weight={unread ? 600 : 400} className="flex-1">
+            {text}
+          </Text>
         </View>
-        <Text variant="caption" tone="muted">
+        <Text variant="meta" tone="muted">
           {when}
         </Text>
       </Pressable>
@@ -322,7 +337,9 @@ function WeeklySummaryLines({ summary }: { summary: WeeklySummary }) {
     <View className="gap-2">
       {summary.routines.length > 0 ? (
         <View className="gap-0.5">
-          <Text variant="label">{t("notifications.summary.routines")}</Text>
+          <Text variant="small" weight={600}>
+            {t("notifications.summary.routines")}
+          </Text>
           {summary.routines.map((r) => (
             <Text key={r.routine_id} tone="muted">
               {t("notifications.summary.routine", {
@@ -337,7 +354,9 @@ function WeeklySummaryLines({ summary }: { summary: WeeklySummary }) {
       ) : null}
       {summary.goals.length > 0 ? (
         <View className="gap-0.5">
-          <Text variant="label">{t("notifications.summary.goals")}</Text>
+          <Text variant="small" weight={600}>
+            {t("notifications.summary.goals")}
+          </Text>
           {summary.goals.map((g) => (
             <Text key={g.goal_id} tone="muted">
               {t("notifications.summary.goal", {
@@ -351,7 +370,7 @@ function WeeklySummaryLines({ summary }: { summary: WeeklySummary }) {
       ) : null}
       {summary.sessions.length > 0 ? (
         <View className="gap-0.5">
-          <Text variant="label">
+          <Text variant="small" weight={600}>
             {t("notifications.summary.sessions", {
               total: durationText(summary.work_minutes, t),
             })}
@@ -365,7 +384,9 @@ function WeeklySummaryLines({ summary }: { summary: WeeklySummary }) {
       ) : null}
       {summary.forgotten.length > 0 ? (
         <View className="gap-0.5">
-          <Text variant="label">{t("notifications.summary.forgotten")}</Text>
+          <Text variant="small" weight={600}>
+            {t("notifications.summary.forgotten")}
+          </Text>
           {summary.forgotten.map((title) => (
             <Text key={title} tone="muted">
               {title}
@@ -434,7 +455,7 @@ function InvitationActions({
         />
       </View>
       {answer.isError ? (
-        <Text variant="caption" tone="danger">
+        <Text variant="meta" tone="danger">
           {t("notifications.answerFailed")}
         </Text>
       ) : null}

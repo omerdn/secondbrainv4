@@ -51,7 +51,8 @@ export function Select<T extends string>({
     <View className={cx(className)} style={{ gap: 6 }}>
       {chip ? null : (
         <Text
-          variant="label"
+          variant="small"
+          weight={600}
           tone="strong"
           nativeID={`${id}-label`}
           className={cx(hideLabel && "absolute h-px w-px overflow-hidden opacity-0")}

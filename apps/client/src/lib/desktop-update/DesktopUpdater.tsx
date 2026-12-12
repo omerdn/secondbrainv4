@@ -32,13 +32,13 @@ export function DesktopUpdater({
       : t("desktopUpdate.downloading", { version: phase.version });
   return (
     <View
-      className="absolute inset-0 items-center justify-center bg-background/90 px-4"
+      className="absolute inset-0 items-center justify-center bg-bg/90 px-4"
       accessibilityViewIsModal
       accessibilityLiveRegion="polite"
     >
       <Card className="items-center gap-3">
         <ActivityIndicator />
-        <Text variant="heading">{message}</Text>
+        <Text variant="section">{message}</Text>
         {phase.kind === "downloading" && phase.percent !== null ? (
           <Text tone="muted">{t("desktopUpdate.progress", { percent: phase.percent })}</Text>
         ) : null}

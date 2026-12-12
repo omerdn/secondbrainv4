@@ -1,6 +1,6 @@
 import { useApi } from "@secondbrain/api-client/react";
 import type { Template } from "@secondbrain/api-types";
-import { EmptyState, Input, Text } from "@secondbrain/ui";
+import { EmptyState, Icon, Input, Text } from "@secondbrain/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -46,22 +46,29 @@ export function TemplatesScreen() {
             }}
           />
         ) : templates.data.length === 0 ? (
-          <EmptyState title={t("templates.emptyTitle")} description={t("templates.emptyHint")} />
+          <EmptyState
+            framed
+            icon={<Icon icon="templates" />}
+            title={t("templates.emptyTitle")}
+            description={t("templates.emptyHint")}
+          />
         ) : (
           bySource(templates.data).map((group) => (
             <View key={group.source} className="gap-3">
-              <Text variant="label" tone="muted" accessibilityRole="header">
+              <Text variant="eyebrow" tone="subtle" accessibilityRole="header">
                 {t(`templates.sources.${group.source}`)}
               </Text>
-              {group.templates.map((template) => (
-                <TemplateCard
-                  key={template.id}
-                  template={template}
-                  onUse={() => {
-                    setUsing(template);
-                  }}
-                />
-              ))}
+              <View className="flex-row flex-wrap gap-3">
+                {group.templates.map((template) => (
+                  <TemplateCard
+                    key={template.id}
+                    template={template}
+                    onUse={() => {
+                      setUsing(template);
+                    }}
+                  />
+                ))}
+              </View>
             </View>
           ))
         )}

@@ -1,6 +1,6 @@
 /**
  * Tailwind preset for NativeWind (ADR-0017). Colors point at the theme's CSS variables, so a
- * class such as `bg-background` follows the light/dark theme and `bg-team` follows the current
+ * class such as `bg-bg` follows the light/dark theme and `bg-team` follows the current
  * team without `dark:` variants or per-team classes.
  */
 

@@ -7,6 +7,8 @@ import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
+import { KindTile } from "@/lib/items";
+
 import { ShareTemplateSheet } from "./ShareTemplateSheet";
 
 /** The template's structure in one line. */
@@ -81,20 +83,44 @@ export function TemplateCard({ template, onUse }: { template: Template; onUse: (
     .filter((part) => part !== null)
     .join(" · ");
   return (
-    <Card>
-      <View className="gap-2">
-        {label.length > 0 ? (
-          <Text variant="label" tone="muted">
-            {label}
+    <Card
+      style={{
+        flexGrow: 1,
+        flexShrink: 1,
+        flexBasis: 320,
+        maxWidth: 594,
+        minWidth: 0,
+        padding: 20,
+      }}
+    >
+      <View className="flex-1 gap-3">
+        <View className="flex-row items-start" style={{ gap: 14 }}>
+          <KindTile kind={template.body.kind} size={44} />
+          <View className="flex-1">
+            <Text weight={700} accessibilityRole="header" style={{ fontSize: 17, lineHeight: 23 }}>
+              {template.title}
+            </Text>
+            <Text variant="meta" weight={400} tone="muted">
+              {summary(t, template.body)}
+            </Text>
+            {label.length > 0 ? (
+              <Text variant="meta" weight={400} tone="muted">
+                {label}
+              </Text>
+            ) : null}
+          </View>
+        </View>
+        {template.description !== null ? (
+          <Text variant="small" tone="strong">
+            {template.description}
           </Text>
         ) : null}
-        <Text variant="heading">{template.title}</Text>
-        {template.description !== null ? <Text tone="muted">{template.description}</Text> : null}
-        <Text>{summary(t, template.body)}</Text>
-        <View className="flex-row flex-wrap gap-2">
+        {/* The buttons of a row of cards line up at the bottom. */}
+        <View className="flex-row flex-wrap gap-2" style={{ marginTop: "auto" }}>
           <Button
             title={t("templates.use")}
             size="sm"
+            variant="soft"
             accessibilityLabel={t("templates.useOf", { title: template.title })}
             onPress={onUse}
           />

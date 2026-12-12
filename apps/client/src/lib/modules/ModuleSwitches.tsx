@@ -44,7 +44,7 @@ export function ModuleSwitches({
   if (rows.length === 0) return null;
   return (
     <Card className="gap-3">
-      <Text variant="heading">{t("modules.title")}</Text>
+      <Text variant="section">{t("modules.title")}</Text>
       <Text tone="muted">{teamId === undefined ? t("modules.hint") : t("modules.teamHint")}</Text>
       {rows.map(({ module, state }) => {
         const name = module.label(t);
@@ -52,7 +52,7 @@ export function ModuleSwitches({
           <View key={module.key} className="flex-row flex-wrap items-center gap-2">
             <Text className="flex-1">{name}</Text>
             {teamId === undefined && !state.enabled && state.available ? (
-              <Text variant="caption" tone="muted">
+              <Text variant="meta" tone="muted">
                 {t("modules.viaTeam")}
               </Text>
             ) : null}

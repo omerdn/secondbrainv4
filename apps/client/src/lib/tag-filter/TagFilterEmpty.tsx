@@ -14,7 +14,7 @@ export function TagFilterEmpty({ compact = false }: { compact?: boolean }) {
   if (compact) {
     return (
       <View className="flex-row flex-wrap items-center gap-2 py-2">
-        <Text variant="caption" tone="muted" className="flex-1">
+        <Text variant="meta" tone="muted" className="flex-1">
           {t("tagFilter.noMatch")}
         </Text>
         <Button title={t("tagFilter.clear")} size="sm" variant="ghost" onPress={clear} />

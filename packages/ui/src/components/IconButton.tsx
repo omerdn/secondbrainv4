@@ -3,11 +3,13 @@ import { ActivityIndicator, Platform, type PressableProps, Text, View } from "re
 import Svg, { Circle, Path } from "react-native-svg";
 
 import { cx } from "../cx";
+import { fontFor } from "../fonts";
 import { pressState, webTransition } from "../interaction";
 import { type IconGlyph, type IconMeaning, icons } from "../icons";
 import { useScheme } from "../ThemeProvider";
 import { themes } from "../tokens";
 import { TooltipBubble, useHoverIntent } from "./Tooltip";
+import { textStyle } from "./Text";
 import { StatePressable } from "./StatePressable";
 
 export type IconTone = "default" | "muted" | "primary" | "danger" | "warning";
@@ -233,10 +235,7 @@ export function IconButton({
           <Icon icon={icon} size={glyphSize[size]} color={tint} />
         )}
         {variant === "labeled" ? (
-          <Text
-            className={cx("font-medium", size === "sm" ? "text-sm" : "text-base")}
-            style={{ color: tint }}
-          >
+          <Text style={[textStyle(size === "sm" ? "small" : "body", 600), { color: tint }]}>
             {shortLabel ?? label}
           </Text>
         ) : null}
@@ -249,7 +248,10 @@ export function IconButton({
           importantForAccessibility="no-hide-descendants"
           className="absolute -right-1 -top-1 min-w-4 items-center rounded-full bg-primary px-1"
         >
-          <Text className="text-[10px] font-semibold leading-4 text-on-primary">
+          <Text
+            className="text-on-primary"
+            style={{ fontFamily: fontFor("body", 700), fontSize: 10, lineHeight: 16 }}
+          >
             {badge > 99 ? "99+" : String(badge)}
           </Text>
         </View>

@@ -1,19 +1,19 @@
 import type { Tag } from "@secondbrain/api-types";
 import { ApiError } from "@secondbrain/api-client";
 import { useApi, useIdempotentMutation } from "@secondbrain/api-client/react";
-import { Button, Card, EmptyState, IconButton, Input, TagChip, Text } from "@secondbrain/ui";
+import { Button, Card, EmptyState, Icon, IconButton, Input, TagChip, Text } from "@secondbrain/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type Href, useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 
 import { Screen } from "@/features/shell";
-import { personalColor, TAG_COLORS, useTagColors } from "@/lib/tags";
+import { ColorSwatches, personalColor, TAG_COLORS, useTagColors } from "@/lib/tags";
 
 import { SortableTags } from "./SortableTags";
 
-/** The color swatches of a personal tag, plus "no color". */
+/** The color of a personal tag, or none. */
 function ColorChoice({
   value,
   onChange,
@@ -23,40 +23,17 @@ function ColorChoice({
 }) {
   const { t } = useTranslation();
   return (
-    <View className="flex-row flex-wrap items-center gap-2">
-      <Text variant="caption" tone="muted">
+    <View className="gap-1">
+      <Text variant="small" weight={600}>
         {t("tags.color")}
       </Text>
-      <Pressable
-        accessibilityRole="radio"
-        accessibilityLabel={t("tags.noColor")}
-        accessibilityState={{ selected: value === null }}
-        onPress={() => {
-          onChange(null);
-        }}
-        className={
-          value === null
-            ? "h-6 w-6 rounded-full border-2 border-foreground"
-            : "h-6 w-6 rounded-full border border-border"
-        }
+      <ColorSwatches
+        label={t("tags.color")}
+        colors={TAG_COLORS}
+        value={value}
+        onChange={onChange}
+        allowNone
       />
-      {TAG_COLORS.map((color) => (
-        <Pressable
-          key={color}
-          accessibilityRole="radio"
-          accessibilityLabel={t("tags.colorOption", { color })}
-          accessibilityState={{ selected: value === color }}
-          onPress={() => {
-            onChange(color);
-          }}
-          className={
-            value === color
-              ? "h-6 w-6 rounded-full border-2 border-foreground"
-              : "h-6 w-6 rounded-full"
-          }
-          style={{ backgroundColor: color }}
-        />
-      ))}
     </View>
   );
 }
@@ -311,11 +288,16 @@ export function TagsScreen() {
             }}
           />
         ) : tags.data.length === 0 ? (
-          <EmptyState title={t("tags.emptyTitle")} description={t("tags.emptyHint")} />
+          <EmptyState
+            framed
+            icon={<Icon icon="tag" />}
+            title={t("tags.emptyTitle")}
+            description={t("tags.emptyHint")}
+          />
         ) : (
           // One list for both kinds; team tags stand apart by style, not by list (E3).
           <Card className="gap-3">
-            <Text variant="caption" tone="muted">
+            <Text variant="meta" tone="muted">
               {t("tags.customOrderHint")}
             </Text>
             <SortableTags

@@ -60,12 +60,16 @@ const MONTH_DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
 const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
 
 function Label({ children }: { children: string }) {
-  return <Text variant="label">{children}</Text>;
+  return (
+    <Text variant="small" weight={600}>
+      {children}
+    </Text>
+  );
 }
 
 function FieldError({ message }: { message: string | undefined }) {
   return message === undefined ? null : (
-    <Text tone="danger" variant="caption">
+    <Text tone="danger" variant="meta">
       {message}
     </Text>
   );
@@ -560,7 +564,9 @@ export function RoutineFormSheet({
             aside={
               <>
                 {detailsSection}
-                <Text variant="label">{t("routines.steps.pages")}</Text>
+                <Text variant="small" weight={600}>
+                  {t("routines.steps.pages")}
+                </Text>
                 {pagesSection}
               </>
             }

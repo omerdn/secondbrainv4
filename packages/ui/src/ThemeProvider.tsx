@@ -70,7 +70,7 @@ export interface ThemeProviderProps {
 
 /**
  * Applies the theme's CSS variables to its subtree (web and native, via NativeWind `vars`).
- * Mount once at the root; token classes such as `bg-background` then follow light/dark.
+ * Mount once at the root; token classes such as `bg-bg` then follow light/dark.
  */
 export function ThemeProvider({ scheme, teamColor, children }: ThemeProviderProps) {
   const { colorScheme } = useColorScheme();

@@ -88,10 +88,12 @@ export function SharedRoutineCard({ routine }: { routine: Routine }) {
 
   return (
     <Card className="gap-4">
-      <Text variant="label">{t("routines.shared.title")}</Text>
+      <Text variant="small" weight={600}>
+        {t("routines.shared.title")}
+      </Text>
       <Text tone="muted">{describeCompletion(choice, routine.daily_target, t, i18n.language)}</Text>
       <View className="gap-2">
-        <Text variant="caption" tone="muted">
+        <Text variant="meta" tone="muted">
           {t("routines.shared.whoDidIt")}
         </Text>
         {people.isPending ? (
@@ -109,7 +111,7 @@ export function SharedRoutineCard({ routine }: { routine: Routine }) {
             .filter((date) => date >= routine.start_date)
             .map((date) => (
               <View key={date} className="gap-1">
-                <Text variant="caption">
+                <Text variant="meta">
                   {date === today
                     ? t("routines.today")
                     : formatDay(date, i18n.language, dateFormat)}
@@ -141,7 +143,7 @@ export function SharedRoutineCard({ routine }: { routine: Routine }) {
 
       {canManage && live ? (
         <View className="gap-2">
-          <Text variant="caption" tone="muted">
+          <Text variant="meta" tone="muted">
             {t("routines.shared.mode")}
           </Text>
           <View className="flex-row flex-wrap gap-2">
@@ -164,7 +166,7 @@ export function SharedRoutineCard({ routine }: { routine: Routine }) {
           </View>
           {choice === "turns" ? (
             <>
-              <Text variant="caption" tone="muted">
+              <Text variant="meta" tone="muted">
                 {t("routines.shared.turnsHow")}
               </Text>
               <View className="flex-row flex-wrap gap-2">
@@ -191,7 +193,7 @@ export function SharedRoutineCard({ routine }: { routine: Routine }) {
 
       {routine.rotation !== null ? (
         <View className="gap-2">
-          <Text variant="caption" tone="muted">
+          <Text variant="meta" tone="muted">
             {t("routines.shared.turns")}
           </Text>
           {rotation.isPending ? (
@@ -254,7 +256,7 @@ export function SharedRoutineCard({ routine }: { routine: Routine }) {
                 ))}
               </View>
               {live && picked.length === 1 ? (
-                <Text variant="caption" tone="muted">
+                <Text variant="meta" tone="muted">
                   {t("routines.shared.swapHint")}
                 </Text>
               ) : null}

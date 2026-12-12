@@ -105,10 +105,10 @@ export function UserMenu({
               <View className="flex-row items-center gap-3 px-2 pb-2 pt-1">
                 <Avatar name={account.name} url={account.avatarUrl} size="md" />
                 <View className="flex-1">
-                  <Text numberOfLines={1} className="font-semibold">
+                  <Text weight={600} numberOfLines={1}>
                     {account.name}
                   </Text>
-                  <Text variant="caption" tone="muted" numberOfLines={1}>
+                  <Text variant="meta" tone="muted" numberOfLines={1}>
                     {account.email}
                   </Text>
                 </View>
@@ -117,8 +117,8 @@ export function UserMenu({
               {confirming ? (
                 <View className="gap-3 p-2">
                   <View className="gap-1">
-                    <Text className="font-semibold">{t("shell.signOutConfirm")}</Text>
-                    <Text variant="caption" tone="muted">
+                    <Text weight={600}>{t("shell.signOutConfirm")}</Text>
+                    <Text variant="meta" tone="muted">
                       {t("shell.signOutHint")}
                     </Text>
                   </View>
@@ -209,7 +209,7 @@ function MenuItem({
       accessibilityRole="menuitem"
       accessibilityLabel={label}
       onPress={onPress}
-      className="min-h-10 flex-row items-center gap-3 rounded-md px-2 py-2 active:bg-surface-raised"
+      className="min-h-10 flex-row items-center gap-3 rounded-md px-2 py-2 active:bg-surface-2"
     >
       <Icon icon={icon} size={18} tone={danger ? "danger" : "muted"} />
       <Text className={cx(danger && "text-danger")}>{label}</Text>

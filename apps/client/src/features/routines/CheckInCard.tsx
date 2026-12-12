@@ -29,10 +29,10 @@ const LEVEL_CLASS: Record<HeatLevel | "future", string> = {
   future: "bg-transparent",
   off: "border border-border bg-transparent",
   0: "bg-border",
-  1: "bg-success/30",
-  2: "bg-success/55",
-  3: "bg-success/80",
-  4: "bg-success",
+  1: "bg-primary/30",
+  2: "bg-primary/55",
+  3: "bg-primary/80",
+  4: "bg-primary",
 };
 
 function HeatCell({
@@ -126,7 +126,9 @@ export function CheckInCard({ routine }: { routine: Routine }) {
     <Card className="gap-4">
       {amounts.sheet}
       <View className="gap-2">
-        <Text variant="label">{dayName}</Text>
+        <Text variant="small" weight={600}>
+          {dayName}
+        </Text>
         {days.isPending ? (
           <Text tone="muted">{t("common.loading")}</Text>
         ) : days.isError ? (
@@ -142,14 +144,14 @@ export function CheckInCard({ routine }: { routine: Routine }) {
         ) : (
           <View className="gap-2">
             <Text
-              variant="heading"
+              variant="section"
               accessibilityLabel={t("routines.doneOf", { done: day.done, target: day.target })}
             >
               {t("routines.doneOf", { done: day.done, target: day.target })}
             </Text>
             <View className="overflow-hidden rounded-full bg-border" style={{ height: BAR_HEIGHT }}>
               <View
-                className="bg-success"
+                className="bg-primary"
                 style={{ height: BAR_HEIGHT, width: `${String(completionShare(day) * 100)}%` }}
               />
             </View>
@@ -157,7 +159,7 @@ export function CheckInCard({ routine }: { routine: Routine }) {
           </View>
         )}
         {live && day?.scheduled === true && !canMark(selected, today) ? (
-          <Text tone="muted" variant="caption">
+          <Text tone="muted" variant="meta">
             {t("routines.tooOld")}
           </Text>
         ) : null}
@@ -188,20 +190,22 @@ export function CheckInCard({ routine }: { routine: Routine }) {
         ) : null}
       </View>
       <View className="gap-1">
-        <Text variant="label">
+        <Text variant="small" weight={600}>
           {streak.isSuccess
             ? t("routines.streak", { count: streak.data.current })
             : t("routines.streakLabel")}
         </Text>
         {streak.data?.today_pending === true ? (
-          <Text tone="muted" variant="caption">
+          <Text tone="muted" variant="meta">
             {t("routines.streakPending")}
           </Text>
         ) : null}
       </View>
       {days.isSuccess ? (
         <View className="gap-2">
-          <Text variant="label">{t("routines.heatmap")}</Text>
+          <Text variant="small" weight={600}>
+            {t("routines.heatmap")}
+          </Text>
           <View className="flex-row" style={{ gap: CELL_GAP }}>
             {heatmapWeeks(days.data, today).map((week, index) => (
               <View key={addDays(from, index * 7)} style={{ gap: CELL_GAP }}>
@@ -222,7 +226,7 @@ export function CheckInCard({ routine }: { routine: Routine }) {
             ))}
           </View>
           <View className="flex-row items-center" style={{ gap: CELL_GAP }}>
-            <Text variant="caption" tone="muted">
+            <Text variant="meta" tone="muted">
               {t("routines.less")}
             </Text>
             {([0, 1, 2, 3, 4] as const).map((level) => (
@@ -232,7 +236,7 @@ export function CheckInCard({ routine }: { routine: Routine }) {
                 style={{ width: CELL, height: CELL, borderRadius: 3 }}
               />
             ))}
-            <Text variant="caption" tone="muted">
+            <Text variant="meta" tone="muted">
               {t("routines.more")}
             </Text>
           </View>

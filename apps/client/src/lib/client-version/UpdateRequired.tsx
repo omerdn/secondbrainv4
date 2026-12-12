@@ -56,11 +56,11 @@ export function UpdateRequired({ deps = defaults }: { deps?: UpdateRequiredDeps 
   const { url } = blocked;
   return (
     <View
-      className="absolute inset-0 items-center justify-center bg-background px-4"
+      className="absolute inset-0 items-center justify-center bg-bg px-4"
       accessibilityViewIsModal
     >
       <Card className="w-full max-w-sm gap-3">
-        <Text variant="title">{t("updateRequired.title")}</Text>
+        <Text variant="page">{t("updateRequired.title")}</Text>
         <Text tone="muted">{t("updateRequired.description")}</Text>
         {url !== null ? (
           <Button title={t("updateRequired.download")} onPress={() => void deps.open(url)} />

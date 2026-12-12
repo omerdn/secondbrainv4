@@ -51,12 +51,14 @@ function Check() {
   );
 
   return (
-    <SafeAreaView className="flex-1 bg-background">
+    <SafeAreaView className="flex-1 bg-bg">
       <ScrollView contentContainerClassName="gap-4 p-4">
-        <Text variant="title">API check</Text>
+        <Text variant="page">API check</Text>
         <Text tone="muted">{API_URL}</Text>
         <Card>
-          <Text variant="label">Health</Text>
+          <Text variant="small" weight={600}>
+            Health
+          </Text>
           <Text testID="health">
             {health.isPending
               ? "…"
@@ -104,9 +106,11 @@ function Check() {
           />
         </View>
         <Card>
-          <Text variant="label">Log</Text>
+          <Text variant="small" weight={600}>
+            Log
+          </Text>
           {log.map((line, i) => (
-            <Text key={i} variant="caption">
+            <Text key={i} variant="meta">
               {line}
             </Text>
           ))}

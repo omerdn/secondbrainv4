@@ -7,7 +7,7 @@ import { useConnectivity } from "./ConnectivityProvider";
 
 function FullScreen({ children, testID }: { children: ReactNode; testID: string }) {
   return (
-    <View testID={testID} className="flex-1 items-center justify-center gap-4 bg-background px-6">
+    <View testID={testID} className="flex-1 items-center justify-center gap-4 bg-bg px-6">
       {children}
     </View>
   );
@@ -44,7 +44,7 @@ export function ConnectivityGate({ children }: { children: ReactNode }) {
     case "offline_blocked":
       return (
         <FullScreen testID="connectivity-offline">
-          <Text variant="heading" className="text-center">
+          <Text variant="section" className="text-center">
             {t("connectivity.offline.title")}
           </Text>
           <Text tone="muted" className="max-w-sm text-center">
@@ -72,10 +72,10 @@ export function ConnectivityGate({ children }: { children: ReactNode }) {
               accessibilityLiveRegion="polite"
               aria-modal
               role="alert"
-              className="absolute inset-0 items-center justify-center gap-4 bg-background/90 px-6"
+              className="absolute inset-0 items-center justify-center gap-4 bg-bg/90 px-6"
             >
               <ActivityIndicator />
-              <Text variant="heading" className="text-center">
+              <Text variant="section" className="text-center">
                 {t("connectivity.reconnecting.title")}
               </Text>
               <Text tone="muted" className="max-w-sm text-center">

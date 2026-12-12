@@ -93,10 +93,10 @@ export function InlineWarning({ visible, message }: { visible: boolean; message:
     >
       <View
         testID="inline-warning"
-        className="flex-row items-center gap-1.5 rounded-md bg-warning/15 px-2 py-1"
+        className="flex-row items-center gap-1.5 rounded-md bg-amber/15 px-2 py-1"
       >
         <Icon icon="warning" size={14} tone="warning" />
-        <Text variant="caption">{message}</Text>
+        <Text variant="meta">{message}</Text>
       </View>
     </Animated.View>
   );

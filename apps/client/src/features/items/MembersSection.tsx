@@ -128,11 +128,11 @@ export function MembersSection({ item, me }: { item: Item; me: string | null }) 
   );
   return (
     <View className="gap-2">
-      <Text variant="label" tone="muted">
+      <Text variant="small" weight={600} tone="muted">
         {t("members.title")}
       </Text>
       {members.data.synced_with.length > 0 ? (
-        <Text variant="caption" accessibilityRole="alert">
+        <Text variant="meta" accessibilityRole="alert">
           {t("members.synced", {
             titles: members.data.synced_with.map((synced) => synced.title).join(", "),
           })}
@@ -151,7 +151,7 @@ export function MembersSection({ item, me }: { item: Item; me: string | null }) 
               <Text numberOfLines={1}>
                 {isMe ? t("members.you", { name: member.display_name }) : member.display_name}
               </Text>
-              <Text variant="caption" tone="muted">
+              <Text variant="meta" tone="muted">
                 {label}
               </Text>
             </View>
@@ -188,7 +188,7 @@ export function MembersSection({ item, me }: { item: Item; me: string | null }) 
       {members.data.pending.map((pending) => (
         <View key={pending.invitation_id} className="gap-0.5">
           <Text numberOfLines={1}>{pending.display_name}</Text>
-          <Text variant="caption" tone="muted">
+          <Text variant="meta" tone="muted">
             {t("members.pending", { role: t(`items.roles.${pending.role}`) })}
           </Text>
         </View>
@@ -218,7 +218,9 @@ export function MembersSection({ item, me }: { item: Item; me: string | null }) 
         closeLabel={t("tags.close")}
       >
         <View className="gap-3">
-          <Text variant="label">{t("members.role")}</Text>
+          <Text variant="small" weight={600}>
+            {t("members.role")}
+          </Text>
           <View className="flex-row flex-wrap gap-2">
             {roles.map((r) => (
               <Pressable
@@ -237,7 +239,9 @@ export function MembersSection({ item, me }: { item: Item; me: string | null }) 
               </Pressable>
             ))}
           </View>
-          <Text variant="label">{t("members.friends")}</Text>
+          <Text variant="small" weight={600}>
+            {t("members.friends")}
+          </Text>
           <FriendPicker
             key={pickerKey}
             friends={candidates}
@@ -285,7 +289,7 @@ export function MembersSection({ item, me }: { item: Item; me: string | null }) 
       >
         <View className="gap-2">
           <Text>{t("members.transferBody", { name: heir?.name ?? "", title: item.title })}</Text>
-          <Text variant="caption" tone="muted">
+          <Text variant="meta" tone="muted">
             {t("members.transferHint")}
           </Text>
           {transfer.isError ? (

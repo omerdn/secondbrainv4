@@ -38,7 +38,7 @@ export function VisibilitySection({ item, canManage }: { item: Item; canManage: 
   const editable = canManage && item.deleted_at === null;
   return (
     <View className="gap-2">
-      <Text variant="label" tone="muted">
+      <Text variant="small" weight={600} tone="muted">
         {t("placement.visibility")}
       </Text>
       <View className="flex-row flex-wrap gap-2">

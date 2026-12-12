@@ -124,7 +124,7 @@ describe("tag management (E4, T7.5.3)", () => {
     const server = fakeServer({ ...routes, "POST /tags": () => json(201, tag("n", "Ev")) });
     await open(server, "/tags");
     await fireEvent.changeText(await screen.findByLabelText("Yeni etiket"), " Ev ");
-    await fireEvent.press(screen.getAllByRole("radio", { name: "Renk #22c55e" })[0]!);
+    await fireEvent.press(screen.getAllByRole("radio", { name: "Yeşil" })[0]!);
     await fireEvent.press(screen.getByRole("button", { name: "Etiket oluştur" }));
     await waitFor(() => {
       expect(mutations(server.calls)).toEqual(["POST /tags"]);

@@ -30,7 +30,7 @@ import {
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <Card className="gap-3">
-      <Text variant="heading">{title}</Text>
+      <Text variant="section">{title}</Text>
       {children}
     </Card>
   );
@@ -86,7 +86,7 @@ function Members({ detail, refresh }: { detail: TeamDetail; refresh: () => Promi
       {detail.members.map((member) => (
         <View key={member.user_id} className="gap-2 border-t border-border pt-2">
           <View className="flex-row flex-wrap items-center gap-2">
-            <Text className="font-semibold">{member.display_name}</Text>
+            <Text weight={600}>{member.display_name}</Text>
             <Text tone="muted">
               {member.active ? t(`teams.roles.${member.role}`) : t("teams.invited")}
             </Text>
@@ -217,8 +217,8 @@ function Permissions({ teamId, isAdmin }: { teamId: string; isAdmin: boolean }) 
         .filter((row) => row.role !== "admin")
         .map((row) => (
           <View key={row.role} className="gap-2 border-t border-border pt-2">
-            <Text className="font-semibold">{t(`teams.roles.${row.role}`)}</Text>
-            <Text variant="caption" tone="muted">
+            <Text weight={600}>{t(`teams.roles.${row.role}`)}</Text>
+            <Text variant="meta" tone="muted">
               {t("teams.onItems")}
             </Text>
             <View className="flex-row flex-wrap gap-2">
@@ -239,7 +239,7 @@ function Permissions({ teamId, isAdmin }: { teamId: string; isAdmin: boolean }) 
                 />
               ))}
             </View>
-            <Text variant="caption" tone="muted">
+            <Text variant="meta" tone="muted">
               {t("teams.inTeam")}
             </Text>
             <View className="flex-row flex-wrap gap-2">
