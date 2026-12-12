@@ -12,6 +12,10 @@ use yrs::{Assoc, Doc, IndexedSequence, ReadTxn, StickyIndex, Transact, Transacti
 #[derive(Clone, Copy, PartialEq, PartialOrd, Debug, Default)]
 pub struct Pos { pub block: usize, pub offset: usize }
 
+/// The focused block as the platform's text field holds it, including text still being composed.
+#[derive(Clone, Default, PartialEq, Debug)]
+pub struct Mirror { pub text: String, pub anchor: usize, pub cursor: usize }
+
 pub struct Core {
     pub blocks: Vec<Block>,
     pub laid: Vec<Rc<Laid>>,
@@ -212,41 +216,40 @@ impl Core {
         if self.focus != before { self.backspace(); }
     }
 
-    /// The platform's text field changed its copy of the focused block (typing, IME, autocorrect).
-    pub fn field_changed(&mut self, text: &str, cursor: usize) {
+    /// The platform's text field went from `old` to `new` (typing, IME, autocorrect). Offsets are
+    /// taken relative to the caret, so a remote change in the same block does not shift them.
+    pub fn field_changed(&mut self, old: &Mirror, new: &Mirror) {
         self.ensure_block();
-        let Some(block) = self.block() else { return };
-        if !self.collapsed() && self.anchor.block != self.focus.block {
-            // The field knows one block only: take what it added, drop the selection here.
-            let (old, at) = (block.text.len(), self.focus.offset);
-            let added = text.len().saturating_sub(old);
-            let added = text.get(at..at + added).unwrap_or_default().to_owned();
-            return self.insert(&added);
-        }
-        let old = block.text.clone();
-        // What follows the caret did not change; before it, the common start did not either.
-        let after = &text[cursor.min(text.len())..];
-        let suffix = if old.ends_with(after) { after.len() } else { 0 };
-        let room = (old.len() - suffix).min(text.len() - suffix);
-        let mut prefix = old.bytes().zip(text.bytes()).take(room).take_while(|(a, b)| a == b).count();
-        while !old.is_char_boundary(prefix) || !text.is_char_boundary(prefix) { prefix -= 1; }
-        let (range, with) = (prefix..old.len() - suffix, text[prefix..text.len() - suffix].to_owned());
-        let block = self.focus.block;
-        self.anchor = Pos { block, offset: range.start };
-        self.focus = Pos { block, offset: range.end };
-        if with.is_empty() { self.delete_selection(); self.put(Pos { block, offset: prefix }); } else {
-            // Keep the marks of the text being replaced (autocorrect inside a bold word).
-            if self.pending.is_none() && !range.is_empty() { self.pending = Some(self.blocks[block].marks_at(range.end)); }
-            self.insert(&with);
+        if old.text != new.text {
+            // What follows the caret did not change; before it, the common start did not either.
+            let after = &new.text[new.cursor.min(new.text.len())..];
+            let suffix = if old.text.ends_with(after) { after.len() } else { 0 };
+            let room = (old.text.len() - suffix).min(new.text.len() - suffix);
+            let mut prefix = old.text.bytes().zip(new.text.bytes()).take(room).take_while(|(a, b)| a == b).count();
+            while !old.text.is_char_boundary(prefix) || !new.text.is_char_boundary(prefix) { prefix -= 1; }
+            let with = new.text[prefix..new.text.len() - suffix].to_owned();
+            if self.anchor.block == self.focus.block {
+                let (block, here) = (self.focus.block, self.focus.offset);
+                let place = |at: usize| Pos { block, offset: (here + at).saturating_sub(old.cursor) };
+                let (from, to) = (self.clamp(place(prefix)), self.clamp(place(old.text.len() - suffix)));
+                // Keep the marks of the text being replaced (autocorrect inside a bold word).
+                if from != to && self.pending.is_none() { self.pending = Some(self.blocks[block].marks_at(to.offset)); }
+                self.anchor = from; self.focus = to;
+            }
+            if with.is_empty() { self.pending = None; if !self.delete_selection() { self.put(self.focus); } } else { self.insert(&with); }
+        } else {
+            let block = self.focus.block;
+            let here = self.focus.offset;
+            self.pending = None;
+            self.anchor = self.clamp(Pos { block, offset: (here + new.anchor).saturating_sub(old.cursor) });
+            self.focus = self.clamp(Pos { block, offset: (here + new.cursor).saturating_sub(old.cursor) });
         }
     }
-    /// The field moved its caret by itself (keyboard cursor control, selection handles).
-    pub fn field_moved(&mut self, anchor: usize, cursor: usize) {
-        let block = self.focus.block;
-        if self.anchor.block != block || (self.anchor.offset == anchor && self.focus.offset == cursor) { return; }
-        self.anchor = self.clamp(Pos { block, offset: anchor });
-        self.focus = self.clamp(Pos { block, offset: cursor });
-        self.pending = None;
+    /// What the platform field should hold.
+    pub fn mirror(&self) -> Mirror {
+        let text = self.block().map(|b| b.text.clone()).unwrap_or_default();
+        let anchor = if self.anchor.block == self.focus.block { self.anchor.offset } else { self.focus.offset };
+        Mirror { text, anchor, cursor: self.focus.offset }
     }
 
     pub fn motion(&mut self, motion: Motion, extend: bool) {

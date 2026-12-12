@@ -36,13 +36,14 @@ export component App inherits Window {
     in property <length> page-height; in property <length> caret-x; in property <length> caret-y; in property <length> caret-h;
     in property <string> editor-status;
     in property <bool> bold; in property <bool> italic; in property <int> heading; in property <bool> list;
-    in-out property <string> field-text;
+    in property <length> composing-x; in property <length> composing-w;
     out property <length> page-width: 700px; out property <length> view-top; out property <length> view-height: 800px;
-    callback field-edited(string, int); callback field-moved(int, int); callback editor-key(KeyEvent) -> bool;
+    callback field-state(string, string, int, int); callback editor-key(KeyEvent) -> bool;
     callback press(length, length, bool); callback drag(length, length); callback word(length, length);
     callback view-changed(); callback command(string); callback toggle-task(int);
-    // Bumped by Rust to push the caret into the platform field and into view.
-    in-out property <int> field-anchor; in-out property <int> field-cursor; in-out property <int> field-tick;
+    public function push-field(text: string, anchor: int, cursor: int) { editor.push(text, anchor, cursor); }
+    public function reveal-caret() { editor.reveal(); }
+    changed editing => { if (root.editing) { editor.grab(); } }
 
     // Content stays inside the safe area and above the software keyboard.
     content := Rectangle {
@@ -77,21 +78,6 @@ export component App inherits Window {
             }
             if root.page == 0: TasksPage { vertical-stretch: 1; tasks: root.tasks; }
             if root.page == 1 && !root.editing: PagesList { vertical-stretch: 1; pages: root.page-list; open(id) => { root.open-page(id); } }
-            if root.page == 1 && root.editing: editor := EditorPage {
-                vertical-stretch: 1;
-                runs: root.runs; selection: root.selection; tasks: root.task-boxes; foreign: root.foreign; quotes: root.quotes;
-                page-height: root.page-height; caret-x: root.caret-x; caret-y: root.caret-y; caret-h: root.caret-h;
-                status: root.editor-status; bold: root.bold; italic: root.italic; heading: root.heading; list: root.list;
-                field-text <=> root.field-text;
-                field-edited(t, c) => { root.field-edited(t, c); } field-moved(a, c) => { root.field-moved(a, c); }
-                key(e) => { root.editor-key(e) }
-                press(x, y, s) => { root.press(x, y, s); } drag(x, y) => { root.drag(x, y); } word(x, y) => { root.word(x, y); }
-                command(c) => { root.command(c); self.grab(); } toggle-task(i) => { root.toggle-task(i); }
-                view-changed => { root.page-width = self.page-width; root.view-top = self.view-top; root.view-height = self.view-height; root.view-changed(); }
-                init => { self.grab(); self.view-changed(); }
-                property <int> tick: root.field-tick;
-                changed tick => { self.field-select(root.field-anchor, root.field-cursor); self.reveal(); }
-            }
             // Plain fields for T8.1.4: long press, suggestions, handles, keyboard avoidance, screen reader.
             if root.page == 2: ScrollView { vertical-stretch: 1; VerticalLayout {
                 padding: 16px; spacing: 12px; alignment: start;
@@ -102,6 +88,21 @@ export component App inherits Window {
                 for i in 5: Field { label: "Alt alan " + (i + 1); }
             } }
             if root.page == 3: VerticalLayout { vertical-stretch: 1; padding: 40px; AboutSlint { } }
+        }
+        // Always there (not `if`), so Rust can call into it.
+        editor := EditorPage {
+            visible: root.signed-in && root.page == 1 && root.editing;
+            x: 0; y: 60px; width: content.width; height: content.height - 60px;
+            runs: root.runs; selection: root.selection; tasks: root.task-boxes; foreign: root.foreign; quotes: root.quotes;
+            page-height: root.page-height; caret-x: root.caret-x; caret-y: root.caret-y; caret-h: root.caret-h;
+            status: root.editor-status; bold: root.bold; italic: root.italic; heading: root.heading; list: root.list;
+            composing-x: root.composing-x; composing-w: root.composing-w;
+            field-state(t, p, a, c) => { root.field-state(t, p, a, c); }
+            key(e) => { root.editor-key(e) }
+            press(x, y, s) => { root.press(x, y, s); } drag(x, y) => { root.drag(x, y); } word(x, y) => { root.word(x, y); }
+            command(c) => { root.command(c); self.grab(); } toggle-task(i) => { root.toggle-task(i); }
+            view-changed => { root.page-width = self.page-width; root.view-top = self.view-top; root.view-height = self.view-height; root.view-changed(); }
+            init => { self.view-changed(); }
         }
     }
 }

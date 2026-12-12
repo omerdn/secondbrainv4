@@ -1,5 +1,5 @@
 //! Connects the editor to the window and to `/collab`.
-use super::core::Core;
+use super::core::{Core, Mirror};
 use super::doc::{Kind, Marker};
 use super::layout::{Ink, Motion, Typesetter};
 use crate::{App, Box as Rect, Foreign, RunView, TaskBox, net::Session};
@@ -18,8 +18,10 @@ pub struct Editor {
     core: RefCell<Core>,
     app: slint::Weak<App>,
     shown: RefCell<Range<usize>>,
-    /// True while Rust itself changes the platform field.
-    pushing: Cell<bool>,
+    /// What the platform field holds, as last seen or written.
+    mirror: RefCell<Mirror>,
+    /// Length of the text still being composed; the field is left alone meanwhile.
+    composing: Cell<usize>,
     pub latency: RefCell<Latency>,
     status: RefCell<String>,
     send: UnboundedSender<Vec<u8>>,
@@ -39,7 +41,7 @@ fn model<T: Clone + 'static>(rows: Vec<T>) -> ModelRc<T> { ModelRc::from(Rc::new
 pub fn open(app: &App, session: Session, page: String, runtime: &tokio::runtime::Handle) {
     let (send, mut outbox) = unbounded_channel::<Vec<u8>>();
     let core = Core::new(Typesetter::new(fonts()), { let send = send.clone(); move |m| { let _ = send.send(m); } });
-    let editor = Rc::new(Editor { core: RefCell::new(core), app: app.as_weak(), shown: RefCell::default(), pushing: Cell::new(false), latency: RefCell::default(), status: RefCell::new("Bağlanıyor…".into()), send });
+    let editor = Rc::new(Editor { core: RefCell::new(core), app: app.as_weak(), shown: RefCell::default(), mirror: RefCell::default(), composing: Cell::new(0), latency: RefCell::default(), status: RefCell::new("Bağlanıyor…".into()), send });
     CURRENT.set(Some(editor.clone()));
     app.set_editing(true);
     editor.show(true);
@@ -106,16 +108,19 @@ impl Editor {
         app.set_bold(core.active("bold")); app.set_italic(core.active("italic"));
         app.set_heading(match core.block().map(|b| &b.kind) { Some(Kind::Heading(n)) => (*n).into(), _ => 0 });
         app.set_list(core.block().is_some_and(|b| b.marker == Marker::Bullet));
+        let composing = self.composing.get();
+        if composing > 0 && let Some(laid) = core.laid.get(core.focus.block) {
+            let from = laid.caret(core.focus.offset.saturating_sub(composing)).0 + laid.indent;
+            app.set_composing_x(from); app.set_composing_w((x - from).max(0.0));
+        } else { app.set_composing_w(0.0); }
         // The platform field mirrors the focused block.
-        let text = core.block().map(|b| b.text.clone()).unwrap_or_default();
-        let one_block = core.anchor.block == core.focus.block;
-        let (anchor, cursor) = (if one_block { core.anchor.offset } else { core.focus.offset }, core.focus.offset);
+        let mirror = core.mirror();
         drop(core);
-        self.pushing.set(true);
-        if app.get_field_text() != text { app.set_field_text(text.into()); }
-        app.set_field_anchor(anchor as i32); app.set_field_cursor(cursor as i32);
-        if caret { app.set_field_tick(app.get_field_tick().wrapping_add(1)); }
-        self.pushing.set(false);
+        if composing == 0 && *self.mirror.borrow() != mirror {
+            *self.mirror.borrow_mut() = mirror.clone();
+            app.invoke_push_field(mirror.text.into(), mirror.anchor as i32, mirror.cursor as i32);
+        }
+        if caret { app.invoke_reveal_caret(); }
         self.show_status();
         app.window().request_redraw();
     }
@@ -203,17 +208,16 @@ impl Editor {
 }
 
 pub fn bind(app: &App) {
-    let with = |f: &dyn Fn(&Editor)| if let Some(e) = current() && !e.pushing.get() { f(&e) };
-    app.on_field_edited(move |text, cursor| with(&|e| e.act(|c| c.field_changed(&text, cursor as usize))));
-    app.on_field_moved(move |anchor, cursor| with(&|e| {
-        let Ok(mut core) = e.core.try_borrow_mut() else { return };
-        let before = (core.anchor, core.focus);
-        // Reported before `edited` too; the text must match for the offsets to mean anything.
-        let same = e.app.upgrade().is_some_and(|a| core.block().is_some_and(|b| a.get_field_text() == b.text.as_str()));
-        if same { core.field_moved(anchor as usize, cursor as usize); }
-        let changed = before != (core.anchor, core.focus);
-        drop(core);
-        if changed { e.show(false); }
+    let with = |f: &dyn Fn(&Editor)| if let Some(e) = current() { f(&e) };
+    app.on_field_state(move |text, preedit, anchor, cursor| with(&|e| {
+        let (anchor, cursor) = (anchor.max(0) as usize, (cursor.max(0) as usize).min(text.len()));
+        let new = if preedit.is_empty() { Mirror { text: text.to_string(), anchor, cursor } } else {
+            let end = cursor + preedit.len();
+            Mirror { text: format!("{}{preedit}{}", &text[..cursor], &text[cursor..]), anchor: end, cursor: end }
+        };
+        let was_composing = e.composing.replace(preedit.len());
+        let old = e.mirror.replace(new.clone());
+        if old != new { e.act(|c| c.field_changed(&old, &new)); } else if was_composing != preedit.len() { e.show(false); }
     }));
     app.on_editor_key(|event| current().map_or(false, |e| e.key(&event)));
     app.on_press(move |x, y, extend| with(&|e| e.act(|c| c.press(x, y, extend))));

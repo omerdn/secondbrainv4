@@ -30,16 +30,16 @@ export component EditorPage inherits Rectangle {
     // With a finger a drag scrolls; with a mouse it selects.
     property <bool> touch: Platform.os == OperatingSystemType.android || Platform.os == OperatingSystemType.ios;
     in property <length> caret-x; in property <length> caret-y; in property <length> caret-h: 24px;
+    in property <length> composing-x; in property <length> composing-w;
     in property <string> status;
     in property <bool> bold; in property <bool> italic; in property <int> heading; in property <bool> list;
-    // The focused block's plain text, shared with the platform's keyboard.
-    in-out property <string> field-text;
     out property <length> page-width: min(720px, root.width - 32px);
     out property <length> view-top: -flick.content-y;
     out property <length> view-height: flick.height;
 
-    callback field-edited(string, int);
-    callback field-moved(int, int);
+    // What the platform's keyboard sees of the focused block: committed text, the part still being
+    // composed (it sits at the cursor and is not in `text`), anchor and cursor.
+    callback field-state(string, string, int, int);
     callback key(KeyEvent) -> bool;
     callback press(length, length, bool);
     callback drag(length, length);
@@ -48,7 +48,13 @@ export component EditorPage inherits Rectangle {
     callback command(string);
     callback toggle-task(int);
 
-    public function field-select(anchor: int, cursor: int) { input.set-selection-offsets(anchor, cursor); }
+    // Text and cursor together: a cursor that follows later would be read as the old place in the new text.
+    public function push(text: string, anchor: int, cursor: int) { input.text = text; input.set-selection-offsets(anchor, cursor); }
+    function flush() { root.field-state(input.text, input.preedit-text, input.anchor-position-byte-offset, input.cursor-position-byte-offset); }
+    // Runs after a whole input event, when text, composition and cursor agree with each other.
+    property <string> state: input.text + "|" + input.preedit-text + "|" + input.anchor-position-byte-offset + "|" + input.cursor-position-byte-offset;
+    changed state => { root.flush(); }
+    property <Point> field-cursor;
     public function grab() { input.focus(); }
     public function reveal() {
         if (root.caret-y + root.caret-h + 24px > -flick.content-y + flick.height) { flick.content-y = -(root.caret-y + root.caret-h + 24px - flick.height); }
@@ -119,24 +125,20 @@ export component EditorPage inherits Rectangle {
                 }
                 // Receives keys, IME and autocorrect for the focused block; its own drawing is hidden.
                 input := TextInput {
-                    x: root.caret-x; y: root.caret-y; width: max(40px, root.page-width - root.caret-x); height: root.caret-h;
-                    text <=> root.field-text;
+                    // Its own cursor lies on ours, so the platform's cursor handle and candidate window do too.
+                    x: root.caret-x - root.field-cursor.x; y: root.caret-y - root.field-cursor.y; width: max(40px, self.preferred-width); height: max(root.caret-h, self.preferred-height);
                     single-line: false; wrap: no-wrap;
                     color: transparent; text-cursor-width: 0px;
                     selection-background-color: transparent; selection-foreground-color: transparent;
                     accessible-role: text-input; accessible-label: "Sayfa metni"; accessible-value: self.text;
-                    key-pressed(e) => { if (root.key(e)) { return accept; } reject }
-                    edited => { root.field-edited(self.text, self.cursor-position-byte-offset); }
-                    cursor-position-changed(_) => { root.field-moved(self.anchor-position-byte-offset, self.cursor-position-byte-offset); }
+                    key-pressed(e) => { root.flush(); if (root.key(e)) { return accept; } reject }
+                    cursor-position-changed(p) => { root.field-cursor = p; }
                 }
                 if input.has-focus: Rectangle {
                     x: root.caret-x; y: root.caret-y; width: 2px; height: root.caret-h; background: Theme.primary;
                 }
-                Text {
-                    visible: input.preedit-text != "";
-                    x: root.caret-x; y: root.caret-y; text: input.preedit-text; font-size: 16px; color: Theme.ink;
-                    Rectangle { y: parent.height - 2px; height: 1px; background: Theme.ink; }
-                }
+                // The word being composed is in the document already; this only marks it.
+                if root.composing-w > 0: Rectangle { x: root.composing-x; y: root.caret-y + root.caret-h - 3px; width: root.composing-w; height: 1px; background: Theme.ink; }
             }
         }
         Rectangle {
