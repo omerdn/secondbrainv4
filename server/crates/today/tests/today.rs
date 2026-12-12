@@ -405,6 +405,20 @@ async fn h4_forgotten_items_follow_an_adjustable_threshold() {
     );
     assert_eq!(screen.forgotten_days, 7);
 
+    // What is done is not forgotten (H4, D11).
+    let mut conn = w.db.pool().acquire().await.unwrap();
+    w.items
+        .set_status(&mut conn, old, Some("done"))
+        .await
+        .unwrap();
+    let screen = w.today.today(ada, None).await.unwrap();
+    assert!(screen.forgotten.is_empty());
+    w.items
+        .set_status(&mut conn, old, Some("open"))
+        .await
+        .unwrap();
+    drop(conn);
+
     // A longer threshold: nothing is forgotten yet.
     w.today.set_forgotten_days(ada, 10).await.unwrap();
     let screen = w.today.today(ada, None).await.unwrap();

@@ -1,7 +1,7 @@
 //! Goal DTOs and validation (PRD D1-D3). Every linked item weighs the same (D3), so links
 //! carry no weight.
 
-use chrono::NaiveDate;
+use chrono::{DateTime, NaiveDate, Utc};
 use items::Item;
 use kernel::{AppError, FieldError, FieldErrorCode, ValidationErrors};
 use serde::{Deserialize, Serialize};
@@ -66,6 +66,9 @@ pub struct Goal {
     pub start_date: NaiveDate,
     #[ts(type = "string")]
     pub end_date: NaiveDate,
+    /// When it was marked done by hand (D11); `null` while it is open.
+    #[ts(type = "string | null")]
+    pub completed_at: Option<DateTime<Utc>>,
     /// Linked items the caller can see, oldest link first.
     pub links: Vec<GoalLink>,
     /// People on the goal who wait for the owner of one of `links` (D10).

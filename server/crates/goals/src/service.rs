@@ -19,6 +19,10 @@ use crate::progress::Providers;
 use crate::repo::{self, GoalRow};
 use tracking::ProgressProvider;
 
+/// The goal item's status, as filters match it (F1): the values a task's item has.
+const OPEN: &str = "open";
+const DONE: &str = "done";
+
 fn internal(err: impl std::error::Error + Send + Sync + 'static) -> AppError {
     AppError::Internal(Box::new(err))
 }
@@ -79,8 +83,13 @@ impl GoalsService {
             item_id: item.id,
             start_date,
             end_date,
+            completed_at: None,
         };
         repo::insert_goal(&mut tx, row, self.clock.now())
+            .await
+            .map_err(internal)?;
+        self.items
+            .set_status(&mut tx, item.id, Some(OPEN))
             .await
             .map_err(internal)?;
         tx.commit().await.map_err(internal)?;
@@ -118,6 +127,7 @@ impl GoalsService {
             item,
             start_date: row.start_date,
             end_date: row.end_date,
+            completed_at: row.completed_at,
             links,
             pending_access,
         })
@@ -160,6 +170,41 @@ impl GoalsService {
             .touch(&mut tx, id, TouchAction::Edited)
             .await
             .map_err(internal)?;
+        tx.commit().await.map_err(internal)?;
+        self.goal(actor, id).await
+    }
+
+    /// Marks the goal done, or open again (D11, EDIT): never done by itself, and neither its
+    /// figures nor what is linked changes. Completing is recorded as activity (A1). Repeating
+    /// either changes nothing.
+    ///
+    /// # Errors
+    /// [`AppError::NotFound`], [`AppError::Forbidden`], [`AppError::Conflict`] for a goal in the
+    /// trash, or [`AppError::Internal`].
+    pub async fn set_completed(
+        &self,
+        actor: Uuid,
+        id: Uuid,
+        completed: bool,
+    ) -> Result<Goal, AppError> {
+        self.require_live(actor, id).await?;
+        let mut tx = self.pool.begin().await.map_err(internal)?;
+        if repo::set_completed(&mut tx, id, completed, self.clock.now())
+            .await
+            .map_err(internal)?
+        {
+            let status = if completed { DONE } else { OPEN };
+            self.items
+                .set_status(&mut tx, id, Some(status))
+                .await
+                .map_err(internal)?;
+            if completed {
+                self.items.record_completed(&mut tx, actor, id).await
+            } else {
+                self.items.touch(&mut tx, id, TouchAction::Edited).await
+            }
+            .map_err(internal)?;
+        }
         tx.commit().await.map_err(internal)?;
         self.goal(actor, id).await
     }

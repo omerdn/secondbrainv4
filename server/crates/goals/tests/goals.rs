@@ -511,6 +511,149 @@ async fn h3_c1_active_and_overlapping_goals_are_the_callers_live_ones_in_range()
     );
 }
 
+// --- D11: marked done by hand (T7.8.22) ---
+
+fn first_page() -> kernel::pagination::PageRequest {
+    kernel::pagination::PageRequest {
+        limit: 50,
+        cursor: None,
+    }
+}
+
+impl World {
+    async fn completions(&self, goal: Uuid) -> usize {
+        self.items
+            .item_activity(self.ali, goal, &first_page())
+            .await
+            .unwrap()
+            .items
+            .iter()
+            .filter(|a| a.kind == items::ActivityKind::Completed)
+            .count()
+    }
+
+    async fn with_status(&self, status: &str) -> Vec<Uuid> {
+        let filter = items::ItemFilter {
+            kinds: Some(vec!["goal".into()]),
+            statuses: Some(vec![status.into()]),
+            ..items::ItemFilter::default()
+        };
+        self.items
+            .filter_items(self.ali, &filter, &first_page())
+            .await
+            .unwrap()
+            .items
+            .iter()
+            .map(|i| i.id)
+            .collect()
+    }
+}
+
+#[tokio::test]
+async fn d11_completing_is_recorded_once_and_changes_no_figure() {
+    let w = World::new().await;
+    let goal = w.goal().await;
+    let id = goal.item.id;
+    assert_eq!(goal.completed_at, None);
+    assert_eq!(w.with_status("open").await, vec![id]);
+    let task = w.item(w.ali, "task").await;
+    w.goals.link(w.ali, id, task).await.unwrap();
+    w.fixed.set(task, 1.0, 4.0, 2.0);
+    let before = w
+        .goals
+        .progress(w.ali, id, GoalProgressQuery::default())
+        .await
+        .unwrap();
+
+    let done = w.goals.set_completed(w.ali, id, true).await.unwrap();
+    assert_eq!(done.completed_at, Some(now()));
+    assert_eq!(done.links.len(), 1);
+    assert_eq!(w.with_status("done").await, vec![id]);
+    assert!(w.with_status("open").await.is_empty());
+    let after = w
+        .goals
+        .progress(w.ali, id, GoalProgressQuery::default())
+        .await
+        .unwrap();
+    assert!(close(after.actual, before.actual) && close(after.pace, before.pace));
+
+    // A repeat keeps the first time and writes no second event (A1).
+    let again = w.goals.set_completed(w.ali, id, true).await.unwrap();
+    assert_eq!(again.completed_at, Some(now()));
+    assert_eq!(w.completions(id).await, 1);
+
+    // Open again, twice: the same either way, and nothing more is recorded.
+    for _ in 0..2 {
+        let open = w.goals.set_completed(w.ali, id, false).await.unwrap();
+        assert_eq!(open.completed_at, None);
+    }
+    assert_eq!(w.with_status("open").await, vec![id]);
+    assert_eq!(w.completions(id).await, 1);
+}
+
+#[tokio::test]
+async fn d11_owner_and_assignees_complete_and_nobody_else() {
+    let w = World::new().await;
+    let goal = w.goal().await.item.id;
+    for completed in [true, false] {
+        assert!(matches!(
+            w.goals.set_completed(w.ayse, goal, completed).await,
+            Err(AppError::NotFound)
+        ));
+    }
+    w.grant(RelationTuple::new(goal, Relation::Watcher, w.ayse))
+        .await;
+    assert!(matches!(
+        w.goals.set_completed(w.ayse, goal, true).await,
+        Err(AppError::Forbidden)
+    ));
+    let can = Uuid::now_v7();
+    w.grant(RelationTuple::new(goal, Relation::Assignee, can))
+        .await;
+    assert!(
+        w.goals
+            .set_completed(can, goal, true)
+            .await
+            .unwrap()
+            .completed_at
+            .is_some()
+    );
+    w.goals.set_completed(can, goal, false).await.unwrap();
+
+    // Another kind is not a goal, and a trashed goal is frozen.
+    let task = w.item(w.ali, "task").await;
+    assert!(matches!(
+        w.goals.set_completed(w.ali, task, true).await,
+        Err(AppError::NotFound)
+    ));
+    w.items.set_trashed(w.ali, goal, true).await.unwrap();
+    assert!(matches!(
+        w.goals.set_completed(w.ali, goal, true).await,
+        Err(AppError::Conflict(_))
+    ));
+}
+
+#[tokio::test]
+async fn d11_h3_a_completed_goal_is_not_active_until_opened_again() {
+    let w = World::new().await;
+    let nov = |d: u32| NaiveDate::from_ymd_opt(2026, 11, d).unwrap();
+    let goal = w
+        .goals
+        .create(w.ali, request(Some(nov(1)), Some(nov(30))))
+        .await
+        .unwrap()
+        .item
+        .id;
+    assert_eq!(w.goals.active(w.ali, nov(26), 10).await.unwrap().len(), 1);
+    w.goals.set_completed(w.ali, goal, true).await.unwrap();
+    assert!(w.goals.active(w.ali, nov(26), 10).await.unwrap().is_empty());
+    // The calendar still shows its range (C1).
+    let spans = w.goals.overlapping(w.ali, nov(1), nov(30), 10).await;
+    assert_eq!(spans.unwrap().len(), 1);
+    w.goals.set_completed(w.ali, goal, false).await.unwrap();
+    assert_eq!(w.goals.active(w.ali, nov(26), 10).await.unwrap().len(), 1);
+}
+
 // --- D8, D9: who may link what, and membership through a goal (T7.7.23, ADR-0029) ---
 
 fn refusal(result: Result<Goal, AppError>) -> kernel::FieldErrorCode {

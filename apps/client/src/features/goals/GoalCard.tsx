@@ -127,11 +127,13 @@ export function GoalCard({
                 </Text>
               </View>
               <Text variant="meta" tone="muted">
-                {left < 0
-                  ? t("goals.page.ended")
-                  : left === 0
-                    ? t("goals.page.lastDay")
-                    : t("goals.page.daysLeft", { count: left })}
+                {goal.data.completed_at !== null
+                  ? t("goals.page.completed")
+                  : left < 0
+                    ? t("goals.page.ended")
+                    : left === 0
+                      ? t("goals.page.lastDay")
+                      : t("goals.page.daysLeft", { count: left })}
               </Text>
             </View>
           )}

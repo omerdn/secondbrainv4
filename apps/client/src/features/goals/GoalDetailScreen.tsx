@@ -11,6 +11,7 @@ import { formatDayAs, useDateFormat } from "@/lib/dates";
 import { ItemLinksCard } from "@/lib/links";
 import { ItemTagsCard } from "@/lib/tags";
 
+import { GoalCompletion } from "./GoalCompletion";
 import { GoalDatesSheet } from "./GoalDatesSheet";
 import { GoalLinks } from "./GoalLinks";
 import { GoalProgressCard } from "./GoalProgressCard";
@@ -84,6 +85,7 @@ export function GoalDetailScreen({ id }: { id: string }) {
                 ) : null}
               </View>
               {item.description !== null ? <Text>{item.description}</Text> : null}
+              <GoalCompletion goal={goal.data} />
             </Card>
             <GoalProgressCard goalId={id} />
             <ItemTagsCard itemId={id} readOnly={item.deleted_at !== null} />
