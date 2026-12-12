@@ -10,7 +10,7 @@ Bu dosya her Claude oturumunda otomatik okunur ve tek başına yeterli olmalıd�
 ## Şu anki durum: F8, istemci Rust + Slint'e taşınıyor (ADR-0032)
 - **Yeni istemci:** Rust + Slint; macOS, Windows, Android ve iOS. iOS dağıtılmaz, derlemeye hazır tutulur. Linux ve web kapsam dışıdır. WebView, Electron, Chromium ve Tauri kullanılmaz.
 - **Eski istemci** (`apps/`, `packages/`: Expo, Tauri, TypeScript) dondurulmuştur: yeni özellik, iyileştirme ve sürüm yok. Canlıdaki web T8.9.6'ya kadar açık kalır; kritik hata veya güvenlik açığı çıkarsa sahibe sorulur. Kod davranış referansıdır, T8.9.7'den önce silinmez.
-- **Kapı:** T8.1.6 (#678) sahibin açık onayıyla kapanmadan E8.2–E8.9 başlamaz. Merge için verilen kalıcı onay bu kapıyı kapsamaz.
+- **Kapı geçildi:** sahip T8.1.6'yı (#678) 2026-12-12'de onayladı; E8.2'den devam edilir. Windows paketi henüz denenmedi (#674, #676).
 - Sunucu değişiklikleri geçiş boyunca iki istemciyle de uyumlu kalır. Sayfa belgelerinde bilinmeyen düğümler korunur.
 - Düşük CPU ve RAM hedeftir; ayrı bir ölçüm çalışması ve sayısal geçme şartı yoktur.
 
@@ -29,7 +29,7 @@ Bu dosya her Claude oturumunda otomatik okunur ve tek başına yeterli olmalıd�
 - **Going to be done in the release** sütunundaki ve `zamanlama:sürüm` etiketli işler de alınmaz: v1 sürümünde, herkese açılırken yapılır ve kararları sahibindir (ödeme, paketler, mağazalar).
 
 ## İş akışı (her görev için)
-1. **Seçim:** "In progress" veya "In review"da kalmış bir görev varsa önce onu bitirin (eski istemciye ait #167 ve #173 hariç: sahibin kararını bekliyorlar). Yoksa Ready, sonra Backlog içinden en düşük faz ve en düşük T-ID'li görevi alın. Issue gövdesindeki "Bağımlılıklar"ın hepsi kapalı olmalıdır; issue numarası olmayan bir bağımlılık açık sayılır. Status'ü "In progress" yapın. Aynı anda tek görev.
+1. **Seçim:** "In progress" veya "In review"da kalmış bir görev varsa önce onu bitirin (#674 ve #676 hariç: sahibin Windows ve Narrator denemesini bekliyorlar). Yoksa Ready, sonra Backlog içinden en düşük faz ve en düşük T-ID'li görevi alın. Issue gövdesindeki "Bağımlılıklar"ın hepsi kapalı olmalıdır; issue numarası olmayan bir bağımlılık açık sayılır. Status'ü "In progress" yapın. Aynı anda tek görev.
 2. **Dal:** `main`'den `feat|fix|chore|spike/<issue-no>-<kısa-ad>`.
 3. **İmplementasyon:** Testleriyle birlikte, sadece kabul kriterleri kapsamında. Yeni bir iş çıkarsa roadmap'e uygun ID ile yeni bir issue açın (ilgili epic'in sub-issue'su). Mevcut PR'ı büyütmeyin.
 4. **Yerel kontroller** (hepsi geçmeli):
