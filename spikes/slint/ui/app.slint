@@ -1,0 +1,61 @@
+import { AboutSlint } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Btn, Field } from "parts.slint";
+import { TaskRow, TasksPage } from "tasks.slint";
+export { Theme, TaskRow }
+
+export component App inherits Window {
+    title: "Routune (Slint denemesi)";
+    preferred-width: 1100px;
+    preferred-height: 760px;
+    min-width: 320px;
+    background: Theme.bg;
+    default-font-size: 15px;
+
+    in-out property <string> server: "http://localhost:8080";
+    in-out property <string> email;
+    in-out property <string> password;
+    in property <string> message;
+    in property <bool> busy;
+    in-out property <bool> signed-in;
+    in-out property <int> page: 0;
+    in property <[TaskRow]> tasks;
+    in property <[string]> pages: ["Görevler", "Hakkında"];
+    callback login;
+
+    // Content stays inside the safe area and above the software keyboard.
+    content := Rectangle {
+        x: root.safe-area-insets.left;
+        y: root.safe-area-insets.top;
+        width: root.width - root.safe-area-insets.left - root.safe-area-insets.right;
+        height: (root.virtual-keyboard-size.height > 0 ? root.virtual-keyboard-position.y : root.height - root.safe-area-insets.bottom) - self.y;
+        if !root.signed-in: VerticalLayout {
+            alignment: center;
+            HorizontalLayout {
+                alignment: center;
+                VerticalLayout {
+                    width: min(400px, content.width - 32px);
+                    spacing: 12px;
+                    Text { text: "Routune"; font-size: 40px; font-weight: 700; color: Theme.ink; }
+                    Field { label: "Sunucu"; text <=> root.server; }
+                    Field { label: "E-posta"; text <=> root.email; }
+                    Field { label: "Şifre"; text <=> root.password; input-type: InputType.password; accepted => { root.login(); } }
+                    Btn { text: root.busy ? "Bekle…" : "Giriş yap"; enabled: !root.busy; clicked => { root.login(); } }
+                    Text { text: root.message; color: Theme.danger; wrap: word-wrap; }
+                }
+            }
+        }
+        if root.signed-in: VerticalLayout {
+            Rectangle {
+                height: 60px; background: Theme.surface-2;
+                HorizontalLayout {
+                    padding: 8px; spacing: 8px; alignment: start;
+                    for name[i] in root.pages: Btn { text: name; primary: root.page == i; clicked => { root.page = i; } }
+                    Btn { text: Theme.dark ? "Gündüz" : "Akşam"; primary: false; clicked => { Theme.dark = !Theme.dark; } }
+                }
+            }
+            if root.page == 0: TasksPage { vertical-stretch: 1; tasks: root.tasks; }
+            if root.page == 1: VerticalLayout { vertical-stretch: 1; padding: 40px; AboutSlint { } }
+        }
+    }
+}
