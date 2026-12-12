@@ -307,6 +307,7 @@ export function RoutineFormSheet({
     <View className="gap-3">
       <Input
         label={t("routines.fields.title")}
+        autoFocus={wizard.index === 0}
         placeholder={t("routines.titleExample")}
         value={form.title}
         error={errorOf("title")}

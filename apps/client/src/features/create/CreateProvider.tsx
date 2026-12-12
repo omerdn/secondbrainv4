@@ -8,9 +8,10 @@ import {
   useState,
 } from "react";
 
+import { useShortcuts } from "@/lib/shortcuts";
+
 import { CreateHost } from "./CreateHost";
 import type { CreateKind } from "./kinds";
-import { useNewShortcut } from "./useNewShortcut";
 
 interface CreateApi {
   /** Opens the creation window of `kind`; a task may start with a title (PRD H7). */
@@ -27,7 +28,7 @@ const CreateContext = createContext<CreateApi>({
   claimShortcut: () => () => undefined,
 });
 
-/** "Yeni ekle" for the whole signed-in app (PRD UX6, H7): the windows, the N shortcut. */
+/** "Yeni ekle" for the whole signed-in app (PRD UX6, H7): the windows, the N and R shortcuts. */
 export function CreateProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<{ kind: CreateKind; title?: string } | null>(null);
   const claimed = useRef<(() => void) | null>(null);
@@ -40,9 +41,14 @@ export function CreateProvider({ children }: { children: ReactNode }) {
       if (claimed.current === focus) claimed.current = null;
     };
   }, []);
-  useNewShortcut(() => {
-    if (claimed.current !== null) claimed.current();
-    else open("task");
+  useShortcuts({
+    new: () => {
+      if (claimed.current !== null) claimed.current();
+      else open("task");
+    },
+    routine: () => {
+      open("routine");
+    },
   });
   const api = useMemo(() => ({ open, claimShortcut }), [open, claimShortcut]);
   return (

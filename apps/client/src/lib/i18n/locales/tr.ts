@@ -632,6 +632,8 @@ export const tr = {
     shareConfirm: "Oluştur ve paylaş",
   },
   tasks: {
+    completed: '"{{title}}" tamamlandı.',
+    alreadyDone: '"{{title}}" zaten tamamlanmış.',
     wasDue_one: "Dün bitecekti",
     wasDue_other: "{{count}} gün önce bitecekti",
     trash: "Çöpe at",
@@ -664,7 +666,7 @@ export const tr = {
       late: "Dünden kalanlar",
     },
     boardHint:
-      "Kartları sürükleyerek sütunlar arasında taşı. Klavyede bir kartta M, sütun menüsünü açar.",
+      "Kartları sürükleyerek sütunlar arasında taşı. Klavyede J ve K ile gez; bir kartta X tamamlar, M sütun menüsünü açar.",
     steps: {
       text: "Başlık ve açıklama",
       subtasks: "Alt adımlar",
@@ -1253,6 +1255,26 @@ export const tr = {
       confirmNo: "Vazgeç",
       cancel: "Silmekten vazgeç",
       failed: "İşlem yapılamadı. Tekrar dene.",
+    },
+  },
+  palette: {
+    title: "Komut paleti",
+    placeholder: "Ara ya da komut yaz",
+    results: "Sonuçlar",
+    commands: "Komutlar",
+    noCommands: "Bu adla bir komut yok.",
+    newTask: "Yeni görev",
+    newRoutine: "Yeni rutin",
+    newGoal: "Yeni hedef",
+    session: "Çalışma oturumu başlat",
+    toEvening: "Akşam temasına geç",
+    toDay: "Gündüz temasına geç",
+    goTo: "Git: {{name}}",
+    hints: {
+      move: "gez",
+      open: "aç",
+      newTab: "yeni sekmede",
+      only: "“>” ile yalnızca komutlar",
     },
   },
   search: {

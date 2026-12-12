@@ -141,6 +141,7 @@ export function GoalFormSheet({
     <>
       <Input
         label={t("goals.fields.title")}
+        autoFocus={wizard.index === 0}
         value={form.title}
         error={errorOf("title")}
         onChangeText={(title) => {

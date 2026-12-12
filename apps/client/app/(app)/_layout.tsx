@@ -7,13 +7,15 @@ import { DetailHost } from "@/features/detail";
 import { useIncomingCount } from "@/features/friends";
 import { DesktopTray } from "@/features/glance";
 import { useUnreadCount } from "@/features/notifications";
-import { SearchSheet, useSearchShortcut } from "@/features/search";
+import { CommandPalette, useCommands } from "@/features/search";
 import { SettingsHost } from "@/features/settings";
 import { AppShell } from "@/features/shell";
 import { PinnedViews } from "@/features/views";
+import { useCompleteTask } from "@/lib/complete-task";
+import { focusedItem, useShortcuts, walkItems } from "@/lib/shortcuts";
 import { TagFilterProvider, TagStrip } from "@/lib/tag-filter";
 
-/** Every signed-in screen: session gate (T0.4.5) + app shell (T0.4.6) + global search (T2.7.6) + menu bar glance (T7.3.2) + "Yeni ekle" (T7.8.5). */
+/** Every signed-in screen: session gate (T0.4.5) + app shell (T0.4.6) + command palette and shortcuts (T2.7.6, T7.8.16) + menu bar glance (T7.3.2) + "Yeni ekle" (T7.8.5). */
 export default function AppLayout() {
   return (
     <SessionGate require="signedIn">
@@ -30,8 +32,29 @@ function Shell() {
   const openSearch = () => {
     setSearching(true);
   };
-  useSearchShortcut(openSearch);
   const create = useCreate();
+  const { commands, run } = useCommands();
+  const completing = useCompleteTask();
+  // N and R live with the creation windows (T7.8.16).
+  useShortcuts({
+    search: openSearch,
+    session: () => {
+      run("session");
+    },
+    theme: () => {
+      run("theme");
+    },
+    next: () => {
+      walkItems(1);
+    },
+    previous: () => {
+      walkItems(-1);
+    },
+    complete: () => {
+      const item = focusedItem();
+      if (item?.kind === "task") completing.complete(item.id);
+    },
+  });
   const unread = useUnreadCount();
   const requests = useIncomingCount();
   // The gate above renders this only when signed in.
@@ -62,7 +85,8 @@ function Shell() {
         <DetailHost />
         <SettingsHost />
         <DesktopTray />
-        <SearchSheet
+        <CommandPalette
+          commands={commands}
           visible={searching}
           onClose={() => {
             setSearching(false);

@@ -15,6 +15,7 @@ import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
 
+import { navItem } from "@/lib/shortcuts";
 import { kindLabel, StatusLineText } from "@/lib/items";
 
 import { daysFrom, percent } from "./model";
@@ -101,12 +102,14 @@ export function ProgressRing({ done, total }: { done: number; total: number }) {
  * the row's own buttons, outside the link so each stays a separate control.
  */
 function RowLink({
+  item,
   label,
   onPress,
   divided,
   after,
   children,
 }: {
+  item: Item;
   label: string;
   onPress: () => void;
   divided: boolean;
@@ -120,6 +123,7 @@ function RowLink({
   };
   const link = (
     <StatePressable
+      {...navItem(item.kind, item.id)}
       accessibilityRole="link"
       accessibilityLabel={label}
       onPress={onPress}
@@ -186,6 +190,7 @@ export function TaskRow({
   const due = useDueText(today, task.due_date);
   return (
     <RowLink
+      item={task.item}
       label={task.item.title}
       divided={divided}
       after={after}
@@ -229,6 +234,7 @@ export function GoalRow({
   const { t } = useTranslation();
   return (
     <RowLink
+      item={goal.item}
       label={goal.item.title}
       divided={divided}
       onPress={() => {
@@ -300,6 +306,7 @@ export function ItemRow({
   const look = kindLook[item.kind] ?? moduleLook;
   return (
     <RowLink
+      item={item}
       label={item.title}
       divided={divided}
       onPress={() => {
