@@ -3,6 +3,9 @@
 //!
 //! The only library crate where `unsafe` and `cfg(target_os)` are allowed; features never see either.
 
+pub mod secure_store;
+pub mod session;
+
 use client_core::api::Platform;
 
 /// The platform this build is for.

@@ -59,7 +59,7 @@
 | Metin yerleşimi (editör) | `parley`; satır parçaları Slint `Text` ile çizilir | Karar (ADR-0034) |
 | Sürükle-bırak | Kendi katmanımız; kararlar saf fonksiyonlarda | Karar (ADR-0036) |
 | HTTP ve WebSocket | Asenkron Rust istemcileri, TLS `rustls` | Kütüphaneler T8.2.3 ve T8.2.4'te seçilir |
-| Oturum token'ı | Keychain, Credential Manager, Android Keystore | Karar; kütüphane T8.2.6 |
+| Oturum token'ı | Keychain, Credential Manager, Android Keystore | `security-framework`; Windows ve Android'de `keyring-core` depoları (T8.2.6) |
 | Sözleşme tipleri | Sunucuyla ortak Rust crate'i | Karar; T8.2.2 |
 | Mobil köprüler | Slint'in karşılamadığı yerde Kotlin ve Swift/Objective-C | Eksikler ve köprüler ADR-0035'te |
 | Paketleme | macOS `.dmg`, Windows kurulum paketi, imzalı APK, Xcode projesi | Araçlar T8.8.3–T8.8.9'da seçilir |
@@ -497,7 +497,7 @@ struct ModuleManifest {
 ## 15. Kimlik doğrulama ve güvenlik
 - Şifreler argon2id ile hash'lenir. E-posta doğrulaması ve şifre sıfırlama vardır.
 - Oturum token'ı 256 bit rastgele bir değerdir; veritabanında SHA-256 hash'i saklanır.
-  - Uygulamalar (yeni istemcinin tamamı, eski mobil ve masaüstü): `Authorization: Bearer`. HTTP, `/ws` ve `/collab` aynı başlıkla doğrulanır. Token işletim sisteminin güvenli deposunda durur: macOS ve iOS Keychain, Windows Credential Manager, Android Keystore (T8.2.6). Dosyaya, loglara ve URL'ye yazılmaz.
+  - Uygulamalar (yeni istemcinin tamamı, eski mobil ve masaüstü): `Authorization: Bearer`. HTTP, `/ws` ve `/collab` aynı başlıkla doğrulanır. Token işletim sisteminin güvenli deposunda durur: macOS ve iOS Keychain, Windows Credential Manager, Android Keystore (T8.2.6). Düz metin olarak dosyaya, loglara ve URL'ye yazılmaz; güvenli depo çalışmazsa saklanmaz. Windows'ta eski masaüstü uygulamasının oturumu devralınır. macOS'ta kayıt imzaya bağlı olduğu için devralınamaz ve sabit bir Apple kimliği olmadıkça her güncellemeden sonra yeniden giriş gerekir.
   - Eski web istemcisi (T8.9.6'ya kadar): `HttpOnly`, `Secure`, `SameSite=Lax` cookie. Cookie kullanıldığı için CSRF token gerekir.
 - **Google ve Apple ile giriş (yeni istemci, T8.4.3):** Sistem tarayıcısında açılır (OAuth + PKCE) ve uygulamaya güvenli bir dönüş adresiyle döner; uygulama içinde WebView açılmaz. Platform başına dönüş yöntemi T8.4.3'te seçilir. Android'de Apple ile giriş sunulmaz.
 - Çıkışta ya da oturum geçersizleşince bellekteki veri ve token silinir.

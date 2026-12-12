@@ -45,6 +45,11 @@ slint-build = "=1.19.1"
 toml = "1"
 # No default TLS: `client-core` builds its own from `rustls` and chooses the trusted roots
 # per platform.
+# Secure storage of the session token, behind `client_platform::secure_store`.
+android-native-keyring-store = "2.0.0"
+keyring-core = "1.1.0"
+security-framework = "3.7.0"
+windows-native-keyring-store = { version = "1.1.0", default-features = false }
 chrono = { version = "0.4.45", default-features = false, features = ["clock", "serde", "std"] }
 fastrand = "2.5.0"
 futures-util = { version = "0.3.34", default-features = false, features = ["sink", "std"] }
