@@ -1,7 +1,14 @@
 import type { Item, Task } from "@secondbrain/api-types";
 import { act, fireEvent, screen, waitFor } from "expo-router/testing-library";
 
-import { emptyExtras, extrasRequests, linkablePages, withInviteesOnPages } from "@/lib/creation";
+import {
+  creationGoals,
+  emptyExtras,
+  extrasRequests,
+  goalFilter,
+  linkablePages,
+  withInviteesOnPages,
+} from "@/lib/creation";
 import { i18n } from "@/lib/i18n";
 import { firstInvalid, nextIndex, previousIndex } from "@/lib/wizard";
 
@@ -84,6 +91,7 @@ describe("creation extras (B1, V4, V7)", () => {
         pages: [{ id: "p1", title: "Toplantı notu" }],
         friendIds: ["u2"],
         role: "watcher",
+        goal: null,
       }),
     ).toEqual([
       { action: "link", page_id: "p1", item_id: "t1" },
@@ -302,6 +310,136 @@ describe("step-by-step task creation (UX11)", () => {
       expect(server.calls.some((c) => c.path === "/items/t1/invitations")).toBe(true);
     });
     expect(screen.queryByText("Paylaşımı onayla")).toBeNull();
+  });
+});
+
+describe("choosing a goal while creating (D12)", () => {
+  const mine = item("g1", "goal", "Kitap yılı");
+  const editable = item("g2", "goal", "Ortak koşu", { owner: { type: "user", user_id: "u9" } });
+  const watched = item("g3", "goal", "İzlediğim", { owner: { type: "user", user_id: "u9" } });
+  const ofTeam = item("g4", "goal", "Takım hedefi", { owner: { type: "team", team_id: "tm1" } });
+  const nobody = { items: [], people: [] };
+  const warning = {
+    items: [{ item_id: "t1", kind: "task", title: "Raporu yaz", new_viewers: ["u3"] }],
+    people: [{ id: "u3", display_name: "Can" }],
+  };
+  const backend = (preview: unknown, link: () => ReturnType<typeof json> = () => json(200, {})) =>
+    fakeServer({
+      "GET /me": () => json(200, user),
+      "GET /items/filter": (call) =>
+        json(200, {
+          items: decodeURIComponent(call.path).includes("goal")
+            ? [mine, editable, watched, ofTeam]
+            : [],
+          next_cursor: null,
+        }),
+      "GET /friends": () => json(200, []),
+      "GET /access/items/g2/explanation": () =>
+        json(200, { permissions: ["view", "edit"], reasons: [] }),
+      "GET /access/items/g3/explanation": () => json(200, { permissions: ["view"], reasons: [] }),
+      "POST /tasks": () => json(201, task),
+      "GET /tasks/t1": () => json(200, task),
+      "POST /access/preview": () => json(200, preview),
+      "PUT /goals/g1/links/t1": link,
+    });
+  const fill = async (server: ReturnType<typeof fakeServer>) => {
+    await renderApp(server.api, "/tasks", { tokenStore: memoryTokenStore("t") });
+    await fireEvent.press(await screen.findByRole("button", { name: "Yeni görev" }));
+    await fireEvent.changeText(screen.getByLabelText("Başlık"), "Raporu yaz");
+    await fireEvent.press(screen.getByRole("button", { name: "İleri" }));
+    await fireEvent.changeText(screen.getByLabelText("Alt adım 1"), "Taslak");
+    await toSummary();
+    const field = await screen.findByRole("combobox", { name: "Hedef (isteğe bağlı)" });
+    await waitFor(() => {
+      expect(field).toBeEnabled();
+    });
+    await fireEvent.press(field);
+  };
+
+  it("asks for open goals and keeps personal and team ones apart", () => {
+    expect(goalFilter(null)).toEqual({ kinds: ["goal"], statuses: ["open"] });
+    expect(goalFilter("tm1")).toEqual({ kinds: ["goal"], statuses: ["open"], team_ids: ["tm1"] });
+    const ids = (list: Item[]) => list.map((goal) => goal.id);
+    const all = [mine, editable, ofTeam, myPage];
+    expect(ids(creationGoals(all, "u1", null).own)).toEqual(["g1"]);
+    expect(ids(creationGoals(all, "u1", null).others)).toEqual(["g2"]);
+    expect(ids(creationGoals(all, "u1", "tm1").own)).toEqual([]);
+    expect(ids(creationGoals(all, "u1", "tm1").others)).toEqual(["g4"]);
+  });
+
+  it("offers only goals the caller may link to and links without asking when nobody joins", async () => {
+    const server = backend(nobody);
+    await fill(server);
+    expect(await screen.findByRole("option", { name: "Ortak koşu" })).toBeTruthy();
+    expect(screen.queryByRole("option", { name: "İzlediğim" })).toBeNull();
+    expect(screen.queryByRole("option", { name: "Takım hedefi" })).toBeNull();
+    await fireEvent.press(screen.getByRole("option", { name: "Kitap yılı" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Oluştur" }));
+    expect(await screen.findByRole("header", { name: "Raporu yaz" })).toBeTruthy();
+    const writes = server.calls.filter((c) => c.method !== "GET");
+    expect(writes.map((c) => `${c.method} ${c.path}`)).toEqual([
+      "POST /tasks",
+      "POST /access/preview",
+      "PUT /goals/g1/links/t1",
+    ]);
+    expect(writes[1]?.body).toEqual({ action: "goal_link", goal_id: "g1", item_id: "t1" });
+    expect(screen.queryByText("Paylaşımı onayla")).toBeNull();
+  });
+
+  it("forgets a goal that does not fit the chosen team", async () => {
+    const team = {
+      id: "tm1",
+      name: "Takım A",
+      color: "#2f6b4f",
+      logo_url: null,
+      created_at: at,
+      role: "owner",
+    };
+    const server = fakeServer({
+      "GET /me": () => json(200, user),
+      "GET /items/filter": (call) =>
+        json(200, {
+          items: decodeURIComponent(call.path).includes("goal") ? [mine, ofTeam] : [],
+          next_cursor: null,
+        }),
+      "GET /friends": () => json(200, []),
+      "GET /teams": () => json(200, [team]),
+      "GET /access/items/g4/explanation": () =>
+        json(200, { permissions: ["view", "edit"], reasons: [] }),
+    });
+    await fill(server);
+    await fireEvent.press(await screen.findByRole("option", { name: "Kitap yılı" }));
+    expect(screen.getByText("Kitap yılı")).toBeTruthy();
+    await fireEvent.press(await screen.findByRole("button", { name: "Takım A" }));
+    expect(screen.queryByText("Kitap yılı")).toBeNull();
+    await waitFor(() => {
+      expect(screen.getByRole("combobox", { name: "Hedef (isteğe bağlı)" })).toBeEnabled();
+    });
+    await fireEvent.press(screen.getByRole("combobox", { name: "Hedef (isteğe bağlı)" }));
+    expect(await screen.findByRole("option", { name: "Takım hedefi" })).toBeTruthy();
+    expect(screen.queryByRole("option", { name: "Kitap yılı" })).toBeNull();
+  });
+
+  it("warns who will see the item first; declining keeps it without the goal (V7, D9)", async () => {
+    const server = backend(warning);
+    await fill(server);
+    await fireEvent.press(await screen.findByRole("option", { name: "Kitap yılı" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Oluştur" }));
+    await screen.findByText("Paylaşımı onayla");
+    expect(await screen.findByText("Can")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Vazgeç" }));
+    expect(await screen.findByText("Oluşturuldu; hedefe bağlanmadı.")).toBeTruthy();
+    expect(await screen.findByRole("header", { name: "Raporu yaz" })).toBeTruthy();
+    expect(server.calls.some((c) => c.method === "PUT")).toBe(false);
+  });
+
+  it("keeps the item and says so when the link fails", async () => {
+    const server = backend(nobody, () => json(500, {}));
+    await fill(server);
+    await fireEvent.press(await screen.findByRole("option", { name: "Kitap yılı" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Oluştur" }));
+    expect(await screen.findByText("Oluşturuldu, ama hedefe bağlanamadı.")).toBeTruthy();
+    expect(await screen.findByRole("header", { name: "Raporu yaz" })).toBeTruthy();
   });
 });
 

@@ -24,6 +24,7 @@ import { useSession } from "@/features/auth";
 import {
   type CreationExtras,
   emptyExtras,
+  GoalField,
   MembersField,
   PagesField,
   useShareAfterCreate,
@@ -158,7 +159,7 @@ function DayToggle({
 
 /**
  * Creates a routine step by step (PRD UX11): title, plan, daily target and reminders, pages to
- * link (optional), then tags, team and members, and a summary where everything stays editable
+ * link (optional), then goal, tags, team and members, and a summary where everything stays editable
  * (R1-R3, R13).
  */
 export function RoutineFormSheet({
@@ -525,7 +526,25 @@ export function RoutineFormSheet({
   );
   const detailsSection = (
     <View className="gap-3">
-      <TeamPlacementFields value={placement} me={me} onChange={setPlacement} />
+      <TeamPlacementFields
+        value={placement}
+        me={me}
+        onChange={(next) => {
+          // A goal of another team does not fit the item any more (D12).
+          if ((next?.team_id ?? null) !== (placement?.team_id ?? null)) {
+            setExtras((current) => ({ ...current, goal: null }));
+          }
+          setPlacement(next);
+        }}
+      />
+      <GoalField
+        me={me}
+        teamId={placement?.team_id ?? null}
+        value={extras.goal}
+        onChange={(goal) => {
+          setExtras((current) => ({ ...current, goal }));
+        }}
+      />
       <TagSelect value={tagIds} onChange={setTagIds} />
       {placement === null ? (
         <LinkedTrackersField me={me} value={linkedTrackers} onChange={setLinkedTrackers} />
