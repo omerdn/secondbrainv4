@@ -652,7 +652,7 @@
   - `yrs` düğüm referansı bir güncellemenin ötesine taşınmaz; düğüm kimliği (ID) saklanır. Uzaktan silinen düğüme eski referansla bakmak spike'ta çökmeye yol açtı.
   - Yjs'te bir elemanın türü değişmez. Paragrafı başlığa ya da listeye çevirmek elemanı kopyalayıp yenisiyle değiştirir; **tam o anda** aynı paragrafa başkasının yazdığı harfler kaybolabilir. Yöntemin sınırıdır; bugünkü editörde ayrıca denenmedi.
   - `parley` ve Slint'in yazı tipi arayüzü (`unstable-fontique-012`) kararlı sayılmaz; Slint sürümü yükseltilirken birlikte güncellenir.
-- **Kalan iş:** E8.6'daki görevler ve boyutları gerçekçi. Spike'ta olmayanlar: tablo düzenleme, "/" menüsü, bloklar arası pano, gömülü içerik, canlı imleçlerin çizimi, ekran okuyucuda blok yapısı, sağdan sola diller. En belirsiz ikisi tablolar (T8.6.5) ve mobil editördür (T8.6.8).
+- **Kalan iş:** E8.6'daki görevler ve boyutları gerçekçi. Spike'ta olmayanlar: tablo düzenleme, "/" menüsü, biçimli pano (düz metin çalışıyor), gömülü içerik, canlı imleçlerin çizimi, ekran okuyucuda blok yapısı, sağdan sola diller. En belirsiz ikisi tablolar (T8.6.5) ve mobil editördür (T8.6.8).
 - **Alternatifler:**
 
   | Seçenek | Değerlendirme |
@@ -660,3 +660,40 @@
   | Blok başına bir `TextInput` | Klavye ve erişilebilirlik hazır gelir; ama tek alanda kalın/italik karışamaz ve bloklar arası seçim olmaz. Elendi. |
   | `parley` + kendi çizimimiz (görüntüye) | Tam denetim verir; glif çizimi, bellek ve keskinlik bizim işimiz olur. Gerek kalmadı. |
   | `cosmic-text` | Olgun ve kendi editör parçası var; ama ayrı bir yazı tipi sistemi ve kendi çizimimizi ister, ölçüleri Slint'inkiyle tutmaz. Denenmedi, belgelerine göre elendi. |
+
+## ADR-0035 · Mobil metin girişi ve erişilebilirlik: eksikler ve köprüler
+**Durum:** Öneri · 2026-12-12 (T8.1.4 spike sonucu; kesin kabul T8.1.6'da)
+
+- **Bağlam:** Slint metin alanlarını ve klavyeyi kendisi yönetir. Standart alanların ve kendi editörümüzün (ADR-0034) telefonda yeterli olup olmadığını denemek gerekiyordu.
+- **Deneme ortamı:** Android 16 emülatörü (Gboard, İngilizce), iOS 27 simülatörü (Türkçe Q klavye), macOS. Gerçek telefon denenmedi.
+- **Sonuç:**
+
+  | | Android, Slint alanı | Android, editör | iOS, Slint alanı | iOS, editör |
+  |---|---|---|---|---|
+  | Türkçe karakter | Gösterim doğru; "ç" tuşa uzun basarak yazıldı, Türkçe klavye denenmedi | Aynı | Çalışıyor | Çalışıyor |
+  | Öneri çubuğu | Çalışıyor | Çalışıyor | Yok | Yok |
+  | Otomatik düzeltme | Ayrı denenmedi (aynı yol) | Çalışıyor | Yok | Yok |
+  | Uzun basınca seçim, tutamaç, menü | Çalışıyor (platformun kendisi) | Çalışıyor (bizim çizdiğimiz) | Yok | Çalışıyor (bizim çizdiğimiz) |
+  | Kopyala / yapıştır | Menü çıkıyor; yapıştırma ayrı denenmedi | Çalışıyor | Menü yok | Çalışıyor, bloklar arası da |
+  | Odaktaki alan klavyenin üstünde | Evet | Evet | Evet | Evet |
+
+- **Ekran okuyucu:**
+
+  | Platform | Durum |
+  |---|---|
+  | Android, TalkBack | **Kullanılamaz.** Slint 1.19.1 Android'de erişilebilirlik ağacı vermiyor; sistem yalnız boş bir görünüm görüyor. |
+  | macOS, VoiceOver | Öğe ağacı doğru: düğme adları, seçili durumlar, liste satırları, metin alanı. VoiceOver'ın kendisiyle sesli gezinme denenmedi. |
+  | iOS, VoiceOver | Bağdaştırıcı derlemede var; simülatörde VoiceOver olmadığı için denenmedi. |
+  | Windows, Narrator | Sahibin bilgisayarında denenecek. |
+
+- **Karar (öneri):**
+  - **Editörün seçim tutamaçlarını ve Kes/Kopyala/Yapıştır menüsünü kendimiz çizeriz.** Platformun menüsü yalnız odaktaki `TextInput`'un üstünde açılır; editörde bu alan gizlidir. Aynı kod Android ve iOS'ta çalışır.
+  - **Klavye ile belge arasında tek bir eşleme durumu tutulur:** klavyenin gördüğü metin, oluşturulan (henüz kesinleşmemiş) parça ve imleç birlikte değerlendirilir. İlk sürümde metin ve imleç ayrı ayrı gönderiliyordu ve Android'de Enter'dan sonra imleç yanlış yere kayıyordu. Yeni hâli otomatik testle korunuyor.
+  - **TalkBack desteği olmadan Android sürümü erişilebilirlik koşulunu (`UX1`) karşılamaz.** Önce upstream beklenir: [slint-ui/slint#14976](https://github.com/slint-ui/slint/pull/14976) çalışan bir uygulama içeriyor ve incelemede. T8.9 öncesine yetişmezse o değişiklik kendi Slint kopyamıza alınır.
+  - **iOS'ta öneri ve düzeltme için** `UITextInput` gerekir: [rust-windowing/winit#4595](https://github.com/rust-windowing/winit/pull/4595). iOS dağıtılmadığı için engel sayılmaz, beklenir.
+- **Yazacağımız köprüler:** editör tutamaçları ve menüsü (spike'ta var, T8.6.8'de ürün kalitesine gelir); editördeki her bloğun ekran okuyucuya ayrı öğe olarak verilmesi (bugün yalnız odaktaki blok görünüyor); gerekirse TalkBack için Slint yaması.
+- **Uygulamada dikkat edilecekler:**
+  - Gizli alan tamamen kırpılırsa Slint odağı geri alır; alanın görünür bir parçası kalmalı, yalnız imleci kırpma dışında olmalıdır.
+  - Simgeler yazı tipi karakteriyle değil SVG ile çizilir: "☑" Android'de boş kutu çıktı. Kod yazı tipi de gömülür.
+  - Bilinen açık upstream hataları: Enter'ın bazen kaybolması ([slint-ui/slint#15368](https://github.com/slint-ui/slint/issues/15368)), SwiftKey sorunları ([slint-ui/slint#9240](https://github.com/slint-ui/slint/issues/9240)), alan değişince klavyenin kapanıp açılması ([slint-ui/slint#14968](https://github.com/slint-ui/slint/issues/14968)).
+- **Alternatif:** metin alanlarını platformun yerel bileşenleriyle (Android `EditText`, iOS `UITextView`) Slint penceresinin üstüne koymak. Tüm bu eksikleri kapatır ama iki platforma özgü kod, katman ve kaydırma uyumsuzluğu getirir; upstream ilerlerken gerekmez.
