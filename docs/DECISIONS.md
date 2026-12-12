@@ -665,7 +665,7 @@
 **Durum:** Öneri · 2026-12-12 (T8.1.4 spike sonucu; kesin kabul T8.1.6'da)
 
 - **Bağlam:** Slint metin alanlarını ve klavyeyi kendisi yönetir. Standart alanların ve kendi editörümüzün (ADR-0034) telefonda yeterli olup olmadığını denemek gerekiyordu.
-- **Deneme ortamı:** Android 16 emülatörü (Gboard, İngilizce), iOS 27 simülatörü (Türkçe Q klavye), macOS. Gerçek telefon denenmedi.
+- **Deneme ortamı:** Android 17 emülatörü (Gboard, İngilizce), iOS 27 simülatörü (Türkçe Q klavye), macOS. Gerçek telefon denenmedi.
 - **Sonuç:**
 
   | | Android, Slint alanı | Android, editör | iOS, Slint alanı | iOS, editör |
