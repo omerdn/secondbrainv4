@@ -163,6 +163,18 @@ async fn goals_are_created_read_moved_and_linked_over_http() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(moved["end_date"], "2026-12-15");
 
+    // D11: marked done, then open again.
+    assert_eq!(moved["completed_at"], Value::Null);
+    let completion = format!("/goals/{id}/completion");
+    let (status, done) = w.send(Method::PUT, &completion, Some(&token), None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(done["completed_at"], "2026-11-26T12:00:00Z");
+    let (status, open) = w
+        .send(Method::DELETE, &completion, Some(&token), None)
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(open["completed_at"], Value::Null);
+
     let task = w
         .items
         .create(
@@ -252,6 +264,8 @@ async fn v9_errors_reveal_nothing_to_others() {
             Some(json!({})),
         ),
         (Method::DELETE, format!("/goals/{id}/links/{missing}"), None),
+        (Method::PUT, format!("/goals/{id}/completion"), None),
+        (Method::DELETE, format!("/goals/{id}/completion"), None),
     ] {
         let (status, body) = w
             .send(method.clone(), &uri, Some(&ayse), request.clone())

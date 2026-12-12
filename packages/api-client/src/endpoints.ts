@@ -674,6 +674,12 @@ export function endpoints(api: ApiClient) {
       get: (id: string) => api.get<Goal>(`/goals/${encodeURIComponent(id)}`),
       update: (id: string, body: UpdateGoalRequest, options?: MutationOptions) =>
         api.patch<Goal>(`/goals/${encodeURIComponent(id)}`, body, options),
+      /** Marks the goal done by hand (PRD D11); repeating it changes nothing. */
+      complete: (id: string, options?: MutationOptions) =>
+        api.put<Goal>(`/goals/${encodeURIComponent(id)}/completion`, undefined, options),
+      /** Opens a completed goal again (PRD D11). */
+      reopen: (id: string, options?: MutationOptions) =>
+        api.delete<Goal>(`/goals/${encodeURIComponent(id)}/completion`, options),
       /** Links an item; every linked item weighs the same (PRD D2, D3). */
       link: (id: string, itemId: string, options?: MutationOptions) =>
         api.put<Goal>(

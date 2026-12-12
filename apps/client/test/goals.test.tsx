@@ -50,6 +50,7 @@ const goal = (links: Goal["links"] = [], pending_access: Goal["pending_access"] 
   item: goalItem,
   start_date: "2026-12-01",
   end_date: "2026-12-31",
+  completed_at: null,
   links,
   pending_access,
 });
@@ -220,9 +221,14 @@ describe("goal progress display (D4, D6)", () => {
 
 describe("goals page (design: Hedefler, D4, T7.8.10)", () => {
   it("sorts goals by their end day and counts what is linked", () => {
-    expect(goalPhase({ end_date: "2026-12-31" }, "2026-12-12")).toBe("running");
-    expect(goalPhase({ end_date: "2026-12-12" }, "2026-12-12")).toBe("running");
-    expect(goalPhase({ end_date: "2026-12-11" }, "2026-12-12")).toBe("ended");
+    const phase = (end_date: string, completed_at: string | null = null) =>
+      goalPhase({ end_date, completed_at }, "2026-12-12");
+    expect(phase("2026-12-31")).toBe("running");
+    expect(phase("2026-12-12")).toBe("running");
+    expect(phase("2026-12-11")).toBe("ended");
+    // D11: marked done, whatever the dates say.
+    expect(phase("2026-12-31", at)).toBe("completed");
+    expect(phase("2026-12-11", at)).toBe("completed");
     expect(daysLeft("2026-12-31", "2026-12-12")).toBe(19);
     expect(daysLeft("2026-12-12", "2026-12-12")).toBe(0);
     expect(daysLeft("2026-12-10", "2026-12-12")).toBe(-2);
@@ -269,6 +275,61 @@ describe("goals page (design: Hedefler, D4, T7.8.10)", () => {
     await fireEvent.press(screen.getByRole("link", { name: "Kasım koşusu" }));
     // The detail opens with each item's contribution (D6).
     expect(await screen.findByText("Katkılar")).toBeTruthy();
+  });
+});
+
+describe("completing a goal by hand (D11)", () => {
+  const completionServer = (permissions: string[]) => {
+    let completed_at: string | null = null;
+    const current = () => ({ ...goal(), end_date: "2099-12-31", completed_at });
+    return fakeServer({
+      "GET /me": () => json(200, user),
+      "GET /items/filter": () => json(200, { items: [goalItem], next_cursor: null }),
+      "GET /access/items/g1/explanation": () =>
+        json(200, { permissions, reasons: [{ kind: "owner" }] }),
+      "GET /goals/g1": () => json(200, current()),
+      "GET /goals/g1/progress": () => json(200, noProgress),
+      "PUT /goals/g1/completion": () => {
+        completed_at = at;
+        return json(200, current());
+      },
+      "DELETE /goals/g1/completion": () => {
+        completed_at = null;
+        return json(200, current());
+      },
+    });
+  };
+
+  it("completes, moves to its tab and can be taken back", async () => {
+    const server = completionServer(["view", "edit"]);
+    await open(server, "/goals/g1");
+    await fireEvent.press(await screen.findByRole("button", { name: "Hedefi tamamla" }));
+    expect(await screen.findByText("26.11.2026 tarihinde tamamlandı")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Yeniden aç" })).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Geri al" }));
+    expect(await screen.findByRole("button", { name: "Hedefi tamamla" })).toBeTruthy();
+    const sent = server.calls.filter((call) => call.path.endsWith("/completion"));
+    expect(sent.map((call) => call.method)).toEqual(["PUT", "DELETE"]);
+  });
+
+  it("lists a completed goal under its own tab", async () => {
+    const server = completionServer(["view", "edit"]);
+    await server.api.goals.complete("g1", { idempotencyKey: "k" });
+    await open(server, "/goals");
+    await fireEvent.press(await screen.findByRole("tab", { name: "Tamamlanan, 1" }));
+    expect(await screen.findByRole("link", { name: "Kitap yılı" })).toBeTruthy();
+    expect(screen.getByText("Tamamlandı")).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Süren, 0" })).toBeTruthy();
+  });
+
+  it("offers nothing to someone who only watches", async () => {
+    const server = completionServer(["view"]);
+    await open(server, "/goals/g1");
+    expect(await screen.findByText("Katkılar")).toBeTruthy();
+    await waitFor(() => {
+      expect(server.calls.some((call) => call.path.startsWith("/access/items/g1"))).toBe(true);
+    });
+    expect(screen.queryByRole("button", { name: "Hedefi tamamla" })).toBeNull();
   });
 });
 

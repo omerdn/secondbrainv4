@@ -8,6 +8,10 @@ import type { Item } from "./Item";
  */
 export type Goal = { item: Item, start_date: string, end_date: string, 
 /**
+ * When it was marked done by hand (D11); `null` while it is open.
+ */
+completed_at: string | null, 
+/**
  * Linked items the caller can see, oldest link first.
  */
 links: Array<GoalLink>, 

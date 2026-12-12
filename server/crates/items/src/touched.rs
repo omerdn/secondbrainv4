@@ -13,7 +13,7 @@ use crate::service::{COLUMNS, ItemRow, ItemsService};
 /// Which end of the touch history to read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Touched {
-    /// Untouched since before this time, longest untouched first (H4).
+    /// Untouched since before this time and not done, longest untouched first (H4).
     Before(DateTime<Utc>),
     /// Most recently touched first (H5).
     Latest,
@@ -53,7 +53,8 @@ impl ItemsService {
             "SELECT {COLUMNS} FROM items
              WHERE id = ANY($1) AND deleted_at IS NULL AND archived_at IS NULL
                AND kind = ANY($2)
-               AND ($3::timestamptz IS NULL OR last_touched_at < $3)
+               AND ($3::timestamptz IS NULL
+                    OR (last_touched_at < $3 AND status IS DISTINCT FROM 'done'))
              ORDER BY {order}
              LIMIT $4"
         )))

@@ -48,6 +48,7 @@ const goalOf = (goal: Item): Goal => ({
   item: goal,
   start_date: "2026-12-01",
   end_date: "2026-12-31",
+  completed_at: null,
   links: [],
   pending_access: [],
 });

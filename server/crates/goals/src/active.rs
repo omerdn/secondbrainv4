@@ -1,4 +1,5 @@
-//! Active goals with their progress (PRD H3, T2.7.1): goals whose range holds today.
+//! Active goals with their progress (PRD H3, T2.7.1): open goals
+//! (D11) whose range holds today.
 
 use access::Perms;
 use chrono::NaiveDate;

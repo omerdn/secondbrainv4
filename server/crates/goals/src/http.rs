@@ -8,6 +8,8 @@
 //! | GET   | `/goals/{id}` | 200 [`Goal`]; VIEW; only visible links (V9) |
 //! | PATCH | `/goals/{id}` | 200 [`Goal`]; dates; EDIT |
 //! | GET   | `/goals/{id}/progress?today=` | 200 [`GoalProgress`]; D3-D6; VIEW |
+//! | PUT   | `/goals/{id}/completion` | 200 [`Goal`]; marked done (D11); EDIT |
+//! | DELETE | `/goals/{id}/completion` | 200 [`Goal`]; open again (D11); EDIT |
 //! | PUT   | `/goals/{id}/links/{item_id}` | 200 [`Goal`]; link (D2); EDIT + LINK |
 //! | DELETE | `/goals/{id}/links/{item_id}` | 200 [`Goal`]; EDIT |
 //! | POST  | `/goal-access-requests/{id}/accept` | 204; the item's owner lets the person in (D10) |
@@ -45,6 +47,7 @@ pub fn router(state: GoalsHttpState) -> Router {
         .route("/goals", post(create_goal))
         .route("/goals/{id}", patch(update_goal).get(read_goal))
         .route("/goals/{id}/progress", get(read_progress))
+        .route("/goals/{id}/completion", put(complete).delete(reopen))
         .route("/goals/{id}/links/{item_id}", put(link).delete(unlink))
         .route("/goal-access-requests/{id}/accept", post(accept_request))
         .route("/goal-access-requests/{id}/decline", post(decline_request))
@@ -77,6 +80,30 @@ async fn update_goal(
     state
         .goals
         .update(auth.user_id.as_uuid(), id, request)
+        .await
+        .map(Json)
+}
+
+async fn complete(
+    State(state): State<GoalsHttpState>,
+    Authenticated(auth): Authenticated,
+    Path(id): Path<Uuid>,
+) -> Result<Json<Goal>, AppError> {
+    state
+        .goals
+        .set_completed(auth.user_id.as_uuid(), id, true)
+        .await
+        .map(Json)
+}
+
+async fn reopen(
+    State(state): State<GoalsHttpState>,
+    Authenticated(auth): Authenticated,
+    Path(id): Path<Uuid>,
+) -> Result<Json<Goal>, AppError> {
+    state
+        .goals
+        .set_completed(auth.user_id.as_uuid(), id, false)
         .await
         .map(Json)
 }

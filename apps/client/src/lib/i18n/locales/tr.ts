@@ -1696,15 +1696,17 @@ export const tr = {
   goals: {
     page: {
       subtitle: "Görevlerini ve rutinlerini tek bir amaca bağla.",
-      tabs: { running: "Süren", ended: "Süresi dolan" },
+      tabs: { running: "Süren", completed: "Tamamlanan", ended: "Süresi dolan" },
       none: {
         running: "Şu an süren bir hedefin yok.",
+        completed: "Henüz tamamladığın bir hedef yok.",
         ended: "Süresi dolmuş bir hedefin yok.",
       },
       daysLeft_one: "{{count}} gün kaldı",
       daysLeft_other: "{{count}} gün kaldı",
       lastDay: "Bugün son gün",
       ended: "Süresi doldu",
+      completed: "Tamamlandı",
       noLinks: "Bu hedefe henüz bir şey bağlanmadı",
       noLinksHint: "Bağladığın görevler ilerledikçe ve rutinleri tutturdukça hedefin de ilerler.",
       linked: { tasks: "Bağlı görevler", routines: "Bağlı rutinler", other: "Diğer bağlı" },
@@ -1726,6 +1728,13 @@ export const tr = {
     emptyHint:
       "Bir tarih aralığı seç, görevlerini, rutinlerini ve takiplerini bağla; ilerlemen kendiliğinden hesaplansın.",
     dates: "{{start}} – {{end}}",
+    completion: {
+      complete: "Hedefi tamamla",
+      reopen: "Yeniden aç",
+      on: "{{date}} tarihinde tamamlandı",
+      completed: "{{title}} tamamlandı",
+      notAllowed: "Bu hedefi yalnız sahibi ve sorumluları tamamlayabilir.",
+    },
     editDates: "Tarihleri düzenle",
     editDatesTitle: "Hedefin tarihleri",
     editDatesHint: "Tarihler değişince ilerleme ve tempo yeni aralığa göre yeniden hesaplanır.",

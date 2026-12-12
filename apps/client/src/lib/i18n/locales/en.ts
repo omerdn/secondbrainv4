@@ -1688,15 +1688,17 @@ export const en: Catalog = {
   goals: {
     page: {
       subtitle: "Tie your tasks and routines to one aim.",
-      tabs: { running: "Running", ended: "Ended" },
+      tabs: { running: "Running", completed: "Completed", ended: "Ended" },
       none: {
         running: "No goal is running right now.",
+        completed: "You have not completed a goal yet.",
         ended: "No goal has ended yet.",
       },
       daysLeft_one: "{{count}} day left",
       daysLeft_other: "{{count}} days left",
       lastDay: "Last day today",
       ended: "Ended",
+      completed: "Completed",
       noLinks: "Nothing is linked to this goal yet",
       noLinksHint: "As linked tasks move and routines are kept, the goal moves too.",
       linked: { tasks: "Linked tasks", routines: "Linked routines", other: "Other linked" },
@@ -1718,6 +1720,13 @@ export const en: Catalog = {
     emptyHint:
       "Pick a date range and link your tasks, routines and trackers; your progress is worked out for you.",
     dates: "{{start}} – {{end}}",
+    completion: {
+      complete: "Complete the goal",
+      reopen: "Open again",
+      on: "Completed on {{date}}",
+      completed: "{{title}} completed",
+      notAllowed: "Only the goal's owner and assignees can complete it.",
+    },
     editDates: "Edit dates",
     editDatesTitle: "Goal dates",
     editDatesHint: "When the dates change, progress and pace are recalculated over the new range.",

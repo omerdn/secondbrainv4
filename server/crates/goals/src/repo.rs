@@ -10,6 +10,8 @@ pub struct GoalRow {
     pub item_id: Uuid,
     pub start_date: NaiveDate,
     pub end_date: NaiveDate,
+    /// When it was marked done (D11); `None` while it is open.
+    pub completed_at: Option<DateTime<Utc>>,
 }
 
 /// # Errors
@@ -35,10 +37,12 @@ pub async fn insert_goal(
 /// # Errors
 /// Database errors.
 pub async fn get_goal(conn: impl PgExecutor<'_>, id: Uuid) -> sqlx::Result<Option<GoalRow>> {
-    sqlx::query_as("SELECT item_id, start_date, end_date FROM goals WHERE item_id = $1")
-        .bind(id)
-        .fetch_optional(conn)
-        .await
+    sqlx::query_as(
+        "SELECT item_id, start_date, end_date, completed_at FROM goals WHERE item_id = $1",
+    )
+    .bind(id)
+    .fetch_optional(conn)
+    .await
 }
 
 /// Locks the goal for the rest of the transaction, so date changes run one at a time.
@@ -46,7 +50,7 @@ pub async fn get_goal(conn: impl PgExecutor<'_>, id: Uuid) -> sqlx::Result<Optio
 /// # Errors
 /// Database errors.
 pub async fn lock_goal(conn: &mut PgConnection, id: Uuid) -> sqlx::Result<Option<GoalRow>> {
-    sqlx::query_as("SELECT item_id, start_date, end_date FROM goals WHERE item_id = $1 FOR UPDATE")
+    sqlx::query_as("SELECT item_id, start_date, end_date, completed_at FROM goals WHERE item_id = $1 FOR UPDATE")
         .bind(id)
         .fetch_optional(conn)
         .await
@@ -71,7 +75,30 @@ pub async fn update_goal(
     Ok(())
 }
 
-/// The goals among `ids` whose range holds `today`, ending soonest first.
+/// Marks the goal done at `now`, or open again (D11). `false` when it already was, so a repeat
+/// keeps the first time.
+///
+/// # Errors
+/// Database errors.
+pub async fn set_completed(
+    conn: &mut PgConnection,
+    id: Uuid,
+    completed: bool,
+    now: DateTime<Utc>,
+) -> sqlx::Result<bool> {
+    let changed = sqlx::query(
+        "UPDATE goals SET completed_at = CASE WHEN $2 THEN $3 END, updated_at = $3
+         WHERE item_id = $1 AND (completed_at IS NOT NULL) <> $2",
+    )
+    .bind(id)
+    .bind(completed)
+    .bind(now)
+    .execute(conn)
+    .await?;
+    Ok(changed.rows_affected() > 0)
+}
+
+/// The goals among `ids` still open (D11) whose range holds `today`, ending soonest first.
 ///
 /// # Errors
 /// Database errors.
@@ -81,8 +108,9 @@ pub async fn running_goals(
     today: NaiveDate,
 ) -> sqlx::Result<Vec<GoalRow>> {
     sqlx::query_as(
-        "SELECT item_id, start_date, end_date FROM goals
+        "SELECT item_id, start_date, end_date, completed_at FROM goals
          WHERE item_id = ANY($1) AND start_date <= $2 AND end_date >= $2
+           AND completed_at IS NULL
          ORDER BY end_date, item_id",
     )
     .bind(ids)
@@ -102,7 +130,7 @@ pub async fn overlapping_goals(
     to: NaiveDate,
 ) -> sqlx::Result<Vec<GoalRow>> {
     sqlx::query_as(
-        "SELECT item_id, start_date, end_date FROM goals
+        "SELECT item_id, start_date, end_date, completed_at FROM goals
          WHERE item_id = ANY($1) AND start_date <= $3 AND end_date >= $2
          ORDER BY start_date, item_id",
     )

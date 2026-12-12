@@ -170,10 +170,16 @@ export function paceTone(pace: number): PaceTone {
   return pace >= 0.8 ? "onTrack" : "behind";
 }
 
-/** Which tab of the Goals page a goal sits on (design: Hedefler): running until its end day. */
-export type GoalPhase = "running" | "ended";
+/**
+ * Which tab of the Goals page a goal sits on (design: Hedefler): completed once marked done
+ * (D11), whatever its dates; otherwise running until its end day.
+ */
+export type GoalPhase = "running" | "completed" | "ended";
 
-export function goalPhase(goal: Pick<Goal, "end_date">, today: string): GoalPhase {
+export function goalPhase(goal: Pick<Goal, "end_date" | "completed_at">, today: string): GoalPhase {
+  if (goal.completed_at !== null) {
+    return "completed";
+  }
   return goal.end_date < today ? "ended" : "running";
 }
 

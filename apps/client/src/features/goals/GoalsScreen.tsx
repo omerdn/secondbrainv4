@@ -14,7 +14,7 @@ import { TagFilterEmpty, useTagFiltered } from "@/lib/tag-filter";
 import { GoalCard } from "./GoalCard";
 import { type GoalPhase, goalPhase } from "./model";
 
-const PHASES: readonly GoalPhase[] = ["running", "ended"];
+const PHASES: readonly GoalPhase[] = ["running", "completed", "ended"];
 
 /** The user's goals as cards with both indicators, and how goals work (design: Hedefler, D1-D10). */
 export function GoalsScreen() {
