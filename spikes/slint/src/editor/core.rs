@@ -302,11 +302,14 @@ impl Core {
         self.anchor = self.clamp(Pos { block, offset: range.start });
         self.focus = self.clamp(Pos { block, offset: range.end });
     }
-    pub fn caret(&self) -> (f32, f32, f32) {
-        let Some(laid) = self.laid.get(self.focus.block) else { return (0.0, 8.0, 24.0) };
-        let (x, y, h) = if self.blocks[self.focus.block].editable() { laid.caret(self.focus.offset) } else { (0.0, 0.0, laid.height) };
-        (x + laid.indent, y + self.tops[self.focus.block], h)
+    pub fn caret(&self) -> (f32, f32, f32) { self.caret_at(self.focus) }
+    pub fn caret_at(&self, pos: Pos) -> (f32, f32, f32) {
+        let Some(laid) = self.laid.get(pos.block) else { return (0.0, 8.0, 24.0) };
+        let (x, y, h) = if self.blocks[pos.block].editable() { laid.caret(pos.offset) } else { (0.0, 0.0, laid.height) };
+        (x + laid.indent, y + self.tops[pos.block], h)
     }
+    /// A handle was taken: that end moves from now on, the other one stays.
+    pub fn grab_end(&mut self, start: bool) { let (a, b) = self.ordered(); (self.anchor, self.focus) = if start { (b, a) } else { (a, b) }; }
     pub fn selection(&self, visible: std::ops::Range<usize>) -> Vec<(f32, f32, f32, f32)> {
         if self.collapsed() { return vec![]; }
         let (a, b) = self.ordered();

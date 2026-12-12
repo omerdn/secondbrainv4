@@ -2,7 +2,7 @@
 use super::core::{Core, Mirror};
 use super::doc::{Kind, Marker};
 use super::layout::{Ink, Motion, Typesetter};
-use crate::{App, Box as Rect, Foreign, RunView, TaskBox, net::Session};
+use crate::{Ends, App, Box as Rect, Foreign, RunView, TaskBox, net::Session};
 use futures_util::{SinkExt, StreamExt};
 use slint::language::KeyEvent;
 use slint::platform::Key;
@@ -105,6 +105,9 @@ impl Editor {
         app.set_selection(model(core.selection(visible).into_iter().map(|(x, y, w, h)| Rect { x, y, w, h }).collect()));
         let (x, y, h) = core.caret();
         app.set_caret_x(x); app.set_caret_y(y); app.set_caret_h(h);
+        let (a, b) = core.ordered();
+        let ((ax, ay, ah), (bx, by, bh)) = (core.caret_at(a), core.caret_at(b));
+        app.set_ends(Ends { some: !core.collapsed(), ax, ay, ah, bx, by, bh });
         app.set_bold(core.active("bold")); app.set_italic(core.active("italic"));
         app.set_heading(match core.block().map(|b| &b.kind) { Some(Kind::Heading(n)) => (*n).into(), _ => 0 });
         app.set_list(core.block().is_some_and(|b| b.marker == Marker::Bullet));
@@ -193,7 +196,12 @@ impl Editor {
                 "a" => self.act(Core::select_all),
                 "z" | "Z" => self.act(|c| c.undo(shift)),
                 "y" => self.act(|c| c.undo(true)),
-                // Copy over several blocks needs clipboard access of our own; the field covers one block.
+                // Through a helper field: the keyboard's field holds only one block.
+                "c" | "x" if !self.core.borrow().collapsed() => {
+                    if let Some(app) = self.app.upgrade() { app.invoke_copy(); }
+                    if event.text == "x" { self.act(|c| { c.delete_selection(); }); }
+                }
+                "v" => if let Some(app) = self.app.upgrade() { app.invoke_paste() },
                 _ => return false,
             }
             return true;
@@ -223,10 +231,14 @@ pub fn bind(app: &App) {
     app.on_press(move |x, y, extend| with(&|e| e.act(|c| c.press(x, y, extend))));
     app.on_drag(move |x, y| with(&|e| e.act(|c| c.press(x, y, true))));
     app.on_word(move |x, y| with(&|e| e.act(|c| c.select_word(x, y))));
+    app.on_grab_end(move |start| with(&|e| e.core.borrow_mut().grab_end(start)));
+    app.on_selected_text(|| current().map_or(SharedString::default(), |e| e.core.borrow().selected_text().into()));
+    app.on_paste_text(move |text| with(&|e| e.act(|c| if text.is_empty() { c.delete_selection(); } else { c.insert(&text); })));
     app.on_toggle_task(move |i| with(&|e| e.act(|c| c.toggle_task(i as usize))));
     app.on_command(move |name| with(&|e| e.act(|c| match name.as_str() {
         "bold" | "italic" => c.toggle_mark(&name),
         "h1" => c.toggle_kind(Kind::Heading(1)), "h2" => c.toggle_kind(Kind::Heading(2)),
+        "selectAll" => c.select_all(),
         "undo" => c.undo(false), "redo" => c.undo(true),
         list => c.toggle_list(list),
     })));

@@ -6,8 +6,8 @@ import { AboutSlint, TextEdit, LineEdit, ScrollView } from "std-widgets.slint";
 import { Theme } from "theme.slint";
 import { Btn, Field } from "parts.slint";
 import { TaskRow, TasksPage } from "tasks.slint";
-import { EditorPage, PagesList, PageRow, RunView, Box, TaskBox, Foreign } from "editor.slint";
-export { Theme, TaskRow, PageRow, RunView, Box, TaskBox, Foreign }
+import { EditorPage, PagesList, PageRow, RunView, Box, TaskBox, Foreign, Ends } from "editor.slint";
+export { Theme, TaskRow, PageRow, RunView, Box, TaskBox, Foreign, Ends }
 
 export component App inherits Window {
     title: "Routune (Slint denemesi)";
@@ -40,6 +40,9 @@ export component App inherits Window {
     out property <length> page-width: 700px; out property <length> view-top; out property <length> view-height: 800px;
     callback field-state(string, string, int, int); callback editor-key(KeyEvent) -> bool;
     callback press(length, length, bool); callback drag(length, length); callback word(length, length);
+    in property <Ends> ends; callback grab-end(bool); callback selected-text() -> string; callback paste-text(string);
+    public function copy() { editor.copy(); }
+    public function paste() { editor.paste(); }
     callback view-changed(); callback command(string); callback toggle-task(int);
     public function push-field(text: string, anchor: int, cursor: int) { editor.push(text, anchor, cursor); }
     public function reveal-caret() { editor.reveal(); }
@@ -101,6 +104,7 @@ export component App inherits Window {
             key(e) => { root.editor-key(e) }
             press(x, y, s) => { root.press(x, y, s); } drag(x, y) => { root.drag(x, y); } word(x, y) => { root.word(x, y); }
             command(c) => { root.command(c); self.grab(); } toggle-task(i) => { root.toggle-task(i); }
+            ends: root.ends; grab-end(s) => { root.grab-end(s); } selected-text => { root.selected-text() } paste-text(t) => { root.paste-text(t); }
             view-changed => { root.page-width = self.page-width; root.view-top = self.view-top; root.view-height = self.view-height; root.view-changed(); }
             init => { self.view-changed(); }
         }
