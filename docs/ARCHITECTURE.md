@@ -54,9 +54,9 @@
 |---|---|---|
 | Dil | Rust (stable) | Karar |
 | Arayüz | Slint (ücretsiz lisans, "Hakkında" ekranında `AboutSlint`) | Koşullu; kesin kabul T8.1.6 |
-| Çizici | Skia, FemtoVG veya yazılım çizici; platforma göre değişebilir | *(spike)* T8.1.2 |
-| Editör | Kendi editörümüz, `yrs` belgesi üzerinde | Karar; yapılabilirlik T8.1.3 |
-| Metin yerleşimi (editör) | Slint'in kendi öğeleri, `parley` veya `cosmic-text` | *(spike)* T8.1.3 |
+| Çizici | Skia; masaüstünde yedek olarak yazılım çizicisi | Öneri (ADR-0033); kesin kabul T8.1.6 |
+| Editör | Kendi editörümüz, `yrs` belgesi üzerinde | Karar; yapılabildiği gösterildi (ADR-0034) |
+| Metin yerleşimi (editör) | `parley`; satır parçaları Slint `Text` ile çizilir | Öneri (ADR-0034); kesin kabul T8.1.6 |
 | Sürükle-bırak | Kendi katmanımız; kararlar saf fonksiyonlarda | *(spike)* T8.1.5 |
 | HTTP ve WebSocket | Asenkron Rust istemcileri, TLS `rustls` | Kütüphaneler T8.2.3 ve T8.2.4'te seçilir |
 | Oturum token'ı | Keychain, Credential Manager, Android Keystore | Karar; kütüphane T8.2.6 |
@@ -399,7 +399,7 @@ Hazır bir zengin metin editörü kullanılmaz (ADR-0032). Katmanlar birbirinden
 |---|---|
 | Belge | `yrs` belgesinin tipli görünümü. Bugünkü sayfa şemasını okur ve yazar; **tanımadığı düğüm ve öznitelikleri korur**, silmez. |
 | Komutlar | Yazma, silme, bölme, biçim, liste, geri al. Arayüzsüz test edilir. Geri alma yalnız kişinin kendi değişikliklerini kapsar. |
-| Yerleşim | Blokların ölçülmesi, imleç ve seçim koordinatları. Kütüphane ve çizim yolu T8.1.3'te seçilir *(spike)*. |
+| Yerleşim | Blokların ölçülmesi, imleç ve seçim koordinatları. Öneri: `parley` ile ölçüm, Slint `Text` ile çizim (ADR-0034). |
 | Girdi | Klavye, IME, dokunma, pano. Mobil köprü ihtiyacı T8.1.4'te belirlenir *(spike)*. |
 | Bağlantı | `/collab` üzerinde y-sync ve canlı imleçler (awareness). |
 
