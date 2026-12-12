@@ -1,0 +1,6 @@
+//! Client core: session, HTTP, `/ws`, connection state, queries, language and preferences (E8.2).
+//!
+//! Never depends on Slint, so everything here is tested without opening a window.
+
+/// Version of the installed client, reported to the server and shown to the user.
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");

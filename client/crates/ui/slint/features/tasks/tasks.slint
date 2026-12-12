@@ -1,0 +1,17 @@
+export struct TaskRow {
+    title: string,
+}
+
+export global TasksModel {
+    in property <[TaskRow]> rows;
+}
+
+export component TasksScreen inherits VerticalLayout {
+    alignment: start;
+    spacing: 8px;
+
+    for row in TasksModel.rows: Text {
+        text: row.title;
+        overflow: elide;
+    }
+}

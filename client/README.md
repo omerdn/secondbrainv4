@@ -1,0 +1,49 @@
+# Routune istemcisi (Rust + Slint)
+
+macOS, Windows, Android ve iOS için tek kod tabanı (ADR-0032). Sunucudan ayrı bir Cargo workspace'idir. Mimari: [ARCHITECTURE](../docs/ARCHITECTURE.md) §3.2 ve §4.
+
+## Crate'ler
+
+| Klasör | Paket | İçerik | Kullanabildiği crate'ler |
+|---|---|---|---|
+| `crates/core` | `client-core` | Oturum, HTTP, `/ws`, durum, dil, tercihler; Slint'e bağlanmaz | yok |
+| `crates/ui` | `client-ui` | Tasarım sistemi ve **bütün** `.slint` dosyaları | yok |
+| `crates/platform` | `client-platform` | İşletim sistemi hizmetleri | `core` |
+| `crates/editor` | `client-editor` | Zengin metin editörü | `core`, `ui` |
+| `crates/features/*` | `feature-*` | Özellik başına bir crate | `core`, `ui` |
+| `crates/app` | `client-app` | Kabuk, gezinme, giriş noktaları (`routune`) | hepsi |
+
+Paketler `client-` önekini alır, çünkü `core` adlı bir bağımlılık Rust'ın kendi `core` kütüphanesini gölgeler.
+
+Kurallar `crates/app/tests/workspace_layout.rs` ile korunur: bağımlılık yönü, özelliklerin birbirine erişmemesi, `unsafe` ve `target_os` kullanılan yerler, sunucuyla aynı biçim ve lint ayarları.
+
+## Yeni özellik eklemek
+
+1. `crates/features/<ad>` (paket `feature-<ad>`) oluşturun; `features/tasks` örnektir.
+2. Ekranı `crates/ui/slint/features/<ad>/` altına yazın. Başka özelliğin dosyasını import etmeyin; ortak parça `ui` içinde özellik klasörlerinin dışına çıkar.
+3. `crates/ui/src/lib.rs` içinde özellikle aynı adda bir modül açıp üretilen tipleri oradan verin. Özellik yalnız kendi modülünü kullanır.
+4. Ekranı `app.slint`'e, bağlantıyı `crates/app`'e ekleyin.
+
+`.slint` dosyaları crate'lere bölünmez: Slint 1.19.1'de bu derleme biçimi deneyseldir ve ortak `Theme` her crate'te ayrı bir kopya olur; tema değişince özellik ekranları değişmez (T8.2.1'de denendi).
+
+## Yerel kontroller
+
+```bash
+cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace
+```
+
+## Derleme
+
+Komutlar `client/` içinde çalıştırılır. Rust sürümü kökteki `rust-toolchain.toml`'dan gelir.
+
+| Platform | Gerekenler | Komut | Çıktı |
+|---|---|---|---|
+| macOS | Xcode komut satırı araçları | `cargo run` (sürüm: `cargo build --release`) | `target/release/routune` |
+| Windows (x64) | Visual Studio Build Tools (C++) | `cargo build --release` | `target/release/routune.exe` |
+| iOS simülatörü | Xcode, `rustup target add aarch64-apple-ios-sim` | `./scripts/ios-sim.sh` | `target/Routune.app` |
+| Android (arm64) | SDK, NDK r30, JDK, `rustup target add aarch64-linux-android` | `ANDROID_HOME=… ANDROID_NDK_HOME=… ./scripts/android.sh` | `target/routune-debug.apk` |
+
+- Windows'ta `+crt-static` kullanılmaz: o ayar için hazır Skia ikilisi yoktur (ADR-0033).
+- Android'de NDK r30'dan eskisiyle Skia derlemesi kırılır (ADR-0033).
+- Buradaki Android ve iOS kimliği (`dev.routune.client`) yalnız geliştirme içindir; gerçek kimlik, simge ve imza T8.8.5 ile T8.8.9'dadır.
+- `.github/workflows/client.yml`, istemciye dokunan PR'larda kontrolleri çalıştırır, Windows ve Android paketlerini derler. Paketler çalışmanın "Artifacts" bölümündedir. Zorunlu check değildir; kapsamı T8.2.9'da tamamlanır.

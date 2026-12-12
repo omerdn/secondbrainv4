@@ -1,0 +1,15 @@
+[package]
+name = "feature-tasks"
+description = "Tasks board and task details."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+client-ui.workspace = true
+slint.workspace = true

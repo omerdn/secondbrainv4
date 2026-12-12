@@ -1,0 +1,27 @@
+import { TasksScreen, TasksModel } from "features/tasks/tasks.slint";
+
+export { TasksModel }
+
+export component AppWindow inherits Window {
+    in property <string> version;
+
+    title: "Routune";
+    preferred-width: 1100px;
+    preferred-height: 720px;
+
+    VerticalLayout {
+        padding: 24px;
+        padding-top: 24px + root.safe-area-insets.top;
+        padding-bottom: 24px + root.safe-area-insets.bottom;
+        spacing: 16px;
+
+        Text {
+            text: "Routune \{root.version}";
+            accessible-role: text;
+        }
+
+        TasksScreen {
+            vertical-stretch: 1;
+        }
+    }
+}

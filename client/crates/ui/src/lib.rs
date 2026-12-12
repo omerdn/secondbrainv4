@@ -1,0 +1,29 @@
+//! Design system and all `.slint` files (E8.3).
+//!
+//! Every `.slint` file is compiled here, in one unit: Slint's multi-crate builds are experimental and
+//! give each crate its own copy of shared globals such as `Theme` (T8.2.1). Generated types stay
+//! private and are handed out per owner: a feature uses the module with its own name, only `app` uses
+//! [`shell`].
+
+// The compiler's output, not ours: its lints and its `unsafe` are not under our control.
+#[allow(
+    unsafe_code,
+    unreachable_pub,
+    rust_2018_idioms,
+    clippy::all,
+    clippy::todo,
+    clippy::unwrap_used
+)]
+mod generated {
+    slint::include_modules!();
+}
+
+/// The window that holds the whole application.
+pub mod shell {
+    pub use crate::generated::AppWindow;
+}
+
+/// View model of the tasks feature (`slint/features/tasks`).
+pub mod tasks {
+    pub use crate::generated::{TaskRow, TasksModel};
+}

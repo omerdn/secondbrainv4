@@ -17,7 +17,7 @@ Bu dosya her Claude oturumunda otomatik okunur ve tek başına yeterli olmalıd�
 ## Doğruluk kaynakları
 - [docs/PRD.md](docs/PRD.md): ne yapılacak. Kurallar numaralıdır (`G3`, `V7`…); kod, test ve PR'larda bu numaralara atıf yapın.
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): nasıl yapılacak; "yeni istemci" ve "eski istemci" bölümleri ayrıdır. [docs/DECISIONS.md](docs/DECISIONS.md): kararlar (ADR). [docs/ROADMAP.md](docs/ROADMAP.md): fazlar ve görev ID'leri (`T0.3.1`).
-- [server/README.md](server/README.md): sunucu konvansiyonları (migration, outbox, jobs, test DB, loglama). [CONTRIBUTING.md](CONTRIBUTING.md): dal, commit ve PR kuralları.
+- [client/README.md](client/README.md): yeni istemcinin crate'leri, sınırları ve dört platformun derleme komutları. [server/README.md](server/README.md): sunucu konvansiyonları (migration, outbox, jobs, test DB, loglama). [CONTRIBUTING.md](CONTRIBUTING.md): dal, commit ve PR kuralları.
 - Dokümanların sadece işle ilgili bölümlerini okuyun (kural numarasını veya başlığı grep'leyin). Kodda da önce grep'le yeri bulun, benzer bir modülü örnek alın.
 
 ## Görev takibi
@@ -36,7 +36,7 @@ Bu dosya her Claude oturumunda otomatik okunur ve tek başına yeterli olmalıd�
    - `server/` içinde: `cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace`
    - kökte, `pnpm` workspace'indeki bir dosya değiştiyse: `pnpm format:check && pnpm lint && pnpm typecheck && pnpm test`
    - Rust DTO değiştiyse `pnpm api-types:generate` çalıştırıp çıktıyı commit'leyin (eski istemci kaldırılana kadar).
-   - Yeni istemcinin kendi kontrolleri T8.2.1'de buraya eklenir. O zamana kadar spike kodu kendi README'sindeki komutlarla doğrulanır.
+   - `client/` içinde (yeni istemci): `cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace`
    - `apps/desktop/src-tauri` değiştiyse orada da `cargo fmt --check && cargo clippy --all-targets -- -D warnings` çalıştırın (CI bu crate'i derlemez).
    - Davranış değiştiyse çalıştırarak doğrulayın: sunucuda `pnpm db:up` + `cargo run -p app`. Arayüz macOS'ta yerel sunucuya bağlanarak, dar ekran ve mobil davranış iOS simülatöründe ve Android emülatöründe denenir. Windows'ta elle deneme gerekiyorsa sahibe paketi ve adımları verin. Yerel test hesabı yoksa localhost'ta oluşturun.
    - Uzun derleme ve testleri arka planda çalıştırın.
