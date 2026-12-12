@@ -15,7 +15,6 @@ import {
   fontFallbacks,
   type FontRole,
   type Hex,
-  palette,
   schemeNames,
   semanticColorNames,
   themes,
@@ -70,6 +69,10 @@ export function contrastRatio(a: number, b: number): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
+/** The two text colors {@link readableForeground} picks from. */
+const DARK_TEXT: Hex = "#030712";
+const LIGHT_TEXT: Hex = "#ffffff";
+
 /**
  * Text color for content on a `background` color: whichever of near-black and white contrasts
  * more. Team colors are chosen by users, so this keeps labels on `bg-team` readable.
@@ -77,14 +80,13 @@ export function contrastRatio(a: number, b: number): number {
 export function readableForeground(background: string): Hex {
   const rgb = parseHex(background) ?? parseHex(DEFAULT_TEAM_COLOR);
   if (rgb === null) {
-    return palette.white;
+    return LIGHT_TEXT;
   }
   const lum = relativeLuminance(rgb);
-  const dark = palette.gray[950];
-  const darkRgb = parseHex(dark) ?? [0, 0, 0];
+  const darkRgb = parseHex(DARK_TEXT) ?? [0, 0, 0];
   return contrastRatio(lum, relativeLuminance(darkRgb)) >= contrastRatio(lum, 1)
-    ? dark
-    : palette.white;
+    ? DARK_TEXT
+    : LIGHT_TEXT;
 }
 
 /** CSS variable map for one theme. */

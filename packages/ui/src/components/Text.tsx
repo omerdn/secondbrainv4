@@ -4,24 +4,9 @@ import { cx } from "../cx";
 import { fontFor } from "../fonts";
 import { type TextStyleName, textStyles } from "../tokens";
 
-/**
- * Design steps (`display` … `eyebrow`) and the older names, which now draw the nearest design
- * step: `title` → page, `heading` → section, `label` → a form label (small, semibold),
- * `caption` → meta. `eyebrow` is the design's uppercase label (`--text-label`).
- */
+/** Design steps; `eyebrow` is the design's uppercase label (`--text-label`). */
 export type TextVariant =
-  | "display"
-  | "page"
-  | "section"
-  | "item"
-  | "body"
-  | "small"
-  | "meta"
-  | "eyebrow"
-  | "title"
-  | "heading"
-  | "label"
-  | "caption";
+  "display" | "page" | "section" | "item" | "body" | "small" | "meta" | "eyebrow";
 
 export type TextTone =
   | "default"
@@ -34,19 +19,15 @@ export type TextTone =
   | "amber"
   | "inherit";
 
-const step: Record<TextVariant, { style: TextStyleName; weight?: number }> = {
-  display: { style: "display" },
-  page: { style: "page" },
-  section: { style: "section" },
-  item: { style: "item" },
-  body: { style: "body" },
-  small: { style: "small" },
-  meta: { style: "meta" },
-  eyebrow: { style: "label" },
-  title: { style: "page" },
-  heading: { style: "section" },
-  label: { style: "small", weight: 600 },
-  caption: { style: "meta" },
+const step: Record<TextVariant, TextStyleName> = {
+  display: "display",
+  page: "page",
+  section: "section",
+  item: "item",
+  body: "body",
+  small: "small",
+  meta: "meta",
+  eyebrow: "label",
 };
 
 const toneClass: Record<TextTone, string | undefined> = {
@@ -96,14 +77,13 @@ export function Text({
   style,
   ...rest
 }: TextProps) {
-  const { style: name, weight: stepWeight } = step[variant];
-  const header = ["display", "page", "section", "title", "heading"].includes(variant);
+  const header = ["display", "page", "section"].includes(variant);
   return (
     <RNText
       accessibilityRole={accessibilityRole ?? (header ? "header" : undefined)}
       className={cx(toneClass[tone], className)}
       style={[
-        textStyle(name, weight ?? stepWeight),
+        textStyle(step[variant], weight),
         numeric ? { fontVariant: ["tabular-nums"] } : null,
         style,
       ]}

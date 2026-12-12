@@ -45,16 +45,16 @@ describe("contrast", () => {
 describe("themes", () => {
   it.each(["light", "dark"] as const)("%s theme keeps body text readable (WCAG AA)", (scheme) => {
     const t = themes[scheme];
-    expect(contrastRatio(lum(t.foreground), lum(t.background))).toBeGreaterThanOrEqual(7);
-    expect(contrastRatio(lum(t.muted), lum(t.background))).toBeGreaterThanOrEqual(4.5);
-    for (const role of ["primary", "danger", "success", "warning"] as const) {
-      const ratio = contrastRatio(lum(t[`${role}-foreground`]), lum(t[role]));
+    expect(contrastRatio(lum(t.ink), lum(t.bg))).toBeGreaterThanOrEqual(7);
+    expect(contrastRatio(lum(t["ink-muted"]), lum(t.bg))).toBeGreaterThanOrEqual(4.5);
+    for (const role of ["primary", "danger"] as const) {
+      const ratio = contrastRatio(lum(t["on-primary"]), lum(t[role]));
       expect({ role, pass: ratio >= 4.5 }).toEqual({ role, pass: true });
     }
   });
 
   it("light and dark differ", () => {
-    expect(themes.light.background).not.toBe(themes.dark.background);
+    expect(themes.light.bg).not.toBe(themes.dark.bg);
   });
 });
 
@@ -83,15 +83,15 @@ describe("themeVars", () => {
   });
 
   it("switches values with the scheme", () => {
-    expect(themeVars({ scheme: "light" })["--color-background"]).not.toBe(
-      themeVars({ scheme: "dark" })["--color-background"],
+    expect(themeVars({ scheme: "light" })["--color-bg"]).not.toBe(
+      themeVars({ scheme: "dark" })["--color-bg"],
     );
   });
 });
 
 describe("tailwind preset", () => {
   it("maps every color to its CSS variable with alpha support", () => {
-    expect(presetTheme.colors["background"]).toBe("rgb(var(--color-background) / <alpha-value>)");
+    expect(presetTheme.colors["bg"]).toBe("rgb(var(--color-bg) / <alpha-value>)");
     expect(presetTheme.colors["team-foreground"]).toBe(
       "rgb(var(--color-team-foreground) / <alpha-value>)",
     );
@@ -102,7 +102,7 @@ describe("tailwind preset", () => {
 
   it("derives spacing and type scale from the tokens", () => {
     expect(presetTheme.spacing["4"]).toBe(`${spacing[4]}px`);
-    expect(presetTheme.fontSize["base"]).toEqual(["16px", "24px"]);
+    expect(presetTheme.fontSize["item"]).toEqual(["16px", "24px"]);
     expect(preset.theme).toBe(presetTheme);
   });
 });
