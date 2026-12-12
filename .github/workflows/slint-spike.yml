@@ -1,0 +1,66 @@
+# E8.1 spikes only (ADR-0032): builds packages from spike branches for hand testing.
+# Not a required check, publishes nothing; removed together with spikes/slint.
+name: Slint spike
+
+on:
+  push:
+    branches: ["spike/**"]
+    paths: ["spikes/slint/**", ".github/workflows/slint-spike.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: slint-spike-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: spikes/slint
+    shell: bash
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: spikes/slint
+      - run: cargo build --release --bin slint-spike
+        env:
+          RUSTFLAGS: -C target-feature=+crt-static
+      - uses: actions/upload-artifact@v5
+        with:
+          name: slint-spike-windows
+          path: spikes/slint/target/release/slint-spike.exe
+          retention-days: 30
+
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      # rust-toolchain.toml at the root pins the version.
+      - run: rustup toolchain install && rustup target add aarch64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: spikes/slint
+      - name: Choose NDK r30
+        run: |
+          ls "$ANDROID_HOME/ndk"
+          version=$(ls "$ANDROID_HOME/ndk" | grep '^30\.' | tail -1 || true)
+          if [ -z "$version" ]; then
+            manager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+            version=$("$manager" --list 2>/dev/null | grep -oE 'ndk;30\.[0-9.]+' | sort -uV | tail -1 | cut -d';' -f2)
+            "$manager" --install "ndk;$version" >/dev/null
+          fi
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$version" >> "$GITHUB_ENV"
+      - run: ./scripts/android.sh
+      - uses: actions/upload-artifact@v5
+        with:
+          name: slint-spike-android
+          path: spikes/slint/target/slint-spike.apk
+          retention-days: 30

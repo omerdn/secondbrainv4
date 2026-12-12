@@ -1,0 +1,44 @@
+# E8.1 spikes (ADR-0032). Throwaway code: its own workspace, not part of CI's required checks.
+[workspace]
+
+[package]
+name = "slint-spike"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "UNLICENSED"
+
+[lib]
+name = "slint_spike"
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "slint-spike"
+path = "src/main.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "net", "time", "sync", "macros"] }
+# `ring` instead of aws-lc: no C toolchain surprises on Windows and Android.
+reqwest = { version = "0.13", default-features = false, features = ["json", "rustls-no-provider"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+# Bundled roots: the platform verifier needs a JNI handshake on Android.
+webpki-roots = "1"
+
+[target.'cfg(not(target_os = "android"))'.dependencies]
+slint = { version = "=1.19.1", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-skia", "renderer-femtovg", "renderer-software", "accessibility"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+slint = { version = "=1.19.1", default-features = false, features = ["std", "compat-1-2", "backend-android-activity-06"] }
+
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+png = "0.18"
+
+[build-dependencies]
+slint-build = "=1.19.1"
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+strip = true

@@ -1,0 +1,36 @@
+import { ListView } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+
+export struct TaskRow { title: string, meta: string, done: bool }
+
+export component TasksPage inherits Rectangle {
+    in property <[TaskRow]> tasks;
+    VerticalLayout {
+        padding: 16px; spacing: 12px;
+        Text { text: "Görevler"; font-size: 32px; font-weight: 700; color: Theme.ink; accessible-role: text; }
+        Text { text: tasks.length + " görev"; font-size: 14px; color: Theme.ink-muted; }
+        ListView {
+            vertical-stretch: 1;
+            for t[i] in root.tasks: Rectangle {
+                height: 64px;
+                accessible-role: list-item;
+                accessible-label: t.title + ", " + t.meta;
+                Rectangle {
+                    y: 4px; height: parent.height - 8px;
+                    border-radius: 14px; border-width: 1px; border-color: Theme.border;
+                    background: ta.has-hover ? Theme.surface-hover : Theme.surface;
+                    ta := TouchArea { }
+                    HorizontalLayout {
+                        padding: 12px; spacing: 12px; alignment: start;
+                        Rectangle { width: 20px; height: 20px; y: (parent.height - self.height) / 2; border-radius: 10px; border-width: 2px; border-color: Theme.primary; background: t.done ? Theme.primary : transparent; }
+                        VerticalLayout {
+                            alignment: center;
+                            Text { text: t.title; font-size: 16px; color: Theme.ink; overflow: elide; accessible-role: none; }
+                            Text { text: t.meta; font-size: 13px; color: Theme.ink-muted; accessible-role: none; }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

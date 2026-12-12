@@ -1,0 +1,4 @@
+target/
+*.apk
+*.app/
+.local

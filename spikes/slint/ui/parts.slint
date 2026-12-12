@@ -1,0 +1,76 @@
+import { Theme } from "theme.slint";
+
+export component Btn inherits Rectangle {
+    in property <string> text;
+    in property <bool> primary: true;
+    in property <bool> enabled: true;
+    callback clicked;
+    min-height: 44px;
+    min-width: 44px;
+    preferred-width: label.preferred-width + 32px;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    border-radius: 12px;
+    background: primary ? Theme.primary : (ta.has-hover ? Theme.surface-hover : Theme.surface);
+    border-width: primary ? 0px : 1px;
+    border-color: Theme.border;
+    opacity: enabled ? (ta.pressed ? 0.8 : 1) : 0.5;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { root.clicked(); }
+    forward-focus: fs;
+    fs := FocusScope {
+        enabled: root.enabled;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) { root.clicked(); return accept; }
+            reject
+        }
+    }
+    ta := TouchArea { enabled: root.enabled; clicked => { root.clicked(); } }
+    if fs.has-focus: Rectangle {
+        x: -3px; y: -3px; width: root.width + 6px; height: root.height + 6px;
+        border-radius: 15px; border-width: 2px; border-color: Theme.primary;
+    }
+    label := Text {
+        text: root.text; color: primary ? Theme.on-primary : Theme.ink;
+        font-size: 15px; font-weight: 600;
+        horizontal-alignment: center; vertical-alignment: center;
+        accessible-role: none;
+    }
+}
+
+export component Field inherits Rectangle {
+    in property <string> label;
+    in-out property <string> text;
+    in property <InputType> input-type: InputType.text;
+    callback accepted;
+    height: 72px;
+    forward-focus: input;
+    VerticalLayout {
+        spacing: 4px;
+        Text { text: root.label; color: Theme.ink-muted; font-size: 13px; accessible-role: none; }
+        Rectangle {
+            height: 44px;
+            border-radius: 12px;
+            background: Theme.surface;
+            border-width: input.has-focus ? 2px : 1px;
+            border-color: input.has-focus ? Theme.primary : Theme.border;
+            clip: true;
+            input := TextInput {
+                x: 14px; width: parent.width - 28px; height: parent.height;
+                text <=> root.text;
+                input-type: root.input-type;
+                single-line: true;
+                color: Theme.ink;
+                font-size: 15px;
+                vertical-alignment: center;
+                selection-background-color: Theme.primary;
+                selection-foreground-color: Theme.on-primary;
+                accessible-role: text-input;
+                accessible-label: root.label;
+                accepted => { root.accepted(); }
+            }
+        }
+    }
+}
