@@ -437,7 +437,9 @@ RECONNECTING ──(ok)──▶ ONLINE (+ tüm sorgular geçersiz kılınır ve
 - Ağ ve hesap işleri arka plandaki iş parçacıklarında yürür. Arayüz iş parçacığı beklemez; sonuçlar ona Slint'in olay döngüsü üzerinden iletilir.
 - Listeler arayüze **fark olarak** aktarılır (satır ekle, sil, değiştir). Böylece kaydırma konumu ve odak korunur, ekran baştan çizilmez.
 - Boştayken iş yapılmaz: sürekli çalışan zamanlayıcı ve animasyon bulunmaz; görünmeyen pencere veri tazelemez.
-- Mutasyonlar otomatik tekrarlanmaz. Kullanıcı başarısız bir gönderimi aynı içerikle yinelerse aynı idempotency key kullanılır.
+- Mutasyonlar otomatik tekrarlanmaz. Kullanıcı başarısız bir gönderimi aynı içerikle yinelerse aynı idempotency key kullanılır. İçerik değişirse veya sunucu işlemi kesin olarak reddettiyse (ör. 403, 422) sonraki gönderim yeni bir işlemdir ve yeni anahtar alır; yoksa sunucu, reddin nedeni ortadan kalksa da 24 saat aynı yanıtı verir.
+- Yanıt en çok 30 sn beklenir; süre dolarsa işlem hata ile biter (`BP3`). Sunucu token'ı reddederse oturumu `core` tek noktadan kapatır; kabuk bunu dinleyip giriş ekranını açar.
+- Bağlantı TLS ile kurulur (`rustls`). Masaüstü ve iOS işletim sisteminin güvendiği sertifikalara güvenir; Android'de bunun için Java köprüsü gerektiğinden kök sertifikalar uygulamanın içindedir.
 
 ## 11. Work Session senkronu
 - Timer durumu sunucuda tutulur ve sunucu bu konuda tek otoritedir: `state`, `started_at`, `accumulated_ms`, `planned_ms`.
