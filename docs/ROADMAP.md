@@ -947,6 +947,8 @@ Arayüzden bağımsız istemci katmanı: API, gerçek zamanlı kanal, durum, otu
   - Bağımlılık: T8.2.2
 - **T8.2.14** · Ortak sözleşme: defter, oturum, bildirim, sosyal, takım ve ek modül tipleri · backend · M (#765)
   - Bağımlılık: T8.2.2
+- **T8.2.15** · İşletim sistemi olayları: ağ değişimi, uyku ve ön plana dönüş · client · M (#768)
+  - Bağımlılık: T8.2.4
 
 ### E8.3 · Slint tasarım sistemi (#666)
 Routune tasarım dili 1.0'ın (`design/`, `UX14`) Slint bileşenleri olarak kurulması.
@@ -976,7 +978,7 @@ Gezinme, giriş, ayarlar, arama ve tüm modüllerin kullandığı ortak pencerel
 - **T8.4.3** · Google ve Apple ile giriş · backend, client · L (#699)
   - Bağımlılık: T8.4.2
 - **T8.4.4** · Bağlantı yok, güncelleme gerekli ve hata ekranları · client · M (#700)
-  - Bağımlılık: T8.4.1, T8.2.4
+  - Bağımlılık: T8.4.1, T8.2.4, T8.2.15
 - **T8.4.5** · Ayarlar ve hesap yönetimi · client · L (#701)
   - Bağımlılık: T8.4.2, T8.3.5
 - **T8.4.6** · Üyeler, bağlantılar ve görünürlük uyarıları · client · L (#702)

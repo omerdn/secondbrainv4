@@ -428,6 +428,10 @@ RECONNECTING ──(ok)──▶ ONLINE (+ tüm sorgular geçersiz kılınır ve
 ```
 
 - **Yazma işlemleri (mutasyonlar):** Her mutasyon istemcide üretilen bir `idempotency_key` taşır, böylece aynı işlem iki kez kaydedilmez. İşlem başarısız olursa hata gösterilir ve form içeriği korunur. **Otomatik çevrimdışı kuyruk yoktur.**
+- **Yeni istemcide** (`client_core::connection`) kararları saf bir durum makinesi verir; tek bir arka plan görevi uygular. Oturum açıkken 25 saniyede bir ping dışında trafik ve zamanlayıcı yoktur, oturum kapalıyken hiçbiri çalışmaz.
+  - Ön plana veya uykudan dönüşte, ağ değişince ve bir istek yanıtsız kalınca bağlantı hemen doğrulanır; yanıt 10 saniyede gelmezse kopmuş sayılır.
+  - HTTP çalışıp soket açılamıyorsa (araya giren proxy) uygulama canlı güncelleme olmadan çalışır; soket artan aralıklarla yeniden denenir ve açılınca veriler tazelenir.
+  - Açık nesnenin kanalı izlenir. Erişim bağlantı açıkken ya da kopukken kalkarsa `AccessLost` bildirilir ve ekran kapanır (`V10`).
 - **Sayfa belgesi:** Kopma anında yerel belgede kalan güncellemeler, yeniden bağlanınca y-sync ile kendiliğinden gönderilir (BP4). Kilit katmanı açık olduğu sürece editör salt okunurdur.
 
 ### 10.3 Durum katmanı (yeni istemci, T8.2.5)
