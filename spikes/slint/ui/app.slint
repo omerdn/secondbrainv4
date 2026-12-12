@@ -40,6 +40,7 @@ export component App inherits Window {
     out property <length> page-width: 700px; out property <length> view-top; out property <length> view-height: 800px;
     callback field-state(string, string, int, int); callback editor-key(KeyEvent) -> bool;
     callback press(length, length, bool); callback drag(length, length); callback word(length, length);
+    in-out property <bool> touch <=> editor.touch;
     in property <Ends> ends; callback grab-end(bool); callback selected-text() -> string; callback paste-text(string);
     public function copy() { editor.copy(); }
     public function paste() { editor.paste(); }

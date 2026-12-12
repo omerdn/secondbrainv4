@@ -52,7 +52,7 @@ export component EditorPage inherits Rectangle {
     in property <[Box]> quotes;
     in property <length> page-height;
     // With a finger a drag scrolls; with a mouse it selects.
-    property <bool> touch: Platform.os == OperatingSystemType.android || Platform.os == OperatingSystemType.ios;
+    in property <bool> touch: Platform.os == OperatingSystemType.android || Platform.os == OperatingSystemType.ios;
     in property <length> caret-x; in property <length> caret-y; in property <length> caret-h: 24px;
     in property <length> composing-x; in property <length> composing-w;
     in property <string> status;
@@ -162,11 +162,12 @@ export component EditorPage inherits Rectangle {
                     Text { x: 14px; text: f.label; color: Theme.ink-muted; font-size: 14px; }
                 }
                 // Receives keys, IME and autocorrect for the focused block; its own drawing is hidden.
-                // Clipped away as well: the platform then leaves its own handles and menu to us.
-                Rectangle { x: root.caret-x; y: root.caret-y - 8px; width: 2px; height: 2px; clip: true;
+                // The field is a 2px strip under the caret line whose text overflows upwards, out of the
+                // clip. A visible caret would get the platform's own handles; an invisible field would lose focus.
+                Rectangle { x: root.caret-x; y: root.caret-y - root.field-cursor.y; width: 2px; height: 2px; clip: true;
                 input := TextInput {
                     // Its own cursor lies on ours, so the platform's cursor handle and candidate window do too.
-                    x: -root.field-cursor.x; y: 8px - root.field-cursor.y; width: 1px; height: 1px;
+                    x: -root.field-cursor.x; y: 0; width: root.field-cursor.x + 2px; height: 2px; vertical-alignment: bottom;
                     single-line: false; wrap: no-wrap;
                     color: transparent; text-cursor-width: 0px;
                     selection-background-color: transparent; selection-foreground-color: transparent;
