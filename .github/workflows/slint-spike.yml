@@ -29,9 +29,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: spikes/slint
+      # No `+crt-static`: there is no prebuilt Skia for it and building Skia here fails.
       - run: cargo build --release --bin slint-spike
-        env:
-          RUSTFLAGS: -C target-feature=+crt-static
       - uses: actions/upload-artifact@v5
         with:
           name: slint-spike-windows
