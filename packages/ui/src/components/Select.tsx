@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { View } from "react-native";
+import { ScrollView, View } from "react-native";
 
 import { cx } from "../cx";
 import { pressState, webTransition } from "../interaction";
@@ -10,6 +10,9 @@ import { useMenu } from "./Menu";
 import { Popover } from "./Popover";
 import { StatePressable } from "./StatePressable";
 import { Text } from "./Text";
+
+/** Longer lists scroll, so the last choice stays reachable. */
+const LIST_MAX_HEIGHT = 324;
 
 export interface SelectOption<T extends string> {
   value: T;
@@ -103,48 +106,50 @@ export function Select<T extends string>({
         label={label}
         role="listbox"
       >
-        {options.map((option) => {
-          const selected = option.value === value;
-          return (
-            <StatePressable
-              key={option.value}
-              role="option"
-              aria-selected={selected}
-              accessibilityState={{ selected }}
-              accessibilityLabel={option.label}
-              onPress={() => {
-                menu.hide();
-                onChange(option.value);
-              }}
-              className="flex-row items-center"
-              style={(state) => {
-                const { hovered, pressed } = pressState(state);
-                return {
-                  height: 36,
-                  gap: 8,
-                  paddingHorizontal: 10,
-                  borderRadius: 8,
-                  backgroundColor: pressed
-                    ? c["surface-pressed"]
-                    : hovered
-                      ? c["surface-2"]
-                      : "transparent",
-                  ...webTransition(),
-                };
-              }}
-            >
-              <Text
-                variant="small"
-                weight={selected ? 600 : 400}
-                className="flex-1"
-                numberOfLines={1}
+        <ScrollView style={{ maxHeight: LIST_MAX_HEIGHT }} keyboardShouldPersistTaps="handled">
+          {options.map((option) => {
+            const selected = option.value === value;
+            return (
+              <StatePressable
+                key={option.value}
+                role="option"
+                aria-selected={selected}
+                accessibilityState={{ selected }}
+                accessibilityLabel={option.label}
+                onPress={() => {
+                  menu.hide();
+                  onChange(option.value);
+                }}
+                className="flex-row items-center"
+                style={(state) => {
+                  const { hovered, pressed } = pressState(state);
+                  return {
+                    height: 36,
+                    gap: 8,
+                    paddingHorizontal: 10,
+                    borderRadius: 8,
+                    backgroundColor: pressed
+                      ? c["surface-pressed"]
+                      : hovered
+                        ? c["surface-2"]
+                        : "transparent",
+                    ...webTransition(),
+                  };
+                }}
               >
-                {option.label}
-              </Text>
-              {selected ? <Icon icon="confirm" size={16} color={c.primary} /> : null}
-            </StatePressable>
-          );
-        })}
+                <Text
+                  variant="small"
+                  weight={selected ? 600 : 400}
+                  className="flex-1"
+                  numberOfLines={1}
+                >
+                  {option.label}
+                </Text>
+                {selected ? <Icon icon="confirm" size={16} color={c.primary} /> : null}
+              </StatePressable>
+            );
+          })}
+        </ScrollView>
       </Popover>
     </View>
   );

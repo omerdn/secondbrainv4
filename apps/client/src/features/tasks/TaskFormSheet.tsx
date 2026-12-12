@@ -10,6 +10,7 @@ import { useSession } from "@/features/auth";
 import {
   type CreationExtras,
   emptyExtras,
+  GoalField,
   MembersField,
   PagesField,
   useShareAfterCreate,
@@ -31,7 +32,7 @@ import { TaskFields } from "./TaskFields";
 
 /**
  * Creates a task step by step (PRD UX11): title and description, subtasks, pages to link
- * (optional), then dates, tags, team and members, and a summary where everything stays
+ * (optional), then dates, goal, tags, team and members, and a summary where everything stays
  * editable. What was typed stays in the form if saving fails.
  */
 export function TaskFormSheet({
@@ -183,7 +184,25 @@ export function TaskFormSheet({
   );
   const peopleSection = (
     <>
-      <TeamPlacementFields value={placement} me={me} onChange={setPlacement} />
+      <TeamPlacementFields
+        value={placement}
+        me={me}
+        onChange={(next) => {
+          // A goal of another team does not fit the item any more (D12).
+          if ((next?.team_id ?? null) !== (placement?.team_id ?? null)) {
+            setExtras((current) => ({ ...current, goal: null }));
+          }
+          setPlacement(next);
+        }}
+      />
+      <GoalField
+        me={me}
+        teamId={placement?.team_id ?? null}
+        value={extras.goal}
+        onChange={(goal) => {
+          setExtras((current) => ({ ...current, goal }));
+        }}
+      />
       <TagSelect value={tagIds} onChange={setTagIds} />
       <MembersField
         kind="task"

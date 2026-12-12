@@ -21,8 +21,19 @@ interface Pending {
   done: () => void;
 }
 
+interface GoalStep {
+  itemId: string;
+  goalId: string;
+  key: string;
+  next: () => void;
+}
+
 /**
- * Links the chosen pages and invites the chosen friends once the item exists, after one access
+ * Links the chosen goal first, with its own warning when the goal has other members (D9, D12,
+ * V7): a fresh item is nobody else's yet, so D8 allows it, and what follows is previewed with
+ * the goal's members already there. Whatever happens to the link, the item stays.
+ *
+ * Then links the chosen pages and invites the chosen friends once the item exists, after one access
  * warning for all of it (V7, UX13). Cancelling the warning keeps the item without what it was
  * about. Each request's idempotency key is derived from the creation's.
  *
@@ -41,6 +52,7 @@ export function useShareAfterCreate(): {
   const client = useQueryClient();
   const toast = useToast();
   const [pending, setPending] = useState<Pending | null>(null);
+  const [goalStep, setGoalStep] = useState<GoalStep | null>(null);
   const [busy, setBusy] = useState(false);
 
   const linkAll = useCallback(
@@ -62,7 +74,7 @@ export function useShareAfterCreate(): {
     [api],
   );
 
-  const share = useCallback(
+  const shareRest = useCallback(
     (itemId: string, extras: CreationExtras, key: string, done: () => void) => {
       const links = linkRequests(itemId, extras);
       const invites = inviteRequests(itemId, extras);
@@ -102,6 +114,43 @@ export function useShareAfterCreate(): {
     [api, linkAll, t, toast],
   );
 
+  const share = useCallback(
+    (itemId: string, extras: CreationExtras, key: string, done: () => void) => {
+      const next = () => {
+        shareRest(itemId, extras, key, done);
+      };
+      if (extras.goal === null) next();
+      else setGoalStep({ itemId, goalId: extras.goal.id, key, next });
+    },
+    [shareRest],
+  );
+  const confirmGoal = useCallback(() => {
+    if (goalStep === null || busy) return;
+    const { itemId, goalId, key, next } = goalStep;
+    setBusy(true);
+    void api.goals
+      .link(goalId, itemId, { idempotencyKey: `${key}-goal` })
+      .catch(() => {
+        toast.show({ message: t("creation.goal.linkFailed"), tone: "danger" });
+      })
+      .then(async () => {
+        await Promise.all(
+          [["goal", goalId], ["item", itemId], ["today"]].map((queryKey) =>
+            client.invalidateQueries({ queryKey }),
+          ),
+        );
+        setBusy(false);
+        setGoalStep(null);
+        next();
+      });
+  }, [api, busy, client, goalStep, t, toast]);
+  const cancelGoal = useCallback(() => {
+    if (goalStep === null) return;
+    toast.show({ message: t("creation.goal.skipped") });
+    setGoalStep(null);
+    goalStep.next();
+  }, [goalStep, t, toast]);
+
   const confirm = useCallback(() => {
     if (pending === null || busy) return;
     const { itemId, extras, key, done, linked } = pending;
@@ -137,15 +186,29 @@ export function useShareAfterCreate(): {
   return {
     share,
     dialog: (
-      <ShareConfirmDialog
-        request={pending?.requests ?? null}
-        {...(pending?.adjust !== undefined ? { adjust: pending.adjust } : {})}
-        knownNames={knownNames}
-        confirmLabel={t("creation.shareConfirm")}
-        busy={busy}
-        onConfirm={confirm}
-        onCancel={cancel}
-      />
+      <>
+        <ShareConfirmDialog
+          request={
+            goalStep === null
+              ? null
+              : { action: "goal_link", goal_id: goalStep.goalId, item_id: goalStep.itemId }
+          }
+          knownNames={knownNames}
+          confirmLabel={t("links.confirm")}
+          busy={busy}
+          onConfirm={confirmGoal}
+          onCancel={cancelGoal}
+        />
+        <ShareConfirmDialog
+          request={pending?.requests ?? null}
+          {...(pending?.adjust !== undefined ? { adjust: pending.adjust } : {})}
+          knownNames={knownNames}
+          confirmLabel={t("creation.shareConfirm")}
+          busy={busy}
+          onConfirm={confirm}
+          onCancel={cancel}
+        />
+      </>
     ),
   };
 }

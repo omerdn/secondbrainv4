@@ -3,6 +3,7 @@ import type {
   AccessPreviewRequest,
   InvitationRole,
   Item,
+  ItemFilter,
 } from "@secondbrain/api-types";
 
 /** What a new task or routine gets right after it is created (PRD UX11, B1, N2). */
@@ -12,6 +13,13 @@ export interface CreationExtras {
   /** Friends to invite. */
   friendIds: string[];
   role: InvitationRole;
+  /** The goal to link the new item to (D12). */
+  goal: GoalRef | null;
+}
+
+export interface GoalRef {
+  id: string;
+  title: string;
 }
 
 /** A page as the creation remembers it: enough to name it in the warning. */
@@ -24,6 +32,7 @@ export const emptyExtras = (role: InvitationRole): CreationExtras => ({
   pages: [],
   friendIds: [],
   role,
+  goal: null,
 });
 
 /**
@@ -40,6 +49,31 @@ export function linkablePages(items: readonly Item[], me: string | null, query: 
       item.owner.user_id === me &&
       (needle === "" || item.title.toLocaleLowerCase("tr").includes(needle)),
   );
+}
+
+/** Goals still open (D11) that a new item of `teamId`, or a personal one, may go to. */
+export function goalFilter(teamId: string | null): ItemFilter {
+  return {
+    kinds: ["goal"],
+    statuses: ["open"],
+    ...(teamId === null ? {} : { team_ids: [teamId] }),
+  };
+}
+
+/**
+ * The goals to offer (D8, D12): the caller's own can always be linked to; for the others their
+ * permissions decide. A personal item is not offered team goals.
+ */
+export function creationGoals(
+  goals: readonly Item[],
+  me: string | null,
+  teamId: string | null,
+): { own: Item[]; others: Item[] } {
+  const fitting = goals.filter(
+    (goal) => goal.kind === "goal" && (goal.owner.type === "team") === (teamId !== null),
+  );
+  const mine = (goal: Item) => goal.owner.type === "user" && goal.owner.user_id === me;
+  return { own: fitting.filter(mine), others: fitting.filter((goal) => !mine(goal)) };
 }
 
 /** Linking the chosen pages to the new item (B1). */
