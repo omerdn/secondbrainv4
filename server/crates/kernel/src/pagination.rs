@@ -6,13 +6,14 @@
 //! fast and stable while rows are inserted.
 //!
 //! Queries fetch [`PageRequest::fetch_limit`] rows (one extra) and hand them to
-//! [`Page::from_overfetch`], which trims the extra row and builds the next cursor.
+//! [`page_from_overfetch`], which trims the extra row and builds the next cursor.
+
+pub use contracts::page::{Cursor, Page, PageParams};
 
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use serde::Serialize;
 use serde::de::DeserializeOwned;
-use serde::{Deserialize, Serialize};
-use ts_rs::TS;
 
 use crate::AppError;
 use crate::validation::{FieldError, FieldErrorCode, ValidationErrors};
@@ -21,15 +22,6 @@ use crate::validation::{FieldError, FieldErrorCode, ValidationErrors};
 pub const DEFAULT_LIMIT: u32 = 50;
 /// Largest page size a client may request; larger values are clamped.
 pub const MAX_LIMIT: u32 = 200;
-
-/// Raw query-string parameters (`?limit=20&cursor=...`).
-#[derive(Debug, Clone, Default, Deserialize)]
-pub struct PageParams {
-    /// Requested page size.
-    pub limit: Option<u32>,
-    /// Cursor from a previous page's `next_cursor`.
-    pub cursor: Option<String>,
-}
 
 /// Validated pagination request.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -59,7 +51,7 @@ impl PageRequest {
         let cursor = params
             .cursor
             .filter(|c| !c.is_empty())
-            .map(Cursor::parse)
+            .map(parse_cursor)
             .transpose()?;
         Ok(Self { limit, cursor })
     }
@@ -70,43 +62,30 @@ impl PageRequest {
     }
 }
 
-/// Opaque continuation token. Clients must treat it as a black box.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[serde(transparent)]
-#[ts(export)]
-pub struct Cursor(String);
+/// Encodes a sort key (e.g. `(created_at, id)`) as a cursor.
+pub fn encode_cursor<K: Serialize>(key: &K) -> Cursor {
+    // Serialising plain data (tuples, ids, timestamps) to JSON cannot fail; fall back to an
+    // empty object rather than panicking.
+    let json = serde_json::to_vec(key).unwrap_or_else(|_| b"{}".to_vec());
+    Cursor(URL_SAFE_NO_PAD.encode(json))
+}
 
-impl Cursor {
-    /// Encodes a sort key (e.g. `(created_at, id)`) as a cursor.
-    pub fn encode<K: Serialize>(key: &K) -> Self {
-        // Serialising plain data (tuples, ids, timestamps) to JSON cannot fail; fall back to an
-        // empty object rather than panicking.
-        let json = serde_json::to_vec(key).unwrap_or_else(|_| b"{}".to_vec());
-        Self(URL_SAFE_NO_PAD.encode(json))
-    }
+/// Decodes the sort key. Fails with a `cursor` validation error if the cursor was tampered
+/// with or belongs to a different listing.
+pub fn decode_cursor<K: DeserializeOwned>(cursor: &Cursor) -> Result<K, AppError> {
+    URL_SAFE_NO_PAD
+        .decode(cursor.as_str())
+        .ok()
+        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+        .ok_or_else(invalid_cursor)
+}
 
-    /// Decodes the sort key. Fails with a `cursor` validation error if the cursor was tampered
-    /// with or belongs to a different listing.
-    pub fn decode<K: DeserializeOwned>(&self) -> Result<K, AppError> {
-        URL_SAFE_NO_PAD
-            .decode(&self.0)
-            .ok()
-            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-            .ok_or_else(invalid_cursor)
-    }
-
-    /// Accepts a client-supplied cursor string after a cheap well-formedness check.
-    pub fn parse(raw: String) -> Result<Self, AppError> {
-        if URL_SAFE_NO_PAD.decode(&raw).is_ok() {
-            Ok(Self(raw))
-        } else {
-            Err(invalid_cursor())
-        }
-    }
-
-    /// The encoded string.
-    pub fn as_str(&self) -> &str {
-        &self.0
+/// Accepts a client-supplied cursor string after a cheap well-formedness check.
+pub fn parse_cursor(raw: String) -> Result<Cursor, AppError> {
+    if URL_SAFE_NO_PAD.decode(&raw).is_ok() {
+        Ok(Cursor(raw))
+    } else {
+        Err(invalid_cursor())
     }
 }
 
@@ -119,35 +98,23 @@ fn invalid_cursor() -> AppError {
     .into()
 }
 
-/// One page of results.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
-pub struct Page<T> {
-    /// Items on this page, at most `limit`.
-    pub items: Vec<T>,
-    /// Cursor for the next page; `None` on the last page.
-    pub next_cursor: Option<Cursor>,
-}
-
-impl<T> Page<T> {
-    /// Builds a page from up to `limit + 1` rows. If the extra row is present it is dropped and
-    /// `next_cursor` encodes `key` of the last kept row.
-    pub fn from_overfetch<K: Serialize>(
-        mut rows: Vec<T>,
-        limit: u32,
-        key: impl Fn(&T) -> K,
-    ) -> Self {
-        let limit = usize::try_from(limit).unwrap_or(usize::MAX);
-        let next_cursor = if rows.len() > limit {
-            rows.truncate(limit);
-            rows.last().map(|last| Cursor::encode(&key(last)))
-        } else {
-            None
-        };
-        Self {
-            items: rows,
-            next_cursor,
-        }
+/// Builds a page from up to `limit + 1` rows. If the extra row is present it is dropped and
+/// `next_cursor` encodes `key` of the last kept row.
+pub fn page_from_overfetch<T, K: Serialize>(
+    mut rows: Vec<T>,
+    limit: u32,
+    key: impl Fn(&T) -> K,
+) -> Page<T> {
+    let limit = usize::try_from(limit).unwrap_or(usize::MAX);
+    let next_cursor = if rows.len() > limit {
+        rows.truncate(limit);
+        rows.last().map(|last| encode_cursor(&key(last)))
+    } else {
+        None
+    };
+    Page {
+        items: rows,
+        next_cursor,
     }
 }
 
@@ -209,26 +176,26 @@ mod tests {
     #[test]
     fn cursor_roundtrips_sort_keys() {
         let key = ("2026-11-21T12:00:00Z".to_owned(), 42_u64);
-        let cursor = Cursor::encode(&key);
-        let parsed = Cursor::parse(cursor.as_str().to_owned()).unwrap();
-        assert_eq!(parsed.decode::<(String, u64)>().unwrap(), key);
+        let cursor = encode_cursor(&key);
+        let parsed = parse_cursor(cursor.as_str().to_owned()).unwrap();
+        assert_eq!(decode_cursor::<(String, u64)>(&parsed).unwrap(), key);
     }
 
     #[test]
     fn decoding_with_the_wrong_shape_is_a_cursor_error() {
-        let cursor = Cursor::encode(&"just a string");
-        let err = cursor.decode::<(String, u64)>().unwrap_err();
+        let cursor = encode_cursor(&"just a string");
+        let err = decode_cursor::<(String, u64)>(&cursor).unwrap_err();
         assert!(is_field_error(&err, "cursor"));
     }
 
     #[test]
     fn page_serializes_with_next_cursor() {
-        let page = Page::from_overfetch(vec![1, 2, 3], 2, |n| *n);
+        let page = page_from_overfetch(vec![1, 2, 3], 2, |n| *n);
         let json = serde_json::to_value(&page).unwrap();
         assert_eq!(json["items"], serde_json::json!([1, 2]));
         assert!(json["next_cursor"].is_string());
 
-        let last = Page::from_overfetch(vec![1, 2], 2, |n| *n);
+        let last = page_from_overfetch(vec![1, 2], 2, |n| *n);
         assert_eq!(
             serde_json::to_value(&last).unwrap()["next_cursor"],
             serde_json::Value::Null
@@ -237,7 +204,7 @@ mod tests {
 
     /// Simulates a keyset query: rows with key > cursor, ascending, `fetch_limit` of them.
     fn query(sorted: &[u32], req: &PageRequest) -> Vec<u32> {
-        let after: Option<u32> = req.cursor.as_ref().map(|c| c.decode().unwrap());
+        let after: Option<u32> = req.cursor.as_ref().map(|c| decode_cursor(c).unwrap());
         sorted
             .iter()
             .copied()
@@ -250,7 +217,7 @@ mod tests {
         #[test]
         fn overfetch_trims_and_flags_more(n in 0usize..50, limit in 1u32..20) {
             let rows: Vec<usize> = (0..n).collect();
-            let page = Page::from_overfetch(rows, limit, |r| *r);
+            let page = page_from_overfetch(rows, limit, |r| *r);
             let limit = usize::try_from(limit).unwrap();
             prop_assert_eq!(page.items.len(), n.min(limit));
             prop_assert_eq!(page.next_cursor.is_some(), n > limit);
@@ -268,7 +235,7 @@ mod tests {
             let mut cursor: Option<String> = None;
             for _ in 0..=rows.len() {
                 let req = PageRequest::from_params(PageParams { limit: Some(limit), cursor: cursor.clone() }).unwrap();
-                let page = Page::from_overfetch(query(&rows, &req), req.limit, |n| *n);
+                let page = page_from_overfetch(query(&rows, &req), req.limit, |n| *n);
                 seen.extend(page.items);
                 match page.next_cursor {
                     Some(next) => cursor = Some(next.as_str().to_owned()),

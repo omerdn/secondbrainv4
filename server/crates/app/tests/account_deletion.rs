@@ -9,6 +9,7 @@ use std::sync::Arc;
 use access::{AccessConfig, AccessEngine, Perms, Relation as R, RelationTuple};
 use chrono::{DateTime, Duration, TimeZone, Utc};
 use db::testing::TestDb;
+use identity::Validate as _;
 use identity::deletion::{GRACE, SharedDeletionHook};
 use identity::model::{ClientKind, RegisterRequest};
 use identity::{EmailSettings, IdentityService, UserId};

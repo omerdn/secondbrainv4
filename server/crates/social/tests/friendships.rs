@@ -9,6 +9,7 @@ use std::sync::Arc;
 use access::{AccessConfig, AccessEngine};
 use chrono::{Duration, TimeZone, Utc};
 use db::testing::TestDb;
+use identity::Validate as _;
 use identity::model::{ClientKind, RegisterRequest};
 use identity::{EmailSettings, IdentityService};
 use items::{CreateInvitationRequest, InvitationRole, ItemsAccessContext, ItemsService, NewItem};

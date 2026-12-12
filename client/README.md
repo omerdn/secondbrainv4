@@ -6,7 +6,7 @@ macOS, Windows, Android ve iOS için tek kod tabanı (ADR-0032). Sunucudan ayrı
 
 | Klasör | Paket | İçerik | Kullanabildiği crate'ler |
 |---|---|---|---|
-| `crates/core` | `client-core` | Oturum, HTTP, `/ws`, durum, dil, tercihler; Slint'e bağlanmaz | yok |
+| `crates/core` | `client-core` | Oturum, HTTP, `/ws`, durum, dil, tercihler; Slint'e bağlanmaz | sunucunun `contracts` crate'i |
 | `crates/ui` | `client-ui` | Tasarım sistemi ve **bütün** `.slint` dosyaları | yok |
 | `crates/platform` | `client-platform` | İşletim sistemi hizmetleri | `core` |
 | `crates/editor` | `client-editor` | Zengin metin editörü | `core`, `ui` |
@@ -14,6 +14,8 @@ macOS, Windows, Android ve iOS için tek kod tabanı (ADR-0032). Sunucudan ayrı
 | `crates/app` | `client-app` | Kabuk, gezinme, giriş noktaları (`routune`) | hepsi |
 
 Paketler `client-` önekini alır, çünkü `core` adlı bir bağımlılık Rust'ın kendi `core` kütüphanesini gölgeler.
+
+İstek, yanıt ve `/ws` tipleri sunucuyla ortaktır ([`server/crates/contracts`](../server/crates/contracts)); istemcide yeniden yazılmaz, `client_core::contracts` üzerinden kullanılır. Sunucunun başka hiçbir crate'i kullanılmaz.
 
 Kurallar `crates/app/tests/workspace_layout.rs` ile korunur: bağımlılık yönü, özelliklerin birbirine erişmemesi, `unsafe` ve `target_os` kullanılan yerler, sunucuyla aynı biçim ve lint ayarları.
 

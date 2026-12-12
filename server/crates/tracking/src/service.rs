@@ -14,7 +14,7 @@ use identity::IdentityService;
 use identity::model::UserId;
 use items::{ItemsAccessContext, ItemsService};
 use kernel::{
-    AppError, Cursor, FieldError, FieldErrorCode, Page, PageRequest, SharedClock, ValidationErrors,
+    AppError, FieldError, FieldErrorCode, Page, PageRequest, SharedClock, ValidationErrors,
 };
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
@@ -320,8 +320,11 @@ impl TrackerEntries {
             .await
             .map_err(internal)?
             .ok_or(AppError::NotFound)?;
-        let after: Option<(DateTime<Utc>, Uuid)> =
-            page.cursor.as_ref().map(Cursor::decode).transpose()?;
+        let after: Option<(DateTime<Utc>, Uuid)> = page
+            .cursor
+            .as_ref()
+            .map(kernel::pagination::decode_cursor)
+            .transpose()?;
         let entries = repo::page_entries(&self.pool, tracker, days, after, page.fetch_limit())
             .await
             .map_err(internal)?;
@@ -330,7 +333,7 @@ impl TrackerEntries {
             .into_iter()
             .map(|entry| EntryView::with_notes(entry, &notes))
             .collect();
-        Ok(Page::from_overfetch(
+        Ok(kernel::pagination::page_from_overfetch(
             views,
             page.limit,
             |view: &EntryView| (view.occurred_at, view.id),

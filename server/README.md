@@ -4,7 +4,7 @@ Rust modüler monolit için Cargo workspace (ARCHITECTURE §3–§4, ADR-0007). 
 
 ## Yapı
 - `crates/app` — binary (sunucu başlatma, router birleştirme)
-- `crates/<modül>` — her domain modülü ayrı bir crate: `kernel`, `db`, `identity`, `access`, `items`, `tracking`, `recurrence`, `tasks`, `routines`, `goals`, `notebooks`, `sessions`, `social`, `teams`, `notifications`, `search`, `realtime`, `jobs`
+- `crates/<modül>` — her domain modülü ayrı bir crate: `contracts`, `kernel`, `db`, `identity`, `access`, `items`, `tracking`, `recurrence`, `tasks`, `routines`, `goals`, `notebooks`, `sessions`, `social`, `teams`, `notifications`, `search`, `realtime`, `jobs`
 
 Crate listesi ARCHITECTURE §3 ile `crates/app/tests/workspace_layout.rs` testiyle eşleştirilir. Modül eklemek veya kaldırmak bir mimari değişikliktir: dokümanı, ADR'yi ve bu testi birlikte güncelleyin.
 
@@ -15,6 +15,14 @@ Crate listesi ARCHITECTURE §3 ile `crates/app/tests/workspace_layout.rs` testiy
 
 - Bağımlılık sürümleri `Cargo.toml` → `[workspace.dependencies]` içinde tek yerde tutulur; crate'ler `<ad>.workspace = true` ile kullanır.
 - Entegrasyon testi dosyaları (`tests/*.rs`) en üstte `#![allow(clippy::unwrap_used, clippy::expect_used)]` taşır. Clippy'nin testlerdeki istisnası yardımcı fonksiyonları kapsamıyor.
+
+## İstek ve yanıt tipleri (`contracts`)
+
+- İstemciyle ortak tipler `crates/contracts` içindedir (T8.2.2); yeni istemci aynı crate'i derler. Bu yüzden yalnız `serde` ve değer tipleri kullanır: `sqlx`, `axum` ve başka sunucu crate'i giremez (`workspace_layout` testi).
+- Modül kendi tiplerini `pub use contracts::…` ile aynı adla dışarı verir. Doğrulama ve iş kuralı modülde kalır; `contracts` tipine metot eklenemediği için modül içindeki bir trait ile yazılır (örnek: `identity::Validate`).
+- Her tip `Serialize` ve `Deserialize` türetir. İsteklerdeki isteğe bağlı alanlar boşken hiç gönderilmez; "temizle" anlamındaki `null` için `contracts::present` kullanılır.
+- JSON değişmemelidir: her tipin örneği `crates/contracts/tests/wire_format.rs` içindedir. Sunucunun sonradan değer ekleyebileceği enum'larda istemci için `Unknown` varyantı bulunur; sunucu bunu hiç üretmez.
+- Henüz taşınmayan tipler modüllerindedir (T8.2.13, T8.2.14). Yeni bir tip doğrudan `contracts`'a yazılır.
 
 ## Veritabanı ve migration'lar
 - Migration'lar `server/migrations/` altında (klasördeki her değişiklik `db` crate'ini yeniden derletir, bkz. `crates/db/build.rs`), sqlx formatında: `<YYYYMMDDHHMMSS>_<açıklama>.sql`. Derleme sırasında binary'ye gömülür (`db::MIGRATOR`).

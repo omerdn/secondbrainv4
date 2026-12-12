@@ -11,6 +11,7 @@ use std::time::Duration;
 use chrono::{DateTime, TimeZone, Utc};
 use db::testing::TestDb;
 use futures_util::{SinkExt, StreamExt};
+use identity::Validate as _;
 use identity::model::{ClientKind, RegisterRequest};
 use identity::service::SESSION_TTL;
 use identity::{EmailSettings, IdentityService, UserId};

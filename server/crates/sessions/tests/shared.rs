@@ -11,6 +11,7 @@ use std::sync::{Arc, Mutex};
 use access::{AccessConfig, AccessEngine, Relation, RelationTuple};
 use chrono::{DateTime, Duration, TimeZone, Utc};
 use db::testing::TestDb;
+use identity::Validate as _;
 use identity::model::{ClientKind, RegisterRequest};
 use identity::{EmailSettings, IdentityService, SessionId, UserId};
 use items::{CreateItemRequest, ItemsAccessContext, ItemsService};

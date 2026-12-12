@@ -10,6 +10,7 @@ use access::{AccessConfig, AccessEngine};
 use chrono::{TimeZone, Utc};
 use db::outbox::{DispatchConfig, Dispatcher};
 use db::testing::TestDb;
+use identity::Validate as _;
 use identity::model::{ClientKind, RegisterRequest};
 use identity::{EmailSettings, IdentityService};
 use items::{

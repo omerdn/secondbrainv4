@@ -103,6 +103,7 @@ Kullanılmayanlar: WebView, Electron, Chromium, Tauri, JavaScript çalışma zam
 ├─ server/               # Cargo workspace
 │  ├─ crates/
 │  │  ├─ app/            # binary: config, router birleştirme, sunucu başlatma
+│  │  ├─ contracts/      # sunucu ve istemcinin ortak istek, yanıt, hata ve /ws tipleri (§3.3)
 │  │  ├─ kernel/         # ortak tipler: Id'ler, hata, saat (Clock), domain olay veriyolu, sayfalama
 │  │  ├─ db/             # bağlantı havuzu, migration'lar, test yardımcıları
 │  │  ├─ identity/       # kullanıcılar, kimlik doğrulama, oturumlar
@@ -139,7 +140,6 @@ Crate listesi, paket adları ve derleme komutları: [client/README.md](../client
 
 ```
 /
-├─ contracts/            # ortak sözleşme: istek, yanıt, olay ve WS mesaj tipleri (§3.3)
 ├─ client/               # istemcinin kendi Cargo workspace'i
 │  ├─ crates/
 │  │  ├─ core/           # oturum, HTTP, /ws, bağlantı durum makinesi, durum katmanı, dil, tercihler
@@ -158,9 +158,11 @@ Crate listesi, paket adları ve derleme komutları: [client/README.md](../client
 
 ### 3.3 Ortak sözleşme crate'i
 
-- İstek ve yanıt DTO'larını, hata kodlarını ve `/ws` mesajlarını içerir. Yalnız `serde` ve değer tiplerine (UUID, tarih, ondalık sayı) dayanır; `sqlx`, `axum` ve Slint'e bağlanamaz.
+- Yeri `server/crates/contracts`'tır: sunucu workspace'inin üyesidir, istemci ona yol bağımlılığıyla bağlanır. Sunucunun başka crate'i istemciye giremez (`workspace_layout` testleri).
+- İstek ve yanıt DTO'larını, hata kodlarını ve `/ws` mesajlarını içerir. Yalnız `serde` ve değer tiplerine (UUID, tarih, ondalık sayı) dayanır; `ts-rs` eski istemci kalkana kadar durur; `sqlx`, `axum` ve Slint'e bağlanamaz.
 - Sunucu modülleri kendi DTO'larını buradan kullanır; iş kuralı, sorgu ve yetki kontrolü buraya girmez.
-- İstemci bilmediği alanı ve olay türünü yok sayar. Kurulu uygulamalar sunucudan eski kalabileceği için alanlar **genişlet → taşı → daralt** sırasıyla değişir; uyum kalmıyorsa en düşük sürüm yükseltilir (§17).
+- Her tip hem yazılır hem okunur. Telde giden JSON, `contracts/tests/wire_format.rs` içindeki örneklerle sabittir.
+- İstemci bilmediği alanı, mesajı ve hata kodunu yok sayar (`Unknown` varyantı). Kurulu uygulamalar sunucudan eski kalabileceği için alanlar **genişlet → taşı → daralt** sırasıyla değişir; uyum kalmıyorsa en düşük sürüm yükseltilir (§17).
 - Eski istemci durdukça aynı tiplerden `packages/api-types` üretilmeye devam eder.
 
 ## 4. Modül sınırları (spagetti kodu önleyen kurallar)

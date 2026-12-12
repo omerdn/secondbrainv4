@@ -14,6 +14,7 @@ use chrono::{TimeZone, Utc};
 use db::outbox::{DispatchConfig, Dispatcher};
 use db::testing::TestDb;
 use futures_util::{SinkExt, StreamExt};
+use identity::Validate as _;
 use identity::model::{ClientKind, RegisterRequest};
 use identity::{EmailSettings, IdentityService, UserId};
 use kernel::FixedClock;

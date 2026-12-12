@@ -5,14 +5,14 @@
 //! applies the result. The avatar is only a link to an image hosted elsewhere: the product has
 //! no file uploads (ADR-0013, PRD §17).
 
+pub use contracts::identity::UpdateProfileRequest;
+
 use std::str::FromStr;
 
 use kernel::validation::{max_chars, non_blank};
 use kernel::{AppError, FieldError, FieldErrorCode, ValidationErrors};
-use serde::{Deserialize, Deserializer};
-use ts_rs::TS;
 
-use crate::model::{CurrentUser, DateFormat, UserId};
+use crate::model::{CurrentUser, DateFormat, UserId, Validate};
 use crate::service::{
     IdentityService, USER_COLUMNS, UserRow, is_unique_violation, lock_username, to_user,
     username_held, username_taken,
@@ -23,47 +23,6 @@ use crate::username;
 pub const MAX_AVATAR_URL_CHARS: usize = 2048;
 /// Longest language tag (RFC 5646 recommends supporting at least 35 characters).
 pub const MAX_LOCALE_CHARS: usize = 35;
-
-/// `PATCH /me`. Every field is optional; only the fields present are changed.
-#[derive(Debug, Default, Deserialize, TS)]
-#[ts(export)]
-pub struct UpdateProfileRequest {
-    /// A new username (AK6 rules). The old one is held for its owner for 30 days.
-    #[serde(default)]
-    #[ts(optional)]
-    pub username: Option<String>,
-    /// Ignored: there is no separate shown name, others see the username (AK6, T7.7.47). Still
-    /// accepted so that older clients that send it are not refused.
-    #[serde(default)]
-    #[ts(skip)]
-    pub display_name: Option<String>,
-    /// `https` URL of an image hosted elsewhere. `null` or `""` removes the avatar.
-    #[serde(default, deserialize_with = "present")]
-    #[ts(optional, type = "string | null")]
-    pub avatar_url: Option<Option<String>>,
-    /// IANA time zone, e.g. `Europe/Istanbul`.
-    #[serde(default)]
-    #[ts(optional)]
-    pub timezone: Option<String>,
-    /// BCP 47 language tag, e.g. `tr` or `en-US`.
-    #[serde(default)]
-    #[ts(optional)]
-    pub locale: Option<String>,
-    /// How dates are written (UX9).
-    #[serde(default)]
-    #[ts(optional)]
-    pub date_format: Option<DateFormat>,
-}
-
-/// Distinguishes an absent field (`None`, via `#[serde(default)]`) from an explicit `null`
-/// (`Some(None)`).
-fn present<'de, D, T>(deserializer: D) -> Result<Option<Option<T>>, D::Error>
-where
-    D: Deserializer<'de>,
-    T: Deserialize<'de>,
-{
-    Option::<T>::deserialize(deserializer).map(Some)
-}
 
 /// Validated, normalized profile changes. `None` leaves a field unchanged.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
@@ -76,9 +35,11 @@ pub struct ProfileChanges {
     pub date_format: Option<DateFormat>,
 }
 
-impl UpdateProfileRequest {
+impl Validate for UpdateProfileRequest {
+    type Valid = ProfileChanges;
+
     /// Trims and checks every present field; reports all field errors together.
-    pub fn validate(self) -> Result<ProfileChanges, ValidationErrors> {
+    fn validate(self) -> Result<Self::Valid, ValidationErrors> {
         let mut errors = ValidationErrors::new();
         let mut changes = ProfileChanges {
             date_format: self.date_format,

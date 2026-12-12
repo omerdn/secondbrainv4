@@ -3,6 +3,7 @@
 //! - Crates depend on each other in one direction only; a feature never reaches another feature.
 //! - All `.slint` files are compiled in `client-ui`, so the same rule is checked there by folder and
 //!   by the `client_ui::<feature>` module a crate uses.
+//! - From the server only `contracts` is used, and only by `client-core`.
 //! - Platform code and `unsafe` stay in the platform crate and the entry points.
 //! - Formatting and lint settings are the server's.
 
@@ -292,6 +293,36 @@ fn dependencies_point_one_way() {
                 c.name
             );
         }
+    }
+}
+
+/// The client knows the server's wire format, not its logic or database (T8.2.2).
+#[test]
+fn only_contracts_comes_from_the_server() {
+    let root = client_dir();
+    let workspace = table(&root.join("Cargo.toml"));
+    for (name, value) in workspace["workspace"]["dependencies"].as_table().unwrap() {
+        if let Some(path) = value.get("path").and_then(Value::as_str) {
+            let inside = root.join(path).canonicalize().unwrap().starts_with(&root);
+            assert!(
+                inside || name == "contracts",
+                "{name} comes from outside client/"
+            );
+        }
+    }
+    for c in crates() {
+        // All paths are in the workspace manifest, so the check above sees every one.
+        assert!(
+            !read(&root.join(&c.dir).join("Cargo.toml")).contains("path = \".."),
+            "{}",
+            c.name
+        );
+        let uses = dependencies(&c.manifest).contains("contracts");
+        assert!(
+            !uses || c.name == "client-core",
+            "{} must use client_core::contracts",
+            c.name
+        );
     }
 }
 

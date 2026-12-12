@@ -232,7 +232,7 @@ impl ItemsService {
         let after: Option<(DateTime<Utc>, Uuid)> = page
             .cursor
             .as_ref()
-            .map(kernel::Cursor::decode)
+            .map(kernel::pagination::decode_cursor)
             .transpose()?;
         let (required, state_sql) = state_filter(filter.state.unwrap_or_default());
         let mut ids = self
@@ -300,9 +300,11 @@ impl ItemsService {
         .await
         .map_err(internal)?;
         let items = rows.into_iter().map(Item::from).collect();
-        Ok(Page::from_overfetch(items, page.limit, |item: &Item| {
-            (item.created_at, item.id)
-        }))
+        Ok(kernel::pagination::page_from_overfetch(
+            items,
+            page.limit,
+            |item: &Item| (item.created_at, item.id),
+        ))
     }
 
     /// Refuses a filter that names someone `actor` may not share with: only friends (and, with

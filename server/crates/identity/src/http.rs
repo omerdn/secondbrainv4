@@ -64,6 +64,7 @@ use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{delete, get, post};
 use axum::{Json, Router};
+use contracts::identity::CsrfResponse;
 use kernel::AppError;
 use uuid::Uuid;
 
@@ -72,7 +73,7 @@ use crate::legal::{ConsentRequest, LegalDocument};
 use crate::model::{
     AppleNativeRequest, AuthResponse, ChangePasswordRequest, ClientKind, CurrentUser,
     ForgotPasswordRequest, GoogleNativeRequest, LoginRequest, RegisterRequest,
-    ResetPasswordRequest, SessionId, SessionInfo, VerifyEmailRequest,
+    ResetPasswordRequest, SessionId, SessionInfo, Validate, VerifyEmailRequest,
 };
 use crate::profile::UpdateProfileRequest;
 use crate::rate_limit::{self, RateLimits};
@@ -353,14 +354,6 @@ async fn logout(State(service): State<IdentityService>, headers: HeaderMap) -> R
         .headers_mut()
         .insert(header::SET_COOKIE, clear_cookie());
     response
-}
-
-/// Body of `GET /auth/csrf`.
-#[derive(Debug, serde::Serialize, ts_rs::TS)]
-#[ts(export)]
-pub struct CsrfResponse {
-    /// Value for the `X-CSRF-Token` header of cookie-authenticated mutations.
-    pub csrf_token: String,
 }
 
 /// The CSRF token of the presented session (for a web app after a page reload).

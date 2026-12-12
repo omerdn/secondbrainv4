@@ -1,22 +1,26 @@
 //! Identity ids, DTOs and input validation.
 
-use chrono::{DateTime, Utc};
 use kernel::validation::{max_chars, min_chars, non_blank};
-use kernel::{FieldError, FieldErrorCode, Id, ValidationErrors};
-use serde::{Deserialize, Serialize};
-use ts_rs::TS;
+use kernel::{FieldError, FieldErrorCode, ValidationErrors};
+
+pub use contracts::identity::{
+    AppleNativeRequest, AuthResponse, ChangePasswordRequest, ClientKind, CurrentUser, DateFormat,
+    ForgotPasswordRequest, GoogleNativeRequest, LoginRequest, RegisterRequest,
+    ResetPasswordRequest, Session, SessionId, SessionInfo, User, UserId, VerifyEmailRequest,
+};
 
 use crate::password::{MAX_PASSWORD_CHARS, MIN_PASSWORD_CHARS};
 
-/// Marker for user ids.
-pub enum User {}
-/// Id of a user.
-pub type UserId = Id<User>;
+/// Checks a request and turns it into the input the service works with. The request types live in
+/// `contracts`, which knows no rules; the trait is local because both sides of the `impl` may not
+/// be foreign.
+pub trait Validate {
+    /// Trimmed, checked input.
+    type Valid;
 
-/// Marker for session ids.
-pub enum Session {}
-/// Id of a sign-in session.
-pub type SessionId = Id<Session>;
+    /// Reports all invalid fields together.
+    fn validate(self) -> Result<Self::Valid, ValidationErrors>;
+}
 
 /// Longest e-mail address (RFC 5321 path limit).
 pub const MAX_EMAIL_CHARS: usize = 254;
@@ -25,92 +29,12 @@ pub const MAX_DISPLAY_NAME_CHARS: usize = 100;
 /// Longest device label.
 pub const MAX_DEVICE_CHARS: usize = 100;
 
-/// How the client wants to receive the session token (ARCHITECTURE §15).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, TS)]
-#[serde(rename_all = "snake_case")]
-#[ts(export)]
-pub enum ClientKind {
-    /// Browser: the token is set as an `HttpOnly` cookie and never exposed to JavaScript.
-    Web,
-    /// Mobile or desktop app: the token is returned in the body and sent back as
-    /// `Authorization: Bearer <token>`.
-    Native,
-}
+impl Validate for ForgotPasswordRequest {
+    type Valid = String;
 
-/// `POST /auth/register`.
-#[derive(Debug, Deserialize, TS)]
-#[ts(export)]
-pub struct RegisterRequest {
-    /// Sign-in address. Unique regardless of letter case.
-    pub email: String,
-    /// At least 8, at most 128 characters.
-    pub password: String,
-    /// The username (AK6): 3–30 letters, digits, `.` or `_`, unique regardless of letter case
-    /// and Turkish letters. Shown to other people as written.
-    #[serde(default)]
-    #[ts(optional)]
-    pub username: Option<String>,
-    /// Older clients send a name instead of a username; a username is then made from it.
-    #[serde(default)]
-    #[ts(optional)]
-    pub display_name: Option<String>,
-    /// See [`ClientKind`].
-    pub client: ClientKind,
-    /// Optional label for the session list, e.g. "iPhone".
-    #[serde(default)]
-    #[ts(optional)]
-    pub device: Option<String>,
-    /// The legal texts the user accepted: every current one is required (HS5, T4.3.3).
-    #[serde(default)]
-    pub accepted_legal: Vec<crate::legal::LegalAcceptance>,
-}
-
-/// `POST /auth/login`.
-#[derive(Debug, Deserialize, TS)]
-#[ts(export)]
-pub struct LoginRequest {
-    /// Sign-in address (any letter case).
-    pub email: String,
-    /// The password.
-    pub password: String,
-    /// See [`ClientKind`].
-    pub client: ClientKind,
-    /// Optional label for the session list.
-    #[serde(default)]
-    #[ts(optional)]
-    pub device: Option<String>,
-}
-
-/// `POST /auth/email/verify`.
-#[derive(Debug, Deserialize, TS)]
-#[ts(export)]
-pub struct VerifyEmailRequest {
-    /// Token from the verification link.
-    pub token: String,
-}
-
-/// `POST /auth/password/forgot`.
-#[derive(Debug, Deserialize, TS)]
-#[ts(export)]
-pub struct ForgotPasswordRequest {
-    /// Address of the account.
-    pub email: String,
-}
-
-/// `POST /auth/password/reset`.
-#[derive(Debug, Deserialize, TS)]
-#[ts(export)]
-pub struct ResetPasswordRequest {
-    /// Token from the reset link.
-    pub token: String,
-    /// New password (same rules as at registration).
-    pub password: String,
-}
-
-impl ForgotPasswordRequest {
     /// Trims and length-checks the address. The shape is not checked: an unknown address is
     /// answered exactly like a known one.
-    pub fn validate(self) -> Result<String, ValidationErrors> {
+    fn validate(self) -> Result<Self::Valid, ValidationErrors> {
         let email = self.email.trim().to_owned();
         let mut errors = ValidationErrors::new();
         errors
@@ -124,20 +48,11 @@ impl ForgotPasswordRequest {
     }
 }
 
-/// `POST /auth/password/change` (HS6): a new password for the signed-in user, proved with the
-/// current one.
-#[derive(Debug, Deserialize, TS)]
-#[serde(deny_unknown_fields)]
-#[ts(export)]
-pub struct ChangePasswordRequest {
-    pub current_password: String,
-    /// New password (same rules as at registration).
-    pub new_password: String,
-}
+impl Validate for ChangePasswordRequest {
+    type Valid = (String, String);
 
-impl ChangePasswordRequest {
     /// Checks both fields; the current password is only checked for presence and length.
-    pub fn validate(self) -> Result<(String, String), ValidationErrors> {
+    fn validate(self) -> Result<Self::Valid, ValidationErrors> {
         let mut errors = ValidationErrors::new();
         errors
             .check(non_blank("current_password", &self.current_password))
@@ -155,9 +70,11 @@ impl ChangePasswordRequest {
     }
 }
 
-impl ResetPasswordRequest {
+impl Validate for ResetPasswordRequest {
+    type Valid = (String, String);
+
     /// Checks the new password.
-    pub fn validate(self) -> Result<(String, String), ValidationErrors> {
+    fn validate(self) -> Result<Self::Valid, ValidationErrors> {
         let mut errors = ValidationErrors::new();
         errors.check(check_password("password", &self.password));
         if errors.is_empty() {
@@ -168,27 +85,11 @@ impl ResetPasswordRequest {
     }
 }
 
-/// `POST /auth/google/native`: the app ran the authorization code flow with PKCE itself.
-#[derive(Debug, Deserialize, TS)]
-#[ts(export)]
-pub struct GoogleNativeRequest {
-    /// Authorization code returned to the app.
-    pub code: String,
-    /// PKCE verifier the app generated for this flow.
-    pub code_verifier: String,
-    /// Redirect URI used in the authorization request.
-    pub redirect_uri: String,
-    /// The platform client id (iOS or Android) used in the authorization request.
-    pub client_id: String,
-    /// Optional label for the session list.
-    #[serde(default)]
-    #[ts(optional)]
-    pub device: Option<String>,
-}
+impl Validate for GoogleNativeRequest {
+    type Valid = crate::oauth::google::GoogleNativeSignIn;
 
-impl GoogleNativeRequest {
     /// Checks presence and length of each field.
-    pub fn validate(self) -> Result<crate::oauth::google::GoogleNativeSignIn, ValidationErrors> {
+    fn validate(self) -> Result<Self::Valid, ValidationErrors> {
         let device = clean_device(self.device);
         let mut errors = ValidationErrors::new();
         for (field, value, max) in [
@@ -219,31 +120,11 @@ impl GoogleNativeRequest {
     }
 }
 
-/// `POST /auth/apple/native`: the iOS app's `ASAuthorizationAppleIDCredential`.
-#[derive(Debug, Deserialize, TS)]
-#[ts(export)]
-pub struct AppleNativeRequest {
-    /// `authorizationCode` from the credential.
-    pub code: String,
-    /// The app's bundle id.
-    pub client_id: String,
-    /// `fullName.givenName` (Apple sends it only on the first authorization).
-    #[serde(default)]
-    #[ts(optional)]
-    pub given_name: Option<String>,
-    /// `fullName.familyName` (first authorization only).
-    #[serde(default)]
-    #[ts(optional)]
-    pub family_name: Option<String>,
-    /// Optional label for the session list.
-    #[serde(default)]
-    #[ts(optional)]
-    pub device: Option<String>,
-}
+impl Validate for AppleNativeRequest {
+    type Valid = crate::oauth::apple::AppleNativeSignIn;
 
-impl AppleNativeRequest {
     /// Checks presence and length of each field.
-    pub fn validate(self) -> Result<crate::oauth::apple::AppleNativeSignIn, ValidationErrors> {
+    fn validate(self) -> Result<Self::Valid, ValidationErrors> {
         let device = clean_device(self.device);
         let mut errors = ValidationErrors::new();
         errors
@@ -275,109 +156,6 @@ impl AppleNativeRequest {
             device,
         })
     }
-}
-
-/// How the user's dates are written and read (UX9, T7.7.10); day first by default.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export)]
-pub enum DateFormat {
-    #[default]
-    #[serde(rename = "dd.mm.yyyy")]
-    DayMonthYear,
-    #[serde(rename = "yyyy.mm.dd")]
-    YearMonthDayDots,
-    #[serde(rename = "mm/dd/yyyy")]
-    MonthDayYear,
-    #[serde(rename = "yyyy-mm-dd")]
-    Iso,
-}
-
-impl DateFormat {
-    /// The stored and serialized name.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::DayMonthYear => "dd.mm.yyyy",
-            Self::YearMonthDayDots => "yyyy.mm.dd",
-            Self::MonthDayYear => "mm/dd/yyyy",
-            Self::Iso => "yyyy-mm-dd",
-        }
-    }
-
-    /// The format with this name; the default for an unknown one.
-    #[must_use]
-    pub fn parse(name: &str) -> Self {
-        match name {
-            "yyyy.mm.dd" => Self::YearMonthDayDots,
-            "mm/dd/yyyy" => Self::MonthDayYear,
-            "yyyy-mm-dd" => Self::Iso,
-            _ => Self::DayMonthYear,
-        }
-    }
-}
-
-/// The signed-in user's own account.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
-pub struct CurrentUser {
-    /// User id.
-    pub id: UserId,
-    /// Sign-in address.
-    pub email: String,
-    /// The username, as written (AK6).
-    pub username: String,
-    /// Name shown to other people: the username, as there is no separate shown name (AK6). Kept
-    /// for older clients until the column is dropped (T7.7.46).
-    pub display_name: String,
-    /// Avatar image URL, if set.
-    pub avatar_url: Option<String>,
-    /// IANA time zone, e.g. `Europe/Istanbul`.
-    pub timezone: String,
-    /// BCP 47 language tag, e.g. `tr`.
-    pub locale: String,
-    /// How dates are written (UX9).
-    pub date_format: DateFormat,
-    /// When the account was created.
-    pub created_at: DateTime<Utc>,
-    /// Whether the current address has been verified (T0.3.3).
-    pub email_verified: bool,
-}
-
-/// Body of a successful register or login.
-#[derive(Debug, Serialize, TS)]
-#[ts(export)]
-pub struct AuthResponse {
-    /// The signed-in user.
-    pub user: CurrentUser,
-    /// The session token, only for [`ClientKind::Native`]. Web clients get a cookie instead.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
-    pub token: Option<String>,
-    /// CSRF token for cookie-authenticated mutations, only for [`ClientKind::Web`] (send it as
-    /// `X-CSRF-Token`).
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
-    pub csrf_token: Option<String>,
-    /// When the session expires if it is not used. Each use extends it.
-    pub expires_at: DateTime<Utc>,
-}
-
-/// One entry of `GET /auth/sessions`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
-pub struct SessionInfo {
-    /// Session id (for `DELETE /auth/sessions/{id}`).
-    pub id: SessionId,
-    /// Label given by the client at sign-in.
-    pub device: Option<String>,
-    /// Sign-in time.
-    pub created_at: DateTime<Utc>,
-    /// Last time the session was used (updated at most every few minutes).
-    pub last_seen_at: DateTime<Utc>,
-    /// Expiry if not used again.
-    pub expires_at: DateTime<Utc>,
-    /// Whether this is the session making the request.
-    pub current: bool,
 }
 
 /// Validated registration input.
@@ -429,9 +207,11 @@ fn clean_device(device: Option<String>) -> Option<String> {
         .filter(|d| !d.is_empty())
 }
 
-impl RegisterRequest {
+impl Validate for RegisterRequest {
+    type Valid = NewAccount;
+
     /// Validates and normalizes the request (trims e-mail, name and device).
-    pub fn validate(self) -> Result<NewAccount, ValidationErrors> {
+    fn validate(self) -> Result<Self::Valid, ValidationErrors> {
         let email = self.email.trim().to_owned();
         let device = clean_device(self.device);
 
@@ -488,9 +268,11 @@ pub struct Credentials {
     pub device: Option<String>,
 }
 
-impl LoginRequest {
+impl Validate for LoginRequest {
+    type Valid = Credentials;
+
     /// Only checks lengths: a wrong-looking address simply fails to sign in.
-    pub fn validate(self) -> Result<Credentials, ValidationErrors> {
+    fn validate(self) -> Result<Self::Valid, ValidationErrors> {
         let email = self.email.trim().to_owned();
         let device = clean_device(self.device);
         let mut errors = ValidationErrors::new();
