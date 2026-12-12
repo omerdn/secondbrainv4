@@ -22,6 +22,7 @@ pub const fn current() -> Platform {
 }
 
 /// The languages set in the system as BCP 47 tags, the preferred one first. Read once at the start.
+/// Android tells only the first one.
 pub fn languages() -> Vec<String> {
     sys_locale::get_locales().collect()
 }
