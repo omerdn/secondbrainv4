@@ -118,7 +118,13 @@ fn demo(app: &App) -> Option<slint::Timer> {
     let key = |k: Key| E::KeyPressed { text: char::from(k).into() };
     let (left, weak, mut step) = (PointerEventButton::Left, app.as_weak(), 0);
     let mut events: Vec<E> = vec![E::PointerMoved { position: at(310.0, 190.0) }, E::PointerPressed { position: at(310.0, 190.0), button: left }, E::PointerMoved { position: at(420.0, 190.0) }, E::PointerMoved { position: at(520.0, 216.0) }, E::PointerReleased { position: at(520.0, 216.0), button: left }];
-    if std::env::var("SPIKE_DEMO").is_ok_and(|v| v == "type") {
+    if std::env::var("SPIKE_DEMO").is_ok_and(|v| v == "hold") {
+        // Long press as a finger would do it, then take the second handle and pull it down.
+        app.set_touch(true);
+        events = vec![E::PointerMoved { position: at(310.0, 190.0) }, E::PointerPressed { position: at(310.0, 190.0), button: left }];
+        events.extend((0..12).map(|_| E::PointerMoved { position: at(310.0, 190.0) }));
+        events.push(E::PointerReleased { position: at(310.0, 190.0), button: left });
+    } else if std::env::var("SPIKE_DEMO").is_ok_and(|v| v == "type") {
         // ⌘B, then a click at the end of a list item, Enter and text.
         events.extend([key(Key::Control), E::KeyPressed { text: "b".into() }, E::KeyReleased { text: "b".into() }, E::KeyReleased { text: char::from(Key::Control).into() },
             E::PointerMoved { position: at(700.0, 350.0) }, E::PointerPressed { position: at(700.0, 350.0), button: left }, E::PointerReleased { position: at(700.0, 350.0), button: left }, key(Key::Return)]);

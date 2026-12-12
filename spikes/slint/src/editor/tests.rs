@@ -193,3 +193,28 @@ fn two_editors_converge_and_never_lose_their_caret() {
         assert_eq!(dumps[0], dumps[1], "seed {seed}");
     }
 }
+
+/// The platform's keyboard edits its own copy of the block; every step must leave ours equal to it.
+#[test]
+fn platform_field_edits_are_mirrored() {
+    use super::{core::{Core, Mirror}, layout::Typesetter};
+    let mut e = Core::new(Typesetter::new(parley::FontContext::new()), |_| {});
+    let field = |text: &str, cursor: usize| Mirror { text: text.into(), anchor: cursor, cursor };
+    let mut old = e.mirror();
+    // Composing, growing, autocorrect on space, a suggestion that replaces a word in the middle, deleting.
+    for (text, cursor) in [("t", 1), ("te", 2), ("teh", 3), ("the ", 4), ("the ığ", 8), ("the ağ", 7), ("they ağ", 4), ("they ağ", 8), ("they", 4), ("", 0)] {
+        let new = field(text, cursor);
+        e.field_changed(&old, &new);
+        assert_eq!(e.mirror(), new, "after {text:?}");
+        old = new;
+    }
+    // Enter: the new block starts empty-handed, and the next word lands in it, not in the old one.
+    e.insert("bir iki");
+    let at = e.mirror();
+    e.field_changed(&at, &field("bir iki", 4));
+    e.enter();
+    assert_eq!(e.mirror(), field("iki", 0));
+    e.field_changed(&field("iki", 0), &field("ve iki", 3));
+    assert_eq!(e.blocks.iter().map(|b| b.text.as_str()).collect::<Vec<_>>(), ["bir ", "ve iki"]);
+    assert_eq!(e.mirror().cursor, 3);
+}

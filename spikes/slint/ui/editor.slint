@@ -6,6 +6,8 @@ export struct RunView { x: length, y: length, size: length, text: string, bold: 
 export struct Box { x: length, y: length, w: length, h: length }
 export struct TaskBox { x: length, y: length, block: int, done: bool }
 export struct Foreign { x: length, y: length, h: length, label: string }
+// Ends of the selection, for the handles.
+export struct Ends { some: bool, ax: length, ay: length, ah: length, bx: length, by: length, bh: length }
 export struct PageRow { id: string, title: string }
 
 component Tool inherits Rectangle {
@@ -20,6 +22,28 @@ component Tool inherits Rectangle {
     ta := TouchArea { clicked => { root.clicked(); } }
 }
 
+component Handle inherits Rectangle {
+    callback grabbed(); callback moved-to(length, length); callback released();
+    width: 44px; height: 44px;
+    Rectangle { y: 2px; width: 18px; height: 18px; border-radius: 9px; background: Theme.primary; }
+    ta := TouchArea {
+        property <bool> down;
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down) { self.down = true; root.grabbed(); }
+            if (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) { self.down = false; root.released(); }
+        }
+        // The finger is below the line it moves; aim at the text above it.
+        moved => { if (self.down) { root.moved-to(root.x + self.mouse-x, root.y + self.mouse-y - 34px); } }
+    }
+}
+component MenuItem inherits Rectangle {
+    in property <string> label; callback clicked;
+    height: 44px; width: t.preferred-width + 28px; background: ta.pressed ? Theme.surface-hover : transparent; border-radius: 10px;
+    accessible-role: button; accessible-label: label; accessible-action-default => { root.clicked(); }
+    t := Text { text: root.label; color: Theme.ink; font-size: 15px; font-weight: 600; accessible-role: none; }
+    ta := TouchArea { clicked => { root.clicked(); } }
+}
+
 export component EditorPage inherits Rectangle {
     in property <[RunView]> runs;
     in property <[Box]> selection;
@@ -28,18 +52,18 @@ export component EditorPage inherits Rectangle {
     in property <[Box]> quotes;
     in property <length> page-height;
     // With a finger a drag scrolls; with a mouse it selects.
-    property <bool> touch: Platform.os == OperatingSystemType.android || Platform.os == OperatingSystemType.ios;
+    in property <bool> touch: Platform.os == OperatingSystemType.android || Platform.os == OperatingSystemType.ios;
     in property <length> caret-x; in property <length> caret-y; in property <length> caret-h: 24px;
+    in property <length> composing-x; in property <length> composing-w;
     in property <string> status;
     in property <bool> bold; in property <bool> italic; in property <int> heading; in property <bool> list;
-    // The focused block's plain text, shared with the platform's keyboard.
-    in-out property <string> field-text;
     out property <length> page-width: min(720px, root.width - 32px);
     out property <length> view-top: -flick.content-y;
     out property <length> view-height: flick.height;
 
-    callback field-edited(string, int);
-    callback field-moved(int, int);
+    // What the platform's keyboard sees of the focused block: committed text, the part still being
+    // composed (it sits at the cursor and is not in `text`), anchor and cursor.
+    callback field-state(string, string, int, int);
     callback key(KeyEvent) -> bool;
     callback press(length, length, bool);
     callback drag(length, length);
@@ -47,8 +71,19 @@ export component EditorPage inherits Rectangle {
     callback view-changed();
     callback command(string);
     callback toggle-task(int);
+    in property <Ends> ends;
+    callback grab-end(bool); callback selected-text() -> string; callback paste-text(string);
+    property <bool> menu;
+    public function copy() { clip.text = root.selected-text(); clip.select-all(); clip.copy(); }
+    public function paste() { clip.text = ""; clip.paste(); root.paste-text(clip.text); clip.text = ""; }
 
-    public function field-select(anchor: int, cursor: int) { input.set-selection-offsets(anchor, cursor); }
+    // Text and cursor together: a cursor that follows later would be read as the old place in the new text.
+    public function push(text: string, anchor: int, cursor: int) { input.text = text; input.set-selection-offsets(anchor, cursor); }
+    function flush() { root.field-state(input.text, input.preedit-text, input.anchor-position-byte-offset, input.cursor-position-byte-offset); }
+    // Runs after a whole input event, when text, composition and cursor agree with each other.
+    property <string> state: input.text + "|" + input.preedit-text + "|" + input.anchor-position-byte-offset + "|" + input.cursor-position-byte-offset;
+    changed state => { root.flush(); }
+    property <Point> field-cursor;
     public function grab() { input.focus(); }
     public function reveal() {
         if (root.caret-y + root.caret-h + 24px > -flick.content-y + flick.height) { flick.content-y = -(root.caret-y + root.caret-h + 24px - flick.height); }
@@ -84,17 +119,26 @@ export component EditorPage inherits Rectangle {
                 ta := TouchArea {
                     x: -parent.x; width: flick.width;
                     mouse-cursor: text;
-                    property <bool> down;
+                    property <bool> down; property <bool> holding; property <bool> held;
+                    // A finger that stays put selects the word under it and opens the menu.
+                    Timer { interval: 450ms; running: ta.holding; triggered => {
+                        ta.holding = false; ta.held = true; input.focus();
+                        root.word(ta.pressed-x + ta.x, ta.pressed-y); root.menu = true;
+                    } }
                     pointer-event(e) => {
+                        if (root.touch) {
+                            if (e.kind == PointerEventKind.down) { self.held = false; self.holding = true; root.menu = false; }
+                            if (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) { self.holding = false; }
+                        }
                         if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left && !root.touch) {
                             input.focus(); self.down = true;
                             root.press(self.mouse-x + self.x, self.mouse-y, e.modifiers.shift);
                         }
                         if (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) { self.down = false; }
                     }
-                    moved => { if (self.down) { root.drag(self.mouse-x + self.x, self.mouse-y); } }
+                    moved => { if (abs(self.mouse-x - self.pressed-x) + abs(self.mouse-y - self.pressed-y) > 10px) { self.holding = false; } if (self.down) { root.drag(self.mouse-x + self.x, self.mouse-y); } }
                     // Touch: a tap places the caret, a drag belongs to scrolling.
-                    clicked => { if (!input.has-focus) { input.focus(); } if (!self.down) { root.press(self.pressed-x + self.x, self.pressed-y, false); } }
+                    clicked => { if (self.held) { return; } if (!input.has-focus) { input.focus(); } if (!self.down) { root.press(self.pressed-x + self.x, self.pressed-y, false); } }
                     double-clicked => { self.down = false; root.word(self.pressed-x + self.x, self.pressed-y); }
                 }
                 for q in root.quotes: Rectangle { x: q.x; y: q.y; width: q.w; height: q.h; background: Theme.border; border-radius: 2px; }
@@ -118,30 +162,50 @@ export component EditorPage inherits Rectangle {
                     Text { x: 14px; text: f.label; color: Theme.ink-muted; font-size: 14px; }
                 }
                 // Receives keys, IME and autocorrect for the focused block; its own drawing is hidden.
+                // The field is a 2px strip under the caret line whose text overflows upwards, out of the
+                // clip. A visible caret would get the platform's own handles; an invisible field would lose focus.
+                Rectangle { x: root.caret-x; y: root.caret-y - root.field-cursor.y; width: 2px; height: 2px; clip: true;
                 input := TextInput {
-                    x: root.caret-x; y: root.caret-y; width: max(40px, root.page-width - root.caret-x); height: root.caret-h;
-                    text <=> root.field-text;
+                    // Its own cursor lies on ours, so the platform's cursor handle and candidate window do too.
+                    x: -root.field-cursor.x; y: 0; width: root.field-cursor.x + 2px; height: 2px; vertical-alignment: bottom;
                     single-line: false; wrap: no-wrap;
                     color: transparent; text-cursor-width: 0px;
                     selection-background-color: transparent; selection-foreground-color: transparent;
                     accessible-role: text-input; accessible-label: "Sayfa metni"; accessible-value: self.text;
-                    key-pressed(e) => { if (root.key(e)) { return accept; } reject }
-                    edited => { root.field-edited(self.text, self.cursor-position-byte-offset); }
-                    cursor-position-changed(_) => { root.field-moved(self.anchor-position-byte-offset, self.cursor-position-byte-offset); }
+                    key-pressed(e) => { root.flush(); if (root.key(e)) { return accept; } reject }
+                    cursor-position-changed(p) => { root.field-cursor = p; }
+                }
+                clip := TextInput { y: 20px; width: 1px; height: 1px; single-line: false; enabled: true; accessible-role: none; }
                 }
                 if input.has-focus: Rectangle {
                     x: root.caret-x; y: root.caret-y; width: 2px; height: root.caret-h; background: Theme.primary;
                 }
-                Text {
-                    visible: input.preedit-text != "";
-                    x: root.caret-x; y: root.caret-y; text: input.preedit-text; font-size: 16px; color: Theme.ink;
-                    Rectangle { y: parent.height - 2px; height: 1px; background: Theme.ink; }
-                }
+                // The word being composed is in the document already; this only marks it.
+                if root.composing-w > 0: Rectangle { x: root.composing-x; y: root.caret-y + root.caret-h - 3px; width: root.composing-w; height: 1px; background: Theme.ink; }
             }
         }
         Rectangle {
             height: 26px; background: Theme.surface-2;
             Text { x: 12px; text: root.status; font-size: 12px; color: Theme.ink-muted; }
+        }
+    }
+    // Above the Flickable, so dragging a handle never scrolls the page.
+    if root.touch && root.ends.some: Rectangle {
+        y: 48px; height: flick.height; clip: true;
+        property <length> left: page.x; property <length> top: flick.content-y;
+        Handle { x: parent.left + root.ends.ax - 22px; y: parent.top + root.ends.ay + root.ends.ah; grabbed => { root.menu = false; root.grab-end(true); } moved-to(x, y) => { root.drag(x - parent.left, y - parent.top); } released => { root.menu = true; } }
+        Handle { x: parent.left + root.ends.bx - 22px; y: parent.top + root.ends.by + root.ends.bh; grabbed => { root.menu = false; root.grab-end(false); } moved-to(x, y) => { root.drag(x - parent.left, y - parent.top); } released => { root.menu = true; } }
+    }
+    if root.touch && root.menu: Rectangle {
+        property <length> above: 48px + flick.content-y + root.ends.ay - 54px;
+        x: max(8px, min(root.width - self.width - 8px, page.x + root.ends.ax - 20px));
+        y: self.above > 52px ? self.above : min(root.height - 84px, 48px + flick.content-y + root.ends.by + root.ends.bh + 48px);
+        width: bar.preferred-width; height: 44px; border-radius: 12px; background: Theme.surface; border-width: 1px; border-color: Theme.border; drop-shadow-blur: 12px; drop-shadow-color: #00000030;
+        bar := HorizontalLayout {
+            MenuItem { label: "Kes"; clicked => { root.copy(); root.paste-text(""); root.menu = false; } }
+            MenuItem { label: "Kopyala"; clicked => { root.copy(); root.menu = false; } }
+            MenuItem { label: "Yapıştır"; clicked => { root.paste(); root.menu = false; } }
+            MenuItem { label: "Tümü"; clicked => { root.command("selectAll"); } }
         }
     }
 }

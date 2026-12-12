@@ -400,7 +400,7 @@ Hazır bir zengin metin editörü kullanılmaz (ADR-0032). Katmanlar birbirinden
 | Belge | `yrs` belgesinin tipli görünümü. Bugünkü sayfa şemasını okur ve yazar; **tanımadığı düğüm ve öznitelikleri korur**, silmez. |
 | Komutlar | Yazma, silme, bölme, biçim, liste, geri al. Arayüzsüz test edilir. Geri alma yalnız kişinin kendi değişikliklerini kapsar. |
 | Yerleşim | Blokların ölçülmesi, imleç ve seçim koordinatları. Öneri: `parley` ile ölçüm, Slint `Text` ile çizim (ADR-0034). |
-| Girdi | Klavye, IME, dokunma, pano. Mobil köprü ihtiyacı T8.1.4'te belirlenir *(spike)*. |
+| Girdi | Klavye, IME, dokunma, pano. Öneri: gizli bir `TextInput` klavyeye odaktaki bloğu gösterir; seçim tutamaçları ve menü bizimdir (ADR-0035). |
 | Bağlantı | `/collab` üzerinde y-sync ve canlı imleçler (awareness). |
 
 - Aynı sayfa geçiş boyunca eski web editörüyle eş zamanlı düzenlenebilir olmalıdır; uyumluluk testleri T8.6.11'dedir.
