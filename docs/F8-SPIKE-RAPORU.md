@@ -1,6 +1,6 @@
 # F8 geçiş kapısı: spike raporu
 
-T8.1.6 (#678) · 2026-12-12 · Durum: **sahibin onayını bekliyor**
+T8.1.6 (#678) · 2026-12-12 · Durum: **onaylandı** (sahip, 2026-12-12)
 
 ## Sonuç ve öneri
 
@@ -45,7 +45,7 @@ Alternatif, yalnız bu iş için platform WebView'ını pencerenin üstüne koym
 
 ## F8 planında önerilen değişiklikler
 
-Onaydan sonra ROADMAP ve issue'lara işlenir.
+ROADMAP ve issue'lara işlendi (T8.2.11 #761, T8.2.12 #762).
 
 | Görev | Değişiklik |
 |---|---|
@@ -61,7 +61,7 @@ Diğer görev ve boyutlar gerçekçi görünüyor. En belirsiz iki iş tablolar 
 
 ## Eski istemciye bağlı açık işler
 
-Hiçbiri kapatılmadı; öneriler:
+Sahip önerileri onayladı; "Kapat" yazanlar 2026-12-12'de kapatıldı.
 
 | Issue | Öneri |
 |---|---|
@@ -79,11 +79,11 @@ Hiçbiri kapatılmadı; öneriler:
 - **Windows** paketi Microsoft Visual C++ Redistributable ister; kurulum paketi (T8.8.3) bunu içermelidir.
 - **Adresler:** `UX3` ve `Y6`'daki paylaşılabilir adres yeni istemcide `routune://` bağlantısı olarak yorumlandı.
 - **Web** T8.9.6'ya kadar dondurulmuş hâlde açık kalır; kritik hata veya açık çıkarsa size sorulur.
-- **Merge:** #756–#759 birbirinin üstüne kurulu. Windows kriteri #756'da açık olduğu için hiçbiri merge edilmedi.
+- **Merge:** #756–#759 birbirinin üstüne kurulu. Sahip, Windows denemesini beklemeden merge edilmesini onayladı; #674 ve #676 açık kaldı.
 
-## Sahipten beklenenler
+## Sahibin kararları (2026-12-12)
 
-1. Windows paketinin denenmesi ([adımlar](../spikes/slint/README.md)).
-2. E8.2'ye geçiş onayı (ADR-0032, 0033–0036 "Kabul" olur).
-3. `Y4` kararı.
-4. Eski issue'lar için kapatma onayı.
+1. E8.2'ye geçiş onaylandı; ADR-0032 ile 0033–0036 "Kabul" oldu.
+2. `Y4`: oynatıcılar tarayıcıda açılan karttır.
+3. Windows paketi daha sonra denenecek ([adımlar](../spikes/slint/README.md)); sorun çıkarsa ayrı iş olarak düzeltilir.
+4. #78, #164, #167 ve #173 kapatıldı.

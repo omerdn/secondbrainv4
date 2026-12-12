@@ -4,7 +4,7 @@
 > Gereksinimler: [PRD.md](PRD.md) · Kararların gerekçeleri: [DECISIONS.md](DECISIONS.md)
 > Bu doküman yaşayan bir dokümandır. Mimari bir karar değiştiğinde önce DECISIONS.md'ye yeni bir ADR eklenir, sonra bu doküman güncellenir.
 >
-> **Okuma notu:** İstemci bölümlerinde iki durum ayrılır. **Yeni istemci** hedeflenen Slint mimarisidir ve kesin kabulü T8.1.6'ya bağlıdır; *(spike)* işaretli seçimler henüz kesin değildir. **Eski istemci (geçiş bitene kadar)** bugün repoda ve canlıda olan Expo/Tauri kodudur; yeni geliştirme almaz ve T8.9.7'de kaldırılır. Sunucu bölümleri ikisi için de geçerlidir.
+> **Okuma notu:** İstemci bölümlerinde iki durum ayrılır. **Yeni istemci** hedeflenen Slint mimarisidir; T8.1.6'da kesinleşti (ADR-0032–0036). **Eski istemci (geçiş bitene kadar)** bugün repoda ve canlıda olan Expo/Tauri kodudur; yeni geliştirme almaz ve T8.9.7'de kaldırılır. Sunucu bölümleri ikisi için de geçerlidir.
 
 ---
 
@@ -53,15 +53,15 @@
 | Katman | Seçim | Durum |
 |---|---|---|
 | Dil | Rust (stable) | Karar |
-| Arayüz | Slint (ücretsiz lisans, "Hakkında" ekranında `AboutSlint`) | Koşullu; kesin kabul T8.1.6 |
-| Çizici | Skia; masaüstünde yedek olarak yazılım çizicisi | Öneri (ADR-0033); kesin kabul T8.1.6 |
+| Arayüz | Slint (ücretsiz lisans, "Hakkında" ekranında `AboutSlint`) | Karar |
+| Çizici | Skia; masaüstünde yedek olarak yazılım çizicisi | Karar (ADR-0033) |
 | Editör | Kendi editörümüz, `yrs` belgesi üzerinde | Karar; yapılabildiği gösterildi (ADR-0034) |
-| Metin yerleşimi (editör) | `parley`; satır parçaları Slint `Text` ile çizilir | Öneri (ADR-0034); kesin kabul T8.1.6 |
-| Sürükle-bırak | Kendi katmanımız; kararlar saf fonksiyonlarda | *(spike)* T8.1.5 |
+| Metin yerleşimi (editör) | `parley`; satır parçaları Slint `Text` ile çizilir | Karar (ADR-0034) |
+| Sürükle-bırak | Kendi katmanımız; kararlar saf fonksiyonlarda | Karar (ADR-0036) |
 | HTTP ve WebSocket | Asenkron Rust istemcileri, TLS `rustls` | Kütüphaneler T8.2.3 ve T8.2.4'te seçilir |
 | Oturum token'ı | Keychain, Credential Manager, Android Keystore | Karar; kütüphane T8.2.6 |
 | Sözleşme tipleri | Sunucuyla ortak Rust crate'i | Karar; T8.2.2 |
-| Mobil köprüler | Slint'in karşılamadığı yerde Kotlin ve Swift/Objective-C | *(spike)* T8.1.4 |
+| Mobil köprüler | Slint'in karşılamadığı yerde Kotlin ve Swift/Objective-C | Eksikler ve köprüler ADR-0035'te |
 | Paketleme | macOS `.dmg`, Windows kurulum paketi, imzalı APK, Xcode projesi | Araçlar T8.8.3–T8.8.9'da seçilir |
 
 Kullanılmayanlar: WebView, Electron, Chromium, Tauri, JavaScript çalışma zamanı.
@@ -133,9 +133,9 @@ Kullanılmayanlar: WebView, Electron, Chromium, Tauri, JavaScript çalışma zam
 └─ README.md
 ```
 
-### 3.2 Yeni istemcinin yapısı (öneri)
+### 3.2 Yeni istemcinin yapısı
 
-Henüz repoda yoktur; T8.2.1'de kurulur. Klasör ve crate adları T8.1.6'da spike sonuçlarıyla kesinleşir.
+Henüz repoda yoktur; T8.2.1'de kurulur.
 
 ```
 /
@@ -399,12 +399,12 @@ Hazır bir zengin metin editörü kullanılmaz (ADR-0032). Katmanlar birbirinden
 |---|---|
 | Belge | `yrs` belgesinin tipli görünümü. Bugünkü sayfa şemasını okur ve yazar; **tanımadığı düğüm ve öznitelikleri korur**, silmez. |
 | Komutlar | Yazma, silme, bölme, biçim, liste, geri al. Arayüzsüz test edilir. Geri alma yalnız kişinin kendi değişikliklerini kapsar. |
-| Yerleşim | Blokların ölçülmesi, imleç ve seçim koordinatları. Öneri: `parley` ile ölçüm, Slint `Text` ile çizim (ADR-0034). |
-| Girdi | Klavye, IME, dokunma, pano. Öneri: gizli bir `TextInput` klavyeye odaktaki bloğu gösterir; seçim tutamaçları ve menü bizimdir (ADR-0035). |
+| Yerleşim | Blokların ölçülmesi, imleç ve seçim koordinatları. `parley` ile ölçüm, Slint `Text` ile çizim (ADR-0034). |
+| Girdi | Klavye, IME, dokunma, pano. Gizli bir `TextInput` klavyeye odaktaki bloğu gösterir; seçim tutamaçları ve menü bizimdir (ADR-0035). |
 | Bağlantı | `/collab` üzerinde y-sync ve canlı imleçler (awareness). |
 
 - Aynı sayfa geçiş boyunca eski web editörüyle eş zamanlı düzenlenebilir olmalıdır; uyumluluk testleri T8.6.11'dedir.
-- Tablolar (T8.6.5) ve gömülü içerik (T8.6.7) ayrı bloklardır. Oynatıcıların WebView'sız gösterimi T8.1.6'da karara bağlanır.
+- Tablolar (T8.6.5) ve gömülü içerik (T8.6.7) ayrı bloklardır. Oynatıcılar uygulama içinde oynatılmaz; kapak, başlık ve kaynak gösteren kart dokununca tarayıcıda ya da kendi uygulamasında açılır (`Y4`).
 
 ### 9.2 Eski istemcinin editörü (geçiş bitene kadar)
 Web'de TipTap ve `y-websocket`; mobilde WebView içindeki 10tap ve soket aktarımı (ADR-0019).

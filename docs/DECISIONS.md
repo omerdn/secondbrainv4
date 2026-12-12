@@ -558,7 +558,7 @@
   - Yazı tiplerini Google Fonts CDN'inden yüklemek: üçüncü tarafa istek ve gizlilik riski; reddedildi.
 
 ## ADR-0032 · İstemci tamamen Rust + Slint; web dondurulur
-**Durum:** Koşullu kabul · 2026-12-12 (sahip kararı; epic'ler E8.1–E8.9). Yön kararı ve web'in dondurulması hemen geçerlidir. **Slint'in kesin kabulü T8.1.6'ya (#678) bağlıdır:** spike sonuçları (T8.1.2–T8.1.5) yetersizse E8.2 başlamaz ve seçenekler sahibe götürülür.
+**Durum:** Kabul · 2026-12-12 (sahip kararı; epic'ler E8.1–E8.9). Spike sonuçlarından sonra T8.1.6'da (#678) kesinleşti ([rapor](F8-SPIKE-RAPORU.md)). Windows paketi ve Narrator denemesi onay sırasında yapılmamıştı; #674 ve #676 bunun için açık kaldı.
 
 - **Bağlam:**
   - Bugünkü istemci Expo/React Native'dir: web'de tarayıcıda, masaüstünde Tauri'nin WebView'ında çalışır; mobilde yalnız sayfa editörü WebView'dadır. Masaüstünde boşta yaklaşık 470 MB bellek ölçüldü (0.2.0, macOS, tüm süreçler, tek ölçüm).
@@ -572,7 +572,7 @@
   - **Editör:** Hazır bir zengin metin editörü kullanılmaz. `yrs` belgesi üzerinde kendi editörümüz yazılır; mevcut sayfalar ve `/collab` aynen kullanılır. Metin yerleşimi kütüphanesi T8.1.3'te seçilir.
   - **Kaynak kullanımı:** Düşük CPU ve bellek hedeftir. Sayısal geçme şartı ve ayrı bir ölçüm çalışması yoktur (sahip kararı). Windows için ölçüt, sürümün derlenmesi ve çalışmasıdır; gereken yerde sahip gerçek Windows bilgisayarında dener.
   - **Güncelleme:** Arayüz artık derlenmiş koddur; OTA ile gönderilemez. Her değişiklik yeni paket ister.
-  - **Yapı (öneri; adlar T8.1.6'da kesinleşir):** sunucudan ayrı bir `client/` Cargo workspace'i ve iki tarafın kullandığı ortak sözleşme crate'i (ARCHITECTURE §3.2).
+  - **Yapı:** sunucudan ayrı bir `client/` Cargo workspace'i ve iki tarafın kullandığı ortak sözleşme crate'i (ARCHITECTURE §3.2).
 - **Slint lisansı:**
   - Slint üç lisansla sunulur: GPLv3, ücretsiz (Royalty-free 2.0) ve ticari. Ücretsiz lisans kullanılır.
   - **Atıf şarttır:** ya uygulamanın üst menüsünden ulaşılan "Hakkında" ekranında `AboutSlint` bileşeni ya da herkese açık bir sayfada Slint rozeti gösterilir. Web kapanacağı için `AboutSlint` seçilir (T8.4.5). Bu bileşen dağıtılan ilk pakette de bulunmalıdır.
@@ -581,7 +581,7 @@
   - Tek dil: sunucu ve istemci aynı DTO'ları paylaşır, TypeScript üretimi kalkar.
   - Bedeli: bütün ekranlar yeniden yazılır. React ekosisteminin hazır parçaları (editör, sürükle-bırak, OTA) kaybolur.
   - E-posta doğrulama, şifre sıfırlama ve yasal metin adresleri web uygulamasına dayanıyor; web kapanmadan önce sunucunun verdiği küçük sayfalara taşınır (T8.9.1).
-  - Gömülü oynatıcılar (`Y4`) WebView ister; nasıl gösterileceği T8.1.6'da karara bağlanır.
+  - Gömülü oynatıcılar (`Y4`) WebView ister; uygulama içinde oynatılmazlar, dokununca tarayıcıda ya da kendi uygulamasında açılan kart olurlar (sahip kararı, 2026-12-12).
 - **Etkilenen kayıtlar:**
 
   | ADR | Durum |
@@ -599,7 +599,7 @@
   - **Bugünkü istemcide kalmak:** En ucuz yol; WebView'ın bellek yükü kalıcı olacağı için sahip reddetti.
 
 ## ADR-0033 · Yeni istemcinin platform zemini: Slint 1.19, winit ve Skia
-**Durum:** Öneri · 2026-12-12 (T8.1.2 spike sonucu; kesin kabul T8.1.6'da)
+**Durum:** Kabul · 2026-12-12 (T8.1.2 spike sonucu; sahip onayı T8.1.6)
 
 - **Bağlam:** ADR-0032 istemciyi Slint'e taşıyor. Tek kod tabanının dört platformda derlenip çalıştığını ve hangi çizicinin kullanılacağını denemek gerekiyordu. Deneme uygulaması (`spikes/slint`): giriş, sunucudan 500 satırlık görev listesi, Gündüz/Akşam teması.
 - **Sonuç:**
@@ -620,7 +620,7 @@
   | Görünüm (macOS, 500 satır) | Doğru | Gözle fark yok | Gözle fark yok |
   | Bellek ayak izi (macOS, tek ölçüm) | 123 MB | 145 MB | 108 MB |
 
-- **Karar (öneri):**
+- **Karar:**
   - **Skia** her platformda varsayılan çizicidir: Android zaten başka seçenek vermiyor, tek çizici platformlar arası fark riskini azaltır.
   - **Yazılım çizicisi** masaüstünde yedek olarak pakete girer (ekran kartı sürücüsü sorunlu bilgisayarlar için).
   - Pencere katmanı masaüstünde ve iOS'ta winit, Android'de `android-activity`'dir (NativeActivity).
@@ -635,7 +635,7 @@
   - **Yalnız yazılım çizicisi:** belleği en azdır, ama büyük pencerede ve animasyonda yük işlemciye biner; varsayılan olarak seçilmedi.
 
 ## ADR-0034 · Editör: belge `yrs`, yerleşim `parley`, çizim Slint `Text`
-**Durum:** Öneri · 2026-12-12 (T8.1.3 spike sonucu; kesin kabul T8.1.6'da)
+**Durum:** Kabul · 2026-12-12 (T8.1.3 spike sonucu; sahip onayı T8.1.6)
 
 - **Bağlam:** Slint'te hazır zengin metin düzenleme bileşeni yok (1.19'daki `StyledText` yalnız gösterir). ADR-0032 kendi editörümüzü yazmayı seçti; bunun mümkün olup olmadığı geçişin en büyük riskiydi.
 - **Denenen:** `spikes/slint` içinde paragraf, başlık, kalın/italik, madde ve yapılacaklar listesi, seçim, geri alma ve `/collab` bağlantısı olan bir editör.
@@ -643,7 +643,7 @@
   - **Eş zamanlı düzenleme:** Slint ve bugünkü web editörü aynı sayfada, aynı başlığın içine aynı anda yazdı. Yalnız yazmada 700 harfin 700'ü, yazma ve Enter birlikteyken 696 harfin 696'sı korundu. Silme, biçim, liste ve geri almanın da karıştığı denemelerde iki tarafın belgesi birebir aynı çıktı.
   - **Bilinmeyen içerik:** tablo ve bağlantı kartı, tanınmayan blok, satır içi düğüm, öznitelik ve biçimler korunuyor (200 rastgele senaryo + iki editörlü 79 senaryo, otomatik test).
   - **Yazma gecikmesi:** 10.000 kelimelik sayfada tuş başına belge + yerleşim + ekran modeli ortanca 2,3–3,1 ms, en kötü 4,2 ms (macOS, release). Ekrana çizilene kadar ortanca 7,3 ms, en kötü 12,3 ms (FemtoVG; Skia macOS'ta kare bildirimi vermediği için ölçülemedi).
-- **Karar (öneri):**
+- **Karar:**
   - **Yerleşim `parley` ile yapılır.** Slint 1.19 da içeride aynı kütüphaneyi ve yazı tipi koleksiyonunu kullanır. Her satır parçası, `parley`'in verdiği konuma konan sıradan bir Slint `Text` öğesidir; kendi çizim kodumuz yoktur.
   - **Yazı tipleri gömülü olmalıdır.** Sistem yazı tipinde iki taraf farklı optik boyut seçti ve parçalar üst üste bindi; gömülü Figtree'de birebir oturdu. Tasarım dili zaten gömülü yazı tipi istiyor (ADR-0031).
   - **Girdi gizli bir `TextInput` üzerinden alınır:** odaktaki bloğun düz metnini taşır, klavye, IME ve otomatik düzeltme onun üzerinden gelir, fark belgeye uygulanır.
@@ -662,7 +662,7 @@
   | `cosmic-text` | Olgun ve kendi editör parçası var; ama ayrı bir yazı tipi sistemi ve kendi çizimimizi ister, ölçüleri Slint'inkiyle tutmaz. Denenmedi, belgelerine göre elendi. |
 
 ## ADR-0035 · Mobil metin girişi ve erişilebilirlik: eksikler ve köprüler
-**Durum:** Öneri · 2026-12-12 (T8.1.4 spike sonucu; kesin kabul T8.1.6'da)
+**Durum:** Kabul · 2026-12-12 (T8.1.4 spike sonucu; sahip onayı T8.1.6)
 
 - **Bağlam:** Slint metin alanlarını ve klavyeyi kendisi yönetir. Standart alanların ve kendi editörümüzün (ADR-0034) telefonda yeterli olup olmadığını denemek gerekiyordu.
 - **Deneme ortamı:** Android 17 emülatörü (Gboard, İngilizce), iOS 27 simülatörü (Türkçe Q klavye), macOS. Gerçek telefon denenmedi.
@@ -686,7 +686,7 @@
   | iOS, VoiceOver | Bağdaştırıcı derlemede var; simülatörde VoiceOver olmadığı için denenmedi. |
   | Windows, Narrator | Sahibin bilgisayarında denenecek. |
 
-- **Karar (öneri):**
+- **Karar:**
   - **Editörün seçim tutamaçlarını ve Kes/Kopyala/Yapıştır menüsünü kendimiz çizeriz.** Platformun menüsü yalnız odaktaki `TextInput`'un üstünde açılır; editörde bu alan gizlidir. Aynı kod Android ve iOS'ta çalışır.
   - **Klavye ile belge arasında tek bir eşleme durumu tutulur:** klavyenin gördüğü metin, oluşturulan (henüz kesinleşmemiş) parça ve imleç birlikte değerlendirilir. İlk sürümde metin ve imleç ayrı ayrı gönderiliyordu ve Android'de Enter'dan sonra imleç yanlış yere kayıyordu. Yeni hâli otomatik testle korunuyor.
   - **TalkBack desteği olmadan Android sürümü erişilebilirlik koşulunu (`UX1`) karşılamaz.** Önce upstream beklenir: [slint-ui/slint#14976](https://github.com/slint-ui/slint/pull/14976) çalışan bir uygulama içeriyor ve incelemede. T8.9 öncesine yetişmezse o değişiklik kendi Slint kopyamıza alınır.
@@ -699,7 +699,7 @@
 - **Alternatif:** metin alanlarını platformun yerel bileşenleriyle (Android `EditText`, iOS `UITextView`) Slint penceresinin üstüne koymak. Tüm bu eksikleri kapatır ama iki platforma özgü kod, katman ve kaydırma uyumsuzluğu getirir; upstream ilerlerken gerekmez.
 
 ## ADR-0036 · Kanban, uzun listeler ve hareket Slint'te
-**Durum:** Öneri · 2026-12-12 (T8.1.5 spike sonucu; kesin kabul T8.1.6'da)
+**Durum:** Kabul · 2026-12-12 (T8.1.5 spike sonucu; sahip onayı T8.1.6)
 
 - **Bağlam:** Kanban sürükle-bırak (`G6`), binlerce satırlık listeler ve kısa geçişler (`UX7`) eski istemcide Gesture Handler ve Reanimated ile yapılıyordu (ADR-0018). Slint'te hazır bir pano yok.
 - **Denenen:** sunucudaki 1.000 görev, dört sütun; `spikes/slint`, "Pano" sekmesi.
@@ -716,7 +716,7 @@
   | Android emülatörü, parmak basılıyken | **32–38 kare/sn**; karelerin yarısından çoğu 33 ms. Android'in Ayarlar uygulaması aynı emülatörde 61 kare/sn |
   | iOS simülatörü | Gözle akıcı, ölçülmedi |
 
-- **Karar (öneri):**
+- **Karar:**
   - Hedef ve sıra hesabı Slint'ten bağımsız saf Rust fonksiyonlarıdır; 500 rastgele taşımada kart kaybolmadığı ve sunucuya doğru komşunun gittiği test edilir.
   - Her sütunda sabit sayıda kart öğesi vardır, kaydırınca yalnız gösterdikleri kart değişir. Basışı kartın değil sütunun alanı izler; aksi hâlde kart ekrandan çıkınca sürükleme kopar.
   - **İç içe iki `Flickable` kullanılmaz.** Slint 1.19.1 her birinde basışı 100 ms bekletir; panoda hızlı dikey çekiş dokunma sayılıp kartı açıyordu. Yatay çekişi kendimiz yönetiriz ve pano bir sütuna oturur.

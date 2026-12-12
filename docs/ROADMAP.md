@@ -899,7 +899,7 @@ Kaynak: `design/` (Routune tasarım dili 1.0). Çelişkide PRD esastır (`UX14`)
 - Mevcut sayfalar veri kaybı olmadan açılıyor ve birlikte düzenleniyor.
 - Kurulu kullanıcılar yeni uygulamaya geçti; web uygulaması ve TypeScript kodu kaldırıldı.
 
-> **Kapı:** E8.2–E8.9, T8.1.6 (#678) sahibin onayıyla kapanmadan başlamaz. Görev ve boyutlar o noktada spike sonuçlarına göre güncellenir.
+> **Kapı:** Sahip T8.1.6'yı (#678) 2026-12-12'de onayladı; görev ve boyutlar spike sonuçlarına göre güncellendi ([rapor](F8-SPIKE-RAPORU.md)).
 
 > **Not:** Kaynak kullanımı için ayrı bir ölçüm çalışması ve sayısal geçme şartı yoktur. Linux ve web kapsam dışıdır. Eski istemciye bağlı açık işlerin (F0, F4, F7) durumu sahip kararıyla güncellenir.
 
@@ -939,6 +939,10 @@ Arayüzden bağımsız istemci katmanı: API, gerçek zamanlı kanal, durum, otu
   - Bağımlılık: T8.2.1
 - **T8.2.10** · Cihaz tercihleri ve istemci loglaması · client · S (#688)
   - Bağımlılık: T8.2.1
+- **T8.2.11** · Android'de TalkBack desteği · client · M (#761)
+  - Bağımlılık: T8.2.1
+- **T8.2.12** · Gerçek Android telefonda kare hızı ve metin girişi · client · M (#762)
+  - Bağımlılık: T8.2.1
 
 ### E8.3 · Slint tasarım sistemi (#666)
 Routune tasarım dili 1.0'ın (`design/`, `UX14`) Slint bileşenleri olarak kurulması.
@@ -954,7 +958,7 @@ Routune tasarım dili 1.0'ın (`design/`, `UX14`) Slint bileşenleri olarak kuru
   - Bağımlılık: T8.3.4, T8.2.7
 - **T8.3.6** · Grafikler: ısı haritası, ilerleme ve takip grafiği · client, design · M (#694)
   - Bağımlılık: T8.3.1
-- **T8.3.7** · Klavye, odak, ekran okuyucu ve hareket kuralları · client, design · M (#695)
+- **T8.3.7** · Klavye, odak, ekran okuyucu ve hareket kuralları · client, design · L (#695)
   - Bağımlılık: T8.3.4
 - **T8.3.8** · Bileşen galerisi · design · S (#696)
   - Bağımlılık: T8.3.3, T8.3.4, T8.3.5, T8.3.6
