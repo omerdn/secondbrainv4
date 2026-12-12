@@ -4,15 +4,23 @@ import { useToast } from "@secondbrain/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
+import { useDoneToast } from "./useDoneToast";
+
 /**
  * Completes every open subtask of a task (PRD G3a) and offers "Geri al", which reopens only the
  * ones this call completed. The same key is safe to send again: each subtask has its own.
  */
-export function useCompleteTask(): { complete: (id: string) => void; busy: boolean } {
+export function useCompleteTask(): {
+  complete: (id: string) => void;
+  completing: boolean;
+  /** Completing or taking it back. */
+  busy: boolean;
+} {
   const { t } = useTranslation();
   const api = useApi();
   const client = useQueryClient();
   const toast = useToast();
+  const done = useDoneToast();
   const refresh = (id: string) =>
     Promise.all(
       [["task", id], ["item", id], ["tasks"], ["board"], ["today"], ["goal"]].map((queryKey) =>
@@ -57,15 +65,8 @@ export function useCompleteTask(): { complete: (id: string) => void; busy: boole
           toast.show({ message: t("tasks.alreadyDone", { title }) });
           return;
         }
-        toast.show({
-          message: t("tasks.completed", { title }),
-          tone: "success",
-          action: {
-            label: t("tasks.undo"),
-            onPress: () => {
-              undo.mutate({ id, subtasks });
-            },
-          },
+        done(t("tasks.completed", { title }), () => {
+          undo.mutate({ id, subtasks });
         });
         await refresh(id);
       },
@@ -78,6 +79,7 @@ export function useCompleteTask(): { complete: (id: string) => void; busy: boole
     complete: (id) => {
       if (!complete.isPending) complete.mutate(id);
     },
+    completing: complete.isPending,
     busy: complete.isPending || undo.isPending,
   };
 }

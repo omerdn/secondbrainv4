@@ -23,6 +23,7 @@ import { type ComponentRef, type ReactNode, useCallback, useEffect, useRef, useS
 import { useTranslation } from "react-i18next";
 import { type HostInstance, Pressable, ScrollView, View } from "react-native";
 
+import { TaskRing } from "@/lib/complete-task";
 import { navItem } from "@/lib/shortcuts";
 import {
   autoScrollStep,
@@ -93,13 +94,16 @@ interface Drag {
   origin: Rect;
 }
 
+const isFinished = (card: BoardCard): boolean =>
+  card.subtasks_total > 0 && card.subtasks_done === card.subtasks_total;
+
 /** A task card (design: Görevler): ring, title, steps and the due day. */
 function CardBody({ card, today }: { card: BoardCard; today: string }) {
   const { t } = useTranslation();
   const c = themes[useScheme()];
   const late = isLate(card, today);
   const chip = dueChip(card.due_date, today);
-  const ready = card.subtasks_total > 0 && card.subtasks_done === card.subtasks_total;
+  const ready = isFinished(card);
   const share = card.subtasks_total === 0 ? 0 : card.subtasks_done / card.subtasks_total;
   const months = t("board.monthsShort", { returnObjects: true }) as readonly string[];
   const chipText =
@@ -122,18 +126,8 @@ function CardBody({ card, today }: { card: BoardCard; today: string }) {
         paddingRight: 14,
       }}
     >
-      <View aria-hidden className="items-center" style={{ width: 40, paddingTop: 1 }}>
-        <View
-          style={{
-            width: 20,
-            height: 20,
-            borderRadius: 10,
-            borderWidth: 2,
-            borderColor: late ? c.danger : c["ink-disabled"],
-            backgroundColor: ready ? c.primary : "transparent",
-          }}
-        />
-      </View>
+      {/* The ring itself lies over the card (DraggableCard): a button inside one is no button. */}
+      <View style={{ width: 40 }} />
       <View className="flex-1" style={{ gap: 10 }}>
         <Text weight={600} style={{ fontSize: 15, lineHeight: 22 }}>
           {card.title}
@@ -258,6 +252,9 @@ function DraggableCard({
             <CardBody card={card} today={today} />
           </View>
         </Pressable>
+        <View style={{ position: "absolute", top: 2, left: 5 }}>
+          <TaskRing id={id} title={card.title} done={isFinished(card)} late={isLate(card, today)} />
+        </View>
       </View>
     </DragHandle>
   );

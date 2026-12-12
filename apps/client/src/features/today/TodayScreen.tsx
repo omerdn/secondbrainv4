@@ -33,6 +33,7 @@ import { useTrackerAmounts } from "@/features/routines";
 import { SessionGlanceCard } from "@/features/sessions";
 import { Screen } from "@/features/shell";
 import { WrappedCards } from "@/features/wrapped";
+import { useDoneToast } from "@/lib/complete-task";
 import { addDays, deviceTimeZone, todayIn } from "@/lib/dates";
 import { useOpenItem } from "@/lib/detail";
 import { ModuleWidgets } from "@/lib/modules";
@@ -631,12 +632,16 @@ function RoutineRow({
   const c = themes[useScheme()];
   const id = routine.item.id;
   const { day } = routine;
+  const doneToast = useDoneToast();
   const mark = useIdempotentMutation<RoutineDay, TrackerAmount[] | undefined>(
     (entries, idempotencyKey) =>
       api.routines.complete(id, { date: day.date, entries }, { idempotencyKey }),
     {
       onSuccess: (next) => {
         onMarked(id, next);
+        doneToast(t("routines.marked", { title: routine.item.title }), () => {
+          undo.mutate(undefined);
+        });
       },
     },
   );

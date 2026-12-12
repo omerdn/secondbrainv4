@@ -17,6 +17,7 @@ import { ThemeScope } from "../ThemeProvider";
 import { CardSectionsContext } from "./Card";
 import { IconButton } from "./IconButton";
 import { Text } from "./Text";
+import { ToastOutlet } from "./Toast";
 
 /** Width from which the sheet becomes a centered dialog (tablets, desktop web). */
 export const DIALOG_MIN_WIDTH = 768;
@@ -144,6 +145,7 @@ export function Sheet({
             </View>
           </KeyboardAvoidingView>
         </CardSectionsContext.Provider>
+        <ToastOutlet />
       </ThemeScope>
     </Modal>
   );

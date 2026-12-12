@@ -601,11 +601,27 @@ describe("routine check-in (R4, R8, R9)", () => {
     expect(screen.getByText("Tamamlandı")).toBeTruthy();
     const posts = server.calls.filter((call) => call.method === "POST");
     expect(posts.map((call) => call.body)).toEqual([{ date: today }, { date: today }]);
-    await fireEvent.press(screen.getByRole("button", { name: "Geri al" }));
+    // The card's own button; the notice of each +1 has another.
+    await fireEvent.press(screen.getAllByRole("button", { name: "Geri al" })[0]!);
     expect(await screen.findByText("1 / 2")).toBeTruthy();
     expect(
       server.calls.some((call) => call.method === "DELETE" && call.path.includes(`date=${today}`)),
     ).toBe(true);
+  });
+
+  it("takes a +1 back from its notice (T7.8.17)", async () => {
+    const { server, today } = checkInServer();
+    await open(server, "/routines/r1");
+    await screen.findByText("0 / 2");
+    await fireEvent.press(screen.getByRole("button", { name: "Bugün için +1" }));
+    expect(await screen.findByText(/için \+1 işlendi\.$/)).toBeTruthy();
+    await screen.findByText("1 / 2");
+    await fireEvent.press(screen.getAllByRole("button", { name: "Geri al" }).at(-1)!);
+    expect(await screen.findByText("0 / 2")).toBeTruthy();
+    const undone = server.calls.filter((call) => call.method === "DELETE");
+    expect(undone).toHaveLength(1);
+    expect(undone[0]?.path).toContain(`date=${today}`);
+    expect(screen.queryByText(/için \+1 işlendi\.$/)).toBeNull();
   });
 
   const linkedTracker = {

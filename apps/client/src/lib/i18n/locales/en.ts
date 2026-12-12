@@ -628,6 +628,8 @@ export const en: Catalog = {
     shareConfirm: "Create and share",
   },
   tasks: {
+    complete: "Complete",
+    completeOf: 'Complete "{{title}}"',
     completed: '"{{title}}" is done.',
     alreadyDone: '"{{title}}" is already done.',
     wasDue_one: "Was due yesterday",
@@ -1770,6 +1772,7 @@ export const en: Catalog = {
     },
   },
   routines: {
+    marked: '+1 for "{{title}}" saved.',
     titleExample: "E.g. Morning stretch",
     targetHint: "Raise it for things spread over the day, like water",
     targetLess: "Lower the daily target",
