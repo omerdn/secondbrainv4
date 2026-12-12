@@ -2,7 +2,7 @@ import "../fonts/Figtree_400Regular.ttf";
 import "../fonts/Figtree_400Regular_Italic.ttf";
 import "../fonts/Figtree_700Bold.ttf";
 import "../fonts/Figtree_700Bold_Italic.ttf";
-import { AboutSlint } from "std-widgets.slint";
+import { AboutSlint, TextEdit, LineEdit, ScrollView } from "std-widgets.slint";
 import { Theme } from "theme.slint";
 import { Btn, Field } from "parts.slint";
 import { TaskRow, TasksPage } from "tasks.slint";
@@ -26,7 +26,7 @@ export component App inherits Window {
     in-out property <bool> signed-in;
     in-out property <int> page: 0;
     in property <[TaskRow]> tasks;
-    in property <[string]> pages: ["Görevler", "Sayfa", "Hakkında"];
+    in property <[string]> pages: ["Görevler", "Sayfa", "Alanlar", "Hakkında"];
     callback login;
 
     in property <[PageRow]> page-list;
@@ -92,7 +92,16 @@ export component App inherits Window {
                 property <int> tick: root.field-tick;
                 changed tick => { self.field-select(root.field-anchor, root.field-cursor); self.reveal(); }
             }
-            if root.page == 2: VerticalLayout { vertical-stretch: 1; padding: 40px; AboutSlint { } }
+            // Plain fields for T8.1.4: long press, suggestions, handles, keyboard avoidance, screen reader.
+            if root.page == 2: ScrollView { vertical-stretch: 1; VerticalLayout {
+                padding: 16px; spacing: 12px; alignment: start;
+                Field { label: "Kendi alanımız"; text: "Merhaba İstanbul, ığüşöç"; }
+                LineEdit { accessible-label: "Slint LineEdit"; placeholder-text: "Slint LineEdit"; }
+                TextEdit { height: 160px; accessible-label: "Slint TextEdit"; text: "Çok satırlı alan.\nSeçim tutamaçlarını denemek için uzun basın."; }
+                Field { label: "Parola"; input-type: InputType.password; }
+                for i in 5: Field { label: "Alt alan " + (i + 1); }
+            } }
+            if root.page == 3: VerticalLayout { vertical-stretch: 1; padding: 40px; AboutSlint { } }
         }
     }
 }
