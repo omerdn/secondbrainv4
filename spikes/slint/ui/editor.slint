@@ -1,0 +1,156 @@
+import { Theme } from "theme.slint";
+import { Btn } from "parts.slint";
+
+// All places are in page coordinates and come from Rust; nothing here lays text out.
+export struct RunView { x: length, y: length, size: length, text: string, bold: bool, italic: bool, mono: bool, link: bool, underline: bool, strike: bool, muted: bool, width: length }
+export struct Box { x: length, y: length, w: length, h: length }
+export struct TaskBox { x: length, y: length, block: int, done: bool }
+export struct Foreign { x: length, y: length, h: length, label: string }
+export struct PageRow { id: string, title: string }
+
+component Tool inherits Rectangle {
+    in property <string> label; in property <string> name; in property <bool> on;
+    in property <bool> bold; in property <bool> italic;
+    callback clicked;
+    width: max(40px, t.preferred-width + 18px); height: 40px; border-radius: 10px;
+    background: on ? Theme.primary-soft : ta.pressed ? Theme.surface-hover : transparent;
+    accessible-role: button; accessible-label: name; accessible-checkable: true; accessible-checked: on;
+    accessible-action-default => { root.clicked(); }
+    t := Text { text: label; color: on ? Theme.primary : Theme.ink; font-size: 15px; font-weight: bold ? 800 : 500; font-italic: italic; accessible-role: none; }
+    ta := TouchArea { clicked => { root.clicked(); } }
+}
+
+export component EditorPage inherits Rectangle {
+    in property <[RunView]> runs;
+    in property <[Box]> selection;
+    in property <[TaskBox]> tasks;
+    in property <[Foreign]> foreign;
+    in property <[Box]> quotes;
+    in property <length> page-height;
+    // With a finger a drag scrolls; with a mouse it selects.
+    property <bool> touch: Platform.os == OperatingSystemType.android || Platform.os == OperatingSystemType.ios;
+    in property <length> caret-x; in property <length> caret-y; in property <length> caret-h: 24px;
+    in property <string> status;
+    in property <bool> bold; in property <bool> italic; in property <int> heading; in property <bool> list;
+    // The focused block's plain text, shared with the platform's keyboard.
+    in-out property <string> field-text;
+    out property <length> page-width: min(720px, root.width - 32px);
+    out property <length> view-top: -flick.content-y;
+    out property <length> view-height: flick.height;
+
+    callback field-edited(string, int);
+    callback field-moved(int, int);
+    callback key(KeyEvent) -> bool;
+    callback press(length, length, bool);
+    callback drag(length, length);
+    callback word(length, length);
+    callback view-changed();
+    callback command(string);
+    callback toggle-task(int);
+
+    public function field-select(anchor: int, cursor: int) { input.set-selection-offsets(anchor, cursor); }
+    public function grab() { input.focus(); }
+    public function reveal() {
+        if (root.caret-y + root.caret-h + 24px > -flick.content-y + flick.height) { flick.content-y = -(root.caret-y + root.caret-h + 24px - flick.height); }
+        if (root.caret-y < -flick.content-y) { flick.content-y = -max(0px, root.caret-y - 12px); }
+    }
+    changed page-width => { root.view-changed(); }
+    changed view-top => { root.view-changed(); }
+    changed view-height => { root.view-changed(); root.reveal(); }
+
+    VerticalLayout {
+        Rectangle {
+            height: 48px; background: Theme.surface;
+            HorizontalLayout {
+                padding: 4px; spacing: 2px; alignment: start;
+                Tool { label: "B"; name: "Kalın"; bold: true; on: root.bold; clicked => { root.command("bold"); } }
+                Tool { label: "I"; name: "İtalik"; italic: true; on: root.italic; clicked => { root.command("italic"); } }
+                Tool { label: "H1"; name: "Başlık 1"; on: root.heading == 1; clicked => { root.command("h1"); } }
+                Tool { label: "H2"; name: "Başlık 2"; on: root.heading == 2; clicked => { root.command("h2"); } }
+                Tool { label: "•"; name: "Madde listesi"; on: root.list; clicked => { root.command("bulletList"); } }
+                Tool { label: "☑"; name: "Yapılacaklar"; clicked => { root.command("taskList"); } }
+                Tool { label: "Geri"; name: "Geri al"; clicked => { root.command("undo"); } }
+                Tool { label: "İleri"; name: "Yinele"; clicked => { root.command("redo"); } }
+            }
+            Rectangle { y: parent.height - 1px; height: 1px; background: Theme.border; }
+        }
+        flick := Flickable {
+            interactive: true;
+            content-width: self.width;
+            content-height: max(self.height, root.page-height + 160px);
+            page := Rectangle {
+                x: (flick.width - root.page-width) / 2; width: root.page-width; height: flick.content-height;
+                ta := TouchArea {
+                    x: -parent.x; width: flick.width;
+                    mouse-cursor: text;
+                    property <bool> down;
+                    pointer-event(e) => {
+                        if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left && !root.touch) {
+                            input.focus(); self.down = true;
+                            root.press(self.mouse-x + self.x, self.mouse-y, e.modifiers.shift);
+                        }
+                        if (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) { self.down = false; }
+                    }
+                    moved => { if (self.down) { root.drag(self.mouse-x + self.x, self.mouse-y); } }
+                    // Touch: a tap places the caret, a drag belongs to scrolling.
+                    clicked => { if (!input.has-focus) { input.focus(); } if (!self.down) { root.press(self.pressed-x + self.x, self.pressed-y, false); } }
+                    double-clicked => { self.down = false; root.word(self.pressed-x + self.x, self.pressed-y); }
+                }
+                for q in root.quotes: Rectangle { x: q.x; y: q.y; width: q.w; height: q.h; background: Theme.border; border-radius: 2px; }
+                for s in root.selection: Rectangle { x: s.x; y: s.y; width: s.w; height: s.h; background: Theme.primary.with-alpha(0.25); }
+                for r in root.runs: Text {
+                    x: r.x; y: r.y; text: r.text; font-size: r.size;
+                    font-weight: r.bold ? 700 : 400; font-italic: r.italic;
+                    font-family: r.mono ? "Menlo" : "Figtree";
+                    color: r.link ? Theme.primary : r.muted ? Theme.ink-muted : Theme.ink;
+                    accessible-role: none;
+                    if r.underline: Rectangle { x: 0; y: parent.height * 0.86; width: r.width; height: 1px; background: r.link ? Theme.primary : Theme.ink; }
+                    if r.strike: Rectangle { x: 0; y: parent.height * 0.55; width: r.width; height: 1px; background: Theme.ink; }
+                }
+                for t in root.tasks: Rectangle {
+                    x: t.x - 13px; y: t.y - 10px; width: 44px; height: 44px;
+                    Rectangle { width: 18px; height: 18px; border-radius: 5px; border-width: 2px; border-color: Theme.primary; background: t.done ? Theme.primary : transparent; }
+                    TouchArea { clicked => { root.toggle-task(t.block); } }
+                }
+                for f in root.foreign: Rectangle {
+                    x: f.x; y: f.y; width: root.page-width - f.x; height: f.h; border-radius: 12px; background: Theme.sunken; border-width: 1px; border-color: Theme.border;
+                    Text { x: 14px; text: f.label; color: Theme.ink-muted; font-size: 14px; }
+                }
+                // Receives keys, IME and autocorrect for the focused block; its own drawing is hidden.
+                input := TextInput {
+                    x: root.caret-x; y: root.caret-y; width: max(40px, root.page-width - root.caret-x); height: root.caret-h;
+                    text <=> root.field-text;
+                    single-line: false; wrap: no-wrap;
+                    color: transparent; text-cursor-width: 0px;
+                    selection-background-color: transparent; selection-foreground-color: transparent;
+                    accessible-role: text-input; accessible-label: "Sayfa metni"; accessible-value: self.text;
+                    key-pressed(e) => { if (root.key(e)) { return accept; } reject }
+                    edited => { root.field-edited(self.text, self.cursor-position-byte-offset); }
+                    cursor-position-changed(_) => { root.field-moved(self.anchor-position-byte-offset, self.cursor-position-byte-offset); }
+                }
+                if input.has-focus: Rectangle {
+                    x: root.caret-x; y: root.caret-y; width: 2px; height: root.caret-h; background: Theme.primary;
+                }
+                Text {
+                    visible: input.preedit-text != "";
+                    x: root.caret-x; y: root.caret-y; text: input.preedit-text; font-size: 16px; color: Theme.ink;
+                    Rectangle { y: parent.height - 2px; height: 1px; background: Theme.ink; }
+                }
+            }
+        }
+        Rectangle {
+            height: 26px; background: Theme.surface-2;
+            Text { x: 12px; text: root.status; font-size: 12px; color: Theme.ink-muted; }
+        }
+    }
+}
+
+export component PagesList inherits Rectangle {
+    in property <[PageRow]> pages;
+    callback open(string);
+    VerticalLayout {
+        padding: 16px; spacing: 8px; alignment: start;
+        Text { text: "Sayfalar"; font-size: 28px; font-weight: 700; color: Theme.ink; }
+        for p in root.pages: Btn { text: p.title; primary: false; clicked => { root.open(p.id); } }
+    }
+}

@@ -1,8 +1,13 @@
+import "../fonts/Figtree_400Regular.ttf";
+import "../fonts/Figtree_400Regular_Italic.ttf";
+import "../fonts/Figtree_700Bold.ttf";
+import "../fonts/Figtree_700Bold_Italic.ttf";
 import { AboutSlint } from "std-widgets.slint";
 import { Theme } from "theme.slint";
 import { Btn, Field } from "parts.slint";
 import { TaskRow, TasksPage } from "tasks.slint";
-export { Theme, TaskRow }
+import { EditorPage, PagesList, PageRow, RunView, Box, TaskBox, Foreign } from "editor.slint";
+export { Theme, TaskRow, PageRow, RunView, Box, TaskBox, Foreign }
 
 export component App inherits Window {
     title: "Routune (Slint denemesi)";
@@ -10,6 +15,7 @@ export component App inherits Window {
     preferred-height: 760px;
     min-width: 320px;
     background: Theme.bg;
+    default-font-family: "Figtree";
     default-font-size: 15px;
 
     in-out property <string> server: "http://localhost:8080";
@@ -20,8 +26,23 @@ export component App inherits Window {
     in-out property <bool> signed-in;
     in-out property <int> page: 0;
     in property <[TaskRow]> tasks;
-    in property <[string]> pages: ["Görevler", "Hakkında"];
+    in property <[string]> pages: ["Görevler", "Sayfa", "Hakkında"];
     callback login;
+
+    in property <[PageRow]> page-list;
+    in-out property <bool> editing;
+    callback open-page(string);
+    in property <[RunView]> runs; in property <[Box]> selection; in property <[TaskBox]> task-boxes; in property <[Foreign]> foreign; in property <[Box]> quotes;
+    in property <length> page-height; in property <length> caret-x; in property <length> caret-y; in property <length> caret-h;
+    in property <string> editor-status;
+    in property <bool> bold; in property <bool> italic; in property <int> heading; in property <bool> list;
+    in-out property <string> field-text;
+    out property <length> page-width: 700px; out property <length> view-top; out property <length> view-height: 800px;
+    callback field-edited(string, int); callback field-moved(int, int); callback editor-key(KeyEvent) -> bool;
+    callback press(length, length, bool); callback drag(length, length); callback word(length, length);
+    callback view-changed(); callback command(string); callback toggle-task(int);
+    // Bumped by Rust to push the caret into the platform field and into view.
+    in-out property <int> field-anchor; in-out property <int> field-cursor; in-out property <int> field-tick;
 
     // Content stays inside the safe area and above the software keyboard.
     content := Rectangle {
@@ -55,7 +76,23 @@ export component App inherits Window {
                 }
             }
             if root.page == 0: TasksPage { vertical-stretch: 1; tasks: root.tasks; }
-            if root.page == 1: VerticalLayout { vertical-stretch: 1; padding: 40px; AboutSlint { } }
+            if root.page == 1 && !root.editing: PagesList { vertical-stretch: 1; pages: root.page-list; open(id) => { root.open-page(id); } }
+            if root.page == 1 && root.editing: editor := EditorPage {
+                vertical-stretch: 1;
+                runs: root.runs; selection: root.selection; tasks: root.task-boxes; foreign: root.foreign; quotes: root.quotes;
+                page-height: root.page-height; caret-x: root.caret-x; caret-y: root.caret-y; caret-h: root.caret-h;
+                status: root.editor-status; bold: root.bold; italic: root.italic; heading: root.heading; list: root.list;
+                field-text <=> root.field-text;
+                field-edited(t, c) => { root.field-edited(t, c); } field-moved(a, c) => { root.field-moved(a, c); }
+                key(e) => { root.editor-key(e) }
+                press(x, y, s) => { root.press(x, y, s); } drag(x, y) => { root.drag(x, y); } word(x, y) => { root.word(x, y); }
+                command(c) => { root.command(c); self.grab(); } toggle-task(i) => { root.toggle-task(i); }
+                view-changed => { root.page-width = self.page-width; root.view-top = self.view-top; root.view-height = self.view-height; root.view-changed(); }
+                init => { self.grab(); self.view-changed(); }
+                property <int> tick: root.field-tick;
+                changed tick => { self.field-select(root.field-anchor, root.field-cursor); self.reveal(); }
+            }
+            if root.page == 2: VerticalLayout { vertical-stretch: 1; padding: 40px; AboutSlint { } }
         }
     }
 }

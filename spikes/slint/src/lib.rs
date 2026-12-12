@@ -1,4 +1,5 @@
 //! Slint spike (E8.1): one code base for macOS, Windows, Android and iOS.
+pub mod editor;
 mod net;
 slint::include_modules!();
 
@@ -34,15 +35,25 @@ pub fn run() -> Result<(), slint::PlatformError> {
                 let result = async {
                     let session = net::login(http, &server, &email, &password).await?;
                     let board = session.get("/board").await?;
-                    Ok::<_, net::Failure>((session, board))
+                    let mut pages = Vec::new();
+                    for notebook in session.get("/notebooks").await?.as_array().into_iter().flatten() {
+                        let id = notebook["item"]["id"].as_str().or(notebook["id"].as_str()).unwrap_or_default();
+                        let tree = session.get(&format!("/notebooks/{id}")).await?;
+                        collect_pages(&tree, &mut pages);
+                    }
+                    Ok::<_, net::Failure>((session, board, pages))
                 }.await;
                 let _ = weak.upgrade_in_event_loop(move |app| {
                     app.set_busy(false);
                     match result {
-                        Ok((_session, board)) => {
+                        Ok((session, board, pages)) => {
+                            let ids: Vec<slint::SharedString> = pages.iter().map(|p: &PageRow| p.id.clone()).collect();
+                            app.set_page_list(ModelRc::from(Rc::new(VecModel::from(pages))));
+                            SESSION.set(Some(session));
                             app.set_password("".into());
                             app.set_tasks(task_rows(&board));
                             app.set_signed_in(true);
+                            if let Some(id) = std::env::var("SPIKE_PAGE").ok().and_then(|n| ids.get(n.parse::<usize>().ok()?).cloned()) { app.set_page(1); app.invoke_open_page(id); }
                         }
                         Err(error) => app.set_message(error.to_string().into()),
                     }
@@ -50,6 +61,16 @@ pub fn run() -> Result<(), slint::PlatformError> {
             });
         }
     });
+    editor::view::bind(&app);
+    app.on_open_page({
+        let (weak, handle) = (app.as_weak(), runtime.handle().clone());
+        move |id| if let (Some(app), Some(session)) = (weak.upgrade(), SESSION.with_borrow(Clone::clone)) { editor::view::open(&app, session, id.into(), &handle) }
+    });
+    // Skia on macOS accepts the notifier but never calls it; FemtoVG does (SLINT_BACKEND=winit-femtovg).
+    slint::Timer::single_shot(std::time::Duration::from_secs(1), { let weak = app.as_weak(); move || if let Some(app) = weak.upgrade() {
+        if let Err(error) = app.window().set_rendering_notifier(|state, _| if matches!(state, slint::RenderingState::AfterRendering) && let Some(e) = editor::view::current() { e.drawn(); }) { eprintln!("no frame times: {error}"); }
+    }});
+    let _typing = typing_benchmark(&app);
     if let Some(auto) = auto {
         let mut parts = auto.splitn(3, '|');
         app.set_server(parts.next().unwrap_or_default().into());
@@ -69,7 +90,7 @@ fn snapshot_timer(app: &App) -> Option<slint::Timer> {
     if std::env::var("SPIKE_DARK").is_ok() { app.global::<Theme>().set_dark(true); }
     let timer = slint::Timer::default();
     let weak = app.as_weak();
-    timer.start(slint::TimerMode::SingleShot, std::time::Duration::from_secs(3), move || {
+    timer.start(slint::TimerMode::SingleShot, std::time::Duration::from_secs(std::env::var("SPIKE_WAIT").ok().and_then(|s| s.parse().ok()).unwrap_or(3)), move || {
         let Some(app) = weak.upgrade() else { return };
         match app.window().take_snapshot() {
             Ok(buffer) => {
@@ -82,6 +103,42 @@ fn snapshot_timer(app: &App) -> Option<slint::Timer> {
             Err(error) => eprintln!("snapshot: {error}"),
         }
         let _ = slint::quit_event_loop();
+    });
+    Some(timer)
+}
+
+thread_local! { static SESSION: std::cell::RefCell<Option<net::Session>> = const { std::cell::RefCell::new(None) }; }
+
+/// Pages anywhere in a notebook's answer: objects with a title below a `pages` list.
+fn collect_pages(value: &serde_json::Value, out: &mut Vec<PageRow>) {
+    for page in value["pages"].as_array().into_iter().flatten() {
+        let item = if page["item"].is_object() { &page["item"] } else { page };
+        if let (Some(id), Some(title)) = (item["id"].as_str(), item["title"].as_str()) { out.push(PageRow { id: id.into(), title: title.into() }); }
+        collect_pages(page, out);
+    }
+}
+
+/// SPIKE_TYPE=n: types n letters through the window's own key events and prints the latency.
+fn typing_benchmark(app: &App) -> Option<slint::Timer> {
+    let mut left: usize = std::env::var("SPIKE_TYPE").ok()?.parse().ok()?;
+    let timer = slint::Timer::default();
+    let weak = app.as_weak();
+    let started = std::time::Instant::now();
+    timer.start(slint::TimerMode::Repeated, std::time::Duration::from_millis(60), move || {
+        let (Some(app), Some(editor)) = (weak.upgrade(), editor::view::current()) else { return };
+        if started.elapsed().as_secs() < 6 { return; }
+        if left == 0 {
+            let latency = editor.latency.borrow();
+            let stats = |name: &str, v: &[f32]| { let mut v = v.to_vec(); v.sort_by(f32::total_cmp); if !v.is_empty() { println!("{name}: n={} median={:.2}ms p95={:.2}ms max={:.2}ms", v.len(), v[v.len() / 2], v[v.len() * 95 / 100], v[v.len() - 1]); } };
+            stats("document+layout+model", &latency.model); stats("until drawn", &latency.frame);
+            println!("frames {} · {}", latency.frames, app.get_editor_status());
+            let _ = slint::quit_event_loop();
+            return;
+        }
+        left -= 1;
+        let text: slint::SharedString = ["ı", "ş", "a", " ", "e", "l"][left % 6].into();
+        app.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: text.clone() });
+        app.window().dispatch_event(slint::platform::WindowEvent::KeyReleased { text });
     });
     Some(timer)
 }
