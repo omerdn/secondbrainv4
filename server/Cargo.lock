@@ -2492,14 +2492,18 @@ version = "0.0.0"
 dependencies = [
  "axum",
  "base64 0.23.1",
+ "chrono",
  "chrono-tz",
  "contracts",
  "http-body-util",
  "proptest",
  "reqwest 0.13.5",
+ "serde",
+ "serde_json",
  "thiserror 2.0.21",
  "tokio",
  "tracing",
+ "uuid",
 ]
 
 [[package]]
