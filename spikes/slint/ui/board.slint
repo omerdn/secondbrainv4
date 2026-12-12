@@ -85,6 +85,9 @@ component Column inherits Rectangle {
             accessible-role: button; accessible-label: c.card.title + ", " + c.card.meta;
             accessible-action-default => { root.open(self.index-row); }
         }
+        // While a finger is down, count as animating: Slint's Android loop follows the display's refresh only
+        // then, and otherwise draws once per touch event, which drops every other frame.
+        if root.touch && ta.pressed: Rectangle { width: 1px; height: 1px; x: Math.mod(animation-tick() / 1ms, 2) * 0.01px; }
         if root.gap >= 0: Rectangle { y: max(0px, root.gap * Metrics.card - 6px); height: 3px; border-radius: 2px; background: Theme.primary; }
     }
     Timer { interval: 16ms; running: root.auto != 0; triggered => {
