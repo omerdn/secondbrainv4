@@ -285,7 +285,8 @@ describe("completing a goal by hand (D11)", () => {
     return fakeServer({
       "GET /me": () => json(200, user),
       "GET /items/filter": () => json(200, { items: [goalItem], next_cursor: null }),
-      "GET /access/items/g1/explanation": () => json(200, { permissions, reasons: [{ kind: "owner" }] }),
+      "GET /access/items/g1/explanation": () =>
+        json(200, { permissions, reasons: [{ kind: "owner" }] }),
       "GET /goals/g1": () => json(200, current()),
       "GET /goals/g1/progress": () => json(200, noProgress),
       "PUT /goals/g1/completion": () => {
