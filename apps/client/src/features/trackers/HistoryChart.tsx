@@ -47,10 +47,10 @@ export function HistoryChart({ series, unit }: { series: readonly DayValue[]; un
         })}
       </View>
       <View className="flex-row justify-between">
-        <Text variant="caption" tone="muted">
+        <Text variant="meta" tone="muted">
           {first?.day}
         </Text>
-        <Text variant="caption" tone="muted">
+        <Text variant="meta" tone="muted">
           {last?.day}
         </Text>
       </View>

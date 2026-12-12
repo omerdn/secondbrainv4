@@ -32,7 +32,7 @@ export function ProgressCardBody({
       : t(`${ns}.singleNotDone`)
     : t(`${ns}.partOf`, { part: value, total });
   return (
-    <Text variant="label" tone="muted" className="font-normal">
+    <Text variant="small" tone="muted">
       {text}
     </Text>
   );

@@ -7,9 +7,7 @@ import { useTranslation } from "react-i18next";
 import { useSession } from "./session";
 
 function Pending({ children }: { children?: ReactNode }) {
-  return (
-    <View className="flex-1 items-center justify-center gap-4 bg-background px-4">{children}</View>
-  );
+  return <View className="flex-1 items-center justify-center gap-4 bg-bg px-4">{children}</View>;
 }
 
 /**

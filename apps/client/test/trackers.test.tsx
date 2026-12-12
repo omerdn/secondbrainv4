@@ -409,7 +409,7 @@ describe("deleting entries and trackers (K4)", () => {
     });
     await open(server, "/trackers/t1");
     await fireEvent.press(
-      await screen.findByRole("button", { name: "Kaydı sil: 2026-11-23 30,5 TL" }),
+      await screen.findByRole("button", { name: "Kaydı sil: 23.11.2026 30,5 TL" }),
     );
     expect(server.calls.some((call) => call.method === "DELETE")).toBe(false);
     await fireEvent.press(screen.getByRole("button", { name: "Evet, sil" }));
@@ -451,7 +451,7 @@ describe("deleting entries and trackers (K4)", () => {
       "DELETE /items/t1": () => json(200, { ...item, deleted_at: at }),
     });
     await open(server, "/trackers/t1");
-    expect(await screen.findByRole("button", { name: "Kaydı sil: 2026-11-23 4 TL" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Kaydı sil: 23.11.2026 4 TL" })).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Takibi sil" }));
     await fireEvent.press(screen.getByRole("button", { name: "Çöpe at" }));
     await waitFor(() => {

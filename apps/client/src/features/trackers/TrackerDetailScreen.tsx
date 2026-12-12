@@ -15,6 +15,7 @@ import { View } from "react-native";
 
 import { useSession } from "@/features/auth";
 import { Screen } from "@/features/shell";
+import { formatDay } from "@/lib/dates";
 import { useDetail } from "@/lib/detail";
 import { isOwnerOnly, useItemPermissions } from "@/lib/items";
 import { ItemLinksCard } from "@/lib/links";
@@ -54,7 +55,7 @@ function PeopleProgress({ tracker, summary }: { tracker: Tracker; summary: Track
   const largest = Math.max(...summary.people.map((p) => Number(p.value)), 0);
   return (
     <View className="gap-2 border-t border-border pt-2">
-      <Text variant="caption" tone="muted">
+      <Text variant="meta" tone="muted">
         {t("trackers.sideBySide")}
       </Text>
       {sideBySide(summary.people, me).map((person) => {
@@ -93,10 +94,10 @@ function SummaryCard({ tracker, summary }: { tracker: Tracker; summary: TrackerS
       : t("trackers.period.total");
   return (
     <Card className="gap-2">
-      <Text variant="caption" tone="muted">
+      <Text variant="meta" tone="muted">
         {period}
       </Text>
-      <Text variant="heading">
+      <Text variant="section">
         {t(limit ? "trackers.usedOf" : "trackers.doneOf", {
           value: amount(summary.value ?? "0"),
           target: amount(summary.target_value),
@@ -151,7 +152,9 @@ function EntryForm({ id, unit }: { id: string; unit: string }) {
   };
   return (
     <Card className="gap-3">
-      <Text variant="label">{t("trackers.addEntry")}</Text>
+      <Text variant="small" weight={600}>
+        {t("trackers.addEntry")}
+      </Text>
       <Input
         label={t("trackers.fields.value", { unit })}
         value={value}
@@ -213,13 +216,15 @@ function EntryRow({
   return (
     <View className="gap-1">
       <View className="flex-row items-center justify-between gap-3">
-        <Text variant="caption" tone="muted">
-          {entry.local_date}
+        <Text variant="meta" tone="muted">
+          {formatDay(entry.local_date)}
         </Text>
-        <Text variant="caption" className="flex-1">
+        <Text variant="meta" className="flex-1">
           {entry.note ?? ""}
         </Text>
-        <Text variant="label">{amount}</Text>
+        <Text variant="small" weight={600}>
+          {amount}
+        </Text>
         {!canDelete ? null : confirming ? (
           <>
             <Button
@@ -244,7 +249,7 @@ function EntryRow({
           <IconButton
             icon="delete"
             tone="danger"
-            label={`${t("trackers.deleteEntry")}: ${entry.local_date} ${amount}`}
+            label={`${t("trackers.deleteEntry")}: ${formatDay(entry.local_date)} ${amount}`}
             onPress={() => {
               setConfirming(true);
             }}
@@ -410,7 +415,9 @@ export function TrackerDetailScreen({ id }: { id: string }) {
             )}
             {item.deleted_at === null ? <EntryForm id={id} unit={unit} /> : null}
             <Card className="gap-3">
-              <Text variant="label">{t("trackers.history")}</Text>
+              <Text variant="small" weight={600}>
+                {t("trackers.history")}
+              </Text>
               {history.isSuccess && today !== undefined ? (
                 <HistoryChart series={dailySeries(history.data, aggregation, today)} unit={unit} />
               ) : history.isError ? (

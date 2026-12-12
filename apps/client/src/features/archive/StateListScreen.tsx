@@ -1,7 +1,7 @@
 import { ApiError } from "@secondbrain/api-client";
 import { useApi, useIdempotentMutation } from "@secondbrain/api-client/react";
 import type { Item } from "@secondbrain/api-types";
-import { Button, EmptyState, Text } from "@secondbrain/ui";
+import { Button, EmptyState, Icon, Text } from "@secondbrain/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -66,6 +66,8 @@ function StateList({ state }: { state: "archived" | "trash" }) {
   if (items.data.length === 0) {
     return (
       <EmptyState
+        framed
+        icon={<Icon icon={state === "trash" ? "trash" : "archive"} />}
         title={t(state === "trash" ? "archive.trashEmpty" : "archive.archiveEmpty")}
         description={t(state === "trash" ? "archive.trashHint" : "archive.archiveHint")}
       />
@@ -83,7 +85,7 @@ function StateList({ state }: { state: "archived" | "trash" }) {
             }}
           />
           <View className="flex-row items-center justify-between gap-2">
-            <Text variant="caption" tone="muted">
+            <Text variant="meta" tone="muted">
               {state === "trash" && item.deleted_at !== null
                 ? t("archive.daysLeft", { count: trashDaysLeft(item.deleted_at, now) })
                 : ""}

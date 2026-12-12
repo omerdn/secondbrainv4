@@ -50,7 +50,7 @@ function Reactions({ event }: { event: Activity }) {
                   : "rounded-full border border-border px-2 py-0.5"
               }
             >
-              <Text className="text-sm">{count > 0 ? `${emoji} ${String(count)}` : emoji}</Text>
+              <Text variant="small">{count > 0 ? `${emoji} ${String(count)}` : emoji}</Text>
             </Pressable>
           );
         })}
@@ -88,7 +88,7 @@ export function FriendsActivity({
   if (events.length === 0) return null;
   return (
     <Card className="gap-3">
-      <Text variant="heading">{t("social.friendsActivity")}</Text>
+      <Text variant="section">{t("social.friendsActivity")}</Text>
       {events.map((event) => (
         <View key={event.id} className="gap-2 border-t border-border pt-2">
           <Text>
@@ -97,7 +97,7 @@ export function FriendsActivity({
               title: event.item_title,
             })}
           </Text>
-          <Text variant="caption" tone="muted">
+          <Text variant="meta" tone="muted">
             {formatMoment(event.created_at, dateFormat, i18n.language)}
           </Text>
           <Reactions event={event} />

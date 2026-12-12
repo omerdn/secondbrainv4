@@ -19,7 +19,7 @@ export function PinnedViews() {
   }
   return (
     <View className="gap-0.5 pt-4">
-      <Text variant="caption" tone="muted" className="px-3 pb-1">
+      <Text variant="meta" tone="muted" className="px-3 pb-1">
         {t("views.pinned")}
       </Text>
       {pinned.map((entry) => {
@@ -30,13 +30,18 @@ export function PinnedViews() {
             accessibilityRole="link"
             accessibilityLabel={entry.name}
             accessibilityState={{ selected: active }}
-            className={cx("rounded-md px-3 py-2", active && "bg-surface-raised")}
+            className={cx("rounded-md px-3 py-2", active && "bg-surface")}
             onPress={() => {
               const href = `/views?view=${encodeURIComponent(entry.id)}` as Href;
               router.push(href);
             }}
           >
-            <Text variant="label" tone={active ? "primary" : "default"} numberOfLines={1}>
+            <Text
+              variant="small"
+              weight={600}
+              tone={active ? "primary" : "default"}
+              numberOfLines={1}
+            >
               {entry.name}
             </Text>
           </Pressable>

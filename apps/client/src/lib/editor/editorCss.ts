@@ -24,7 +24,7 @@ export const EDITOR_CSS = `
 .collab-editor .ProseMirror ul[data-type="taskList"] li > label { display: flex; align-items: center; height: 1.7em; flex-shrink: 0; user-select: none; }
 .collab-editor .ProseMirror ul[data-type="taskList"] input[type="checkbox"] { appearance: none; margin: 0; width: 16px; height: 16px; border: 1.5px solid rgb(var(--color-ink) / 0.4); border-radius: 4px; background: rgb(var(--color-surface)); display: grid; place-content: center; cursor: pointer; }
 .collab-editor .ProseMirror ul[data-type="taskList"] input[type="checkbox"]:checked { background: rgb(var(--color-primary)); border-color: rgb(var(--color-primary)); }
-.collab-editor .ProseMirror ul[data-type="taskList"] input[type="checkbox"]:checked::after { content: ""; width: 4px; height: 8px; margin-top: -2px; border: solid rgb(var(--color-primary-foreground)); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.collab-editor .ProseMirror ul[data-type="taskList"] input[type="checkbox"]:checked::after { content: ""; width: 4px; height: 8px; margin-top: -2px; border: solid rgb(var(--color-on-primary)); border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .collab-editor .ProseMirror ul[data-type="taskList"] input[type="checkbox"]:focus-visible { outline: 2px solid rgb(var(--color-primary)); outline-offset: 1px; }
 .collab-editor .ProseMirror ul[data-type="taskList"] li[data-checked="true"] > div { opacity: 0.6; text-decoration: line-through; }
 .collab-editor .ProseMirror ul[data-type="taskList"] li > div { flex: 1; }

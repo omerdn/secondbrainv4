@@ -32,7 +32,7 @@ function Section({
 }) {
   return (
     <Card className="gap-2">
-      <Text variant="heading">{title}</Text>
+      <Text variant="section">{title}</Text>
       {children.length === 0 ? <Text tone="muted">{empty}</Text> : children}
     </Card>
   );
@@ -113,7 +113,7 @@ export function TeamDashboardScreen({ id }: { id: string }) {
           <Section title={t("teams.dashboard.goals")} empty={t("teams.dashboard.noGoals")}>
             {board.data.goals.map((goal) => (
               <Row key={goal.item.id} item={goal.item}>
-                <Text variant="caption" tone="muted">
+                <Text variant="meta" tone="muted">
                   {t("teams.dashboard.goalLine", {
                     actual: percent(goal.actual),
                     pace: percent(goal.pace),
@@ -128,7 +128,7 @@ export function TeamDashboardScreen({ id }: { id: string }) {
           >
             {board.data.routines.map((routine) => (
               <Row key={routine.item.id} item={routine.item}>
-                <Text variant="caption" tone="muted">
+                <Text variant="meta" tone="muted">
                   {t("teams.dashboard.adherence", {
                     complete: routine.complete,
                     scheduled: routine.scheduled,
@@ -140,7 +140,7 @@ export function TeamDashboardScreen({ id }: { id: string }) {
           <Section title={t("teams.dashboard.overdue")} empty={t("teams.dashboard.noOverdue")}>
             {board.data.overdue.map((task) => (
               <Row key={task.item.id} item={task.item}>
-                <Text variant="caption" tone="danger">
+                <Text variant="meta" tone="danger">
                   {t("teams.dashboard.dueLine", {
                     date: formatDayAs(task.due_date, dateFormat),
                     done: task.done,

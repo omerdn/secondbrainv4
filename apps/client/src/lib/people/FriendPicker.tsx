@@ -59,7 +59,7 @@ export function FriendChecklist<T extends Pickable>({
                 checked ? "border-primary bg-primary" : "border-border",
               )}
             >
-              {checked ? <Text variant="caption">✓</Text> : null}
+              {checked ? <Text variant="meta">✓</Text> : null}
             </View>
             <Text className="flex-1" numberOfLines={1}>
               {friend.display_name}

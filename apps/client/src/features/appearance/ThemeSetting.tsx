@@ -1,4 +1,4 @@
-import { Button, Card, Text } from "@secondbrain/ui";
+import { Card, SegmentedControl, Text } from "@secondbrain/ui";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
@@ -12,27 +12,27 @@ export function ThemeSetting() {
   return (
     <Card className="gap-3">
       <View className="gap-1">
-        <Text variant="label">{t("settings.theme.title")}</Text>
-        <Text variant="caption" tone="muted">
+        <Text variant="small" weight={600}>
+          {t("settings.theme.title")}
+        </Text>
+        <Text variant="meta" tone="muted">
           {t("settings.theme.hint")}
         </Text>
-        <Text variant="caption" tone="muted">
+        <Text variant="meta" tone="muted">
           {t("settings.theme.autoHint")}
         </Text>
       </View>
-      <View className="flex-row flex-wrap gap-2" accessibilityRole="radiogroup">
-        {THEME_PREFERENCES.map((option) => (
-          <Button
-            key={option}
-            title={t(`settings.theme.${option}`)}
-            variant={preference === option ? "primary" : "secondary"}
-            accessibilityRole="radio"
-            accessibilityState={{ checked: preference === option }}
-            onPress={() => {
-              if (preference !== option) choose(option);
-            }}
-          />
-        ))}
+      <View style={{ maxWidth: 440 }}>
+        <SegmentedControl
+          label={t("settings.theme.title")}
+          segments={THEME_PREFERENCES.map((option) => ({
+            value: option,
+            label: t(`settings.theme.${option}`),
+          }))}
+          value={preference}
+          onChange={choose}
+          fill
+        />
       </View>
     </Card>
   );

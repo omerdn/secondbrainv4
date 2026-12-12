@@ -1,4 +1,4 @@
-import { IconButton, Text, cx } from "@secondbrain/ui";
+import { cx, IconButton, Text, textStyle, themes, useScheme } from "@secondbrain/ui";
 import { type ComponentRef, type ReactNode, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { TextInput, type TextInputKeyPressEvent, View } from "react-native";
@@ -33,6 +33,7 @@ export function TimeField({
   action?: ReactNode;
 }) {
   const { t } = useTranslation();
+  const c = themes[useScheme()];
   const minuteRef = useRef<ComponentRef<typeof TextInput>>(null);
   const set = (unit: Unit, value: string) => {
     if (unit === "hour") onChange(value, minute);
@@ -48,7 +49,7 @@ export function TimeField({
     return (
       <View className="flex-row items-center gap-1">
         <TextInput
-          style={{ width: 56 }}
+          style={[textStyle("body"), { width: 56, lineHeight: undefined, borderRadius: 12 }]}
           ref={unit === "minute" ? minuteRef : undefined}
           accessibilityLabel={`${label}: ${name}`}
           role="spinbutton"
@@ -64,11 +65,11 @@ export function TimeField({
           keyboardType="number-pad"
           maxLength={unit === "minute" ? 2 : 4}
           placeholder={unit === "hour" ? "08" : "00"}
-          placeholderTextColor="rgb(107 114 128)"
+          placeholderTextColor={c["ink-subtle"]}
           value={value}
           selectTextOnFocus
           className={cx(
-            "min-h-10 rounded-md border bg-surface-raised px-2 py-2 text-center text-base text-foreground",
+            "min-h-11 border bg-surface px-2 py-2 text-center text-ink",
             error !== undefined ? "border-danger" : "border-border",
           )}
           onChangeText={(raw) => {
@@ -116,17 +117,19 @@ export function TimeField({
 
   return (
     <View className="gap-1.5">
-      <Text variant="label">{label}</Text>
+      <Text variant="small" weight={600}>
+        {label}
+      </Text>
       <View className="flex-row items-center gap-1">
         {field("hour")}
-        <Text className="text-lg" accessibilityElementsHidden importantForAccessibility="no">
+        <Text variant="section" accessibilityElementsHidden importantForAccessibility="no">
           :
         </Text>
         {field("minute")}
         {action}
       </View>
       {error !== undefined ? (
-        <Text variant="caption" tone="danger" accessibilityLiveRegion="polite">
+        <Text variant="meta" tone="danger" accessibilityLiveRegion="polite">
           {error}
         </Text>
       ) : null}

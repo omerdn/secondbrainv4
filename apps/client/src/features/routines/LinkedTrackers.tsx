@@ -30,7 +30,7 @@ function Check({
           checked ? "border-primary bg-primary" : "border-border",
         )}
       >
-        {checked ? <Text variant="caption">✓</Text> : null}
+        {checked ? <Text variant="meta">✓</Text> : null}
       </View>
       <Text className="flex-1" numberOfLines={1}>
         {label}
@@ -79,7 +79,7 @@ export function LinkedTrackersField({
       />
       {value === null ? null : (
         <View className="gap-1 pl-7">
-          <Text variant="caption" tone="muted">
+          <Text variant="meta" tone="muted">
             {t("routines.linked.hint")}
           </Text>
           {trackers.isPending ? (
@@ -139,7 +139,9 @@ export function LinkedTrackersCard({ routine, me }: { routine: Routine; me: stri
   const live = routine.item.deleted_at === null;
   return (
     <Card className="gap-2">
-      <Text variant="label">{t("routines.linked.title")}</Text>
+      <Text variant="small" weight={600}>
+        {t("routines.linked.title")}
+      </Text>
       {editing !== null ? (
         <>
           <LinkedTrackersField

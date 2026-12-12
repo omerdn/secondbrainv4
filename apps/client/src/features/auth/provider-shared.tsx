@@ -24,7 +24,7 @@ export function OrDivider() {
   return (
     <View className="flex-row items-center gap-3">
       <View className="h-px flex-1 bg-border" />
-      <Text variant="caption" tone="muted">
+      <Text variant="meta" tone="muted">
         {t("auth.providers.or")}
       </Text>
       <View className="h-px flex-1 bg-border" />

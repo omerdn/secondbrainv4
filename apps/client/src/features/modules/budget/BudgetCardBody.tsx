@@ -21,7 +21,7 @@ export function BudgetCardBody({ item }: { item: Item }) {
   const money = (value: string) => `${formatAmount(value, i18n.language)} TL`;
   return (
     <>
-      <Text variant="label" tone="muted" className="font-normal">
+      <Text variant="small" tone="muted">
         {t("budget.spentOf", {
           spent: money(month.data.value ?? "0"),
           limit: money(month.data.target_value),

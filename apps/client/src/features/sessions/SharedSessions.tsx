@@ -95,7 +95,7 @@ export function SessionList() {
   return (
     <>
       <Card className="gap-3">
-        <Text variant="heading">{t("sessions.list.title")}</Text>
+        <Text variant="section">{t("sessions.list.title")}</Text>
         {loading ? (
           <Text tone="muted">{t("common.loading")}</Text>
         ) : personal === null && sessions.length === 0 ? (
@@ -105,7 +105,7 @@ export function SessionList() {
           <View className="flex-row items-center justify-between gap-2 border-t border-border pt-2">
             <View className="flex-1 gap-0.5">
               <Text>{t("sessions.list.personal")}</Text>
-              <Text variant="caption" tone="muted">
+              <Text variant="meta" tone="muted">
                 {stateOf(personal)}
               </Text>
             </View>
@@ -131,7 +131,7 @@ export function SessionList() {
             >
               <View className="flex-1 gap-0.5">
                 <Text>{t("sessions.shared.with", { names: people })}</Text>
-                <Text variant="caption" tone="muted">
+                <Text variant="meta" tone="muted">
                   {stateOf(session)}
                 </Text>
               </View>
@@ -169,7 +169,7 @@ export function SessionList() {
           />
         </View>
         {names.length === 0 && friends.isSuccess ? (
-          <Text variant="caption" tone="muted">
+          <Text variant="meta" tone="muted">
             {t("sessions.shared.needFriends")}
           </Text>
         ) : null}
@@ -181,7 +181,7 @@ export function SessionList() {
       </Card>
       {(invitations.data ?? []).length > 0 ? (
         <Card className="gap-3">
-          <Text variant="heading">{t("sessions.shared.title")}</Text>
+          <Text variant="section">{t("sessions.shared.title")}</Text>
           <Text tone="muted">{t("sessions.shared.hint")}</Text>
           {(invitations.data ?? []).map((invitation) => {
             const from = participantName(invitation.invited_by, null, names, labels);
@@ -240,13 +240,13 @@ export function Participants({ session, me }: { session: WorkSession; me: string
   const labels = { you: t("sessions.shared.you"), someone: t("sessions.shared.someone") };
   return (
     <Card className="gap-2">
-      <Text variant="heading">{t("sessions.shared.participants")}</Text>
+      <Text variant="section">{t("sessions.shared.participants")}</Text>
       {session.participants.map((id) => (
         <Text key={id}>{participantName(id, me, names, labels)}</Text>
       ))}
       {candidates.length > 0 ? (
         <View className="gap-2 border-t border-border pt-2">
-          <Text variant="caption" tone="muted">
+          <Text variant="meta" tone="muted">
             {t("sessions.shared.inviteHint")}
           </Text>
           <FriendPicker

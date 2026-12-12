@@ -51,7 +51,7 @@
   }
 
   *:hover {
-    scrollbar-color: rgb(var(--color-muted)) transparent;
+    scrollbar-color: rgb(var(--color-ink-subtle)) transparent;
   }
 
   /* Engines without `scrollbar-color` (older Safari). */
@@ -73,6 +73,6 @@
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    background-color: rgb(var(--color-muted));
+    background-color: rgb(var(--color-ink-subtle));
   }
 }

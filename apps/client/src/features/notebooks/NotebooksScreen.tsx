@@ -165,14 +165,18 @@ function NotebookNode({
         className="flex-row items-center gap-2"
       >
         <Text>{expanded ? "▾" : "▸"}</Text>
-        <Text className="flex-1 font-semibold">{item.title}</Text>
+        <Text weight={600} className="flex-1">
+          {item.title}
+        </Text>
         {notebook.shared ? (
           <View className="rounded-full bg-primary/15 px-2 py-0.5">
-            <Text className="text-xs font-semibold text-primary">{t("notebooks.shared")}</Text>
+            <Text variant="meta" weight={600} className="text-primary">
+              {t("notebooks.shared")}
+            </Text>
           </View>
         ) : null}
         {notebook.is_default ? (
-          <Text tone="muted" className="text-sm">
+          <Text variant="small" tone="muted">
             {t("notebooks.default")}
           </Text>
         ) : null}

@@ -45,7 +45,7 @@ function Meals({ limit }: { limit: CalorieLimit }) {
   if (!meals.isSuccess || meals.data.items.length === 0) return null;
   return (
     <View className="gap-1 border-t border-border pt-2">
-      <Text variant="caption" tone="muted">
+      <Text variant="meta" tone="muted">
         {t("calories.todaysMeals")}
       </Text>
       {meals.data.items.map((meal) => (
@@ -94,7 +94,7 @@ function LimitCard({ limit }: { limit: CalorieLimit }) {
   return (
     <Card className="gap-2">
       <View className="flex-row flex-wrap items-center justify-between gap-2">
-        <Text className="font-semibold">{item.title}</Text>
+        <Text weight={600}>{item.title}</Text>
         <Button
           title={t("calories.history")}
           variant="ghost"
@@ -105,7 +105,7 @@ function LimitCard({ limit }: { limit: CalorieLimit }) {
           }}
         />
       </View>
-      <Text variant="heading">
+      <Text variant="section">
         {t("calories.todayOf", { value: today.value ?? "0", limit: today.target_value })}
       </Text>
       <DayBar value={today.value} limit={today.target_value} over={today.over_limit} />
@@ -183,7 +183,9 @@ function NewLimit() {
   };
   return (
     <Card className="gap-3">
-      <Text variant="label">{t("calories.new")}</Text>
+      <Text variant="small" weight={600}>
+        {t("calories.new")}
+      </Text>
       <Input
         label={t("calories.name")}
         value={name}

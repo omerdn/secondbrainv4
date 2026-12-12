@@ -81,7 +81,11 @@ export function ConsentCheckbox({
             checked ? "border-primary bg-primary" : "border-border"
           }`}
         >
-          {checked ? <Text className="text-xs text-primary-foreground">✓</Text> : null}
+          {checked ? (
+            <Text variant="meta" className="text-on-primary">
+              ✓
+            </Text>
+          ) : null}
         </View>
         <Text className="shrink">{t("auth.legal.accept")}</Text>
       </Pressable>

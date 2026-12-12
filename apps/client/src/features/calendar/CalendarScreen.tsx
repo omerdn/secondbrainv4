@@ -1,6 +1,18 @@
 import { useApi } from "@secondbrain/api-client/react";
 import type { Calendar, Item } from "@secondbrain/api-types";
-import { Button, Card, EmptyState, Text } from "@secondbrain/ui";
+import {
+  Button,
+  Card,
+  EmptyState,
+  IconButton,
+  SegmentedControl,
+  StatePressable,
+  Text,
+  themes,
+  useBreakpoint,
+  useScheme,
+  webTransition,
+} from "@secondbrain/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -9,6 +21,8 @@ import { Pressable, View } from "react-native";
 import { Screen } from "@/features/shell";
 import { deviceTimeZone, todayIn } from "@/lib/dates";
 import { useOpenItem } from "@/lib/detail";
+import { kindLook, KindTile } from "@/lib/items";
+import { navItem } from "@/lib/shortcuts";
 import { useTagFilter } from "@/lib/tag-filter";
 
 import {
@@ -80,33 +94,23 @@ export function CalendarScreen() {
 
   return (
     <Screen title={t("nav.calendar")}>
-      <View className="flex-row flex-wrap items-center justify-between gap-2">
-        <View className="flex-row gap-2">
-          {VIEWS.map((v) => (
-            <Pressable
-              key={v}
-              accessibilityRole="radio"
-              accessibilityState={{ selected: view === v }}
-              accessibilityLabel={t(`calendar.views.${v}`)}
-              onPress={() => {
-                setView(v);
-              }}
-              className={`rounded-full border px-3 py-1.5 ${
-                view === v ? "border-primary bg-primary/10" : "border-border"
-              }`}
-            >
-              <Text>{t(`calendar.views.${v}`)}</Text>
-            </Pressable>
-          ))}
-        </View>
+      <View className="flex-row flex-wrap items-center gap-3">
+        <Text variant="section" accessibilityRole="header" testID="calendar-title">
+          {title}
+        </Text>
         <View className="flex-row items-center gap-1">
-          <Button
-            title="‹"
-            accessibilityLabel={t("calendar.previous")}
-            variant="ghost"
-            size="sm"
+          <IconButton
+            icon="back"
+            label={t("calendar.previous")}
             onPress={() => {
               setAnchor(shift(view, anchor, -1));
+            }}
+          />
+          <IconButton
+            icon="forward"
+            label={t("calendar.next")}
+            onPress={() => {
+              setAnchor(shift(view, anchor, 1));
             }}
           />
           <Button
@@ -117,20 +121,16 @@ export function CalendarScreen() {
               setAnchor(today);
             }}
           />
-          <Button
-            title="›"
-            accessibilityLabel={t("calendar.next")}
-            variant="ghost"
-            size="sm"
-            onPress={() => {
-              setAnchor(shift(view, anchor, 1));
-            }}
+        </View>
+        <View className="md:ml-auto">
+          <SegmentedControl
+            label={t("nav.calendar")}
+            segments={VIEWS.map((v) => ({ value: v, label: t(`calendar.views.${v}`) }))}
+            value={view}
+            onChange={setView}
           />
         </View>
       </View>
-      <Text variant="heading" accessibilityRole="header" testID="calendar-title">
-        {title}
-      </Text>
 
       {calendar.isPending ? (
         <Text tone="muted">{t("common.loading")}</Text>
@@ -174,32 +174,73 @@ export function CalendarScreen() {
   );
 }
 
-function EntryRow({ entry, onItem }: { entry: Entry; onItem: (item: Item) => void }) {
+/** One item of a day: its kind's tile, title and why it is on that day. */
+function CalendarRow({
+  item,
+  label,
+  done,
+  divided,
+  onItem,
+}: {
+  item: Item;
+  label: string;
+  done: boolean;
+  divided: boolean;
+  onItem: (item: Item) => void;
+}) {
   const { t } = useTranslation();
-  const label = t(`calendar.kinds.${entry.kind}`);
-  const done = entry.done ? ` · ${t("calendar.done")}` : "";
+  const c = themes[useScheme()];
   return (
-    <Pressable
+    <StatePressable
+      {...navItem(item.kind, item.id)}
       accessibilityRole="link"
-      accessibilityLabel={`${label}: ${entry.item.title}${done}`}
+      accessibilityLabel={`${label}: ${item.title}${done ? ` · ${t("calendar.done")}` : ""}`}
       onPress={() => {
-        onItem(entry.item);
+        onItem(item);
       }}
-      className="flex-row items-center gap-2 border-t border-border py-2"
+      className="flex-row items-center"
+      style={({ hovered }) => ({
+        gap: 14,
+        paddingVertical: 10,
+        paddingHorizontal: 8,
+        marginHorizontal: -8,
+        borderRadius: 12,
+        borderTopWidth: divided ? 1 : 0,
+        borderTopColor: c.divider,
+        backgroundColor: hovered ? c["surface-hover"] : "transparent",
+        ...webTransition(),
+      })}
     >
-      <Text variant="caption" tone="muted" className="w-24">
-        {label}
-      </Text>
-      <Text
-        className={`flex-1 ${entry.done ? "line-through" : ""}`}
-        tone={entry.done ? "muted" : "default"}
-        numberOfLines={2}
-      >
-        {entry.done ? "✓ " : ""}
-        {entry.item.title}
-      </Text>
-    </Pressable>
+      <KindTile kind={item.kind} size={36} />
+      <View className="flex-1">
+        <Text
+          variant="item"
+          className={done ? "line-through" : undefined}
+          tone={done ? "muted" : "default"}
+          numberOfLines={2}
+        >
+          {item.title}
+        </Text>
+        <Text variant="meta" weight={400} tone="muted">
+          {done ? `${label} · ${t("calendar.done")}` : label}
+        </Text>
+      </View>
+    </StatePressable>
   );
+}
+
+function EntryRows({ entries, onItem }: { entries: Entry[]; onItem: (item: Item) => void }) {
+  const { t } = useTranslation();
+  return entries.map((entry, index) => (
+    <CalendarRow
+      key={entry.key}
+      item={entry.item}
+      label={t(`calendar.kinds.${entry.kind}`)}
+      done={entry.done}
+      divided={index > 0}
+      onItem={onItem}
+    />
+  ));
 }
 
 /** Tasks and goals that run through the shown days without an entry on them (C1). */
@@ -216,34 +257,17 @@ function RunningCard({
   if (running.length === 0) return null;
   return (
     <Card className="gap-1">
-      <Text variant="heading">{title}</Text>
-      {running.map((entry) => {
-        const label = t(`calendar.runningKinds.${entry.kind}`);
-        const done = entry.done ? ` · ${t("calendar.done")}` : "";
-        return (
-          <Pressable
-            key={entry.item.id}
-            accessibilityRole="link"
-            accessibilityLabel={`${label}: ${entry.item.title}${done}`}
-            onPress={() => {
-              onItem(entry.item);
-            }}
-            className="flex-row items-center gap-2 border-t border-border py-2"
-          >
-            <Text variant="caption" tone="muted" className="w-24">
-              {label}
-            </Text>
-            <Text
-              className={`flex-1 ${entry.done ? "line-through" : ""}`}
-              tone={entry.done ? "muted" : "default"}
-              numberOfLines={2}
-            >
-              {entry.done ? "✓ " : ""}
-              {entry.item.title}
-            </Text>
-          </Pressable>
-        );
-      })}
+      <Text variant="section">{title}</Text>
+      {running.map((entry, index) => (
+        <CalendarRow
+          key={entry.item.id}
+          item={entry.item}
+          label={t(`calendar.runningKinds.${entry.kind}`)}
+          done={entry.done}
+          divided={index > 0}
+          onItem={onItem}
+        />
+      ))}
     </Card>
   );
 }
@@ -266,7 +290,7 @@ function DayList({
         {entries.length === 0 ? (
           <Text tone="muted">{t("calendar.emptyDay")}</Text>
         ) : (
-          entries.map((entry) => <EntryRow key={entry.key} entry={entry} onItem={onItem} />)
+          <EntryRows entries={entries} onItem={onItem} />
         )}
       </Card>
       <RunningCard title={t("calendar.running")} running={running} onItem={onItem} />
@@ -302,16 +326,16 @@ function WeekList({
               onDay(day);
             }}
           >
-            <Text variant="label" tone={day === today ? "primary" : "default"}>
+            <Text variant="small" weight={600} tone={day === today ? "primary" : "default"}>
               {formatDay(day, locale, { weekday: "long", day: "numeric", month: "short" })}
             </Text>
           </Pressable>
           {entries.length === 0 ? (
-            <Text variant="caption" tone="muted">
+            <Text variant="meta" tone="muted">
               {t("calendar.nothing")}
             </Text>
           ) : (
-            entries.map((entry) => <EntryRow key={entry.key} entry={entry} onItem={onItem} />)
+            <EntryRows entries={entries} onItem={onItem} />
           )}
         </Card>
       ))}
@@ -338,28 +362,49 @@ function MonthGrid({
   onDay: (day: string) => void;
 }) {
   const { t } = useTranslation();
+  const c = themes[useScheme()];
   const byDay = entriesByDay(calendar, calendar.from, calendar.to);
   const weeks = weeksOf(calendar.from, calendar.to);
   const month = anchor.slice(0, 7);
   const names = (weeks[0] ?? []).map((day) => formatDay(day, locale, { weekday: "short" }));
+  // A phone's cells are too narrow for titles: a dot per item, in its kind's color.
+  const compact = useBreakpoint() === "compact";
   return (
-    <View className="overflow-hidden rounded-lg border border-border">
-      <View className="flex-row border-b border-border">
+    <View
+      className="overflow-hidden"
+      style={{
+        borderRadius: 16,
+        borderWidth: 1,
+        borderColor: c.border,
+        backgroundColor: c.surface,
+      }}
+    >
+      <View className="flex-row" style={{ backgroundColor: c["surface-hover"] }}>
         {names.map((name) => (
-          <Text key={name} variant="caption" tone="muted" className="flex-1 py-1 text-center">
+          <Text
+            key={name}
+            variant="eyebrow"
+            tone="subtle"
+            className="flex-1 text-center"
+            style={{ paddingVertical: 10 }}
+          >
             {name}
           </Text>
         ))}
       </View>
       {weeks.map((week) => (
-        <View key={week[0]} className="flex-row border-b border-border">
-          {week.map((day) => {
+        <View
+          key={week[0]}
+          className="flex-row"
+          style={{ borderTopWidth: 1, borderTopColor: c.divider }}
+        >
+          {week.map((day, index) => {
             const entries = byDay.get(day) ?? [];
             const inMonth = day.startsWith(month);
             const shown = entries.slice(0, CELL_ENTRIES);
             const more = entries.length - shown.length;
             return (
-              <Pressable
+              <StatePressable
                 key={day}
                 accessibilityRole="button"
                 accessibilityLabel={t("calendar.cell", {
@@ -369,34 +414,103 @@ function MonthGrid({
                 onPress={() => {
                   onDay(day);
                 }}
-                className={`min-h-20 flex-1 gap-0.5 border-r border-border p-1 ${
-                  day === today ? "bg-primary/10" : ""
-                }`}
+                className="flex-1"
+                style={({ hovered }) => ({
+                  gap: 3,
+                  minWidth: 0,
+                  minHeight: compact ? 64 : 112,
+                  padding: compact ? 4 : 6,
+                  borderLeftWidth: index === 0 ? 0 : 1,
+                  borderLeftColor: c.divider,
+                  backgroundColor: hovered
+                    ? c["surface-hover"]
+                    : inMonth
+                      ? "transparent"
+                      : c["surface-sunken"],
+                  ...webTransition(),
+                })}
               >
-                <Text
-                  variant="caption"
-                  tone={day === today ? "primary" : inMonth ? "default" : "muted"}
+                <View
+                  className="items-center justify-center self-start"
+                  style={{
+                    minWidth: 24,
+                    height: 24,
+                    borderRadius: 12,
+                    backgroundColor: day === today ? c.primary : "transparent",
+                  }}
                 >
-                  {Number(day.slice(8))}
-                </Text>
-                {shown.map((entry) => (
                   <Text
-                    key={entry.key}
-                    variant="caption"
-                    numberOfLines={1}
-                    tone="muted"
-                    className={entry.done ? "line-through" : ""}
+                    variant="meta"
+                    weight={day === today ? 700 : 500}
+                    tone="inherit"
+                    numeric
+                    style={{
+                      color:
+                        day === today ? c["on-primary"] : inMonth ? c["ink-2"] : c["ink-subtle"],
+                    }}
                   >
-                    {entry.done ? "✓ " : ""}
-                    {entry.item.title}
+                    {Number(day.slice(8))}
                   </Text>
-                ))}
+                </View>
+                {compact ? (
+                  <View className="flex-row flex-wrap" style={{ gap: 3, paddingHorizontal: 4 }}>
+                    {shown.map((entry) => (
+                      <View
+                        key={entry.key}
+                        style={{
+                          width: 6,
+                          height: 6,
+                          borderRadius: 3,
+                          backgroundColor: entry.done
+                            ? c["border-strong"]
+                            : c[kindLook(entry.item.kind).fg],
+                        }}
+                      />
+                    ))}
+                  </View>
+                ) : (
+                  shown.map((entry) => {
+                    const look = kindLook(entry.item.kind);
+                    return (
+                      <View
+                        key={entry.key}
+                        style={{
+                          borderRadius: 6,
+                          paddingHorizontal: 6,
+                          paddingVertical: 1,
+                          backgroundColor: entry.done ? c["surface-2"] : c[look.bg],
+                        }}
+                      >
+                        <Text
+                          variant="meta"
+                          weight={500}
+                          numberOfLines={1}
+                          tone="inherit"
+                          className={entry.done ? "line-through" : undefined}
+                          style={{
+                            fontSize: 12,
+                            lineHeight: 18,
+                            color: entry.done ? c["ink-muted"] : c[look.fg],
+                          }}
+                        >
+                          {entry.item.title}
+                        </Text>
+                      </View>
+                    );
+                  })
+                )}
                 {more > 0 ? (
-                  <Text variant="caption" tone="primary">
-                    {t("calendar.more", { count: more })}
+                  <Text
+                    variant="meta"
+                    weight={600}
+                    tone="muted"
+                    numberOfLines={1}
+                    style={{ fontSize: 12, lineHeight: 16, paddingHorizontal: compact ? 4 : 6 }}
+                  >
+                    {compact ? `+${String(more)}` : t("calendar.more", { count: more })}
                   </Text>
                 ) : null}
-              </Pressable>
+              </StatePressable>
             );
           })}
         </View>

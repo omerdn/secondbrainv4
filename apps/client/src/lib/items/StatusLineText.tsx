@@ -23,7 +23,7 @@ export function StatusLineText({
           ? t("items.statusLine.yesterday")
           : t("items.statusLine.daysAgo", { count: days });
   return (
-    <Text variant="label" className="font-normal" numberOfLines={2} testID="status-line">
+    <Text variant="small" numberOfLines={2} testID="status-line">
       {when === null ? line.text : `${line.text} · ${when}`}
     </Text>
   );

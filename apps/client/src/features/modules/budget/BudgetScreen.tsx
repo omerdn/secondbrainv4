@@ -30,10 +30,10 @@ function Totals({ overview }: { overview: BudgetOverview }) {
   const over = Number(overview.total_spent) > Number(overview.total_limit);
   return (
     <Card className="gap-2">
-      <Text variant="caption" tone="muted">
+      <Text variant="meta" tone="muted">
         {t("budget.thisMonth")}
       </Text>
-      <Text variant="heading">
+      <Text variant="section">
         {t("budget.spentOf", {
           spent: money(overview.total_spent),
           limit: money(overview.total_limit),
@@ -82,7 +82,7 @@ function Category({ category }: { category: BudgetCategory }) {
   return (
     <Card className="gap-2">
       <View className="flex-row flex-wrap items-center justify-between gap-2">
-        <Text className="font-semibold">{item.title}</Text>
+        <Text weight={600}>{item.title}</Text>
         <Button
           title={t("budget.history")}
           variant="ghost"
@@ -165,7 +165,9 @@ function NewCategory() {
     error?.field === field ? t(`budget.errors.${error.error}`) : undefined;
   return (
     <Card className="gap-3">
-      <Text variant="label">{t("budget.newCategory")}</Text>
+      <Text variant="small" weight={600}>
+        {t("budget.newCategory")}
+      </Text>
       <Input
         label={t("budget.categoryName")}
         value={name}

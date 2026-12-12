@@ -42,7 +42,7 @@ export default function ComponentGallery() {
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <View className="gap-3">
-      <Text variant="heading">{title}</Text>
+      <Text variant="section">{title}</Text>
       {children}
     </View>
   );
@@ -62,14 +62,14 @@ function Gallery() {
   const menu = useMenu();
 
   return (
-    <SafeAreaView className="flex-1 bg-background">
+    <SafeAreaView className="flex-1 bg-bg">
       <ScrollView contentContainerClassName="gap-8 p-4">
-        <Text variant="title">Components</Text>
+        <Text variant="page">Components</Text>
 
         <Section title="Text">
           <Text>Body text</Text>
           <Text tone="muted">Muted text</Text>
-          <Text variant="caption" tone="danger">
+          <Text variant="meta" tone="danger">
             Danger caption
           </Text>
         </Section>

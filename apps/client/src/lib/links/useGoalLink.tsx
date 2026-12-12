@@ -103,13 +103,13 @@ export function GoalLinkRowNote({
   const { t } = useTranslation();
   if (checking) {
     return (
-      <Text variant="caption" tone="muted">
+      <Text variant="meta" tone="muted">
         {t("links.checking")}
       </Text>
     );
   }
   return refusal === undefined ? null : (
-    <Text variant="caption" tone="danger" accessibilityRole="alert">
+    <Text variant="meta" tone="danger" accessibilityRole="alert">
       {t(`links.refusals.${refusal}`)}
     </Text>
   );

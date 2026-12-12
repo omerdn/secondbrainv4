@@ -55,7 +55,7 @@ function Row({ subscription, category }: { subscription: Subscription; category?
   return (
     <View className="gap-0.5 border-t border-border pt-2">
       <View className="flex-row flex-wrap justify-between gap-2">
-        <Text className="font-semibold">{subscription.item.title}</Text>
+        <Text weight={600}>{subscription.item.title}</Text>
         <Text>{t(`budget.subscriptions.per.${subscription.every}`, { amount })}</Text>
       </View>
       <Text tone="muted">
@@ -65,7 +65,7 @@ function Row({ subscription, category }: { subscription: Subscription; category?
               date: formatDayAs(subscription.next_renewal, format),
             })}
       </Text>
-      <Text tone="muted" variant="caption">
+      <Text tone="muted" variant="meta">
         {[
           category === undefined
             ? t("budget.subscriptions.noCategory")
@@ -134,7 +134,9 @@ function NewSubscription({ categories }: { categories: BudgetCategory[] }) {
     error?.field === field ? t(`budget.subscriptions.errors.${error.error}`) : undefined;
   return (
     <View className="gap-3 border-t border-border pt-3">
-      <Text variant="label">{t("budget.subscriptions.new")}</Text>
+      <Text variant="small" weight={600}>
+        {t("budget.subscriptions.new")}
+      </Text>
       <Input
         label={t("budget.subscriptions.name")}
         value={name}
@@ -174,7 +176,7 @@ function NewSubscription({ categories }: { categories: BudgetCategory[] }) {
         error={message("remindDays")}
         onChangeText={setRemindDays}
       />
-      <Text variant="caption" tone="muted">
+      <Text variant="meta" tone="muted">
         {t("budget.subscriptions.category")}
       </Text>
       <View accessibilityRole="radiogroup" className="flex-row flex-wrap gap-2">
@@ -223,7 +225,9 @@ export function Subscriptions({ categories }: { categories: BudgetCategory[] }) 
   const names = new Map(categories.map((c) => [c.tracker.item.id, c.tracker.item.title]));
   return (
     <Card className="gap-3">
-      <Text variant="label">{t("budget.subscriptions.title")}</Text>
+      <Text variant="small" weight={600}>
+        {t("budget.subscriptions.title")}
+      </Text>
       {list.isPending ? <Text tone="muted">{t("common.loading")}</Text> : null}
       {list.isError ? <Text tone="danger">{t("budget.subscriptions.loadFailed")}</Text> : null}
       {list.data?.length === 0 ? <Text tone="muted">{t("budget.subscriptions.empty")}</Text> : null}

@@ -28,7 +28,7 @@ function PlaceChips({ known, onPick }: { known: string[]; onPick: (place: string
           }}
           className="rounded-full border border-border px-3 py-1"
         >
-          <Text variant="caption">{place}</Text>
+          <Text variant="meta">{place}</Text>
         </Pressable>
       ))}
     </View>
@@ -155,7 +155,9 @@ function NewThing({ known }: { known: string[] }) {
   };
   return (
     <Card className="gap-3">
-      <Text variant="label">{t("belongings.new")}</Text>
+      <Text variant="small" weight={600}>
+        {t("belongings.new")}
+      </Text>
       <Input
         label={t("belongings.name")}
         value={name}
@@ -228,7 +230,7 @@ export function BelongingsScreen() {
           ) : (
             byPlace(shown).map((group) => (
               <Card key={group.place} className="gap-2">
-                <Text variant="caption" tone="muted">
+                <Text variant="meta" tone="muted">
                   {group.place === "" ? t("belongings.noPlace") : group.place}
                 </Text>
                 {group.things.map((belonging) => (

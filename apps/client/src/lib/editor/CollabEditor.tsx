@@ -151,9 +151,9 @@ export function CollabEditor({ pageId, user, readOnly = false }: CollabEditorPro
       user: { id: user.id, name: user.name, color: cursorColor(user.id) },
       readOnly,
       theme: {
-        foreground: colors.foreground,
-        background: colors.background,
-        muted: colors.muted,
+        foreground: colors.ink,
+        background: colors.bg,
+        muted: colors["ink-muted"],
         border: colors.border,
         primary: colors.primary,
         surface: colors.surface,

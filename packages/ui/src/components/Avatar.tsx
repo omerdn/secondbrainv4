@@ -12,11 +12,8 @@ const sizeClass: Record<AvatarSize, string> = {
   lg: "h-16 w-16",
 };
 
-const textClass: Record<AvatarSize, string> = {
-  sm: "text-xs",
-  md: "text-sm",
-  lg: "text-xl",
-};
+/** Initials: 13, 14 and 20 px. */
+const textStep = { sm: "meta", md: "small", lg: "section" } as const;
 
 /**
  * Up to two initials from a display name, upper-cased with Turkish rules ("ilker" → "İ").
@@ -68,7 +65,9 @@ export function Avatar({ name, url, size = "md", className }: AvatarProps) {
           accessibilityIgnoresInvertColors
         />
       ) : (
-        <Text className={cx("font-semibold text-muted", textClass[size])}>{initials(name)}</Text>
+        <Text variant={textStep[size]} weight={600} tone="muted" accessibilityRole="none">
+          {initials(name)}
+        </Text>
       )}
     </View>
   );

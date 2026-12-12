@@ -73,7 +73,7 @@ export function WhyPanel({ explanation, titles, onOpenItem }: WhyPanelProps) {
         />
       </View>
       {open ? (
-        <View className="gap-3 rounded-lg border border-border bg-surface-raised p-4">
+        <View className="gap-3 rounded-lg border border-border bg-surface p-4">
           {explanation.status === "loading" ? (
             <Text tone="muted">{t("common.loading")}</Text>
           ) : explanation.status === "error" ? (
@@ -98,10 +98,10 @@ export function WhyPanel({ explanation, titles, onOpenItem }: WhyPanelProps) {
                 ))}
               </View>
               <View className="gap-1">
-                <Text variant="caption" tone="muted">
+                <Text variant="meta" tone="muted">
                   {t("items.why.canDo")}
                 </Text>
-                <Text variant="label">
+                <Text variant="small" weight={600}>
                   {explanation.value.permissions
                     .map((permission) => t(`items.why.permissions.${permission}`))
                     .join(", ")}

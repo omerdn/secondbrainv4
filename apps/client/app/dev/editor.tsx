@@ -26,9 +26,9 @@ export default function EditorSpike() {
     return null;
   }
   return (
-    <SafeAreaView className="flex-1 bg-background">
+    <SafeAreaView className="flex-1 bg-bg">
       <View className="flex-1 gap-3 p-4">
-        <Text variant="heading">Ortak düzenleme spike</Text>
+        <Text variant="section">Ortak düzenleme spike</Text>
         <Text tone="muted">Sayfa: {page ?? DEMO_PAGE}</Text>
         <CollabEditor
           pageId={page ?? DEMO_PAGE}

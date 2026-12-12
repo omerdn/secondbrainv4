@@ -175,10 +175,10 @@ function KanbanBoard() {
   }, []);
 
   return (
-    <SafeAreaView className="flex-1 bg-background">
+    <SafeAreaView className="flex-1 bg-bg">
       <View ref={rootRef} className="flex-1" collapsable={false}>
         <View className="gap-1 px-4 pb-2 pt-4">
-          <Text variant="heading">Kanban spike</Text>
+          <Text variant="section">Kanban spike</Text>
           <Text tone="muted">
             {Platform.OS === "web" ? "Kartı fareyle sürükle." : "Karta basılı tut ve sürükle."}
           </Text>
@@ -196,7 +196,7 @@ function KanbanBoard() {
               className="gap-2 rounded-lg border border-border bg-surface p-3"
               style={{ width: COLUMN_WIDTH }}
             >
-              <Text variant="label">
+              <Text variant="small" weight={600}>
                 {column.title} ({column.cardIds.length})
               </Text>
               <ScrollView className="max-h-[480px]" contentContainerClassName="gap-2">
@@ -258,7 +258,7 @@ function Indicator() {
 
 function CardBody({ title }: { title: string }) {
   return (
-    <View className="rounded-md border border-border bg-surface-raised p-3">
+    <View className="rounded-md border border-border bg-surface p-3">
       <Text>{title}</Text>
     </View>
   );

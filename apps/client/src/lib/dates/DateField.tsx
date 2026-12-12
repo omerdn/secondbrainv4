@@ -136,7 +136,7 @@ function CalendarSheet({
               setMonth(addMonths(month, -1));
             }}
           />
-          <Text variant="label" accessibilityRole="header">
+          <Text variant="small" weight={600} accessibilityRole="header">
             {heading}
           </Text>
           <IconButton
@@ -149,7 +149,7 @@ function CalendarSheet({
         </View>
         <View className="flex-row">
           {weekdays.map((name) => (
-            <Text key={name} variant="caption" tone="muted" className="flex-1 text-center">
+            <Text key={name} variant="meta" tone="muted" className="flex-1 text-center">
               {name}
             </Text>
           ))}
@@ -173,7 +173,7 @@ function CalendarSheet({
                     onPick(day);
                   }}
                 >
-                  <Text className={day === selected ? "text-primary-foreground" : ""}>
+                  <Text className={day === selected ? "text-on-primary" : ""}>
                     {Number(day.slice(8))}
                   </Text>
                 </Pressable>

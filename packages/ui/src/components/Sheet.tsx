@@ -100,7 +100,7 @@ export function Sheet({
                   accessibilityRole="button"
                   accessibilityLabel={closeLabel}
                   onPress={onClose}
-                  className="flex-1 bg-foreground/40"
+                  className="flex-1 bg-ink/40"
                 />
               </Animated.View>
               <Animated.View
@@ -117,7 +117,7 @@ export function Sheet({
               >
                 <View
                   className={cx(
-                    "gap-4 bg-surface-raised p-6",
+                    "gap-4 bg-surface p-6",
                     dialog
                       ? cx("w-full rounded-xl", size === "wide" ? "max-w-3xl" : "max-w-lg")
                       : "rounded-t-xl pb-10",
@@ -125,7 +125,7 @@ export function Sheet({
                   style={{ maxHeight: window.height * SHEET_MAX_HEIGHT }}
                 >
                   <View className="flex-row items-center justify-between gap-4">
-                    <Text variant="heading" className="flex-1">
+                    <Text variant="section" className="flex-1">
                       {title}
                     </Text>
                     <IconButton icon="close" label={closeLabel} tone="muted" onPress={onClose} />

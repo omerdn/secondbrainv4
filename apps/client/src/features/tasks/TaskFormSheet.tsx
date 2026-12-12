@@ -215,7 +215,9 @@ export function TaskFormSheet({
             main={
               <>
                 {textSection}
-                <Text variant="label">{t("tasks.subtasks")}</Text>
+                <Text variant="small" weight={600}>
+                  {t("tasks.subtasks")}
+                </Text>
                 {subtasksSection}
                 {datesSection}
               </>
@@ -223,7 +225,9 @@ export function TaskFormSheet({
             aside={
               <>
                 {peopleSection}
-                <Text variant="label">{t("tasks.steps.pages")}</Text>
+                <Text variant="small" weight={600}>
+                  {t("tasks.steps.pages")}
+                </Text>
                 {pagesSection}
               </>
             }

@@ -17,7 +17,7 @@ export function ActivityLine({ event, names }: { event: Activity; names: Map<str
   return (
     <View className="gap-0.5 border-t border-border pt-2">
       <Text>{t(`teams.dashboard.activity.${event.kind}`, { who, title: event.item_title })}</Text>
-      <Text variant="caption" tone="muted">
+      <Text variant="meta" tone="muted">
         {when}
       </Text>
     </View>

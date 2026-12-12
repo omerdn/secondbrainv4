@@ -15,7 +15,7 @@ export function CaloriesCardBody({ item }: { item: Item }) {
   });
   if (!today.isSuccess) return null;
   return (
-    <Text variant="label" tone={today.data.over_limit ? "danger" : "muted"} className="font-normal">
+    <Text variant="small" tone={today.data.over_limit ? "danger" : "muted"}>
       {t("calories.todayOf", { value: today.data.value ?? "0", limit: today.data.target_value })}
     </Text>
   );

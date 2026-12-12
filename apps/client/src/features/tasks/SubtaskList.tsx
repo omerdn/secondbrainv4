@@ -141,7 +141,7 @@ export function SubtaskList({
                   done ? "border-primary bg-primary" : "border-border",
                 )}
               >
-                {done ? <Text variant="caption">✓</Text> : null}
+                {done ? <Text variant="meta">✓</Text> : null}
               </View>
               <Text
                 className={cx("flex-1", done && "line-through")}

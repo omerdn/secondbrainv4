@@ -45,7 +45,7 @@ export function VerifyEmailBanner() {
   return (
     <View
       testID="verify-email-banner"
-      className="gap-2 border-b border-border bg-surface-raised px-4 py-3 md:flex-row md:items-center md:justify-between"
+      className="gap-2 border-b border-border bg-surface px-4 py-3 md:flex-row md:items-center md:justify-between"
     >
       <Text className="md:flex-1">{t("auth.verify.banner", { email: state.user.email })}</Text>
       <ResendVerification />

@@ -42,7 +42,9 @@ function Choice<T extends string>({
 }) {
   return (
     <View className="gap-1.5">
-      <Text variant="label">{label}</Text>
+      <Text variant="small" weight={600}>
+        {label}
+      </Text>
       <View className="flex-row flex-wrap gap-2">
         {options.map((option) => (
           <TagChip
@@ -256,8 +258,10 @@ export function TrackerFormSheet({
                   />
                 </View>
               </View>
-              <View className="gap-1 rounded-md bg-surface-raised p-3">
-                <Text variant="label">{t("trackers.summary")}</Text>
+              <View className="gap-1 rounded-md bg-surface-2 p-3">
+                <Text variant="small" weight={600}>
+                  {t("trackers.summary")}
+                </Text>
                 <Text accessibilityLiveRegion="polite">{sentence}</Text>
               </View>
               <Button

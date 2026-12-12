@@ -1,5 +1,6 @@
 import type { Calendar, Item } from "@secondbrain/api-types";
 import { act, fireEvent, screen, waitFor, within } from "expo-router/testing-library";
+import { Dimensions } from "react-native";
 
 import {
   endOfMonth,
@@ -251,8 +252,18 @@ describe("calendar screen (C1)", () => {
     });
     await open(server);
     const cell = await screen.findByRole("button", { name: /, 5 kayıt$/ });
-    expect(within(cell).getByText("+2 daha")).toBeTruthy();
-    expect(within(cell).getByText("İş a")).toBeTruthy();
-    expect(within(cell).queryByText("İş d")).toBeNull();
+    // This window is a phone's: dots stand for the titles (T7.8.18).
+    expect(within(cell).getByText("+2")).toBeTruthy();
+    expect(within(cell).queryByText("İş a")).toBeNull();
+    await act(() => {
+      Dimensions.set({ window: { width: 1280, height: 860, scale: 1, fontScale: 1 } });
+    });
+    const wide = await screen.findByRole("button", { name: /, 5 kayıt$/ });
+    expect(within(wide).getByText("+2 daha")).toBeTruthy();
+    expect(within(wide).getByText("İş a")).toBeTruthy();
+    expect(within(wide).queryByText("İş d")).toBeNull();
+    await act(() => {
+      Dimensions.set({ window: { width: 750, height: 1334, scale: 2, fontScale: 2 } });
+    });
   });
 });

@@ -179,7 +179,9 @@ export function ItemLinksCard({
   const busy = link.isPending || unlink.isPending;
   return (
     <Card className="gap-3">
-      <Text variant="label">{t("links.title")}</Text>
+      <Text variant="small" weight={600}>
+        {t("links.title")}
+      </Text>
       {links.isPending ? (
         <Text tone="muted">{t("common.loading")}</Text>
       ) : links.isError ? (

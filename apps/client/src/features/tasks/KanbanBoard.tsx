@@ -366,7 +366,7 @@ function ColumnCards({
     return (
       <View ref={viewportRef} collapsable={false} className="gap-2">
         {indicator !== null ? <Indicator /> : null}
-        <Text variant="caption" tone="muted">
+        <Text variant="meta" tone="muted">
           {emptyLabel}
         </Text>
       </View>
@@ -475,7 +475,9 @@ function MoveCardSheet({
             }}
           />
         </View>
-        <Text variant="label">{t("board.moveToColumn")}</Text>
+        <Text variant="small" weight={600}>
+          {t("board.moveToColumn")}
+        </Text>
         {board.columns
           .filter((column) => column.id !== current?.id)
           .map((column) => (

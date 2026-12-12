@@ -89,25 +89,25 @@ export function SessionWidgets({ layout }: { layout: "column" | "sections" }) {
                 range === days ? "border-primary bg-primary/10" : "border-border"
               }`}
             >
-              <Text variant="caption">{t("sessions.stats.lastDays", { count: days })}</Text>
+              <Text variant="meta">{t("sessions.stats.lastDays", { count: days })}</Text>
             </Pressable>
           ))}
         </View>
         {statsBody((data) => (
           <View className="flex-row flex-wrap gap-3">
             <View className="min-w-28 flex-1 gap-1">
-              <Text variant="caption" tone="muted">
+              <Text variant="meta" tone="muted">
                 {t("sessions.stats.work")}
               </Text>
-              <Text variant="heading" accessibilityLabel={t("sessions.stats.workTotal")}>
+              <Text variant="section" accessibilityLabel={t("sessions.stats.workTotal")}>
                 {duration(data.work_ms)}
               </Text>
             </View>
             <View className="min-w-28 flex-1 gap-1">
-              <Text variant="caption" tone="muted">
+              <Text variant="meta" tone="muted">
                 {t("sessions.stats.breaks")}
               </Text>
-              <Text variant="heading" accessibilityLabel={t("sessions.stats.breakTotal")}>
+              <Text variant="section" accessibilityLabel={t("sessions.stats.breakTotal")}>
                 {duration(data.break_ms)}
               </Text>
             </View>
@@ -146,7 +146,7 @@ export function SessionWidgets({ layout }: { layout: "column" | "sections" }) {
                   {formatMoment(session.created_at, dateFormat, i18n.language)}
                   {session.open ? ` · ${t("sessions.stats.open")}` : ""}
                 </Text>
-                <Text variant="caption" tone="muted">
+                <Text variant="meta" tone="muted">
                   {t("sessions.stats.sessionLine", {
                     work: duration(session.work_ms),
                     breaks: duration(session.break_ms),
@@ -198,11 +198,11 @@ function Widget({
           }}
           className="min-h-8 flex-row items-center justify-between gap-2 active:opacity-70"
         >
-          <Text className="font-semibold">{title}</Text>
+          <Text weight={600}>{title}</Text>
           <Icon icon={open ? "collapse" : "expand"} size={16} tone="muted" />
         </Pressable>
       ) : (
-        <Text accessibilityRole="header" className="font-semibold">
+        <Text weight={600} accessibilityRole="header">
           {title}
         </Text>
       )}
@@ -233,7 +233,7 @@ function Days({
           accessibilityLabel={`${formatDay(day.date, locale)}: ${duration(day.work_ms)}`}
           className="flex-row items-center gap-3"
         >
-          <Text className="w-28" variant="caption" tone="muted">
+          <Text className="w-28" variant="meta" tone="muted">
             {formatDay(day.date, locale)}
           </Text>
           <View className="h-2 flex-1 overflow-hidden rounded-full bg-border">
@@ -242,7 +242,7 @@ function Days({
               style={{ width: `${Math.round(barShare(day.work_ms, busiest) * 100)}%` }}
             />
           </View>
-          <Text className="w-20 text-right" variant="caption">
+          <Text className="w-20 text-right" variant="meta">
             {duration(day.work_ms)}
           </Text>
         </View>
@@ -290,7 +290,7 @@ function ItemTotals({ duration }: { duration: (ms: number) => string }) {
               scope === each ? "border-primary bg-primary/10" : "border-border"
             }`}
           >
-            <Text variant="caption">{t(`sessions.stats.scopes.${each}`)}</Text>
+            <Text variant="meta">{t(`sessions.stats.scopes.${each}`)}</Text>
           </Pressable>
         ))}
       </View>
@@ -331,7 +331,7 @@ function ItemTotals({ duration }: { duration: (ms: number) => string }) {
                   </Text>
                   <Text tone="muted">{duration(entry.work_ms)}</Text>
                 </View>
-                <Text variant="caption" tone="muted">
+                <Text variant="meta" tone="muted">
                   {detail}
                 </Text>
               </View>

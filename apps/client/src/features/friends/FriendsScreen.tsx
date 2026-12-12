@@ -25,7 +25,7 @@ function Section({
   if (empty === undefined && children.length === 0) return null;
   return (
     <Card className="gap-2">
-      <Text variant="heading">{title}</Text>
+      <Text variant="section">{title}</Text>
       {children.length === 0 ? <Text tone="muted">{empty}</Text> : children}
     </Card>
   );
@@ -162,7 +162,7 @@ export function FriendsScreen() {
             className="gap-0.5 border-t border-border py-2"
           >
             <Text>{friend.display_name}</Text>
-            <Text variant="caption" tone="muted">
+            <Text variant="meta" tone="muted">
               {t("friends.since", { date: formatInstantDay(friend.since, dateFormat) })}
             </Text>
           </Pressable>
@@ -177,7 +177,7 @@ export function FriendsScreen() {
           >
             <View className="flex-1">
               <Text numberOfLines={1}>{request.to}</Text>
-              <Text variant="caption" tone="muted">
+              <Text variant="meta" tone="muted">
                 {t("friends.pending")}
               </Text>
             </View>
@@ -229,7 +229,7 @@ export function FriendsScreen() {
             <Text tone="muted">
               {t("friends.since", { date: formatInstantDay(profile.since, dateFormat) })}
             </Text>
-            <Text variant="caption" tone="muted">
+            <Text variant="meta" tone="muted">
               {t("friends.profileHint")}
             </Text>
             <NudgeButton friend={profile} />
@@ -322,32 +322,37 @@ function AddFriend({ onSent }: { onSent: () => Promise<void> }) {
           : t("friends.failed");
   return (
     <Card className="gap-3">
-      <Text variant="heading">{t("friends.add")}</Text>
-      <Input
-        label={t("friends.username")}
-        value={username}
-        onChangeText={(value) => {
-          setUsername(value);
-          setSent(false);
-        }}
-        autoCapitalize="none"
-        autoCorrect={false}
-        error={error}
-        onSubmitEditing={() => {
-          if (username.trim() !== "") send.mutate(username);
-        }}
-      />
-      {sent ? <Text tone="success">{t("friends.sent")}</Text> : null}
-      <View className="self-start">
-        <Button
-          title={t("friends.send")}
-          loading={send.isPending}
-          disabled={send.isPending || username.trim() === ""}
-          onPress={() => {
-            send.mutate(username);
-          }}
-        />
+      <Text variant="section">{t("friends.add")}</Text>
+      <View className="gap-3 md:flex-row md:items-start">
+        <View className="md:flex-1">
+          <Input
+            label={t("friends.username")}
+            value={username}
+            onChangeText={(value) => {
+              setUsername(value);
+              setSent(false);
+            }}
+            autoCapitalize="none"
+            autoCorrect={false}
+            error={error}
+            onSubmitEditing={() => {
+              if (username.trim() !== "") send.mutate(username);
+            }}
+          />
+        </View>
+        {/* Beside the field from 768 px: the margin is the label's line, so the two line up. */}
+        <View className="self-start md:mt-[26px]">
+          <Button
+            title={t("friends.send")}
+            loading={send.isPending}
+            disabled={send.isPending || username.trim() === ""}
+            onPress={() => {
+              send.mutate(username);
+            }}
+          />
+        </View>
       </View>
+      {sent ? <Text tone="success">{t("friends.sent")}</Text> : null}
     </Card>
   );
 }

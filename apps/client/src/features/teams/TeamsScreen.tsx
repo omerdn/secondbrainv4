@@ -1,7 +1,7 @@
 import { ApiError } from "@secondbrain/api-client";
 import { useApi, useIdempotentMutation } from "@secondbrain/api-client/react";
 import type { Team } from "@secondbrain/api-types";
-import { Button, Card, EmptyState, IconButton, Input, TagChip, Text } from "@secondbrain/ui";
+import { Button, Card, EmptyState, Icon, IconButton, Input, TagChip, Text } from "@secondbrain/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type Href, useRouter } from "expo-router";
 import { useState } from "react";
@@ -9,6 +9,7 @@ import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
 import { Screen } from "@/features/shell";
+import { ColorSwatches } from "@/lib/tags";
 
 import { canManage, TEAM_COLORS, TEAMS_KEY } from "./teamModel";
 
@@ -111,25 +112,20 @@ function CreateTeam({ onCreated }: { onCreated: () => Promise<void> }) {
   );
   return (
     <Card className="gap-3">
-      <Text variant="heading">{t("teams.create")}</Text>
+      <Text variant="section">{t("teams.create")}</Text>
       <Input label={t("teams.name")} value={name} onChangeText={setName} maxLength={60} />
       <View className="gap-1">
-        <Text variant="caption" tone="muted">
+        <Text variant="small" weight={600}>
           {t("teams.color")}
         </Text>
-        <View className="flex-row flex-wrap gap-2">
-          {TEAM_COLORS.map((value) => (
-            <TagChip
-              key={value}
-              label={value}
-              teamColor={value}
-              selected={value === color}
-              onPress={() => {
-                setColor(value);
-              }}
-            />
-          ))}
-        </View>
+        <ColorSwatches
+          label={t("teams.color")}
+          colors={TEAM_COLORS}
+          value={color}
+          onChange={(next) => {
+            if (next !== null) setColor(next);
+          }}
+        />
       </View>
       <View className="self-start">
         <Button
@@ -176,7 +172,7 @@ export function TeamsScreen() {
     <Screen title={t("nav.teams")}>
       {invitations.data !== undefined && invitations.data.length > 0 ? (
         <Card className="gap-2">
-          <Text variant="heading">{t("teams.invitations")}</Text>
+          <Text variant="section">{t("teams.invitations")}</Text>
           {invitations.data.map((invitation) => (
             <View key={invitation.team_id} className="gap-2 border-t border-border pt-2">
               <Text>
@@ -221,10 +217,10 @@ export function TeamsScreen() {
           }}
         />
       ) : teams.data.length === 0 ? (
-        <EmptyState title={t("teams.empty")} />
+        <EmptyState framed icon={<Icon icon="teams" />} title={t("teams.empty")} />
       ) : (
         <Card className="gap-2">
-          <Text variant="heading">{t("teams.mine")}</Text>
+          <Text variant="section">{t("teams.mine")}</Text>
           {teams.data.map((team) => (
             <TeamRow key={team.id} team={team} onLeft={refresh} />
           ))}

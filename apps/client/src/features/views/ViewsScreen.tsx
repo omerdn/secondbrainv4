@@ -1,7 +1,7 @@
 import { ApiError } from "@secondbrain/api-client";
 import { useApi, useIdempotentMutation } from "@secondbrain/api-client/react";
 import type { ItemFilter, SavedView, UpdateSavedViewRequest } from "@secondbrain/api-types";
-import { Button, EmptyState, IconButton, Input, Sheet, TagChip, Text } from "@secondbrain/ui";
+import { Button, EmptyState, Icon, IconButton, Input, Sheet, TagChip, Text } from "@secondbrain/ui";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type Href, useRouter } from "expo-router";
 import { useState } from "react";
@@ -45,7 +45,7 @@ function Results({ filter }: { filter: ItemFilter }) {
   }
   const items = results.data.pages.flatMap((page) => page.items);
   if (items.length === 0) {
-    return <EmptyState title={t("views.noResults")} />;
+    return <EmptyState framed icon={<Icon icon="filter" />} title={t("views.noResults")} />;
   }
   return (
     <View className="gap-2">

@@ -27,7 +27,9 @@ export function BudgetWidget() {
         router.push(budget);
       }}
     >
-      <Text variant="label">{t("budget.title")}</Text>
+      <Text variant="small" weight={600}>
+        {t("budget.title")}
+      </Text>
       <Text>{t("budget.spentOf", { spent: money(spent), limit: money(limit) })}</Text>
       <BudgetBar spent={spent} limit={limit} over={over > 0} />
       {over > 0 ? <Text tone="danger">{t("budget.categoriesOver", { count: over })}</Text> : null}

@@ -66,13 +66,13 @@ export function Screen({
     <ScrollView className="flex-1" contentContainerClassName="px-4 pb-8 md:px-8">
       <View className="w-full gap-4 self-center" style={{ maxWidth }}>
         {header === undefined ? (
-          <Text variant="title" className="pt-4 md:pt-8">
+          <Text variant="page" className="pt-4 md:pt-8">
             {title}
           </Text>
         ) : (
           <>
             {/* The page keeps its name for screen readers; the custom top is what is seen. */}
-            <Text variant="title" style={visuallyHidden}>
+            <Text variant="page" style={visuallyHidden}>
               {title}
             </Text>
             {header}
@@ -100,7 +100,11 @@ export function PlaceholderScreen({ section }: { section: Section }) {
   return (
     <Screen title={t(`nav.${section}`)}>
       <EmptyState
-        icon={icon !== undefined ? <Icon icon={icon} size={40} color={colors.muted} /> : undefined}
+        icon={
+          icon !== undefined ? (
+            <Icon icon={icon} size={40} color={colors["ink-muted"]} />
+          ) : undefined
+        }
         title={t("common.comingSoon.title")}
         description={t(`common.comingSoon.sections.${section}`)}
       />

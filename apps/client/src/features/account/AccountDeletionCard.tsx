@@ -58,7 +58,9 @@ export function AccountDeletionCard() {
   const items = shared.data ?? [];
   return (
     <Card className="gap-3">
-      <Text variant="label">{t("account.deletion.title")}</Text>
+      <Text variant="small" weight={600}>
+        {t("account.deletion.title")}
+      </Text>
       {pending && deletion.data.deletes_at ? (
         <Text tone="danger">
           {t("account.deletion.pending", {

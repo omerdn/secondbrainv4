@@ -104,7 +104,7 @@ export function GoalDatesSheet({
             onChange={setEndDate}
           />
         </FieldRow>
-        <Text variant="caption" tone="muted">
+        <Text variant="meta" tone="muted">
           {t("goals.editDatesHint")}
         </Text>
         {save.isError ? (

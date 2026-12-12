@@ -57,20 +57,20 @@ function LinkRow({
     <View className="gap-2 border-t border-border pt-3">
       <View className="flex-row items-center justify-between gap-2">
         <View className="flex-1 gap-0.5">
-          <Text variant="caption" tone="muted">
+          <Text variant="meta" tone="muted">
             {t(`items.kinds.${kindLabel(link.item.kind)}`)}
           </Text>
-          <Text className="font-semibold" numberOfLines={2}>
+          <Text weight={600} numberOfLines={2}>
             {link.item.title}
           </Text>
           {link.contributes ? (
             share !== undefined ? (
-              <Text variant="caption" tone="muted">
+              <Text variant="meta" tone="muted">
                 {t("goals.share", { percent: Math.round(share * 100) })}
               </Text>
             ) : null
           ) : (
-            <Text variant="caption" tone="muted">
+            <Text variant="meta" tone="muted">
               {t("goals.pageNote")}
             </Text>
           )}
@@ -124,16 +124,16 @@ function WaitingPeople({
               onPress={() => {
                 setOpen((current) => (current === user ? null : user));
               }}
-              className="flex-row items-center gap-1 rounded-full border border-warning px-2 py-0.5"
+              className="flex-row items-center gap-1 rounded-full border border-amber px-2 py-0.5"
             >
-              <Text variant="caption">{name.slice(0, 1).toLocaleUpperCase()}</Text>
+              <Text variant="meta">{name.slice(0, 1).toLocaleUpperCase()}</Text>
               <Icon icon="waiting" size={14} tone="warning" />
             </Pressable>
           );
         })}
       </View>
       {open === null ? null : (
-        <Text variant="caption" tone="muted">
+        <Text variant="meta" tone="muted">
           {t("goals.waiting", { name: names.get(open) ?? t("goals.someone"), title })}
         </Text>
       )}
@@ -213,7 +213,7 @@ function LinkPicker({
                   }}
                   className="gap-0.5 rounded-md border border-border p-3"
                 >
-                  <Text variant="caption" tone="muted">
+                  <Text variant="meta" tone="muted">
                     {kind}
                   </Text>
                   <Text>{item.title}</Text>
@@ -253,7 +253,9 @@ export function GoalLinks({ goal }: { goal: Goal }) {
   return (
     <Card className="gap-3">
       <View className="flex-row items-center justify-between gap-2">
-        <Text variant="label">{t("goals.links")}</Text>
+        <Text variant="small" weight={600}>
+          {t("goals.links")}
+        </Text>
         {editable ? (
           <Button
             title={t("goals.addLink")}

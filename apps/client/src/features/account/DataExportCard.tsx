@@ -52,7 +52,9 @@ export function DataExportCard() {
     : "";
   return (
     <Card className="gap-3">
-      <Text variant="label">{t("account.export.title")}</Text>
+      <Text variant="small" weight={600}>
+        {t("account.export.title")}
+      </Text>
       <Text tone="muted">{t("account.export.hint")}</Text>
       {current?.status === "pending" ? (
         <Text>{t("account.export.pending")}</Text>

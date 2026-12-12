@@ -7,7 +7,7 @@ export function BelongingsCardBody({ item }: { item: Item }) {
   const { t } = useTranslation();
   if (item.description === null || item.description === "") return null;
   return (
-    <Text variant="label" tone="muted" className="font-normal">
+    <Text variant="small" tone="muted">
       {t("belongings.at", { place: item.description })}
     </Text>
   );

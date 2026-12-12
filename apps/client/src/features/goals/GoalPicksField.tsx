@@ -68,7 +68,7 @@ export function GoalPicksField({
                     checked ? "border-primary bg-primary" : "border-border",
                   )}
                 >
-                  {checked ? <Text variant="caption">✓</Text> : null}
+                  {checked ? <Text variant="meta">✓</Text> : null}
                 </View>
                 <Text className="flex-1" numberOfLines={1}>
                   {item.title}

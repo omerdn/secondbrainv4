@@ -20,8 +20,10 @@ export function AccountCard() {
   return (
     <Card className="gap-4">
       <View className="gap-1">
-        <Text variant="label">{t("settings.account")}</Text>
-        <Text variant="heading">@{state.user.username}</Text>
+        <Text variant="small" weight={600}>
+          {t("settings.account")}
+        </Text>
+        <Text variant="section">@{state.user.username}</Text>
         <Text tone="muted">{state.user.email}</Text>
       </View>
       <UsernameForm current={state.user.username} />
@@ -143,7 +145,9 @@ function PasswordForm() {
   };
   return (
     <View className="gap-2">
-      <Text variant="label">{t("settings.password.title")}</Text>
+      <Text variant="small" weight={600}>
+        {t("settings.password.title")}
+      </Text>
       <Input
         label={t("settings.password.current")}
         value={current}

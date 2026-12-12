@@ -55,13 +55,15 @@ export function TagSelect({
 
   return (
     <View className="gap-2">
-      <Text variant="label">{t("nav.tags")}</Text>
+      <Text variant="small" weight={600}>
+        {t("nav.tags")}
+      </Text>
       {tags.isPending ? (
         <Text tone="muted">{t("common.loading")}</Text>
       ) : tags.isError ? (
         <Text tone="danger">{t("tags.loadFailed")}</Text>
       ) : tags.data.length === 0 ? (
-        <Text variant="caption" tone="muted">
+        <Text variant="meta" tone="muted">
           {t("tags.noneYet")}
         </Text>
       ) : (
