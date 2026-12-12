@@ -8,6 +8,8 @@ import {
   draftOf,
   emptyDraft,
   itemPatch,
+  daysLate,
+  moveToToday,
   quickDueDays,
 } from "@/features/tasks/model";
 import { addDays, isDay } from "@/lib/dates";
@@ -101,6 +103,72 @@ describe("quick due days (T7.8.14)", () => {
     for (const day of ["2026-12-11", "2026-12-12", "2026-12-13"]) {
       expect(quickDueDays(day).map(({ key }) => key)).toEqual(["today", "tomorrow"]);
     }
+  });
+});
+
+describe("task panel (UX3, T7.8.15)", () => {
+  it("is late only after the due day, while a subtask is open", () => {
+    const due = { ...task, due_date: "2026-12-10" };
+    expect(daysLate(due, "2026-12-12")).toBe(2);
+    expect(daysLate(due, "2026-12-10")).toBeNull();
+    expect(daysLate(task, "2026-12-12")).toBeNull();
+    expect(
+      daysLate({ ...due, subtasks: [subtask("s1", "Taslak", true)] }, "2026-12-12"),
+    ).toBeNull();
+  });
+
+  it("moves the due day to today, and a later start with it", () => {
+    expect(moveToToday(task, "2026-12-12")).toEqual({ due_date: "2026-12-12" });
+    expect(moveToToday({ ...task, start_date: "2026-12-20" }, "2026-12-12")).toEqual({
+      due_date: "2026-12-12",
+      start_date: "2026-12-12",
+    });
+    expect(moveToToday({ ...task, due_date: "2026-12-12" }, "2026-12-12")).toBeNull();
+  });
+
+  const items = { "GET /items/t1": () => json(200, item) };
+
+  it("moves a task to the trash, closes and takes it back (V6, N4)", async () => {
+    const server = fakeServer({
+      ...routes,
+      ...items,
+      "GET /items/filter": () => json(200, { items: [], next_cursor: null }),
+      "GET /access/items/t1/explanation": () =>
+        json(200, { permissions: ["view", "edit", "delete"], reasons: [{ kind: "owner" }] }),
+      "DELETE /items/t1": () => json(200, { ...item, deleted_at: at }),
+      "POST /items/t1/restore": () => json(200, item),
+    });
+    await open(server, "/tasks/t1");
+    await fireEvent.press(await screen.findByRole("button", { name: "Çöpe at" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Geri al" }));
+    await waitFor(() => {
+      expect(mutation(server).map((call) => call.path)).toEqual(["/items/t1", "/items/t1/restore"]);
+    });
+    expect(screen.queryByTestId("drawer-body")).toBeNull();
+  });
+
+  it("offers the trash only to who may delete (V6) and keeps unsaved text when the day moves", async () => {
+    let current = task;
+    const server = fakeServer({
+      ...routes,
+      ...items,
+      "GET /tasks/t1": () => json(200, current),
+      "GET /access/items/t1/explanation": () =>
+        json(200, { permissions: ["view", "edit"], reasons: [{ kind: "assignee" }] }),
+      "PATCH /tasks/t1": (call) => {
+        current = { ...task, ...(call.body as Partial<Task>) };
+        return json(200, current);
+      },
+    });
+    await open(server, "/tasks/t1");
+    await fireEvent.changeText(await screen.findByLabelText("Başlık"), "Yarım kalan");
+    await fireEvent.press(await screen.findByRole("button", { name: "Bugüne taşı" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("button", { name: "Bugüne taşı" })).toBeNull();
+    });
+    expect(screen.getByLabelText("Bitiş").props.value).not.toBe("");
+    expect(screen.getByLabelText("Başlık").props.value).toBe("Yarım kalan");
+    expect(screen.queryByRole("button", { name: "Çöpe at" })).toBeNull();
   });
 });
 

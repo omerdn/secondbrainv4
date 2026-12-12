@@ -632,6 +632,13 @@ export const tr = {
     shareConfirm: "Oluştur ve paylaş",
   },
   tasks: {
+    wasDue_one: "Dün bitecekti",
+    wasDue_other: "{{count}} gün önce bitecekti",
+    trash: "Çöpe at",
+    trashed: '"{{title}}" çöpe atıldı.',
+    undo: "Geri al",
+    toToday: "Bugüne taşı",
+    startSession: "Bu görev için oturum başlat",
     titlePlaceholder: "Ne yapılacak?",
     descriptionPlaceholder: "Not ekle (isteğe bağlı)",
     toInbox: "Gelen kutusuna eklenecek",

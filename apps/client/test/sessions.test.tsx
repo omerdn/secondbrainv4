@@ -304,6 +304,22 @@ describe("session screen (W1-W4)", () => {
     expect(start?.body).toEqual({ command: "start", mode: "stopwatch", item_id: "i1" });
   });
 
+  it("starts on the item it was opened for, e.g. from a task's panel (W3, T7.8.15)", async () => {
+    const server = fakeServer({
+      "GET /me": () => json(200, user),
+      "POST /sessions": () => json(200, session(stopped)),
+      "POST /sessions/s1/timer": () =>
+        json(200, session({ ...stopped, state: "running", started_at: new Date().toISOString() })),
+      "GET /items/i1": () => json(200, item("i1", "task", "Rapor")),
+    });
+    await open(server, "/session?personal=1&item=i1");
+    expect(await screen.findByText("Rapor")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "25 dakikalık oturumu başlat" }));
+    await screen.findByRole("button", { name: "Duraklat" });
+    const start = server.calls.filter((c) => c.method === "POST")[1];
+    expect(start?.body).toMatchObject({ command: "start", item_id: "i1" });
+  });
+
   it("leaves focus mode when the slice ends, so the next start opens on the screen", async () => {
     const running = (): SessionTimer => ({
       state: "running",

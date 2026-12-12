@@ -95,6 +95,22 @@ export function datesPatch(task: Task, draft: TaskDraft): UpdateTaskRequest | nu
   return Object.keys(patch).length === 0 ? null : patch;
 }
 
+/** Whole days since the due day passed with a subtask still open; null when not late. */
+export function daysLate(task: Task, today: string): number | null {
+  if (task.due_date === null || task.due_date >= today) return null;
+  if (task.subtasks.every((subtask) => subtask.done_at !== null)) return null;
+  return Math.round((Date.parse(today) - Date.parse(task.due_date)) / 86_400_000);
+}
+
+/** "Bugüne taşı": due today, and a start that would fall after it comes along. Null when it is. */
+export function moveToToday(task: Task, today: string): UpdateTaskRequest | null {
+  if (task.due_date === today) return null;
+  return {
+    due_date: today,
+    ...(task.start_date !== null && task.start_date > today ? { start_date: today } : {}),
+  };
+}
+
 /** Only the item fields that changed. `null` when nothing changed. */
 export function itemPatch(
   task: Task,
