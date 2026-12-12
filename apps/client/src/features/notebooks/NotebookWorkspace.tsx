@@ -1,13 +1,27 @@
 import { useApi, useIdempotentMutation } from "@secondbrain/api-client/react";
 import type { NotebookSummary } from "@secondbrain/api-types";
-import { Button, cx, EmptyState, Icon, IconButton, Text } from "@secondbrain/ui";
+import {
+  Button,
+  EmptyState,
+  Icon,
+  IconButton,
+  type IconMeaning,
+  Input,
+  Menu,
+  StatePressable,
+  Text,
+  themes,
+  useEffects,
+  useMenu,
+  useScheme,
+  webTransition,
+} from "@secondbrain/ui";
 import { useQuery } from "@tanstack/react-query";
 import { type Href, useRouter } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, ScrollView, View } from "react-native";
+import { ScrollView, View } from "react-native";
 
-import { type ScreenFrame, ScreenFrameContext } from "@/features/shell";
 import { useOpenItem } from "@/lib/detail";
 import { isOwnerOnly, useItemPermissions } from "@/lib/items";
 import { prefStorage } from "@/lib/device-prefs";
@@ -118,12 +132,12 @@ export function NotebookWorkspace({
     },
   );
 
-  // The page pane draws its title here; the page screen is its body (as in a detail modal).
-  const [pageTitle, setPageTitle] = useState("");
-  const frame = useMemo<ScreenFrame>(
-    () => ({ mode: "modal", setTitle: setPageTitle, setItem: () => undefined }),
-    [],
-  );
+  const c = themes[useScheme()];
+  const fx = useEffects();
+  const menu = useMenu();
+  const [query, setQuery] = useState("");
+  const needle = query.trim().toLocaleLowerCase("tr");
+  const listed = pages.filter((page) => page.item.title.toLocaleLowerCase("tr").includes(needle));
 
   if (notebooks.isPending) {
     return (
@@ -154,51 +168,114 @@ export function NotebookWorkspace({
       <View
         testID="notebook-menu"
         accessibilityLabel={t("notebooks.menu")}
-        className="border-r border-border bg-surface"
-        style={{ width: MENU_WIDTH }}
+        style={{
+          width: MENU_WIDTH,
+          // Icon hints reach over the page pane.
+          zIndex: 1,
+          paddingHorizontal: 12,
+          paddingVertical: 16,
+          gap: 16,
+          backgroundColor: c["surface-hover"],
+          borderRightWidth: 1,
+          borderColor: c.border,
+        }}
       >
         <NotebookSwitcher
           notebooks={shown}
           current={current}
           onPick={(id) => {
             setConfirming(false);
+            setQuery("");
             go(id);
           }}
           onNew={() => {
             naming.start({ kind: "notebook" });
           }}
         />
-        {all.length > 0 && shown.length === 0 ? (
-          <View className="px-3">
-            <TagFilterEmpty compact />
+        {all.length > 0 && shown.length === 0 ? <TagFilterEmpty compact /> : null}
+        <Input
+          label={t("notebooks.searchPages")}
+          hideLabel
+          placeholder={t("notebooks.searchPages")}
+          value={query}
+          onChangeText={setQuery}
+        />
+        <View className="flex-1" style={{ gap: 2 }}>
+          <View className="flex-row items-center justify-between" style={{ paddingLeft: 10 }}>
+            <Text variant="eyebrow" tone="muted">
+              {t("notebooks.pages")}
+            </Text>
+            <IconButton
+              icon="add"
+              size="sm"
+              label={t("notebooks.newPageIn", { notebook: item.title })}
+              onPress={() => {
+                naming.start({ kind: "page", notebook: item });
+              }}
+            />
           </View>
+          <ScrollView className="flex-1" contentContainerStyle={{ gap: 2, paddingBottom: 8 }}>
+            {detail.isPending ? (
+              <MenuNote text={t("common.loading")} />
+            ) : detail.isError ? (
+              <MenuNote text={t("notebooks.loadFailed")} danger />
+            ) : pages.length === 0 ? (
+              <MenuNote text={t("notebooks.noPages")} />
+            ) : listed.length === 0 ? (
+              <MenuNote text={t("notebooks.noPageMatch")} />
+            ) : (
+              listed.map((page) => {
+                const active = page.item.id === openPage?.item.id;
+                return (
+                  <StatePressable
+                    key={page.item.id}
+                    accessibilityRole="link"
+                    accessibilityLabel={page.item.title}
+                    accessibilityState={{ selected: active }}
+                    aria-current={active ? "page" : undefined}
+                    onPress={() => {
+                      go(item.id, page.item.id);
+                    }}
+                    className="flex-row items-center"
+                    style={({ hovered }) => ({
+                      minHeight: 38,
+                      gap: 10,
+                      paddingHorizontal: 10,
+                      borderRadius: 10,
+                      backgroundColor: active
+                        ? c.surface
+                        : hovered
+                          ? c["surface-2"]
+                          : "transparent",
+                      boxShadow: active ? fx.shadowActiveNav : undefined,
+                      ...webTransition(),
+                    })}
+                  >
+                    <Icon icon="page" size={16} tone={active ? "primary" : "muted"} />
+                    <Text
+                      variant="small"
+                      weight={active ? 600 : 400}
+                      numberOfLines={1}
+                      className="flex-1"
+                    >
+                      {page.item.title}
+                    </Text>
+                  </StatePressable>
+                );
+              })
+            )}
+          </ScrollView>
+        </View>
+        {remove.isError ? (
+          <Text variant="caption" tone="danger" accessibilityRole="alert">
+            {isOwnerOnly(remove.error) ? t("notebooks.ownerOnly") : t("notebooks.saveFailed")}
+          </Text>
         ) : null}
-        <View className="flex-row flex-wrap items-center gap-1 border-b border-border px-2 pb-2">
-          <IconButton
-            icon="members"
-            size="sm"
-            label={t("notebooks.shareOf", { title: item.title })}
-            onPress={() => {
-              openItem("item", item.id, "people");
-            }}
-          />
-          <IconButton
-            icon="settings"
-            size="sm"
-            label={t("notebooks.settingsOf", { title: item.title })}
-            onPress={() => {
-              openItem("item", item.id, "settings");
-            }}
-          />
-          <IconButton
-            icon="rename"
-            size="sm"
-            label={t("notebooks.renameOf", { title: item.title })}
-            onPress={() => {
-              naming.start({ kind: "rename", item });
-            }}
-          />
-          {current.is_default || !canDelete ? null : confirming ? (
+        <View
+          className="flex-row items-center"
+          style={{ gap: 4, borderTopWidth: 1, borderColor: c.border, paddingTop: 12 }}
+        >
+          {confirming ? (
             <>
               <Button
                 title={t("notebooks.confirmDelete")}
@@ -211,7 +288,6 @@ export function NotebookWorkspace({
               />
               <IconButton
                 icon="close"
-                size="sm"
                 label={t("notebooks.cancel")}
                 onPress={() => {
                   setConfirming(false);
@@ -219,105 +295,82 @@ export function NotebookWorkspace({
               />
             </>
           ) : (
-            <IconButton
-              icon="delete"
-              size="sm"
-              tone="danger"
-              label={t("notebooks.deleteOf", { title: item.title })}
-              onPress={() => {
-                setConfirming(true);
-              }}
-            />
+            <>
+              <FootButton
+                icon="members"
+                title={t("notebooks.membersShort")}
+                label={t("notebooks.shareOf", { title: item.title })}
+                onPress={() => {
+                  openItem("item", item.id, "people");
+                }}
+              />
+              <FootButton
+                icon="settings"
+                title={t("notebooks.settingsShort")}
+                label={t("notebooks.settingsOf", { title: item.title })}
+                onPress={() => {
+                  openItem("item", item.id, "settings");
+                }}
+              />
+              <View ref={menu.anchorRef} collapsable={false}>
+                <IconButton icon="more" label={t("notebooks.more")} onPress={menu.show} />
+              </View>
+            </>
           )}
         </View>
-        {remove.isError ? (
-          <Text variant="caption" tone="danger" accessibilityRole="alert" className="px-3 pt-1">
-            {isOwnerOnly(remove.error) ? t("notebooks.ownerOnly") : t("notebooks.saveFailed")}
-          </Text>
-        ) : null}
-        <View className="flex-row items-center justify-between px-3 pt-2">
-          <Text variant="label" tone="muted">
-            {t("notebooks.pages")}
-          </Text>
-          <IconButton
-            icon="pageAdd"
-            size="sm"
-            tone="primary"
-            label={t("notebooks.newPageIn", { notebook: item.title })}
-            onPress={() => {
-              naming.start({ kind: "page", notebook: item });
-            }}
-          />
-        </View>
-        <ScrollView contentContainerClassName="gap-0.5 px-2 pb-4">
-          {detail.isPending ? (
-            <Text tone="muted" className="px-2">
-              {t("common.loading")}
-            </Text>
-          ) : detail.isError ? (
-            <Text tone="danger" className="px-2">
-              {t("notebooks.loadFailed")}
-            </Text>
-          ) : pages.length === 0 ? (
-            <Text tone="muted" className="px-2">
-              {t("notebooks.noPages")}
-            </Text>
-          ) : (
-            pages.map((page) => {
-              const active = page.item.id === openPage?.item.id;
-              return (
-                <Pressable
-                  key={page.item.id}
-                  accessibilityRole="link"
-                  accessibilityLabel={page.item.title}
-                  accessibilityState={{ selected: active }}
-                  aria-current={active ? "page" : undefined}
-                  onPress={() => {
-                    go(item.id, page.item.id);
-                  }}
-                  className={cx(
-                    "flex-row items-center gap-2 rounded-md px-2 py-2 active:opacity-70",
-                    active && "bg-surface-raised",
-                  )}
-                >
-                  <Icon icon="page" size={16} tone={active ? "primary" : "muted"} />
-                  <Text
-                    numberOfLines={1}
-                    className={cx("flex-1", active && "font-semibold text-primary")}
-                  >
-                    {page.item.title}
-                  </Text>
-                </Pressable>
-              );
-            })
-          )}
-        </ScrollView>
+        <Menu
+          visible={menu.open}
+          onClose={menu.hide}
+          anchorRef={menu.anchorRef}
+          label={t("notebooks.more")}
+          entries={[
+            {
+              label: t("notebooks.renameOf", { title: item.title }),
+              icon: <Icon icon="rename" size={16} />,
+              onPress: () => {
+                naming.start({ kind: "rename", item });
+              },
+            },
+            ...(current.is_default || !canDelete
+              ? []
+              : [
+                  {
+                    label: t("notebooks.deleteOf", { title: item.title }),
+                    icon: <Icon icon="delete" size={16} tone="danger" />,
+                    danger: true,
+                    onPress: () => {
+                      setConfirming(true);
+                    },
+                  },
+                ]),
+          ]}
+        />
       </View>
-      <View className="flex-1">
+      <View className="flex-1" style={{ backgroundColor: c.surface }}>
         {openPage === undefined ? (
           <View className="flex-1 justify-center p-8">
             <EmptyState
               title={pages.length === 0 ? t("notebooks.noPages") : t("notebooks.pickPage")}
+              action={{
+                title: t("notebooks.newPage"),
+                onPress: () => {
+                  naming.start({ kind: "page", notebook: item });
+                },
+              }}
             />
           </View>
         ) : (
-          <ScrollView className="flex-1" contentContainerClassName="gap-4 px-8 pb-8 pt-8">
-            <Text variant="title" accessibilityRole="header">
-              {pageTitle}
-            </Text>
-            <ScreenFrameContext.Provider value={frame}>
-              <PageScreen
-                key={openPage.item.id}
-                id={openPage.item.id}
-                onDeleted={() => {
-                  go(item.id);
-                }}
-                onMoved={(notebookId) => {
-                  go(notebookId, openPage.item.id);
-                }}
-              />
-            </ScreenFrameContext.Provider>
-          </ScrollView>
+          <PageScreen
+            key={openPage.item.id}
+            id={openPage.item.id}
+            notebook={item.title}
+            onDeleted={() => {
+              go(item.id);
+            }}
+            onMoved={(next) => {
+              go(next, openPage.item.id);
+            }}
+          />
         )}
       </View>
       {naming.sheet}
@@ -341,31 +394,64 @@ function NotebookSwitcher({
   onNew: () => void;
 }) {
   const { t } = useTranslation();
+  const c = themes[useScheme()];
   const [open, setOpen] = useState(false);
   return (
-    <View className="gap-1 px-2 py-2">
-      <Pressable
+    <View style={{ gap: 4 }}>
+      <StatePressable
         accessibilityRole="button"
         accessibilityLabel={t("notebooks.switcher", { notebook: current.item.title })}
         accessibilityState={{ expanded: open }}
         onPress={() => {
           setOpen(!open);
         }}
-        className="min-h-10 flex-row items-center gap-2 rounded-md px-2 active:opacity-70"
+        className="flex-row items-center"
+        style={({ hovered }) => ({
+          minHeight: 48,
+          gap: 10,
+          paddingHorizontal: 10,
+          borderRadius: 12,
+          backgroundColor: hovered ? c["segmented-bg"] : "transparent",
+          ...webTransition(),
+        })}
       >
-        <Icon icon="notebook" size={18} tone="muted" />
-        <Text numberOfLines={1} className="flex-1 font-semibold">
-          {current.item.title}
-        </Text>
-        {current.shared ? <SharedBadge /> : null}
-        <Icon icon={open ? "collapse" : "expand"} size={16} tone="muted" />
-      </Pressable>
+        <View
+          className="items-center justify-center"
+          style={{ width: 32, height: 32, borderRadius: 9, backgroundColor: c["primary-soft"] }}
+        >
+          <Icon icon="notebook" size={17} strokeWidth={2} tone="primary" />
+        </View>
+        <View className="flex-1">
+          <Text weight={700} numberOfLines={1} style={{ lineHeight: 19 }}>
+            {current.item.title}
+          </Text>
+          <Text
+            variant="caption"
+            tone="muted"
+            numberOfLines={1}
+            style={{ fontSize: 12, lineHeight: 15 }}
+          >
+            {t(current.shared ? "notebooks.sharedNotebook" : "notebooks.personal")}
+          </Text>
+        </View>
+        <Icon icon="sort" size={16} strokeWidth={2} />
+      </StatePressable>
       {open ? (
-        <View role="menu" className="gap-0.5 rounded-md border border-border bg-background p-1">
+        <View
+          role="menu"
+          style={{
+            gap: 2,
+            padding: 6,
+            borderRadius: 14,
+            borderWidth: 1,
+            borderColor: c.border,
+            backgroundColor: c.surface,
+          }}
+        >
           {notebooks.map((notebook) => {
             const selected = notebook.item.id === current.item.id;
             return (
-              <Pressable
+              <StatePressable
                 key={notebook.item.id}
                 accessibilityRole="menuitem"
                 accessibilityLabel={notebook.item.title}
@@ -374,12 +460,26 @@ function NotebookSwitcher({
                   setOpen(false);
                   onPick(notebook.item.id);
                 }}
-                className={cx(
-                  "min-h-9 flex-row items-center gap-2 rounded px-2 active:opacity-70",
-                  selected && "bg-surface-raised",
-                )}
+                className="flex-row items-center"
+                style={({ hovered }) => ({
+                  minHeight: 36,
+                  gap: 8,
+                  paddingHorizontal: 10,
+                  borderRadius: 8,
+                  backgroundColor: selected
+                    ? c["primary-soft"]
+                    : hovered
+                      ? c["surface-2"]
+                      : "transparent",
+                  ...webTransition(),
+                })}
               >
-                <Text numberOfLines={1} className={cx("flex-1", selected && "font-semibold")}>
+                <Text
+                  variant="small"
+                  numberOfLines={1}
+                  weight={selected ? 600 : 400}
+                  className="flex-1"
+                >
                   {notebook.item.title}
                 </Text>
                 {notebook.shared ? <SharedBadge /> : null}
@@ -388,32 +488,94 @@ function NotebookSwitcher({
                     {t("notebooks.default")}
                   </Text>
                 ) : null}
-              </Pressable>
+              </StatePressable>
             );
           })}
-          <Pressable
+          <View
+            aria-hidden
+            style={{
+              height: 1,
+              marginVertical: 4,
+              marginHorizontal: 6,
+              backgroundColor: c.divider,
+            }}
+          />
+          <StatePressable
             accessibilityRole="menuitem"
             accessibilityLabel={t("notebooks.newNotebook")}
             onPress={() => {
               setOpen(false);
               onNew();
             }}
-            className="min-h-9 flex-row items-center gap-2 rounded border-t border-border px-2 active:opacity-70"
+            className="flex-row items-center"
+            style={({ hovered }) => ({
+              minHeight: 36,
+              gap: 8,
+              paddingHorizontal: 10,
+              borderRadius: 8,
+              backgroundColor: hovered ? c["surface-2"] : "transparent",
+              ...webTransition(),
+            })}
           >
             <Icon icon="notebookAdd" size={16} tone="primary" />
-            <Text className="text-primary">{t("notebooks.newNotebook")}</Text>
-          </Pressable>
+            <Text variant="small" weight={600} tone="inherit" style={{ color: c["primary-ink"] }}>
+              {t("notebooks.newNotebook")}
+            </Text>
+          </StatePressable>
         </View>
       ) : null}
     </View>
   );
 }
 
+/** One of the two actions at the foot of the menu: people and settings. */
+function FootButton({
+  icon,
+  title,
+  label,
+  onPress,
+}: {
+  icon: IconMeaning;
+  title: string;
+  label: string;
+  onPress: () => void;
+}) {
+  const c = themes[useScheme()];
+  return (
+    <StatePressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      className="flex-1 flex-row items-center justify-center"
+      style={({ hovered }) => ({
+        height: 40,
+        gap: 6,
+        borderRadius: 10,
+        backgroundColor: hovered ? c["segmented-bg"] : "transparent",
+        ...webTransition(),
+      })}
+    >
+      <Icon icon={icon} size={15} strokeWidth={2} color={c["ink-2"]} />
+      <Text variant="meta" weight={600} tone="inherit" style={{ color: c["ink-2"] }}>
+        {title}
+      </Text>
+    </StatePressable>
+  );
+}
+
+function MenuNote({ text, danger = false }: { text: string; danger?: boolean }) {
+  return (
+    <Text variant="small" tone={danger ? "danger" : "muted"} style={{ paddingHorizontal: 10 }}>
+      {text}
+    </Text>
+  );
+}
+
 function SharedBadge() {
   const { t } = useTranslation();
   return (
-    <View className="rounded-full bg-primary/15 px-2 py-0.5">
-      <Text className="text-xs font-semibold text-primary">{t("notebooks.shared")}</Text>
+    <View className="rounded-full bg-primary-soft px-2 py-0.5">
+      <Text className="text-xs font-semibold text-primary-ink">{t("notebooks.shared")}</Text>
     </View>
   );
 }

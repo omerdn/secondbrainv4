@@ -22,6 +22,7 @@ import { credentials } from "@/lib/api";
 import { type CollabEditorProps, type CollabStatus, collabServerUrl, cursorColor } from "./collab";
 import { fromBase64, toBase64 } from "./native/base64";
 import { editorHtml } from "./native/editorHtml";
+import { slashLabels } from "./slashLabels";
 import { isToNative, type StartOptions, type ToNative, type ToWeb } from "./native/protocol";
 
 /** The real socket for one editor; the WebView only sees relayed frames. */
@@ -155,9 +156,13 @@ export function CollabEditor({ pageId, user, readOnly = false }: CollabEditorPro
         muted: colors.muted,
         border: colors.border,
         primary: colors.primary,
+        surface: colors.surface,
+        surfaceHover: colors["surface-2"],
+        selected: colors["primary-soft"],
       },
+      slash: slashLabels(t),
     });
-  }, [editor, isReady, user.id, user.name, readOnly, colors]);
+  }, [editor, isReady, user.id, user.name, readOnly, colors, t]);
 
   useEffect(
     () => () => {

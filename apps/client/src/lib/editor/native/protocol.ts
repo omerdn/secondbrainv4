@@ -11,12 +11,26 @@
  * stale (the WebView reconnected, or its page was replaced) and are ignored on both sides;
  * otherwise the old socket's close would tear down the new connection.
  */
+import type { SlashLabels } from "../slashMenu";
+
 /** What the WebView needs to start: who edits, whether they may, and the app's colours. */
 export interface StartOptions {
   /** Shown to others as the live cursor's label and colour (the web editor reads `id` too). */
   user: { id: string; name: string; color: string };
   readOnly: boolean;
-  theme: { foreground: string; background: string; muted: string; border: string; primary: string };
+  theme: {
+    foreground: string;
+    background: string;
+    muted: string;
+    border: string;
+    primary: string;
+    /** The "/" menu's surface, its pressed row and its chosen row. */
+    surface: string;
+    surfaceHover: string;
+    selected: string;
+  };
+  /** The "/" menu's texts in the app's language. */
+  slash: SlashLabels;
 }
 
 export type ToWeb =

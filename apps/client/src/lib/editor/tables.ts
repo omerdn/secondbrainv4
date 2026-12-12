@@ -3,7 +3,7 @@ import { Plugin, PluginKey, type Transaction } from "@tiptap/pm/state";
 import { Extension } from "@tiptap/react";
 
 /** Marks transactions that come from another editor through Yjs (y-tiptap's `ySyncPluginKey`). */
-const REMOTE_META = "y-sync$";
+export const REMOTE_META = "y-sync$";
 
 /** How many tables sit inside another table's cell. */
 export function nestedTables(doc: Node): number {

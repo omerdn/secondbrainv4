@@ -1,7 +1,7 @@
 import Collaboration from "@tiptap/extension-collaboration";
 import CollaborationCaret from "@tiptap/extension-collaboration-caret";
 import { useApi } from "@secondbrain/api-client/react";
-import { Icon, type IconMeaning } from "@secondbrain/ui";
+import { fontFor, Icon, type IconMeaning } from "@secondbrain/ui";
 import { type Editor, EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -20,6 +20,8 @@ import { EDITOR_CSS } from "./editorCss";
 import { previewNode } from "./embeds";
 import { NoNestedTables } from "./tables";
 import { pageExtensions } from "./schema";
+import { slashLabels } from "./slashLabels";
+import { SLASH_CSS, SlashMenu } from "./slashMenu";
 
 /** "Add link": asks the server what the link becomes and inserts it. */
 function LinkForm({ editor, editable }: { editor: Editor; editable: boolean }) {
@@ -203,6 +205,14 @@ const ACTION_ICON: Record<ActionKey, IconMeaning> = {
   deleteTable: "deleteTable",
 };
 
+/** The app's faces for the page text (design: Defter): Newsreader, headings in the display face. */
+const FACES = {
+  "--editor-font": fontFor("editor", 400),
+  "--editor-font-strong": fontFor("editor", 600),
+  "--editor-heading": fontFor("display", 600),
+  "--slash-font": fontFor("body", 400),
+} as React.CSSProperties;
+
 function Toolbar({ editor, editable }: { editor: Editor; editable: boolean }) {
   const { t } = useTranslation();
   const state = useEditorState({
@@ -213,12 +223,7 @@ function Toolbar({ editor, editable }: { editor: Editor; editable: boolean }) {
     }),
   });
   return (
-    <div
-      className="collab-toolbar"
-      role="toolbar"
-      aria-label={t("editor.toolbar")}
-      style={{ display: "flex", flexWrap: "wrap", gap: 6 }}
-    >
+    <div className="collab-toolbar" role="toolbar" aria-label={t("editor.toolbar")}>
       {ACTIONS.filter((a) => !TABLE_ONLY.has(a.key) || state.inTable).map((action) => (
         <button
           key={action.key}
@@ -249,7 +254,13 @@ function Toolbar({ editor, editable }: { editor: Editor; editable: boolean }) {
  * only (ADR-0003): while the connection is down the editor is read-only; y-websocket reconnects
  * and resynchronises, so anything typed before the drop is sent once it is back.
  */
-export function CollabEditor({ pageId, user, readOnly = false, onPresence }: CollabEditorProps) {
+export function CollabEditor({
+  pageId,
+  user,
+  readOnly = false,
+  onPresence,
+  onLinkItem,
+}: CollabEditorProps) {
   const { t } = useTranslation();
   const doc = useMemo(() => new Y.Doc(), []);
   const provider = useMemo(
@@ -263,6 +274,12 @@ export function CollabEditor({ pageId, user, readOnly = false, onPresence }: Col
   useEffect(() => {
     reportPresence.current = onPresence;
   }, [onPresence]);
+
+  // The "/" menu reads these when it is drawn, so a new language or right needs no new editor.
+  const slash = useRef({ labels: slashLabels(t), linkItem: onLinkItem });
+  useEffect(() => {
+    slash.current = { labels: slashLabels(t), linkItem: onLinkItem };
+  }, [t, onLinkItem]);
 
   useEffect(() => {
     const onStatus = ({ status: next }: { status: CollabStatus }) => {
@@ -311,6 +328,10 @@ export function CollabEditor({ pageId, user, readOnly = false, onPresence }: Col
     extensions: [
       ...pageExtensions(),
       NoNestedTables,
+      SlashMenu.configure({
+        labels: () => slash.current.labels,
+        linkItem: () => slash.current.linkItem ?? null,
+      }),
       Collaboration.configure({ document: doc, field: PAGE_FIELD }),
       CollaborationCaret.configure({
         provider,
@@ -333,30 +354,30 @@ export function CollabEditor({ pageId, user, readOnly = false, onPresence }: Col
         : t("editor.status.connecting");
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 8, flex: 1 }}>
-      <style>{EDITOR_CSS}</style>
-      <span
-        data-testid="collab-status"
-        data-status={editable ? "editable" : "readonly"}
-        role="status"
-        style={{ fontSize: 12, opacity: 0.7, color: "rgb(var(--color-foreground))" }}
-      >
-        {label}
-      </span>
-      {readOnly ? null : <Toolbar editor={editor} editable={editable} />}
+    <div className="collab-root" style={FACES}>
+      <style>{EDITOR_CSS + SLASH_CSS}</style>
+      <div className="collab-head">
+        {readOnly ? null : <Toolbar editor={editor} editable={editable} />}
+        <span
+          data-testid="collab-status"
+          data-status={editable ? "editable" : "readonly"}
+          role="status"
+          className="collab-status"
+        >
+          {status === "connected" && synced && !readOnly ? (
+            <Icon icon="confirm" size={14} tone="primary" strokeWidth={2.6} />
+          ) : null}
+          {label}
+        </span>
+      </div>
       <div
         data-testid="collab-editor"
         data-readonly={editable ? "false" : "true"}
         className="collab-editor"
-        style={{
-          border: "1px solid rgba(127,127,127,0.4)",
-          borderRadius: 8,
-          padding: 12,
-          minHeight: 260,
-        }}
       >
         <EditorContent editor={editor} />
       </div>
+      {readOnly ? null : <p className="collab-hint">{t("editor.slash.hint")}</p>}
     </div>
   );
 }

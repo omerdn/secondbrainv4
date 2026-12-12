@@ -723,6 +723,51 @@ describe("notebook workspace on wide screens (Y1, T7.6.13)", () => {
     expect(screen.queryByText("editor p1")).toBeNull();
   });
 
+  it("searches the notebook's pages and names the open page's place (Y6, T7.8.13)", async () => {
+    setWidth(1280);
+    const server = workspace();
+    await open(server, "/notebooks?nb=n1&page=p1");
+    expect(await screen.findByRole("link", { name: "Fikirler" })).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText("Sayfalarda ara"), "FİK");
+    expect(screen.queryByRole("link", { name: "Okuma notları" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Fikirler" })).toBeTruthy();
+    // The open page stays open while the list is narrowed.
+    expect(screen.getByText("editor p1")).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText("Sayfalarda ara"), "yok");
+    expect(screen.getByText("Aramaya uyan sayfa yok.")).toBeTruthy();
+    // No right on the page beyond viewing it: no sharing and no options (V5, V6).
+    expect(screen.queryByRole("button", { name: "Okuma notları sayfasını paylaş" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Sayfa seçenekleri" })).toBeNull();
+  });
+
+  it("offers the owner sharing, moving and deleting from the page's bar (Y8, Y9, V6)", async () => {
+    setWidth(1280);
+    const server = fakeServer({
+      "GET /me": () => json(200, user),
+      "GET /notebooks": () => json(200, summaries(work)),
+      "GET /notebooks/n1": () => json(200, notebook(mine, [pageOf("p1", "Okuma notları")])),
+      "GET /pages/p1": () => json(200, pageOf("p1", "Okuma notları")),
+      "GET /items/p1/links": () => json(200, []),
+      "GET /access/items/p1/explanation": () =>
+        json(200, { permissions: ["view", "edit", "share", "link", "delete"], reasons: [] }),
+      "DELETE /items/p1": () => json(204, null),
+    });
+    await open(server, "/notebooks?nb=n1&page=p1");
+    const bar = within(await screen.findByTestId("page-bar"));
+    expect(await bar.findByRole("button", { name: "Okuma notları sayfasını paylaş" })).toBeTruthy();
+    expect(bar.getByRole("button", { name: "Nesneye bağla" })).toBeTruthy();
+    await fireEvent.press(bar.getByRole("button", { name: "Sayfa seçenekleri" }));
+    expect(screen.getByRole("menuitem", { name: "Yeniden adlandır" })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: "Taşı" })).toBeTruthy();
+    await fireEvent.press(screen.getByRole("menuitem", { name: "Sil" }));
+    // Deleting still asks first.
+    expect(server.calls.some((call) => call.method === "DELETE")).toBe(false);
+    await fireEvent.press(await screen.findByRole("button", { name: "Çöpe at" }));
+    await waitFor(() => {
+      expect(server.calls.some((call) => call.method === "DELETE")).toBe(true);
+    });
+  });
+
   it("opens old page links in their notebook (Y3 untouched)", async () => {
     setWidth(1280);
     const server = workspace();
