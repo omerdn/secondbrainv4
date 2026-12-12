@@ -697,3 +697,30 @@
   - Simgeler yazı tipi karakteriyle değil SVG ile çizilir: "☑" Android'de boş kutu çıktı. Kod yazı tipi de gömülür.
   - Bilinen açık upstream hataları: Enter'ın bazen kaybolması ([slint-ui/slint#15368](https://github.com/slint-ui/slint/issues/15368)), SwiftKey sorunları ([slint-ui/slint#9240](https://github.com/slint-ui/slint/issues/9240)), alan değişince klavyenin kapanıp açılması ([slint-ui/slint#14968](https://github.com/slint-ui/slint/issues/14968)).
 - **Alternatif:** metin alanlarını platformun yerel bileşenleriyle (Android `EditText`, iOS `UITextView`) Slint penceresinin üstüne koymak. Tüm bu eksikleri kapatır ama iki platforma özgü kod, katman ve kaydırma uyumsuzluğu getirir; upstream ilerlerken gerekmez.
+
+## ADR-0036 · Kanban, uzun listeler ve hareket Slint'te
+**Durum:** Öneri · 2026-12-12 (T8.1.5 spike sonucu; kesin kabul T8.1.6'da)
+
+- **Bağlam:** Kanban sürükle-bırak (`G6`), binlerce satırlık listeler ve kısa geçişler (`UX7`) eski istemcide Gesture Handler ve Reanimated ile yapılıyordu (ADR-0018). Slint'te hazır bir pano yok.
+- **Denenen:** sunucudaki 1.000 görev, dört sütun; `spikes/slint`, "Pano" sekmesi.
+- **Sonuç: yapılabilir.**
+  - **Taşıma:** fareyle (macOS) ve basılı tutarak (iOS simülatörü, Android emülatörü) sütunlar arasında çalıştı; Android'de sütun içinde de denendi. Kenarda bekleyince sütun ve pano kendiliğinden kayıyor. Yeni sıra sunucuya yazılıyor; hata olursa sunucudaki sıra geri yükleniyor (hata yolu denenmedi).
+  - **Kaydırma ile çakışma yok:** hızlı çekiş kaydırır, yaklaşık 250 ms basılı tutmak kartı kaldırır.
+  - **Boşta:** taşımadan sonra macOS'ta 20 saniyede 0,03 sn, Android'de 0–0,01 sn, iOS simülatöründe 15 saniyede 0 sn işlemci süresi.
+
+  | 1.000 kartta kaydırma | Sonuç |
+  |---|---|
+  | macOS, FemtoVG | Kare başına çizim komutları ortanca 0,57 ms, %99 1,38 ms, en kötü 2,16 ms (ekran kartının süresi dahil değil) |
+  | macOS, Skia | Kare süresi ölçülemedi (bildirim gelmiyor); 5 saniyede 1,65 sn işlemci (FemtoVG 0,73 sn) |
+  | Android emülatörü, süzülme | 61 kare/sn |
+  | Android emülatörü, parmak basılıyken | **32–38 kare/sn**; karelerin yarısından çoğu 33 ms. Android'in Ayarlar uygulaması aynı emülatörde 61 kare/sn |
+  | iOS simülatörü | Gözle akıcı, ölçülmedi |
+
+- **Karar (öneri):**
+  - Hedef ve sıra hesabı Slint'ten bağımsız saf Rust fonksiyonlarıdır; 500 rastgele taşımada kart kaybolmadığı ve sunucuya doğru komşunun gittiği test edilir.
+  - Her sütunda sabit sayıda kart öğesi vardır, kaydırınca yalnız gösterdikleri kart değişir. Basışı kartın değil sütunun alanı izler; aksi hâlde kart ekrandan çıkınca sürükleme kopar.
+  - **İç içe iki `Flickable` kullanılmaz.** Slint 1.19.1 her birinde basışı 100 ms bekletir; panoda hızlı dikey çekiş dokunma sayılıp kartı açıyordu. Yatay çekişi kendimiz yönetiriz ve pano bir sütuna oturur.
+  - Sürüklemeden taşıma yolu hep vardır: kart ayrıntısındaki "Sütuna taşı" (`UX1`).
+  - Geçişler 170–240 ms'dir ve tek bir "hareketi azalt" bayrağıyla kapanır. Slint sistem ayarını kendi kaydırmasında dikkate alır; bizim animasyonlarımıza aktarmak T8.3'ün işidir.
+- **Açık risk:** Android'de parmak basılıyken kare atlanıyor. Düz listede de aynı olduğundan ve kare başına işlemci yaklaşık 2,5 ms kaldığından neden çizim yükü değil, kare zamanlamasıdır. Bulduğum ilk çare (basılıyken animasyon sürdürmek) işe yaramadı. Emülatöre özgü olup olmadığı **gerçek telefonda** ölçülmeden bilinemez; oradaysa upstream'e bildirilir ve Android döngüsüne yama gerekir.
+- **Kısıt:** kartlar sabit yüksekliktedir. Değişken yükseklik için editördeki gibi yükseklik tablosu gerekir.

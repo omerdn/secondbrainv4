@@ -1,6 +1,8 @@
 // Values from design/tokens/tokens.css (Gündüz / Akşam).
 export global Theme {
     in-out property <bool> dark: false;
+    // "Reduce motion" (UX7): our own animations are off.
+    in-out property <bool> still: false;
     out property <color> bg: dark ? #16130F : #F7F4EE;
     out property <color> surface: dark ? #221E18 : #FFFFFF;
     out property <color> surface-2: dark ? #2B261F : #F1ECE3;

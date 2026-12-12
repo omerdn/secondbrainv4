@@ -6,8 +6,9 @@ import { AboutSlint, TextEdit, LineEdit, ScrollView } from "std-widgets.slint";
 import { Theme } from "theme.slint";
 import { Btn, Field } from "parts.slint";
 import { TaskRow, TasksPage } from "tasks.slint";
+import { BoardPage, ColumnView, CardView } from "board.slint";
 import { EditorPage, PagesList, PageRow, RunView, Box, TaskBox, Foreign, Ends } from "editor.slint";
-export { Theme, TaskRow, PageRow, RunView, Box, TaskBox, Foreign, Ends }
+export { ColumnView, CardView, Theme, TaskRow, PageRow, RunView, Box, TaskBox, Foreign, Ends }
 
 export component App inherits Window {
     title: "Routune (Slint denemesi)";
@@ -26,9 +27,12 @@ export component App inherits Window {
     in-out property <bool> signed-in;
     in-out property <int> page: 0;
     in property <[TaskRow]> tasks;
-    in property <[string]> pages: ["Görevler", "Sayfa", "Alanlar", "Hakkında"];
+    in property <[string]> pages: ["Görevler", "Sayfa", "Alanlar", "Hakkında", "Pano"];
     callback login;
 
+    in property <[ColumnView]> board; in property <string> board-note;
+    in property <int> drop-column: -1; in property <int> drop-row: -1; in property <length> landing-y;
+    callback board-pointer(length, length, length); callback board-scrolled(int, length); callback board-commit(int, int) -> bool; callback board-move-to(int, int, int);
     in property <[PageRow]> page-list;
     in-out property <bool> editing;
     callback open-page(string);
@@ -74,11 +78,11 @@ export component App inherits Window {
         if root.signed-in: VerticalLayout {
             Rectangle {
                 height: 60px; background: Theme.surface-2;
-                HorizontalLayout {
+                Flickable { content-width: tabs.preferred-width; content-height: self.height; tabs := HorizontalLayout {
                     padding: 8px; spacing: 8px; alignment: start;
                     for name[i] in root.pages: Btn { text: name; primary: root.page == i; clicked => { root.page = i; } }
                     Btn { text: Theme.dark ? "Gündüz" : "Akşam"; primary: false; clicked => { Theme.dark = !Theme.dark; } }
-                }
+                } }
             }
             if root.page == 0: TasksPage { vertical-stretch: 1; tasks: root.tasks; }
             if root.page == 1 && !root.editing: PagesList { vertical-stretch: 1; pages: root.page-list; open(id) => { root.open-page(id); } }
@@ -91,6 +95,11 @@ export component App inherits Window {
                 Field { label: "Parola"; input-type: InputType.password; }
                 for i in 5: Field { label: "Alt alan " + (i + 1); }
             } }
+            if root.page == 4: BoardPage {
+                vertical-stretch: 1; columns: root.board; drop-column: root.drop-column; drop-row: root.drop-row; landing-y: root.landing-y; note: root.board-note; touch: root.touch;
+                pointer(x, y, a) => { root.board-pointer(x, y, a); } column-scrolled(i, y) => { root.board-scrolled(i, y); }
+                commit(c, r) => { root.board-commit(c, r) } move-to(c, r, t) => { root.board-move-to(c, r, t); }
+            }
             if root.page == 3: VerticalLayout { vertical-stretch: 1; padding: 40px; AboutSlint { } }
         }
         // Always there (not `if`), so Rust can call into it.
