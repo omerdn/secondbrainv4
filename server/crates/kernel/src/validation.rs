@@ -17,63 +17,12 @@
 
 use std::fmt;
 
-use serde::Serialize;
-use ts_rs::TS;
+pub use contracts::error::{FieldError, FieldErrorCode, FieldErrors};
 
 use crate::AppError;
 
-/// Machine-readable reason a field is invalid.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
-#[serde(rename_all = "snake_case")]
-#[ts(export)]
-pub enum FieldErrorCode {
-    /// Missing or blank.
-    Required,
-    /// Shorter than allowed.
-    TooShort,
-    /// Longer than allowed.
-    TooLong,
-    /// Outside the allowed numeric range.
-    OutOfRange,
-    /// Malformed (e.g. not a valid id, date or cursor).
-    Invalid,
-    /// Already used by someone else (e.g. a username, AK6).
-    Taken,
-    /// D8: only the goal's owner and assignees link items to it.
-    NotGoalManager,
-    /// D8: someone who can see the item is not on the goal.
-    OutsideGoal,
-    /// D8: the item is someone else's, or shared, and its members are not the goal's.
-    MembersDiffer,
-}
-
-/// One invalid field.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
-pub struct FieldError {
-    /// Field name as sent by the client (e.g. `title`, `subtasks[2].title`).
-    pub field: String,
-    /// Machine-readable code for clients to localise.
-    pub code: FieldErrorCode,
-    /// Developer-facing English description.
-    pub message: String,
-}
-
-impl FieldError {
-    /// Creates a field error.
-    pub fn new(field: impl Into<String>, code: FieldErrorCode, message: impl Into<String>) -> Self {
-        Self {
-            field: field.into(),
-            code,
-            message: message.into(),
-        }
-    }
-}
-
 /// A collection of field errors.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, TS)]
-#[serde(transparent)]
-#[ts(export, as = "Vec<FieldError>")]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ValidationErrors {
     errors: Vec<FieldError>,
 }
@@ -115,6 +64,12 @@ impl ValidationErrors {
         } else {
             Err(AppError::Validation(self))
         }
+    }
+}
+
+impl From<ValidationErrors> for FieldErrors {
+    fn from(errors: ValidationErrors) -> Self {
+        Self(errors.errors)
     }
 }
 
@@ -249,7 +204,7 @@ mod tests {
             "too long",
         ));
         assert_eq!(
-            serde_json::to_value(&errors).unwrap(),
+            serde_json::to_value(FieldErrors::from(errors)).unwrap(),
             serde_json::json!([{ "field": "title", "code": "too_long", "message": "too long" }])
         );
     }

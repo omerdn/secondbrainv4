@@ -2,5 +2,8 @@
 //!
 //! Never depends on Slint, so everything here is tested without opening a window.
 
+/// Requests, responses and `/ws` messages, shared with the server. Other crates reach them here.
+pub use contracts;
+
 /// Version of the installed client, reported to the server and shown to the user.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

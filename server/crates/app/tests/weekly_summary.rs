@@ -10,6 +10,7 @@ use access::{AccessConfig, AccessEngine};
 use app::weekly::{WeeklySummaries, source_event};
 use chrono::{NaiveDate, TimeZone, Utc};
 use db::testing::TestDb;
+use identity::Validate as _;
 use identity::model::{ClientKind, RegisterRequest};
 use identity::{EmailSettings, IdentityService};
 use items::{ItemsAccessContext, ItemsService};

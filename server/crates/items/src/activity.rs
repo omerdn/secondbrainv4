@@ -405,7 +405,7 @@ impl ItemsService {
         let after: Option<(DateTime<Utc>, Uuid)> = page
             .cursor
             .as_ref()
-            .map(kernel::Cursor::decode)
+            .map(kernel::pagination::decode_cursor)
             .transpose()?;
         let visible = self
             .access
@@ -470,9 +470,11 @@ impl ItemsService {
         for event in &mut events {
             event.reactions = reactions.remove(&event.id).unwrap_or_default();
         }
-        Ok(Page::from_overfetch(events, page.limit, |event| {
-            (event.created_at, event.id)
-        }))
+        Ok(kernel::pagination::page_from_overfetch(
+            events,
+            page.limit,
+            |event| (event.created_at, event.id),
+        ))
     }
 }
 

@@ -14,11 +14,13 @@
 //!   created once they accept.
 //! - Sessions opened before a new version keep working until they end.
 
+pub use contracts::identity::{
+    ConsentRequest, LegalAcceptance, LegalDocument, LegalDocumentSummary, LegalKind,
+};
+
 use chrono::{DateTime, Duration, Utc};
 use kernel::{AppError, FieldError, FieldErrorCode};
-use serde::{Deserialize, Serialize};
 use sqlx::PgConnection;
-use ts_rs::TS;
 use uuid::Uuid;
 
 use crate::model::{CurrentUser, UserId};
@@ -28,35 +30,6 @@ use crate::token::{self, SessionToken};
 
 /// How long a held sign-in waits for consent.
 pub const TICKET_TTL: Duration = Duration::minutes(15);
-
-/// A legal text.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
-#[serde(rename_all = "snake_case")]
-#[ts(export, rename = "LegalDocumentKind")]
-pub enum LegalKind {
-    Privacy,
-    Kvkk,
-    Terms,
-}
-
-impl LegalKind {
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Privacy => "privacy",
-            Self::Kvkk => "kvkk",
-            Self::Terms => "terms",
-        }
-    }
-
-    #[must_use]
-    pub fn parse(value: &str) -> Option<Self> {
-        CURRENT
-            .iter()
-            .map(|doc| doc.kind)
-            .find(|kind| kind.as_str() == value)
-    }
-}
 
 /// One text in force.
 #[derive(Debug, Clone, Copy)]
@@ -88,45 +61,6 @@ pub const CURRENT: [Current; 3] = [
         body: include_str!("../legal/terms.v1.md"),
     },
 ];
-
-/// `GET /legal`: a text in force, without its body.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
-pub struct LegalDocumentSummary {
-    pub kind: LegalKind,
-    pub version: i32,
-    pub title: String,
-}
-
-/// `GET /legal/{kind}`: a text in force (Markdown).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
-pub struct LegalDocument {
-    pub kind: LegalKind,
-    pub version: i32,
-    pub title: String,
-    pub body: String,
-}
-
-/// A text and version the user accepted.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(deny_unknown_fields)]
-#[ts(export)]
-pub struct LegalAcceptance {
-    pub kind: LegalKind,
-    pub version: i32,
-}
-
-/// `POST /auth/consent`: finishes a held sign-in.
-#[derive(Debug, Clone, Deserialize, TS)]
-#[serde(deny_unknown_fields)]
-#[ts(export)]
-pub struct ConsentRequest {
-    /// From the `consent_required` error.
-    pub ticket: String,
-    pub accepted: Vec<LegalAcceptance>,
-    pub client: crate::model::ClientKind,
-}
 
 /// Every text in force, without bodies.
 #[must_use]

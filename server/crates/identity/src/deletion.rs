@@ -11,6 +11,8 @@
 //! Hooks run before the row is deleted and must be idempotent: a failed run is retried by
 //! `jobs` and starts over.
 
+pub use contracts::identity::AccountDeletion;
+
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
@@ -18,7 +20,6 @@ use std::sync::Arc;
 use chrono::{DateTime, Duration, Utc};
 use kernel::AppError;
 use serde::{Deserialize, Serialize};
-use ts_rs::TS;
 use uuid::Uuid;
 
 use crate::UserId;
@@ -46,24 +47,10 @@ pub fn is_due(requested_at: DateTime<Utc>, now: DateTime<Utc>) -> bool {
     deletes_at(requested_at) <= now
 }
 
-/// `GET /account/deletion` and the answer of a request or a cancel.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
-pub struct AccountDeletion {
-    /// When the user asked; `null` when no deletion is pending.
-    #[ts(type = "string | null")]
-    pub requested_at: Option<DateTime<Utc>>,
-    /// When the account will be deleted; `null` when no deletion is pending.
-    #[ts(type = "string | null")]
-    pub deletes_at: Option<DateTime<Utc>>,
-}
-
-impl AccountDeletion {
-    fn of(requested_at: Option<DateTime<Utc>>) -> Self {
-        Self {
-            requested_at,
-            deletes_at: requested_at.map(deletes_at),
-        }
+fn account_deletion(requested_at: Option<DateTime<Utc>>) -> AccountDeletion {
+    AccountDeletion {
+        requested_at,
+        deletes_at: requested_at.map(deletes_at),
     }
 }
 
@@ -93,7 +80,7 @@ impl IdentityService {
                 .fetch_optional(self.pool())
                 .await
                 .map_err(AppError::internal)?;
-        requested.map(AccountDeletion::of).ok_or(AppError::NotFound)
+        requested.map(account_deletion).ok_or(AppError::NotFound)
     }
 
     /// Asks for the caller's account to be deleted after [`GRACE`]. Asking again keeps the
@@ -111,9 +98,7 @@ impl IdentityService {
         .fetch_optional(self.pool())
         .await
         .map_err(AppError::internal)?;
-        let deletion = requested
-            .map(AccountDeletion::of)
-            .ok_or(AppError::NotFound)?;
+        let deletion = requested.map(account_deletion).ok_or(AppError::NotFound)?;
         tracing::info!(target: "identity", "account deletion requested");
         Ok(deletion)
     }
@@ -133,7 +118,7 @@ impl IdentityService {
             return Err(AppError::NotFound);
         }
         tracing::info!(target: "identity", "account deletion cancelled");
-        Ok(AccountDeletion::of(None))
+        Ok(account_deletion(None))
     }
 
     /// Deletes up to [`BATCH`] accounts whose grace period is over at the service clock's now:
@@ -232,7 +217,7 @@ mod tests {
             asked + Duration::days(30) - Duration::seconds(1)
         ));
         assert!(is_due(asked, asked + Duration::days(30)));
-        assert_eq!(AccountDeletion::of(None).deletes_at, None);
+        assert_eq!(account_deletion(None).deletes_at, None);
     }
 
     #[test]

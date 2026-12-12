@@ -9,6 +9,7 @@ use std::sync::Arc;
 use chrono::{DateTime, Duration, TimeZone, Utc};
 use db::PgPool;
 use db::testing::TestDb;
+use identity::Validate as _;
 use identity::cleanup::{BATCH, CleanupExpired, CleanupReport};
 use identity::model::RegisterRequest;
 use identity::service::SESSION_TTL;

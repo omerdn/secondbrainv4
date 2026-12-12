@@ -10,6 +10,7 @@ use access::{AccessConfig, AccessEngine};
 use chrono::{DateTime, Duration, NaiveDate, TimeZone, Utc};
 use db::testing::TestDb;
 use goals::{CreateGoalRequest, GoalsService};
+use identity::Validate as _;
 use identity::model::{ClientKind, RegisterRequest};
 use identity::{EmailSettings, IdentityService};
 use items::{ItemsAccessContext, ItemsService, UpdateItemRequest};

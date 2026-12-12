@@ -10,6 +10,7 @@ use access::{AccessConfig, AccessEngine, Relation as R, RelationTuple};
 use app::exports::{DataExports, ExportFile, ExportStatus, LINK_LIFETIME, Sources};
 use chrono::{DateTime, Duration, TimeZone, Utc};
 use db::testing::TestDb;
+use identity::Validate as _;
 use identity::model::{ClientKind, RegisterRequest};
 use identity::{EmailSettings, IdentityService};
 use items::{ItemsAccessContext, ItemsService, NewItem};

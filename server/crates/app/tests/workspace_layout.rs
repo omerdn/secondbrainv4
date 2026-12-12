@@ -17,6 +17,7 @@ use std::path::{Path, PathBuf};
 const EXPECTED_CRATES: &[&str] = &[
     "access",
     "app",
+    "contracts",
     "db",
     "finance",
     "goals",
@@ -111,4 +112,24 @@ fn package_name_matches_directory() {
             dir.display()
         );
     }
+}
+
+/// The client builds `contracts` as well: it may not pull in the server's logic, database or HTTP
+/// framework (T8.2.2, ARCHITECTURE §3.3).
+#[test]
+fn contracts_depend_on_value_types_only() {
+    let manifest = manifest(&crates_dir().join("contracts"));
+    let dependencies: BTreeSet<&str> = manifest
+        .split("[dependencies]\n")
+        .nth(1)
+        .expect("contracts has dependencies")
+        .lines()
+        .take_while(|line| !line.starts_with('['))
+        .filter_map(|line| line.split(['.', ' ', '=']).next())
+        .filter(|name| !name.is_empty())
+        .collect();
+    assert_eq!(
+        dependencies,
+        BTreeSet::from(["chrono", "serde", "serde_json", "ts-rs", "uuid"])
+    );
 }

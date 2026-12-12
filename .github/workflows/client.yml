@@ -9,6 +9,7 @@ on:
       - "rust-toolchain.toml"
       # The client's settings must equal the server's (workspace_layout test).
       - "server/*.toml"
+      - "server/crates/contracts/**"
       - ".github/workflows/client.yml"
   workflow_dispatch:
 

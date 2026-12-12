@@ -18,8 +18,7 @@ use std::error::Error as StdError;
 use axum::Json;
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use serde::Serialize;
-use ts_rs::TS;
+pub use contracts::error::{ErrorBody, ErrorCode, ErrorPayload};
 
 use crate::validation::ValidationErrors;
 
@@ -99,55 +98,6 @@ impl From<ValidationErrors> for AppError {
     }
 }
 
-/// Machine-readable error code sent to clients (`error.code`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
-#[serde(rename_all = "snake_case")]
-#[ts(export)]
-pub enum ErrorCode {
-    /// See [`AppError::NotFound`].
-    NotFound,
-    /// See [`AppError::Unauthenticated`].
-    Unauthenticated,
-    /// See [`AppError::Forbidden`].
-    Forbidden,
-    /// See [`AppError::Validation`].
-    ValidationFailed,
-    /// See [`AppError::Conflict`].
-    Conflict,
-    /// See [`AppError::ConsentRequired`].
-    ConsentRequired,
-    /// See [`AppError::RateLimited`].
-    RateLimited,
-    /// See [`AppError::Internal`].
-    Internal,
-}
-
-/// Wire format of an error response.
-#[derive(Debug, Serialize, TS)]
-#[ts(export)]
-pub struct ErrorBody<'a> {
-    /// The error payload.
-    pub error: ErrorPayload<'a>,
-}
-
-/// Inner error object.
-#[derive(Debug, Serialize, TS)]
-#[ts(export)]
-pub struct ErrorPayload<'a> {
-    /// See [`AppError::code`].
-    pub code: ErrorCode,
-    /// Human-readable message. Generic for internal errors.
-    pub message: String,
-    /// Field errors, only for `validation_failed`.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
-    pub fields: Option<&'a ValidationErrors>,
-    /// With `consent_required`: the ticket for `POST /auth/consent`.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
-    pub consent_ticket: Option<&'a str>,
-}
-
 /// `err: cause: cause...` for logging.
 fn error_chain(err: &(dyn StdError + 'static)) -> String {
     let mut text = err.to_string();
@@ -173,11 +123,11 @@ impl IntoResponse for AppError {
         }
 
         let fields = match &self {
-            Self::Validation(errors) => Some(errors),
+            Self::Validation(errors) => Some(errors.clone().into()),
             _ => None,
         };
         let consent_ticket = match &self {
-            Self::ConsentRequired { ticket } => Some(ticket.as_str()),
+            Self::ConsentRequired { ticket } => Some(ticket.clone()),
             _ => None,
         };
         // `Display` of `Internal` is the generic "internal error"; the source is not exposed.

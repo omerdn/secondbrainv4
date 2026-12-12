@@ -30,5 +30,5 @@ pub mod token;
 pub mod username;
 
 pub use events::SessionsEnded;
-pub use model::{SessionId, UserId};
+pub use model::{SessionId, UserId, Validate};
 pub use service::{AuthContext, EmailSettings, IdentityService};

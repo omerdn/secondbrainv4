@@ -928,7 +928,7 @@ Arayüzden bağımsız istemci katmanı: API, gerçek zamanlı kanal, durum, otu
 - **T8.2.4** · Gerçek zamanlı kanal ve bağlantı politikası · client · L (#682)
   - Bağımlılık: T8.2.3
 - **T8.2.5** · Durum katmanı: sorgular, geçersiz kılma ve Slint modelleri · client · L (#683)
-  - Bağımlılık: T8.2.3, T8.2.4
+  - Bağımlılık: T8.2.3, T8.2.4, T8.2.13, T8.2.14
 - **T8.2.6** · Oturum token'ının dört platformda güvenli saklanması · client · M (#684)
   - Bağımlılık: T8.2.1
 - **T8.2.7** · Dil, tarih, saat ve sayı biçimleri · client · M (#685)
@@ -943,6 +943,10 @@ Arayüzden bağımsız istemci katmanı: API, gerçek zamanlı kanal, durum, otu
   - Bağımlılık: T8.2.1
 - **T8.2.12** · Gerçek Android telefonda kare hızı ve metin girişi · client · M (#762)
   - Bağımlılık: T8.2.1
+- **T8.2.13** · Ortak sözleşme: nesne, erişim, görev, rutin, hedef ve takip tipleri · backend · M (#764)
+  - Bağımlılık: T8.2.2
+- **T8.2.14** · Ortak sözleşme: defter, oturum, bildirim, sosyal, takım ve ek modül tipleri · backend · M (#765)
+  - Bağımlılık: T8.2.2
 
 ### E8.3 · Slint tasarım sistemi (#666)
 Routune tasarım dili 1.0'ın (`design/`, `UX14`) Slint bileşenleri olarak kurulması.

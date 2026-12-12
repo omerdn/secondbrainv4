@@ -1,0 +1,24 @@
+[package]
+name = "contracts"
+description = "Wire format shared by the server and the client: requests, responses, errors and /ws messages."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# The client builds this crate too (`client/`). Only serde and value types belong here: no sqlx, no
+# axum and no other server crate (app/tests/workspace_layout.rs). ts-rs generates the old client's
+# `packages/api-types` and goes away with it (T8.9.7).
+[dependencies]
+chrono.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+ts-rs.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true

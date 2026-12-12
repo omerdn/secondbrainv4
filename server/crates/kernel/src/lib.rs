@@ -14,7 +14,6 @@ pub mod clock;
 pub mod email;
 pub mod error;
 pub mod event;
-pub mod id;
 pub mod pagination;
 pub mod redact;
 pub mod retry;
@@ -22,9 +21,9 @@ pub mod search;
 pub mod validation;
 
 pub use clock::{Clock, FixedClock, SharedClock, SystemClock};
+pub use contracts::Id;
 pub use email::{EmailKind, EmailMessage, EmailSender, SharedEmailSender};
 pub use error::{AppError, BoxError, ErrorCode};
 pub use event::DomainEvent;
-pub use id::Id;
 pub use pagination::{Cursor, Page, PageParams, PageRequest};
 pub use validation::{FieldError, FieldErrorCode, ValidationErrors};

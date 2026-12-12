@@ -3,7 +3,7 @@
 //! `Id<T>` carries a phantom marker so ids of different entities cannot be mixed up:
 //!
 //! ```
-//! use kernel::Id;
+//! use contracts::Id;
 //!
 //! pub enum User {}
 //! pub type UserId = Id<User>;

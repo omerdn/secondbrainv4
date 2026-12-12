@@ -14,6 +14,7 @@ use chrono::{Duration, TimeZone, Utc};
 use db::testing::TestDb;
 use http_body_util::BodyExt;
 use identity::IdentityService;
+use identity::Validate as _;
 use identity::service::{SESSION_TTL, TOUCH_INTERVAL};
 use kernel::FixedClock;
 use serde_json::{Value, json};

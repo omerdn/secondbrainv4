@@ -10,27 +10,7 @@ use std::sync::Arc;
 use axum::extract::State;
 use axum::routing::get;
 use axum::{Json, Router};
-use serde::Serialize;
-use ts_rs::TS;
-
-/// Body of `GET /client/policy`.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
-pub struct ClientPolicy {
-    pub ios: PlatformPolicy,
-    pub android: PlatformPolicy,
-    pub desktop: PlatformPolicy,
-}
-
-/// Version policy of one platform.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
-pub struct PlatformPolicy {
-    /// Oldest supported version (`major.minor.patch`); `null` = every version is supported.
-    pub min_version: Option<String>,
-    /// Where a user gets the current version.
-    pub download_url: Option<String>,
-}
+pub use contracts::client::{ClientPolicy, PlatformPolicy};
 
 /// `GET /client/policy` (public, no session: the check runs before sign-in).
 pub fn router(policy: ClientPolicy) -> Router {

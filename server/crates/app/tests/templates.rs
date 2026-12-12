@@ -11,6 +11,7 @@ use std::sync::Arc;
 use access::{AccessConfig, AccessEngine, Relation, RelationTuple};
 use chrono::{NaiveDate, TimeZone, Utc};
 use db::testing::TestDb;
+use identity::Validate as _;
 use identity::deletion::AccountDeletionHook;
 use items::{ItemsAccessContext, ItemsService};
 use kernel::{AppError, FixedClock, SharedClock};

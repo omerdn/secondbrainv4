@@ -33,6 +33,8 @@ expect_used = "warn"
 
 # Shared dependency versions; crates opt in with `<name>.workspace = true`.
 [workspace.dependencies]
+# The one server crate the client may use (T8.2.2).
+contracts = { path = "../server/crates/contracts" }
 client-core = { path = "crates/core" }
 client-ui = { path = "crates/ui" }
 feature-tasks = { path = "crates/features/tasks" }
