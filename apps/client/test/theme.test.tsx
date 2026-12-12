@@ -34,7 +34,7 @@ describe("ThemeProvider", () => {
     expect(screen.getByText(scheme)).toBeOnTheScreen();
     const expected = themeVars({ scheme });
     const applied = JSON.stringify(rootVars());
-    expect(applied).toContain(expected["--color-background"] ?? "missing");
+    expect(applied).toContain(expected["--color-bg"] ?? "missing");
   });
 
   it("applies the team color", async () => {
@@ -60,7 +60,7 @@ describe("ThemeScope", () => {
       </ThemeProvider>,
     );
     const style: unknown = screen.getByTestId("theme-scope").props.style;
-    expect(JSON.stringify(style)).toContain(themeVars({ scheme: "dark" })["--color-background"]);
+    expect(JSON.stringify(style)).toContain(themeVars({ scheme: "dark" })["--color-bg"]);
     expect(JSON.stringify(style)).toContain("253 224 71");
   });
 });

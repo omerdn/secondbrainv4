@@ -7,29 +7,6 @@
 /** A `#rrggbb` color. */
 export type Hex = `#${string}`;
 
-/** Raw palette. Components never use these directly; they use {@link SemanticColors}. */
-export const palette = {
-  white: "#ffffff",
-  black: "#000000",
-  gray: {
-    50: "#f9fafb",
-    100: "#f3f4f6",
-    200: "#e5e7eb",
-    300: "#d1d5db",
-    400: "#9ca3af",
-    500: "#6b7280",
-    600: "#4b5563",
-    700: "#374151",
-    800: "#1f2937",
-    900: "#111827",
-    950: "#030712",
-  },
-  indigo: { 300: "#a5b4fc", 400: "#818cf8", 500: "#6366f1", 600: "#4f46e5", 700: "#4338ca" },
-  red: { 400: "#f87171", 500: "#ef4444", 600: "#dc2626" },
-  green: { 400: "#4ade80", 500: "#22c55e", 600: "#16a34a", 700: "#15803d" },
-  amber: { 400: "#fbbf24", 500: "#f59e0b", 600: "#d97706" },
-} as const satisfies Record<string, Hex | Record<number, Hex>>;
-
 /**
  * Color roles of design language 1.0 (`design/tokens/tokens.css`, ADR-0031). A role's name is
  * the CSS variable's name in the hand-off package, so `--ink` there is `text-ink` here.
@@ -221,49 +198,8 @@ export const stateThemes: Record<ColorScheme, Record<StateColorName, Hex>> = {
   },
 };
 
-/**
- * Role names from before design language 1.0. Until every screen moves to the design roles
- * (T7.8.18, removed in T7.8.19) each one points at the design role that takes its place, so
- * screens keep working and already wear the new palette.
- */
-export const legacyColorNames = [
-  "background",
-  "surface-raised",
-  "foreground",
-  "muted",
-  "primary-foreground",
-  "danger-foreground",
-  "success",
-  "success-foreground",
-  "warning",
-  "warning-foreground",
-] as const;
-
-export type LegacyColorName = (typeof legacyColorNames)[number];
-
-function legacyColors(scheme: ColorScheme): Record<LegacyColorName, Hex> {
-  const d = designThemes[scheme];
-  return {
-    background: d.bg,
-    "surface-raised": d.surface,
-    foreground: d.ink,
-    muted: d["ink-muted"],
-    "primary-foreground": d["on-primary"],
-    "danger-foreground": d["on-primary"],
-    success: d.primary,
-    "success-foreground": d["on-primary"],
-    warning: d.amber,
-    // Dark text on amber in both themes: ink by day, the page color by evening.
-    "warning-foreground": scheme === "light" ? d.ink : d.bg,
-  };
-}
-
-/** Every color role a theme defines: the design roles and, for now, the legacy names. */
-export const semanticColorNames = [
-  ...designColorNames,
-  ...stateColorNames,
-  ...legacyColorNames,
-] as const;
+/** Every color role a theme defines. */
+export const semanticColorNames = [...designColorNames, ...stateColorNames] as const;
 
 export type SemanticColorName = (typeof semanticColorNames)[number];
 export type SemanticColors = Record<SemanticColorName, Hex>;
@@ -278,8 +214,8 @@ export const schemeNames: Record<ColorScheme, "gunduz" | "aksam"> = {
 
 /** Semantic colors per color scheme. */
 export const themes: Record<ColorScheme, SemanticColors> = {
-  light: { ...designThemes.light, ...stateThemes.light, ...legacyColors("light") },
-  dark: { ...designThemes.dark, ...stateThemes.dark, ...legacyColors("dark") },
+  light: { ...designThemes.light, ...stateThemes.light },
+  dark: { ...designThemes.dark, ...stateThemes.dark },
 };
 
 /**
@@ -356,7 +292,7 @@ export const effects: Record<ColorScheme, Effects> = {
 };
 
 /** Team color used when a team has none (or an invalid one). */
-export const DEFAULT_TEAM_COLOR: Hex = palette.indigo[500];
+export const DEFAULT_TEAM_COLOR: Hex = "#6366f1";
 
 /**
  * Font families for Tailwind `font-*` classes. Each loaded face is its own family on native
@@ -425,17 +361,10 @@ export const textStyles = {
 export type TextStyleName = keyof typeof textStyles;
 
 /**
- * Type scale for Tailwind `text-*`: `[fontSize, lineHeight]` in px. The design steps (same
- * values as {@link textStyles}) sit beside the older ones until T7.8.19.
+ * Type scale for Tailwind `text-*`: `[fontSize, lineHeight]` in px (same values as
+ * {@link textStyles}).
  */
 export const fontSize = {
-  xs: [12, 16],
-  sm: [14, 20],
-  base: [16, 24],
-  lg: [18, 28],
-  xl: [20, 28],
-  "2xl": [24, 32],
-  "3xl": [30, 36],
   display: [40, 46],
   page: [32, 38],
   section: [20, 28],

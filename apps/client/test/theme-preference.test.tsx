@@ -33,17 +33,16 @@ jest.mock("nativewind", () => ({
   useColorScheme: () => ({ colorScheme: mockSystemScheme }),
 }));
 
-const background = (scheme: "light" | "dark") =>
-  themeVars({ scheme })["--color-background"] ?? "missing";
+const background = (scheme: "light" | "dark") => themeVars({ scheme })["--color-bg"] ?? "missing";
 
-/** The `--color-background` a themed element applies. */
+/** The `--color-bg` a themed element applies. */
 function appliedBackground(style: unknown): unknown {
   const list = (Array.isArray(style) ? style.flat(Infinity) : [style]) as unknown[];
   const merged = Object.assign(
     {},
     ...list.filter((s) => typeof s === "object" && s !== null),
   ) as Record<string, unknown>;
-  return merged["--color-background"];
+  return merged["--color-bg"];
 }
 
 /** Which scheme the root theme applies. */

@@ -31,7 +31,7 @@ describe("Text", () => {
   it("exposes titles and headings as headers", async () => {
     await render(
       <>
-        <Text variant="title">Title</Text>
+        <Text variant="page">Title</Text>
         <Text>Body</Text>
       </>,
     );
