@@ -1,0 +1,33 @@
+// The texts of the interface. The catalogs are `crates/core/locales/*.json`; the shell connects
+// them. A text changes by itself when the language does.
+//
+// Keys are written out here, never put together: a test checks that each one exists
+// (`crates/app/tests/texts.rs`).
+
+export struct TextValue {
+    name: string,
+    value: string,
+}
+
+export global Texts {
+    // Every text depends on it, so changing it is enough to write them all again.
+    in property <string> language;
+
+    pure callback lookup(language: string, key: string, values: [TextValue]) -> string;
+    pure callback lookup-count(language: string, key: string, count: int, values: [TextValue]) -> string;
+
+    // Texts.t("nav.today")
+    public pure function t(key: string) -> string {
+        return root.lookup(root.language, key, []);
+    }
+
+    // Texts.fill("board.openCard", [{ name: "title", value: row.title }])
+    public pure function fill(key: string, values: [TextValue]) -> string {
+        return root.lookup(root.language, key, values);
+    }
+
+    // Texts.count("home.daysAgo", days, []): the form for one or for many, with {{count}}.
+    public pure function count(key: string, count: int, values: [TextValue]) -> string {
+        return root.lookup-count(root.language, key, count, values);
+    }
+}

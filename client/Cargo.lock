@@ -847,10 +847,14 @@ name = "client-app"
 version = "0.1.0"
 dependencies = [
  "client-core",
+ "client-platform",
  "client-ui",
  "feature-tasks",
+ "i-slint-backend-testing",
+ "serde_json",
  "slint",
  "toml",
+ "tracing",
 ]
 
 [[package]]
@@ -888,6 +892,7 @@ dependencies = [
  "client-core",
  "keyring-core",
  "security-framework",
+ "sys-locale",
  "tokio",
  "tracing",
  "windows-native-keyring-store",

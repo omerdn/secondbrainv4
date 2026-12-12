@@ -27,6 +27,9 @@ tracing.workspace = true
 uuid.workspace = true
 webpki-roots.workspace = true
 
+[build-dependencies]
+serde_json.workspace = true
+
 [dev-dependencies]
 proptest.workspace = true
 tokio = { workspace = true, features = ["io-util"] }

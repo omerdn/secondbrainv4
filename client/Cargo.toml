@@ -36,15 +36,17 @@ expect_used = "warn"
 # The one server crate the client may use (T8.2.2).
 contracts = { path = "../server/crates/contracts" }
 client-core = { path = "crates/core" }
+client-platform = { path = "crates/platform" }
 client-ui = { path = "crates/ui" }
 feature-tasks = { path = "crates/features/tasks" }
 # Pinned: the generated code, the compiler and the runtime must be the same release. Renderers and
 # window backends are chosen per platform in `app`.
 slint = { version = "=1.19.1", default-features = false, features = ["std", "compat-1-2"] }
 slint-build = "=1.19.1"
+i-slint-backend-testing = { version = "=1.19.1", default-features = false }
+# The languages the user set in the system.
+sys-locale = "0.3.2"
 toml = "1"
-# No default TLS: `client-core` builds its own from `rustls` and chooses the trusted roots
-# per platform.
 # Secure storage of the session token, behind `client_platform::secure_store`.
 android-native-keyring-store = "2.0.0"
 keyring-core = "1.1.0"
@@ -57,6 +59,8 @@ futures-util = { version = "0.3.34", default-features = false, features = ["sink
 # writes the whole handshake there, with the session token (tests/logs.rs).
 log = { version = "0.4", features = ["max_level_debug"] }
 proptest = "1.12.0"
+# No default TLS: `client-core` builds its own from `rustls` and chooses the trusted roots
+# per platform.
 reqwest = { version = "0.13.5", default-features = false, features = ["http2", "rustls-no-provider"] }
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "logging", "prefer-post-quantum", "std", "tls12"] }
 rustls-platform-verifier = "0.7"
