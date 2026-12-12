@@ -3,6 +3,7 @@
 //! Never depends on Slint, so everything here is tested without opening a window.
 
 pub mod api;
+pub mod connection;
 pub mod session;
 
 /// Requests, responses and `/ws` messages, shared with the server. Other crates reach them here.

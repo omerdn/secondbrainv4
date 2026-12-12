@@ -24,6 +24,8 @@ use serde::de::{DeserializeOwned, IgnoredAny};
 pub use change::{Change, Submission};
 pub use error::{ApiError, Failure};
 
+use tokio::sync::Notify;
+
 use crate::session::Session;
 
 /// Longest wait for a connection.
@@ -75,6 +77,9 @@ pub struct Api {
     client: Client,
     base: Url,
     session: Session,
+    user_agent: Arc<str>,
+    tls: Arc<rustls::ClientConfig>,
+    unanswered: Arc<Notify>,
 }
 
 impl Api {
@@ -82,10 +87,12 @@ impl Api {
     pub fn new(origin: &str, platform: Platform, session: Session) -> Result<Self, SetupError> {
         let failed = |error: &dyn std::fmt::Display| SetupError(error.to_string());
         let base = Url::parse(origin).map_err(|error| failed(&error))?;
+        let tls = tls(platform).map_err(|error| failed(&error))?;
+        // "Routune/0.1.0 (macos)": the version and platform the server sees.
+        let user_agent = format!("Routune/{} ({})", crate::VERSION, platform.as_str());
         let client = Client::builder()
-            // "Routune/0.1.0 (macos)": the version and platform the server sees.
-            .user_agent(format!("Routune/{} ({})", crate::VERSION, platform.as_str()))
-            .tls_backend_preconfigured(tls(platform).map_err(|error| failed(&error))?)
+            .user_agent(&user_agent)
+            .tls_backend_preconfigured(tls.clone())
             .connect_timeout(CONNECT_TIMEOUT)
             .timeout(TIMEOUT)
             // The API does not redirect; following one could carry a request somewhere else.
@@ -96,12 +103,44 @@ impl Api {
             client,
             base,
             session,
+            user_agent: user_agent.into(),
+            tls: Arc::new(tls),
+            unanswered: Arc::default(),
         })
     }
 
     /// The session requests are sent with.
     pub fn session(&self) -> &Session {
         &self.session
+    }
+
+    /// Notified when a request got no answer, a sign that the connection may be gone (`BP5`).
+    pub(crate) fn unanswered(&self) -> Arc<Notify> {
+        Arc::clone(&self.unanswered)
+    }
+
+    /// Whether the server answers at all. Says nothing to [`unanswered`](Self::unanswered), whose
+    /// listener is the one asking.
+    pub(crate) async fn is_reachable(&self, within: Duration) -> bool {
+        let request = self.client.get(self.url("/health", &[])).timeout(within);
+        matches!(request.send().await, Ok(answer) if answer.status().is_success())
+    }
+
+    /// Address of the live channel.
+    pub(crate) fn socket_url(&self) -> Url {
+        let mut url = self.url("/ws", &[]);
+        let scheme = if url.scheme() == "https" { "wss" } else { "ws" };
+        // Both are "special" schemes, so this cannot be refused.
+        let _ = url.set_scheme(scheme);
+        url
+    }
+
+    pub(crate) fn user_agent(&self) -> &str {
+        &self.user_agent
+    }
+
+    pub(crate) fn tls(&self) -> &Arc<rustls::ClientConfig> {
+        &self.tls
     }
 
     /// Reads `path`. Query values are encoded here.
@@ -167,6 +206,9 @@ impl Api {
         match &result {
             Ok(_) => tracing::debug!(%method, area, took_ms, "request done"),
             Err(error) => tracing::warn!(%method, area, took_ms, %error, "request failed"),
+        }
+        if matches!(&result, Err(error) if error.failure == Failure::Network) {
+            self.unanswered.notify_one();
         }
         if let (Err(error), Some(token)) = (&result, &token)
             && error.code() == Some(contracts::error::ErrorCode::Unauthenticated)

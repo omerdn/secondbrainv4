@@ -27,6 +27,14 @@ Kurallar `crates/app/tests/workspace_layout.rs` ile korunur: bağımlılık yön
 - Log'a yalnız yöntem, yolun ilk parçası, durum ve süre yazılır. `contracts` tiplerini `Debug` ile loglamayın; içlerinde parola ve token olabilir.
 - Platforma bağlı TLS ayarı `Platform` ile seçilir (`client_platform::current()`).
 
+## Bağlantı ve canlı olaylar (`client_core::connection`)
+
+- `Connection::state` ekranı belirler: `Blocked` "Bağlantı yok", `Reconnecting` kilit katmanı (`BP1`, `BP2`).
+- `Connection::notices`: `Event` ilgili veriyi, `RefreshAll` her şeyi tazeletir; `AccessLost` gelen nesnenin ekranı kapanır (`V10`).
+- Açık bir nesne için önce `watch(Channel::Item(id))`, sonra veri istenir; ekran kapanınca dönen `Watch` bırakılır. Oturum açınca kullanıcının kendi kanalı (`Channel::User`) da izlenmelidir.
+- Testlerde `Timing` ile süreler kısaltılır; gerçek soketli örnekler `crates/core/tests/connection.rs`'dedir.
+- `log` crate'inin en ayrıntılı seviyesi derlemede kapalıdır: WebSocket kütüphanesi orada token'ı yazar.
+
 ## Yeni özellik eklemek
 
 1. `crates/features/<ad>` (paket `feature-<ad>`) oluşturun; `features/tasks` örnektir.
