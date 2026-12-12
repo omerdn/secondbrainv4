@@ -1,0 +1,48 @@
+# The Slint client (ADR-0032, ARCHITECTURE §3.2). A workspace of its own: the server image never
+# builds the interface's dependencies.
+[workspace]
+resolver = "3"
+members = ["crates/app", "crates/core", "crates/editor", "crates/features/*", "crates/platform", "crates/ui"]
+default-members = ["crates/app"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "UNLICENSED"
+publish = false
+
+# Same lints as the server (enforced by app/tests/workspace_layout.rs), except `unsafe_code`: `deny`
+# instead of `forbid`, because generated Slint code and the platform entry points need exceptions.
+# The same test allows those exceptions only in the places listed there.
+[workspace.lints.rust]
+unsafe_code = "deny"
+unused_must_use = "deny"
+rust_2018_idioms = { level = "warn", priority = -1 }
+unreachable_pub = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+dbg_macro = "warn"
+todo = "warn"
+unimplemented = "warn"
+print_stdout = "warn"
+print_stderr = "warn"
+unwrap_used = "warn"
+expect_used = "warn"
+
+# Shared dependency versions; crates opt in with `<name>.workspace = true`.
+[workspace.dependencies]
+client-core = { path = "crates/core" }
+client-ui = { path = "crates/ui" }
+feature-tasks = { path = "crates/features/tasks" }
+# Pinned: the generated code, the compiler and the runtime must be the same release. Renderers and
+# window backends are chosen per platform in `app`.
+slint = { version = "=1.19.1", default-features = false, features = ["std", "compat-1-2"] }
+slint-build = "=1.19.1"
+toml = "1"
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+strip = true

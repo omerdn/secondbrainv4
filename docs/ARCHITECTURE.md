@@ -135,7 +135,7 @@ Kullanılmayanlar: WebView, Electron, Chromium, Tauri, JavaScript çalışma zam
 
 ### 3.2 Yeni istemcinin yapısı
 
-Henüz repoda yoktur; T8.2.1'de kurulur.
+Crate listesi, paket adları ve derleme komutları: [client/README.md](../client/README.md).
 
 ```
 /
@@ -144,17 +144,17 @@ Henüz repoda yoktur; T8.2.1'de kurulur.
 │  ├─ crates/
 │  │  ├─ core/           # oturum, HTTP, /ws, bağlantı durum makinesi, durum katmanı, dil, tercihler
 │  │  ├─ editor/         # yrs belgesi, düzenleme komutları, metin yerleşimi, seçim
-│  │  ├─ ui/             # tasarım sistemi: belirteçler, yazı tipleri, simgeler, ortak bileşenler
+│  │  ├─ ui/             # tasarım sistemi ve bütün .slint dosyaları (özellik ekranları dahil)
 │  │  ├─ features/*      # özellik başına bir crate: tasks, routines, goals, notebooks…
 │  │  ├─ platform/       # güvenli depo, bildirim, tepsi, derin bağlantı, paylaşım, güncelleme
 │  │  └─ app/            # giriş noktaları: masaüstü, Android, iOS; kabuk ve gezinme
-│  ├─ android/           # Gradle projesi ve Kotlin köprüleri
-│  └─ ios/               # Xcode projesi
+│  ├─ android/           # manifest; gerekirse Kotlin köprüleri
+│  └─ ios/               # Info.plist; Xcode projesi T8.8.9'da
 └─ server/
 ```
 
 - İstemci sunucudan ayrı bir workspace'tir: bağımlılıkları, derleme hedefleri ve kilit dosyası ayrı kalır; sunucu imajı arayüz bağımlılıklarını derlemez.
-- **Açık konu:** `.slint` dosyalarının özellik crate'lerinde mi yoksa tek arayüz crate'inde mi duracağı T8.2.1'den önce denenir. Sınırlar her iki durumda da §4'teki gibidir.
+- **`.slint` dosyaları tek crate'tedir (`ui`).** Slint 1.19.1'de dosyaları crate'lere bölmek deneyseldir ve ortak `Theme` her crate'te ayrı kopya olur (T8.2.1'de denendi). Özellik sınırı klasör (`ui/slint/features/<ad>`) ve aynı adlı Rust modülüyle kurulur; §4'teki kurallar `workspace_layout` testiyle korunur.
 
 ### 3.3 Ortak sözleşme crate'i
 

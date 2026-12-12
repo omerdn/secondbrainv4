@@ -1,0 +1,84 @@
+# The Slint client (T8.2.1, ADR-0032): checks, and packages for hand testing.
+# Not a required check yet; T8.2.9 adds the remaining targets and decides that.
+name: Client
+
+on:
+  pull_request:
+    paths:
+      - "client/**"
+      - "rust-toolchain.toml"
+      # The client's settings must equal the server's (workspace_layout test).
+      - "server/*.toml"
+      - ".github/workflows/client.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: client-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: client
+    shell: bash
+
+jobs:
+  checks:
+    # macOS: a platform the client supports, unlike Linux.
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: client
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: client
+      # No `+crt-static`: there is no prebuilt Skia for it and building Skia here fails.
+      - run: cargo build --release --locked
+      - uses: actions/upload-artifact@v5
+        with:
+          name: routune-windows
+          path: client/target/release/routune.exe
+          retention-days: 7
+
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      # rust-toolchain.toml at the root pins the version.
+      - run: rustup toolchain install && rustup target add aarch64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: client
+      - name: Choose NDK r30
+        run: |
+          ls "$ANDROID_HOME/ndk"
+          version=$(ls "$ANDROID_HOME/ndk" | grep '^30\.' | tail -1 || true)
+          if [ -z "$version" ]; then
+            manager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+            version=$("$manager" --list 2>/dev/null | grep -oE 'ndk;30\.[0-9.]+' | sort -uV | tail -1 | cut -d';' -f2)
+            "$manager" --install "ndk;$version" >/dev/null
+          fi
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$version" >> "$GITHUB_ENV"
+      - run: ./scripts/android.sh
+      - uses: actions/upload-artifact@v5
+        with:
+          name: routune-android
+          path: client/target/routune-debug.apk
+          retention-days: 7

@@ -1,0 +1,11 @@
+[package]
+name = "client-platform"
+description = "Operating system services behind plain Rust interfaces."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
