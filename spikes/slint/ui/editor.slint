@@ -75,7 +75,8 @@ export component EditorPage inherits Rectangle {
             Rectangle { y: parent.height - 1px; height: 1px; background: Theme.border; }
         }
         flick := Flickable {
-            interactive: true;
+            // The wheel and trackpad scroll either way.
+            interactive: root.touch;
             content-width: self.width;
             content-height: max(self.height, root.page-height + 160px);
             page := Rectangle {

@@ -161,3 +161,35 @@ fn random_concurrent_edits_converge_and_keep_foreign_nodes() {
         assert!(s.contains("keep me") && s.contains("hücre") && s.contains("colspan"), "seed {seed}: {s}");
     }
 }
+
+/// Two whole editors (caret, layout, undo) against each other.
+#[test]
+fn two_editors_converge_and_never_lose_their_caret() {
+    use super::{core::Core, layout::{Motion, Typesetter}};
+    use std::sync::{Arc, Mutex};
+    for seed in 1..80u64 {
+        let queues: [Arc<Mutex<Vec<Vec<u8>>>>; 2] = Default::default();
+        let mut editors = [0, 1].map(|i| { let q = queues[i].clone(); Core::new(Typesetter::new(parley::FontContext::new()), move |m| q.lock().unwrap().push(m)) });
+        let (doc, _) = sample();
+        let start = yrs::updates::encoder::Encode::encode_v1(&yrs::sync::Message::Sync(SyncMessage::Update(doc.transact().encode_state_as_update_v1(&Default::default()))));
+        for e in &mut editors { e.receive(&start); }
+        let mut state = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
+        let mut random = move |n: usize| { state ^= state << 13; state ^= state >> 7; state ^= state << 17; (state % n as u64) as usize };
+        for step in 0..150 {
+            let i = random(2);
+            let e = &mut editors[i];
+            match random(16) {
+                0..=4 => e.insert("ığ"), 5 => e.enter(), 6 | 7 => e.backspace(), 8 => e.delete_forward(),
+                9 => e.motion([Motion::Left, Motion::Right, Motion::WordLeft, Motion::LineEnd][random(4)], random(2) == 0),
+                10 => e.vertical(if random(2) == 0 { -10.0 } else { 10.0 }, random(3) == 0),
+                11 => e.toggle_mark("bold"), 12 => e.toggle_kind(Kind::Heading(2)), 13 => e.toggle_list("bulletList"),
+                14 => e.undo(random(2) == 0), _ => e.insert("iki\nsatır"),
+            }
+            for e in &editors { let b = &e.blocks; if !b.is_empty() { assert!(b[e.focus.block].text.is_char_boundary(e.focus.offset), "seed {seed} step {step}"); } assert_eq!(b.len(), e.laid.len()); }
+            if random(4) == 0 { for (from, to) in [(0, 1), (1, 0)] { for m in std::mem::take(&mut *queues[from].lock().unwrap()) { editors[to].receive(&m); } } }
+        }
+        for (from, to) in [(0, 1), (1, 0)] { for m in std::mem::take(&mut *queues[from].lock().unwrap()) { editors[to].receive(&m); } }
+        let dumps = [0, 1].map(|i| { let d = editors[i].doc(); let r = d.get_or_insert_xml_fragment(PAGE_FIELD); out(d, &r) });
+        assert_eq!(dumps[0], dumps[1], "seed {seed}");
+    }
+}

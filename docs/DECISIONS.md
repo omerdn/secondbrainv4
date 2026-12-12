@@ -633,3 +633,30 @@
 - **Alternatifler:**
   - **FemtoVG varsayılan:** derlemesi kolaydır, ama Android'de yoktur; iki farklı çiziciyle yaşamak gerekirdi.
   - **Yalnız yazılım çizicisi:** belleği en azdır, ama büyük pencerede ve animasyonda yük işlemciye biner; varsayılan olarak seçilmedi.
+
+## ADR-0034 · Editör: belge `yrs`, yerleşim `parley`, çizim Slint `Text`
+**Durum:** Öneri · 2026-12-12 (T8.1.3 spike sonucu; kesin kabul T8.1.6'da)
+
+- **Bağlam:** Slint'te hazır zengin metin düzenleme bileşeni yok (1.19'daki `StyledText` yalnız gösterir). ADR-0032 kendi editörümüzü yazmayı seçti; bunun mümkün olup olmadığı geçişin en büyük riskiydi.
+- **Denenen:** `spikes/slint` içinde paragraf, başlık, kalın/italik, madde ve yapılacaklar listesi, seçim, geri alma ve `/collab` bağlantısı olan bir editör.
+- **Sonuç: yapılabilir.**
+  - **Eş zamanlı düzenleme:** Slint ve bugünkü web editörü aynı sayfada, aynı başlığın içine aynı anda yazdı. Yalnız yazmada 700 harfin 700'ü, yazma ve Enter birlikteyken 696 harfin 696'sı korundu. Silme, biçim, liste ve geri almanın da karıştığı denemelerde iki tarafın belgesi birebir aynı çıktı.
+  - **Bilinmeyen içerik:** tablo ve bağlantı kartı, tanınmayan blok, satır içi düğüm, öznitelik ve biçimler korunuyor (200 rastgele senaryo + iki editörlü 79 senaryo, otomatik test).
+  - **Yazma gecikmesi:** 10.000 kelimelik sayfada tuş başına belge + yerleşim + ekran modeli ortanca 2,3–3,1 ms, en kötü 4,2 ms (macOS, release). Ekrana çizilene kadar ortanca 7,3 ms, en kötü 12,3 ms (FemtoVG; Skia macOS'ta kare bildirimi vermediği için ölçülemedi).
+- **Karar (öneri):**
+  - **Yerleşim `parley` ile yapılır.** Slint 1.19 da içeride aynı kütüphaneyi ve yazı tipi koleksiyonunu kullanır. Her satır parçası, `parley`'in verdiği konuma konan sıradan bir Slint `Text` öğesidir; kendi çizim kodumuz yoktur.
+  - **Yazı tipleri gömülü olmalıdır.** Sistem yazı tipinde iki taraf farklı optik boyut seçti ve parçalar üst üste bindi; gömülü Figtree'de birebir oturdu. Tasarım dili zaten gömülü yazı tipi istiyor (ADR-0031).
+  - **Girdi gizli bir `TextInput` üzerinden alınır:** odaktaki bloğun düz metnini taşır, klavye, IME ve otomatik düzeltme onun üzerinden gelir, fark belgeye uygulanır.
+  - Yalnız görünen bloklar ekrandadır; yalnız değişen bloklar yeniden ölçülür.
+- **Uygulamada dikkat edilecekler:**
+  - `yrs` düğüm referansı bir güncellemenin ötesine taşınmaz; düğüm kimliği (ID) saklanır. Uzaktan silinen düğüme eski referansla bakmak spike'ta çökmeye yol açtı.
+  - Yjs'te bir elemanın türü değişmez. Paragrafı başlığa ya da listeye çevirmek elemanı kopyalayıp yenisiyle değiştirir; **tam o anda** aynı paragrafa başkasının yazdığı harfler kaybolabilir. Yöntemin sınırıdır; bugünkü editörde ayrıca denenmedi.
+  - `parley` ve Slint'in yazı tipi arayüzü (`unstable-fontique-012`) kararlı sayılmaz; Slint sürümü yükseltilirken birlikte güncellenir.
+- **Kalan iş:** E8.6'daki görevler ve boyutları gerçekçi. Spike'ta olmayanlar: tablo düzenleme, "/" menüsü, bloklar arası pano, gömülü içerik, canlı imleçlerin çizimi, ekran okuyucuda blok yapısı, sağdan sola diller. En belirsiz ikisi tablolar (T8.6.5) ve mobil editördür (T8.6.8).
+- **Alternatifler:**
+
+  | Seçenek | Değerlendirme |
+  |---|---|
+  | Blok başına bir `TextInput` | Klavye ve erişilebilirlik hazır gelir; ama tek alanda kalın/italik karışamaz ve bloklar arası seçim olmaz. Elendi. |
+  | `parley` + kendi çizimimiz (görüntüye) | Tam denetim verir; glif çizimi, bellek ve keskinlik bizim işimiz olur. Gerek kalmadı. |
+  | `cosmic-text` | Olgun ve kendi editör parçası var; ama ayrı bir yazı tipi sistemi ve kendi çizimimizi ister, ölçüleri Slint'inkiyle tutmaz. Denenmedi, belgelerine göre elendi. |

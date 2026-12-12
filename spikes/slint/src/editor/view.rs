@@ -150,6 +150,14 @@ impl Editor {
         latency.model.push(start.elapsed().as_secs_f32() * 1000.0);
         latency.started = Some(start);
     }
+    /// One line per block: kind, marker and text with bold between asterisks.
+    pub fn plain(&self) -> String {
+        let core = self.core.borrow();
+        core.blocks.iter().map(|b| {
+            let text: String = b.spans.iter().map(|s| if s.marks.contains_key("bold") { format!("*{}*", &b.text[s.range.clone()]) } else { b.text[s.range.clone()].to_owned() }).collect();
+            format!("{}{}|{text}\n", match &b.kind { Kind::Paragraph => "p".to_owned(), Kind::Heading(n) => format!("h{n}"), Kind::Code => "code".into(), Kind::Foreign(t) => t.clone() }, if b.marker == Marker::Bullet { "•" } else { "" })
+        }).collect()
+    }
     /// Called after the window has drawn.
     pub fn drawn(&self) {
         let mut latency = self.latency.borrow_mut();

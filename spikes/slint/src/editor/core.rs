@@ -2,7 +2,7 @@
 use super::doc::{self, Block, Kind, LOCAL, PAGE_FIELD};
 use super::layout::{Laid, Motion, Typesetter};
 use std::rc::Rc;
-use yrs::branch::BranchPtr;
+use yrs::branch::{BranchID, BranchPtr};
 use yrs::sync::{Awareness, Message, MessageReader, SyncMessage};
 use yrs::types::Attrs;
 use yrs::updates::decoder::{Decode, DecoderV1};
@@ -90,17 +90,18 @@ impl Core {
         replies
     }
 
-    fn sticky(&self, pos: Pos) -> (Option<StickyIndex>, Option<yrs::XmlElementRef>) {
+    fn sticky(&self, pos: Pos) -> (Option<StickyIndex>, Option<BranchID>) {
         let Some(block) = self.blocks.get(pos.block) else { return (None, None) };
         let mut txn = self.doc().transact_mut_with("remote");
         let index = doc::text_position(block, pos.offset).and_then(|(node, at)| node.sticky_index(&mut txn, at as u32, Assoc::Before));
-        (index, Some(block.el.clone()))
+        // By ID: a reference to a node that a remote change deletes must not outlive the update.
+        (index, Some(doc::id(&block.el)))
     }
-    fn unstick(&self, (index, el): (Option<StickyIndex>, Option<yrs::XmlElementRef>), old: Pos) -> Pos {
+    fn unstick(&self, (index, el): (Option<StickyIndex>, Option<BranchID>), old: Pos) -> Pos {
         let found = index.and_then(|i| { let txn = self.doc().transact(); i.get_offset(&txn) })
             .and_then(|o| doc::find_position(&self.blocks, &BranchPtr::from(&*o.branch), o.index as usize));
         if let Some((block, offset)) = found { return self.clamp(Pos { block, offset }); }
-        let block = el.and_then(|el| self.blocks.iter().position(|b| b.el == el)).unwrap_or(old.block);
+        let block = el.and_then(|el| self.blocks.iter().position(|b| doc::id(&b.el) == el)).unwrap_or(old.block);
         self.clamp(Pos { block, offset: old.offset })
     }
     fn clamp(&self, mut pos: Pos) -> Pos {

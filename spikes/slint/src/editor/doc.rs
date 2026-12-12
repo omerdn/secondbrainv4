@@ -62,6 +62,8 @@ impl Block {
     }
 }
 
+pub fn id(el: &XmlElementRef) -> yrs::branch::BranchID { AsRef::<yrs::branch::Branch>::as_ref(el).id() }
+
 pub fn new_doc() -> Doc {
     Doc::with_options(Options { offset_kind: OffsetKind::Bytes, ..Options::default() })
 }
