@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Simulator only: the Keychain needs to know the app. On a device this comes from the signature. -->
+<plist version="1.0">
+<dict>
+  <key>application-identifier</key>
+  <string>SIMULATOR.dev.routune.client</string>
+</dict>
+</plist>
