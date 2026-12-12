@@ -18,17 +18,17 @@ Closes #
 
 ## Test notları
 
-<!-- Hangi testler eklendi, neyi güvence altına alıyor? Yerelde ne çalıştırıldı? UI değişikliği varsa web'de nasıl doğrulandı? -->
+<!-- Hangi testler eklendi, neyi güvence altına alıyor? Yerelde ne çalıştırıldı? UI değişikliği varsa hangi platformlarda nasıl doğrulandı, hangisi denenemedi? -->
 
 ## Kontrol listesi
 
-- [ ] Yerel kontroller geçti: `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test`
 - [ ] Rust değiştiyse: `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test`
+- [ ] `pnpm` workspace'i değiştiyse: `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test`
 - [ ] Değişen her PRD kuralı en az bir testle güvence altında
 - [ ] Yetki kontrolleri sadece `PermissionService` üzerinden (elle yetki kontrolü yok)
-- [ ] Modül sınırları korunuyor: başka crate'in tablosuna SQL yok, `features/x` → `features/y` iç import yok
+- [ ] Modül sınırları korunuyor: başka crate'in tablosuna SQL yok, istemcide özellikler birbirine bağlanmıyor
 - [ ] Mutasyonlar idempotency key taşıyor; çevrimdışı kuyruk veya önbellek eklenmedi (ADR-0003)
-- [ ] UI değiştiyse web'de çalıştırılarak doğrulandı
+- [ ] UI değiştiyse uygulama çalıştırılarak doğrulandı
 - [ ] `packages/api-types` elle düzenlenmedi
 - [ ] Sır (`.env`, anahtar, token) commit'lenmedi
 - [ ] Gerekiyorsa README/dokümanlar güncellendi; mimari karar değiştiyse yeni ADR yazıldı

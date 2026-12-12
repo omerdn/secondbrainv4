@@ -1,5 +1,7 @@
 # Routune mobil beta: paketler ve kurulum (T4.2.5, ADR-0023)
 
+> **Eski istemci (ADR-0032):** bu uygulama dondurulmuştur; yeni `mobile-v*` etiketi push edilmez. Android imza anahtarı ve paket adı yeni istemcide de kullanılır (T8.8.5). Aşağıdaki OTA düzeni yeni istemcide yoktur.
+
 Mağaza yayını yok; paketler GitHub Releases'tan dağıtılır. Yeni bir sürüm `mobile-v<sürüm>` etiketiyle yayınlanır:
 
 ```bash

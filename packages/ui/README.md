@@ -1,5 +1,7 @@
 # @secondbrain/ui
 
+> **Eski istemci (ADR-0032):** bu paket dondurulmuştur ve T8.9.7'de kaldırılır.
+
 Tasarım sistemi (ADR-0017): token'lar, temalar ve React Native bileşenleri.
 
 - `src/tokens.ts`: renk paleti, anlamsal renkler (açık/koyu), tipografi, boşluk, köşe yarıçapı.

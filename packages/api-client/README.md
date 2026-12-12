@@ -1,5 +1,7 @@
 # @secondbrain/api-client
 
+> **Eski istemci (ADR-0032):** bu paket dondurulmuştur ve T8.9.7'de kaldırılır.
+
 API'ye tipli HTTP istemcisi (T0.4.4). Tipler `@secondbrain/api-types`'tan gelir (Rust DTO'larından üretilir), sunucu sözleşmesi bozulursa istemci typecheck'i kırılır.
 
 - **`ApiClient`**: JSON istek/yanıt. Her hata `ApiError`'dur (`code`: sunucu kodları + `network` + `unknown`, `status`, alan hataları `fields`, `retryAfter`, `retryable`).

@@ -19,7 +19,8 @@
 - **Alternatifler:** Ayrı workspace'ler. Bağlamı böldüğü için reddedildi.
 
 ## ADR-0002 · Hibrit stack: Expo + react-native-web arayüz, Tauri masaüstü, Rust sunucu
-**Durum:** Kabul · 2026-11-21
+**Durum:** Kabul · 2026-11-21  
+**Kısmen geçersiz (yerine ADR-0032)** · 2026-12-12: arayüz (Expo + react-native-web), masaüstü (Tauri) ve TypeScript tip paylaşımı (`ts-rs`) maddeleri geçersizdir. Sunucunun Rust (axum, sqlx, PostgreSQL) olması geçerlidir.
 
 - **Bağlam:** Hedef platformlar web, masaüstü, iOS ve Android. Her platform için ayrı kod yazılmak istenmiyor. Performans önemli ve Rust tercih ediliyor. Ancak saf Rust arayüz kütüphaneleri (Dioxus, Slint vb.) mobilde ve zengin metin editöründe henüz olgun değil.
 - **Karar:**
@@ -73,7 +74,8 @@
   - Postgres RLS: zincirli miras kurallarını RLS ile yazmak zor olduğu için reddedildi.
 
 ## ADR-0005 · Defterlerde CRDT: Yjs (istemci) + yrs (sunucu)
-**Durum:** Kabul · 2026-11-21
+**Durum:** Kabul · 2026-11-21  
+**Kısmen geçersiz (yerine ADR-0032)** · 2026-12-12: yalnız istemcideki editör seçimi (TipTap + Yjs) geçersizdir; yeni istemcide belge `yrs` ile tutulur. CRDT kararı, sunucu, saklama ve sürümlenen sayfa şeması geçerlidir.
 
 - **Bağlam:** Birden fazla kişinin aynı sayfayı aynı anda düzenlemesi sırasında veri kaybı olmamalı.
 - **Karar:**
@@ -159,7 +161,8 @@
 - **Alternatifler:** Ayrı bir ortak defter türü. Paylaşım sırasında sayfaları taşımayı gerektireceği için reddedildi.
 
 ## ADR-0012 · Önce web, ama baştan mobile hazır
-**Durum:** Kabul · 2026-11-21
+**Durum:** Kabul · 2026-11-21  
+**Kısmen geçersiz (yerine ADR-0032)** · 2026-12-12: önce web ve React Native bileşenleri maddeleri geçersizdir. **Hover'a bağlı etkileşim kullanılmaması geçerlidir** (PRD `UX1`, `UX14`).
 
 - **Karar:**
   - Geliştirme ve test büyük ölçüde web üzerinde yapılır, ancak arayüz baştan React Native bileşenleriyle yazılır.
@@ -208,7 +211,8 @@
   - Keycloak/Zitadel: ayrı bir servisi işletme yükü nedeniyle reddedildi. Gerekirse yeniden değerlendirilebilir.
 
 ## ADR-0017 · Stil: NativeWind + kendi bileşen kütüphanemiz
-**Durum:** Kabul · 2026-11-21
+**Durum:** Kabul · 2026-11-21  
+**Geçersiz (yerine ADR-0032)** · 2026-12-12: stil ve bileşenler Slint'te kurulur. Takım renginin tema üzerinden verilmesi ilkesi yeni tasarım sistemine taşınır. Eski istemci kaldırılana kadar (T8.9.7) onun kodu için geçerli kalır.
 
 - **Karar:**
   - Stil için Tailwind tabanlı NativeWind kullanılır.
@@ -217,7 +221,8 @@
 - **Alternatifler:** Tamagui (daha karmaşık kurulum gerektirdiği için reddedildi), StyleSheet (tema yönetimi zahmetli olduğu için reddedildi).
 
 ## ADR-0018 · Kanban sürükle-bırak: Gesture Handler + Reanimated üzerinde ince bir katman
-**Durum:** Kabul · 2026-11-22 (spike T0.6.1)
+**Durum:** Kabul · 2026-11-22 (spike T0.6.1)  
+**Kısmen geçersiz (yerine ADR-0032)** · 2026-12-12: Gesture Handler ve Reanimated katmanı geçersizdir. Taşıma kararlarının saf fonksiyonlarda olması, 250 ms uzun basma, kenarda otomatik kaydırma ve "sütuna taşı" alternatifi yeni istemcide de aranır (T8.1.5, T8.5.1).
 
 - **Bağlam:** Kişisel kanban (PRD `G6`) hem sütun içinde sıralama hem de sütunlar arası taşıma gerektiriyor. Aynı kod web'de (react-native-web) ve iOS'ta çalışmalı; sadece DOM'da çalışan kütüphaneler yasak (ADR-0012). ARCHITECTURE §18 bunu bilinen risk olarak işaretlemişti.
 - **Karar:**
@@ -244,7 +249,8 @@
   - `@dnd-kit` ve benzerleri: yalnızca DOM (ADR-0012 gereği reddedildi).
 
 ## ADR-0019 · Ortak düzenleme: y-sync sunucusu yrs'te, web'de TipTap, mobilde 10tap + soket aktarımı
-**Durum:** Kabul · 2026-11-22 (spike T0.6.2; ADR-0005'i uygular)
+**Durum:** Kabul · 2026-11-22 (spike T0.6.2; ADR-0005'i uygular)  
+**Kısmen geçersiz (yerine ADR-0032)** · 2026-12-12: istemci maddeleri (web'de TipTap, mobilde 10tap, WebView ve soket aktarımı) ile "yerel editör reddedildi" maddesi geçersizdir. `/collab`, y-sync, yetki ve saklama geçerlidir; yeni editör aynı belgeyi ve protokolü kullanır.
 
 - **Bağlam:** Defter sayfaları gerçek zamanlı ve kayıpsız ortak düzenlenecek (PRD `Y3`, ADR-0005). Mobilde editörün WebView içinde çalışması bilinen bir riskti (ARCHITECTURE §18). Spike'ta üç şey denendi: sunucu tarafında yrs ile y-sync, web'de iki tarayıcı, iOS'ta 10tap-editor.
 - **Karar:**
@@ -278,7 +284,8 @@
   - Hazır y-sync sunucusu (Hocuspocus, Node): ikinci bir dil ve süreç demek, yetki ve kalıcılığın Rust tarafında olması gerekiyor (ADR-0005, ADR-0007); reddedildi.
 
 ## ADR-0020 · Masaüstü: Tauri 2 paketlenmiş web çıktısı, bearer oturum, WebSocket Rust eklentisinden
-**Durum:** Kabul · 2026-11-22 (spike T0.6.3; ADR-0002'yi uygular)
+**Durum:** Kabul · 2026-11-22 (spike T0.6.3; ADR-0002'yi uygular)  
+**Kısmen geçersiz (yerine ADR-0032)** · 2026-12-12: Tauri ve WebView maddeleri geçersizdir. Bearer oturum, token'ın işletim sisteminin güvenli deposunda durması ve WebSocket'in `Authorization` başlığıyla Rust'tan açılması geçerlidir.
 
 - **Bağlam:** Masaüstü uygulaması web çıktısını Tauri 2 ile paketleyecek (ADR-0002). Web istemcisi oturumu `HttpOnly; Secure; SameSite=Lax` bir çerezle, `/ws` el sıkışmasını da çerez ve izinli Origin ile doğruluyor. Paketlenmiş uygulama kendi origin'inden çalıştığı için bu yaklaşımın masaüstünde çalışıp çalışmadığı belirsizdi.
 - **Ölçüm** (`apps/desktop`, macOS, Tauri 2.12, WKWebView; `app/dev/desktop.tsx` tanılama ekranı sonuçları stdout'a raporlar):
@@ -355,7 +362,8 @@
   - Postmark, SES, Mailgun: benzer yetenekler; sahip Resend'i tercih etti.
 
 ## ADR-0023 · Dağıtım ve güncellemeler: mağazasız beta, masaüstünde otomatik güncelleme, mobilde OTA
-**Durum:** Kabul · 2026-11-22 (sahibin onayıyla; ROADMAP F4'teki E4.1 ve E4.2'nin bir kısmını öne çeker, T4.2.5'teki EAS Build'in yerine geçer). ADR-0026 (2026-12-04): iOS paketleri yalnız deneme amaçlıdır; mağaza yayını ve TestFlight değerlendirmesi kalktı.
+**Durum:** Kabul · 2026-11-22 (sahibin onayıyla; ROADMAP F4'teki E4.1 ve E4.2'nin bir kısmını öne çeker, T4.2.5'teki EAS Build'in yerine geçer). ADR-0026 (2026-12-04): iOS paketleri yalnız deneme amaçlıdır; mağaza yayını ve TestFlight değerlendirmesi kalktı.  
+**Kısmen geçersiz (yerine ADR-0032)** · 2026-12-12: mobil OTA, Linux paketleri, Tauri güncelleyicisi ve dağıtılan iOS paketleri maddeleri geçersizdir. Mağazasız dağıtım, kendi CI'ımız, imzası doğrulanan masaüstü güncellemesi, mevcut imza anahtarları ve en düşük sürüm kontrolü geçerlidir.
 
 - **Bağlam:**
   - Sahip uygulamayı mağazalara yüklemeden, kurulum paketleriyle arkadaşlarına dağıtmak istiyor.
@@ -383,7 +391,8 @@
   - Masaüstünde uzak web adresini yüklemek (her zaman güncel): ADR-0020'de güvenlik nedeniyle reddedildi.
 
 ## ADR-0024 · Web öncelikli geliştirme; platform paketleri ve native özellikler en sona
-**Durum:** Kısmen geçersiz · 2026-11-22 (sahibin onayıyla; ADR-0023'ün altyapısını korur, sürüm çıkarma zamanlamasını değiştirir). ADR-0026 (2026-12-04): masaüstü bildirimleri (T4.1.2) en sondan çıktı; ADR-0026'daki işler için yeni native kod ve paket serbest; iOS ile ilgili maddeler geçersiz. Web öncelikli geliştirme ve diğer `zamanlama:en-son` işleri geçerli.
+**Durum:** Kısmen geçersiz · 2026-11-22 (sahibin onayıyla; ADR-0023'ün altyapısını korur, sürüm çıkarma zamanlamasını değiştirir). ADR-0026 (2026-12-04): masaüstü bildirimleri (T4.1.2) en sondan çıktı; ADR-0026'daki işler için yeni native kod ve paket serbest; iOS ile ilgili maddeler geçersiz. Web öncelikli geliştirme ve diğer `zamanlama:en-son` işleri geçerli.  
+**Kısmen geçersiz (yerine ADR-0032)** · 2026-12-12: web öncelikli geliştirme ve doğrulama maddeleri de geçersizdir. Ücretli Apple hesabı isteyen iş yapılmaması, push'un yalnız Android'de FCM ile olması, Android'de Apple ile giriş sunulmaması, beta geri bildirimlerinin GitHub'dan toplanması ve `zamanlama:en-son` etiketi geçerlidir.
 
 - **Bağlam:**
   - Uygulama tüm fazlar bitince arkadaşlara beta olarak gönderilecek. O zamana kadar ihtiyaç, işlevleri çalışan bir uygulama.
@@ -424,7 +433,8 @@
   - Her modül için ayrı tablolar ve hesaplar: takip motorunu tekrarlardı; reddedildi.
 
 ## ADR-0026 · iOS'a çıkış yok, imzasız paketler; bazı en-son ve sürüm işleri öne alındı
-**Durum:** Kabul · 2026-12-04 (sahip kararı; ADR-0024'ü kısmen geçersiz kılar, ADR-0023'ü daraltır)
+**Durum:** Kabul · 2026-12-04 (sahip kararı; ADR-0024'ü kısmen geçersiz kılar, ADR-0023'ü daraltır)  
+**Kısmen geçersiz (yerine ADR-0032)** · 2026-12-12: "iOS'a özgü iş yapılmaz" maddesi ile web'e dayanan maddeler (iOS kullanıcılarının web'i kullanması, web öncelikli geliştirme) geçersizdir: iOS dağıtılmaz, ama derlemeye ve dağıtıma hazır tutulur. Mağazasız ve imzasız dağıtım geçerlidir.
 
 - **Bağlam:**
   - Sahip iOS'ta yayın yapmamaya ve mağazalara çıkmamaya karar verdi.
@@ -469,7 +479,8 @@
 
 ## ADR-0028 · Arayüz sadeleştirme: kabukta detay modalı, tek ikon ailesi, geniş/dar kırılımı, tasarım skill'leri
 **Durum:** Kabul · 2026-12-04 (sahip kararı: PRD `UX1`–`UX7`, `E5`, `E5a`, `E6`, `G7`, `Y6`, `W7`; epic E7.6)  
-**Kısmen geçersiz (yerine ADR-0031)** · 2026-12-11: "Tek ikon ailesi: Ionicons" maddesi ve detay modalının geniş ekranda ortalanmış panel olması geçersizdir; anlam sözlüğü, adresle açılan kabuk modalı ve diğer maddeler geçerlidir.
+**Kısmen geçersiz (yerine ADR-0031)** · 2026-12-11: "Tek ikon ailesi: Ionicons" maddesi ve detay modalının geniş ekranda ortalanmış panel olması geçersizdir; anlam sözlüğü, adresle açılan kabuk modalı ve diğer maddeler geçerlidir.  
+**Kısmen geçersiz (yerine ADR-0032)** · 2026-12-12: React Native'e, rota adreslerine ve Reanimated'e bağlı uygulama ayrıntıları geçersizdir. Detayın açıldığı ekranın üstünde kalması, anlam sözlüğü, kırılımlar ve hareketi azaltma geçerlidir.
 
 - **Bağlam:**
   - Sahip arayüzü çok metin ağırlıklı buldu: düğmeler metinli, kural uyarıları sürekli görünüyor, nesne detayları ayrı sayfada açılıyor ve yerleşim geniş ekranı verimli kullanmıyor.
@@ -515,14 +526,16 @@
   - Paylaşılan sayfaları ayrı bir "Benimle paylaşılanlar" bölümünde göstermek: sahip, notun kullanıcının kendi defter yapısında durmasını istedi; reddedildi.
 
 ## ADR-0030 · İstemci Expo/React Native'de kalır; GPUI'ye geçiş rafa kalktı
-**Durum:** Kabul · 2026-12-06 (sahip kararı)
+**Durum:** Kabul · 2026-12-06 (sahip kararı)  
+**Geçersiz (yerine ADR-0032)** · 2026-12-12: istemci Expo/React Native'de kalmaz. GPUI'nin mobilde olmaması gerekçesi geçerliliğini korur; seçilen araç GPUI değil Slint'tir.
 
 - **Bağlam:** Sahip, istemcinin tamamen Rust'a (GPUI) taşınmasını ve tek dille web, mobil ve masaüstüne çıkılmasını sordu. Araştırma (2026-12): GPUI yalnız masaüstünde olgun (crates.io 0.2.x); web desteği deneysel, mobil desteği yok, ekran okuyucu desteği yayımlanmış sürümde yok. Discord masaüstünü GPUI ile yeniden yazıyor, mobilde native arayüz kullanıyor. Ortak zengin metin editörü Rust'ta hazır değil.
 - **Karar:** İstemci tek Expo/React Native kod tabanında kalır (web, mobil; masaüstünde Tauri). Ürün bittikten sonra masaüstü için kısa bir GPUI denemesi değerlendirilebilir; web ve mobil kararı en erken 2027 ortasında yeniden açılır.
 - **Sonuçlar:** Geri bildirim işleri (E7.7) tek kod tabanında yapılır, web'de doğrulanır ve OTA ile kurulu uygulamalara gider.
 
 ## ADR-0031 · Tasarım dili 1.0: belirteçler, gömülü yazı tipleri, react-native-svg simgeleri, sağ detay paneli
-**Durum:** Kabul · 2026-12-11 (sahip kararı: PRD `UX1`, `UX3`, `UX6`, `UX8`, `UX14`, `UX15`, `G3a`, `H7`; epic E7.8). ADR-0028'in ikon ve detay paneli maddelerinin yerini alır.
+**Durum:** Kabul · 2026-12-11 (sahip kararı: PRD `UX1`, `UX3`, `UX6`, `UX8`, `UX14`, `UX15`, `G3a`, `H7`; epic E7.8). ADR-0028'in ikon ve detay paneli maddelerinin yerini alır.  
+**Kısmen geçersiz (yerine ADR-0032)** · 2026-12-12: uygulama maddeleri (`tokens.ts`, `@expo-google-fonts`, `react-native-svg`, `data-theme`) geçersizdir. Tasarım dili 1.0, gömülü yazı tipleri, kendi simge seti, sağ detay paneli ve "çelişkide PRD esastır" geçerlidir.
 
 - **Bağlam:**
   - Sahip, uygulamanın görünümünü "Routune tasarım dili 1.0" paketine çeviriyor (`design/`: belirteçler, ekranlar, bileşen durumları). Paket referanstır, çalışan kod değildir; değerler birebir alınır.
@@ -543,3 +556,44 @@
   - Tasarım simgelerini bir simge fontuna çevirmek: native paket gerektirmezdi ama sahip simgelerin birebir çizilmesini seçti; reddedildi.
   - `tokens.css`'i doğrudan içe aktarmak: mobilde çalışmaz ve tek kaynak ilkesini bozar; reddedildi.
   - Yazı tiplerini Google Fonts CDN'inden yüklemek: üçüncü tarafa istek ve gizlilik riski; reddedildi.
+
+## ADR-0032 · İstemci tamamen Rust + Slint; web dondurulur
+**Durum:** Koşullu kabul · 2026-12-12 (sahip kararı; epic'ler E8.1–E8.9). Yön kararı ve web'in dondurulması hemen geçerlidir. **Slint'in kesin kabulü T8.1.6'ya (#678) bağlıdır:** spike sonuçları (T8.1.2–T8.1.5) yetersizse E8.2 başlamaz ve seçenekler sahibe götürülür.
+
+- **Bağlam:**
+  - Bugünkü istemci Expo/React Native'dir: web'de tarayıcıda, masaüstünde Tauri'nin WebView'ında çalışır; mobilde yalnız sayfa editörü WebView'dadır. Masaüstünde boşta yaklaşık 470 MB bellek ölçüldü (0.2.0, macOS, tüm süreçler, tek ölçüm).
+  - Sahip, WebView ve tarayıcı motoruna dayanan istemciyi bırakıp tek dilde, düşük CPU ve bellekle çalışan bir uygulama istiyor. Uzun vadeli yatırım olarak, hazır olmayan parçaları (ör. editör) kendimiz yazmayı kabul ediyor.
+  - ADR-0002 ve ADR-0030 saf Rust arayüzü mobil olgunluk nedeniyle elemişti. Slint 1.19 (2026-11) Android ve iOS'ta çalışıyor; kalan riskler spike'larla denenir.
+- **Karar:**
+  - **Araç:** İstemci Rust ve Slint ile yeniden yazılır. WebView, Electron ve Chromium kullanılmaz.
+  - **Platformlar:** macOS, Windows, Android ve iOS. **Linux kapsam dışıdır**; yeni Linux paketi çıkmaz. iOS dağıtılmaz, derlemeye ve dağıtıma hazır tutulur; ücretli Apple hesabı isteyen iş yapılmaz.
+  - **Web:** Yeni geliştirme yapılmaz, yeni sürüm yayınlanmaz. Canlıdaki son sürüm, kurulu kullanıcılar ve e-posta bağlantıları için T8.9.6'ya (#752) kadar açık kalır. Kritik bir hata ya da güvenlik açığı çıkarsa istisna sahibe sorulur.
+  - **Geçiş:** Eski istemci, yenisi özellik eşitliğine ulaşana kadar repoda durur (T8.9.2), sonra kaldırılır (T8.9.7). Bu sürede sunucu uçları ve sayfa belgeleri iki istemciyle de uyumlu kalır.
+  - **Editör:** Hazır bir zengin metin editörü kullanılmaz. `yrs` belgesi üzerinde kendi editörümüz yazılır; mevcut sayfalar ve `/collab` aynen kullanılır. Metin yerleşimi kütüphanesi T8.1.3'te seçilir.
+  - **Kaynak kullanımı:** Düşük CPU ve bellek hedeftir. Sayısal geçme şartı ve ayrı bir ölçüm çalışması yoktur (sahip kararı). Windows için ölçüt, sürümün derlenmesi ve çalışmasıdır; gereken yerde sahip gerçek Windows bilgisayarında dener.
+  - **Güncelleme:** Arayüz artık derlenmiş koddur; OTA ile gönderilemez. Her değişiklik yeni paket ister.
+  - **Yapı (öneri; adlar T8.1.6'da kesinleşir):** sunucudan ayrı bir `client/` Cargo workspace'i ve iki tarafın kullandığı ortak sözleşme crate'i (ARCHITECTURE §3.2).
+- **Slint lisansı:**
+  - Slint üç lisansla sunulur: GPLv3, ücretsiz (Royalty-free 2.0) ve ticari. Ücretsiz lisans kullanılır.
+  - **Atıf şarttır:** ya uygulamanın üst menüsünden ulaşılan "Hakkında" ekranında `AboutSlint` bileşeni ya da herkese açık bir sayfada Slint rozeti gösterilir. Web kapanacağı için `AboutSlint` seçilir (T8.4.5). Bu bileşen dağıtılan ilk pakette de bulunmalıdır.
+  - Gömülü sistemlerde kullanılamaz, Slint tek başına dağıtılamaz ve uygulama Slint API'sini dışarı açamaz. İleride kullanıcı eklentisi düşünülürse bu sınır hesaba katılır.
+- **Sonuçlar:**
+  - Tek dil: sunucu ve istemci aynı DTO'ları paylaşır, TypeScript üretimi kalkar.
+  - Bedeli: bütün ekranlar yeniden yazılır. React ekosisteminin hazır parçaları (editör, sürükle-bırak, OTA) kaybolur.
+  - E-posta doğrulama, şifre sıfırlama ve yasal metin adresleri web uygulamasına dayanıyor; web kapanmadan önce sunucunun verdiği küçük sayfalara taşınır (T8.9.1).
+  - Gömülü oynatıcılar (`Y4`) WebView ister; nasıl gösterileceği T8.1.6'da karara bağlanır.
+- **Etkilenen kayıtlar:**
+
+  | ADR | Durum |
+  |---|---|
+  | 0017, 0030 | Geçersiz |
+  | 0002, 0005, 0012, 0018, 0019, 0020, 0023, 0024, 0026, 0028, 0031 | Kısmen geçersiz; geçerli kalan kısım kendi kaydında yazar |
+  | 0016, 0021 | Geçerli. Web çerezi ve `web` container'ı T8.9.5–T8.9.6'da kalkar |
+  | 0003, 0007, 0027 | Geçerli; yeni istemci de uyar |
+
+- **Alternatifler:**
+  - **egui:** Anlık kip (immediate mode) çalışır; tasarım dilini birebir çizmek, zengin metin ve erişilebilirlik için çok iş ister. Mobil desteği zayıf bulunduğu için elendi.
+  - **iced:** Masaüstünde güçlü, ama Android ve iOS için resmî ve olgun bir desteği yok; elendi.
+  - **Flutter:** Mobilde olgun, ama dili Dart'tır ve kendi motorunu taşır. Tek dil hedefini karşılamadan bütün istemciyi yeniden yazdırırdı; kazanç yetersiz bulundu.
+  - **GPUI:** Mobil desteği yok (ADR-0030).
+  - **Bugünkü istemcide kalmak:** En ucuz yol; WebView'ın bellek yükü kalıcı olacağı için sahip reddetti.

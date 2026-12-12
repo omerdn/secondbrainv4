@@ -1,6 +1,6 @@
 # Ürün Gereksinimleri Dokümanı (PRD)
 
-> Proje: **secondbrainv4** (çalışma adı) · Sürüm: 1.0 · Tarih: 2026-11-21
+> Proje: **secondbrainv4** (çalışma adı) · Sürüm: 1.1 · Tarih: 2026-12-12
 > Bu doküman ürünün **ne** yapacağını tanımlar. **Nasıl** yapılacağı [ARCHITECTURE.md](ARCHITECTURE.md)'de, alınan kararların gerekçeleri [DECISIONS.md](DECISIONS.md)'de, sıralama [ROADMAP.md](ROADMAP.md)'de.
 > Kurallar numaralıdır (ör. `G3`, `R5`). Issue'lar ve PR'lar bu numaralara atıf yapmalıdır.
 
@@ -30,7 +30,7 @@ Hiçbiri birbirine bağlı değildir ve bu yüzden bağlam kopar.
 ### 2.1 Arayüz ilkeleri *(2026-12-04, sahip kararı, E7.6, ADR-0028)*
 - `UX1` İşlemler önce **ikonla** anlatılır (ekle, sil, temizle, düzenle, kalın, italik, kapat…). Tek bir ikon ailesi ve tek bir anlam sözlüğü kullanılır. Her ikonun erişilebilirlik etiketi vardır; anlamı hover'a bağlı değildir (ADR-0012). Birincil ve geri alınamaz eylemler (kaydet, silme onayı, oturumu kapat) metinli kalır. *(2026-12-11, sahip kararı, E7.8)* İkon ailesi, tasarım dilinin (`UX14`) kendi çizgi simge setidir; Ionicons'un yerini alır (ADR-0031).
 - `UX2` **Kritik olmayan** kural uyarıları yalnız kullanıcı kuralı çiğnemeye kalktığında, ilgili alanın yanında görünür ve ihlal kalkınca kaybolur (ör. `G2`: son alt kırılımı silmeye kalkınca). **Kritik** uyarılar her zaman ve eylemden önce görünür: veri kaybı, geri alınamaz silme ve görünürlüğün genişlemesi (ilke 3).
-- `UX3` Nesne detayları (görev, rutin, hedef, takip, modül nesneleri) ayrı sayfa yerine, açıldığı ekranın üstünde **açılır pencerede (modal)** açılır. Detayın adresi (URL) değişir ve paylaşılabilir; adresle gelindiğinde nesnenin modül ekranı arkada, modal üstte açılır. Geri, Esc ve dışarı dokunma modalı kapatır. Defter sayfaları bu kuralın dışındadır (`Y6`). *(2026-12-11, sahip kararı, E7.8)* Geniş ekranda detay, ortadaki pencere yerine **sağdan açılan bir panelde** (drawer) açılır; arkadaki ekran görünür kalır. Dar ekranda tam ekran açılır. Adres, geri ve Esc davranışı aynıdır.
+- `UX3` Nesne detayları (görev, rutin, hedef, takip, modül nesneleri) ayrı sayfa yerine, açıldığı ekranın üstünde **açılır pencerede (modal)** açılır. Detayın adresi (URL) değişir ve paylaşılabilir; adresle gelindiğinde nesnenin modül ekranı arkada, modal üstte açılır. Geri, Esc ve dışarı dokunma modalı kapatır. Defter sayfaları bu kuralın dışındadır (`Y6`). *(2026-12-11, sahip kararı, E7.8)* Geniş ekranda detay, ortadaki pencere yerine **sağdan açılan bir panelde** (drawer) açılır; arkadaki ekran görünür kalır. Dar ekranda tam ekran açılır. Adres, geri ve Esc davranışı aynıdır. *(2026-12-12, ADR-0032)* Uygulamada tarayıcı adresi yoktur: paylaşılabilen adres `routune://` bağlantısıdır; kural aynıdır.
 - `UX4` Modallar ve form pencereleri kompakttır ve geniş ekranı kullanır: alanlar uzun tek bir sütun yerine gruplar halinde yan yana dizilir. Dar ekranda tam ekran pencere olarak açılır.
 - `UX5` Detayda üyeler bir **kişi** ikonundan, nesne ayarları bir **çark** ikonundan açılır. *(2026-12-06, sahip kararı, E7.7)* Bağlantılar ve etiketler detayın ana ekranındadır (`UX12`); çarkta ana ekrana taşınmayan ayarlar kalır, kalmadıysa çark gösterilmez.
 - `UX6` Geniş ekranda uygulamanın tepesinde bir **üst çubuk** bulunur: arama, takvim, arkadaşlar, bildirimler (okunmamış rozetiyle) ve kullanıcı menüsü (ayarlar, bildirim tercihleri, hesap, çıkış). *(2026-12-06, sahip kararı, E7.7)* Ayarlar ayrı bir sayfa değil, ortada açılan bir modaldır; dar ekranda tam ekran açılır. Kenar çubuğu yalnız modüller arası gezinmeye kalır. Dar ekranda alt sekmeler ve "Daha fazla" korunur; üst satırda arama, bildirimler ve kullanıcı menüsü ikonları durur. *(2026-12-11, sahip kararı, E7.8)* Üst çubukta arama (⌘K), takvim, bildirimler ve kullanıcı menüsü durur; etiket şeridi üst çubuktaki yerinde kalır ve tasarım diliyle renklendirilir. Arkadaşlar kenar çubuğuna geçer. Kenar çubuğu üç gruptur: **Odak** (Bugün, Görevler, Rutinler, Hedefler), **Takip** (Takipler, Çalışma oturumu, Defterler, ek modüller), **Düzen** (Takımlar, Arkadaşlar, Şablonlar, Etiketler, Görünümler ve sabitlenmiş görünümler); Arşiv ve Çöp kutusu en altta, sessiz durur. Dar ekranda kenar çubuğu çekmeceye dönüşür; alt sekmelerin ortasında "+" (yeni ekle) bulunur.
@@ -212,7 +212,7 @@ Hiçbiri birbirine bağlı değildir ve bu yüzden bağlam kopar.
 - `Y3` Sayfalar gerçek zamanlı olarak birden fazla kişi tarafından düzenlenebilir. **Hiçbir koşulda veri kaybı olmaz.** Canlı imleçler gösterilir ve sürüm geçmişinden eski bir sürüme dönülebilir.
 - `Y4` Zengin metin desteklenir: başlıklar, listeler, yapılacaklar listesi, kod, alıntı, tablo. *(2026-12-06, sahip kararı, E7.7)* Tabloda satır ve sütun eklenir ve silinir; tablo içinde tablo oluşturulamaz; hücredeki metin satır kaydırır, içerik alanından taşmaz. Araç çubuğunda imlecin bulunduğu biçim seçili görünür. Dış kaynak embed'leri de desteklenir: YouTube, Google Drive, Spotify, SoundCloud ve link önizlemesi. **Dosya yükleme yoktur** (bkz. §17).
 - `Y5` Sayfa sahipliği: Sayfanın sahibi, bağlı olduğu defterin sahibidir. **Düzenleme yetkisi sahiplik değildir** (bkz. §7).
-- `Y6` *(2026-12-04, E7.6)* Yerleşim: geniş ekranda **defter → sayfa listesi → açık sayfa**. Ana kenar çubuğunun yanında bir iç sol menü bulunur: en üstte açık defterin adı ve defterler arası açılır geçiş (yeni defter ve defter ayarları dahil), altında o defterin sayfaları; açık sayfa sağda durur. Son açılan defter ve sayfa hatırlanır, adres (URL) defteri ve sayfayı taşır. Dar ekranda defter → sayfalar → sayfa sırasıyla ilerlenir.
+- `Y6` *(2026-12-04, E7.6)* Yerleşim: geniş ekranda **defter → sayfa listesi → açık sayfa**. Ana kenar çubuğunun yanında bir iç sol menü bulunur: en üstte açık defterin adı ve defterler arası açılır geçiş (yeni defter ve defter ayarları dahil), altında o defterin sayfaları; açık sayfa sağda durur. Son açılan defter ve sayfa hatırlanır, adres (URL; uygulamada `routune://` bağlantısı, `UX3`) defteri ve sayfayı taşır. Dar ekranda defter → sayfalar → sayfa sırasıyla ilerlenir.
 - `Y7` *(2026-12-06, sahip kararı, E7.7)* **Varsayılan defter ve paylaşılan sayfa:** Her kullanıcının silinemeyen (yeniden adlandırılabilir) bir varsayılan defteri vardır. Bir kişiyle paylaşılan sayfa, o kişinin varsayılan defterinde görünür. Sahip olmayan kişi için sayfanın defterdeki yeri yalnız kendisine ait bir **yerleşimdir**; kimseye erişim vermez ve sahipliği değiştirmez (`Y5`).
 - `Y8` *(2026-12-06, sahip kararı, E7.7)* **Sayfa taşıma:** Sahip, sayfasını kendi defterleri arasında taşıyabilir. Ortak bir deftere taşıyınca o defterin üyeleri sayfaya erişim kazanır (önce `V7` uyarısı); ortak defterden çıkarınca erişimi kalkacak kişiler önceden gösterilir. Sahip olmayan kişi, yerleşimini yalnız kendi özel defterleri arasında taşıyabilir.
 - `Y9` *(2026-12-06, sahip kararı, E7.7)* Sayfanın üstünde sabit bir çubuk bulunur: bağlı nesneler küçük çipler halinde, eklenen kişiler avatarlarıyla, o an sayfayı açık tutanlar soldan sağa yeşil bir noktayla. Bağlama seçicisinde her sonucun türü (görev, rutin, hedef, takip) görünür.
@@ -337,16 +337,17 @@ Bu bölüm ürünün en kritik bölümüdür. Her kural, sunucu tarafında otoma
 
 ## 15. Platformlar ve dağıtım
 
-- `PL1` Platformlar: web, macOS, Windows, Linux, Android. Tek bir arayüz kod tabanından çıkar. iOS'a çıkış yoktur; imzasız `.ipa` ve simülatör paketi yalnız deneme amaçlıdır (ADR-0026).
-- `PL2` Geliştirme sırası **önce web**, ancak arayüz baştan mobile hazır yazılır. Sonra masaüstü, sonra mobil.
-- `PL3` **Kapalı beta** eş-dost çevresiyle yapılır. Dağıtım için `.dmg`, `.exe`, `.apk` ve `.ipa` dosyaları üretilir.
-  - Paketler imzasızdır; kod imzalama yapılmaz (ADR-0026). İşletim sistemi uyarıları kurulum notlarında anlatılır.
+- `PL1` *(2026-12-12, sahip kararı, ADR-0032)* Platformlar: **macOS, Windows, Android ve iOS**. Hepsi tek bir Rust + Slint kod tabanından çıkar; WebView ve tarayıcı motoru kullanılmaz. iOS **dağıtılmaz**, derlemeye ve dağıtıma hazır tutulur. **Linux ve web kapsam dışıdır.**
+  - Web uygulamasına yeni geliştirme yapılmaz ve yeni sürüm yayınlanmaz. Canlıdaki son sürüm, yeni uygulama hazır olup kullanıcılar geçene kadar açık kalır (T8.9.6).
+- `PL2` *(2026-12-12, sahip kararı)* Arayüz baştan dört platform için yazılır ve dar ekran, dokunma, klavye ve ekran okuyucu her ekranda birlikte ele alınır. Yeni uygulama, eskisinin karşıladığı her kuralı karşılamadan onun yerini almaz (T8.9.2).
+- `PL3` **Kapalı beta** eş-dost çevresiyle yapılır. *(2026-12-12)* Dağıtım için `.dmg` (macOS), `.exe` (Windows) ve `.apk` (Android) üretilir. Güncellemeler yeni paketle gelir: masaüstü kendini günceller, Android yeni paketi bulup kurulumu başlatır.
+  - Masaüstü paketlerinde Apple ve Windows kod imzası yoktur (ADR-0026). İşletim sistemi uyarıları kurulum notlarında anlatılır.
 - `PL4` Mağaza yayını yoktur: App Store yayını askıda, Play Store yayını yapılmaz (ADR-0026).
 
 ## 16. Gelir modeli (taslak)
 
 - `GM1` Freemium + abonelik. Ücretli paket adayları: ek modül paketleri, takım özellikleri, gelişmiş özetler ve istatistikler, ileride dosya yükleme kotası.
-- `GM2` **Kısıt:** Apple ve Google, uygulama içinde satılan dijital aboneliklerde kendi ödeme sistemlerinin kullanılmasını şart koşar. Bu yüzden mobilde mağaza içi satın alma (IAP) gerekir; web ve masaüstünde ödeme sağlayıcı (Stripe vb.) kullanılabilir. Detaylar monetizasyon fazında netleşecek.
+- `GM2` **Kısıt:** Apple ve Google, uygulama içinde satılan dijital aboneliklerde kendi ödeme sistemlerinin kullanılmasını şart koşar. Bu yüzden mobilde mağaza içi satın alma (IAP) gerekir; masaüstünde ödeme sağlayıcı (Stripe vb.) kullanılabilir. Detaylar monetizasyon fazında netleşecek.
 - `GM3` Paket içerikleri ve fiyatlar henüz belirlenmedi.
 
 ## 17. Kapsam dışı ve backlog

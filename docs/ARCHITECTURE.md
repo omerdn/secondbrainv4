@@ -1,19 +1,20 @@
 # Mimari Doküman
 
-> Sürüm: 1.0 · Tarih: 2026-11-21
+> Sürüm: 2.0 · Tarih: 2026-12-12 (istemci Rust + Slint'e taşınıyor, ADR-0032)
 > Gereksinimler: [PRD.md](PRD.md) · Kararların gerekçeleri: [DECISIONS.md](DECISIONS.md)
 > Bu doküman yaşayan bir dokümandır. Mimari bir karar değiştiğinde önce DECISIONS.md'ye yeni bir ADR eklenir, sonra bu doküman güncellenir.
+>
+> **Okuma notu:** İstemci bölümlerinde iki durum ayrılır. **Yeni istemci** hedeflenen Slint mimarisidir ve kesin kabulü T8.1.6'ya bağlıdır; *(spike)* işaretli seçimler henüz kesin değildir. **Eski istemci (geçiş bitene kadar)** bugün repoda ve canlıda olan Expo/Tauri kodudur; yeni geliştirme almaz ve T8.9.7'de kaldırılır. Sunucu bölümleri ikisi için de geçerlidir.
 
 ---
 
 ## 1. Genel bakış
 
 ```
-┌────────────────────────────── İstemci (tek kod tabanı) ──────────────────────────────┐
-│  Expo (React Native) + react-native-web                                              │
-│   ├─ iOS / Android  → native build (Expo)                                            │
-│   ├─ Web            → expo export (statik web)                                       │
-│   └─ Masaüstü       → aynı web çıktısı, Tauri 2 (Rust) kabuğunda                     │
+┌────────────────────── Yeni istemci: tek Rust kod tabanı (Slint) ─────────────────────┐
+│  macOS · Windows · Android · iOS (dağıtılmaz, derlemeye hazır tutulur)               │
+│  arayüz (Slint) → özellikler → çekirdek (oturum, durum, HTTP, WS)  ·  editör (yrs)   │
+│  WebView ve tarayıcı motoru yok                                                      │
 └───────────────┬───────────────────────────────┬──────────────────────────────────────┘
                 │ HTTPS (JSON REST)             │ WebSocket
                 ▼                               ▼
@@ -27,33 +28,62 @@
          PostgreSQL 17 (tek veritabanı; LISTEN/NOTIFY, tam metin arama, iş kuyruğu)
 ```
 
+**Geçiş bitene kadar** aynı sunucuya eski istemci de bağlanır: Expo (React Native) + react-native-web; web'de tarayıcıda, masaüstünde Tauri 2 kabuğunda, mobilde native build olarak. Web uygulamasının canlıdaki son sürümü T8.9.6'ya kadar açık kalır ve yeni sürüm almaz. Bu yüzden sunucu sözleşmesi ve sayfa belgeleri iki istemciyle de uyumlu kalmalıdır.
+
 ## 2. Teknoloji yığını
+
+### 2.1 Sunucu ve ortak altyapı
 
 | Katman | Seçim | Not |
 |---|---|---|
-| Dil (istemci) | TypeScript (strict) | |
-| Arayüz | Expo (güncel SDK) + Expo Router + react-native-web | Tek kod tabanı. Web'de geliştirilir, mobilde periyodik olarak doğrulanır. |
-| Stil | NativeWind (Tailwind) + kendi bileşen kütüphanemiz (`packages/ui`) | Tema token'ları; takım renkleri CSS değişkeni ve tema olarak verilir. |
-| Sunucu durumu | TanStack Query | WebSocket olaylarıyla geçersiz kılınır (invalidation). |
-| UI durumu | Zustand | Sadece yerel UI durumu için. Sunucu verisi burada tutulmaz. |
-| Listeler | FlashList | |
-| Editör | TipTap (ProseMirror) + Yjs. Mobilde TipTap, WebView içinde çalışır (10tap-editor). | |
-| Masaüstü | Tauri 2 | Web build'ini paketler. Rust tarafı ileride bildirim, kısayol ve otomatik güncelleme için kullanılır. |
 | Sunucu | Rust (stable), tokio, axum, tower | |
 | Veritabanı erişimi | sqlx | Derleme zamanında kontrol edilen SQL. Migration'lar sqlx-cli ile. |
 | Veritabanı | PostgreSQL 17 | `pg_trgm`, `unaccent`, Türkçe tam metin arama. |
-| CRDT | Yjs (istemci) + yrs (sunucu) | y-sync protokolü. |
+| Ortak düzenleme | yrs, y-sync protokolü | Belge biçimi Yjs uyumludur; eski istemci Yjs ile bağlanır. |
 | Tekrar kuralları | RFC 5545 RRULE (`rrule` crate) | |
-| Tip paylaşımı | `ts-rs` | Rust DTO'larından TypeScript tipleri üretilir: `packages/api-types`. |
 | Kimlik doğrulama | Kendi implementasyonumuz | argon2id; opak oturum token'ı (veritabanında hash'li saklanır); OAuth (Google, Apple) için `oauth2` crate. |
 | Arka plan işleri | Postgres tablosu + `FOR UPDATE SKIP LOCKED` | Redis yok (ADR-0009). |
 | Gözlemlenebilirlik | `tracing` + OpenTelemetry | Hata takibi için Sentry. |
-| Test | Rust: `cargo test`, `proptest`, testcontainers. TS: Vitest (saf TS paketleri), jest-expo + React Native Testing Library (RN bileşenleri). E2E: Playwright (web). | Vitest, React Native'in Flow kaynaklarını işleyemez; RN tarafında Expo'nun resmî Jest preset'i kullanılır. |
-| Monorepo | pnpm workspaces + Turborepo (TS) · Cargo workspace (Rust) | |
+| Test | `cargo test`, `proptest`, testcontainers | |
 | CI | GitHub Actions | |
-| Dağıtım (staging ve beta) | Docker Compose: tek VPS + Caddy (TLS) + Postgres | Yedekler S3 uyumlu depoya alınır. |
+| Canlı ortam | Docker Compose: tek VDS + Caddy (TLS) + Postgres | ADR-0021 |
+
+### 2.2 Yeni istemci (ADR-0032)
+
+| Katman | Seçim | Durum |
+|---|---|---|
+| Dil | Rust (stable) | Karar |
+| Arayüz | Slint (ücretsiz lisans, "Hakkında" ekranında `AboutSlint`) | Koşullu; kesin kabul T8.1.6 |
+| Çizici | Skia, FemtoVG veya yazılım çizici; platforma göre değişebilir | *(spike)* T8.1.2 |
+| Editör | Kendi editörümüz, `yrs` belgesi üzerinde | Karar; yapılabilirlik T8.1.3 |
+| Metin yerleşimi (editör) | Slint'in kendi öğeleri, `parley` veya `cosmic-text` | *(spike)* T8.1.3 |
+| Sürükle-bırak | Kendi katmanımız; kararlar saf fonksiyonlarda | *(spike)* T8.1.5 |
+| HTTP ve WebSocket | Asenkron Rust istemcileri, TLS `rustls` | Kütüphaneler T8.2.3 ve T8.2.4'te seçilir |
+| Oturum token'ı | Keychain, Credential Manager, Android Keystore | Karar; kütüphane T8.2.6 |
+| Sözleşme tipleri | Sunucuyla ortak Rust crate'i | Karar; T8.2.2 |
+| Mobil köprüler | Slint'in karşılamadığı yerde Kotlin ve Swift/Objective-C | *(spike)* T8.1.4 |
+| Paketleme | macOS `.dmg`, Windows kurulum paketi, imzalı APK, Xcode projesi | Araçlar T8.8.3–T8.8.9'da seçilir |
+
+Kullanılmayanlar: WebView, Electron, Chromium, Tauri, JavaScript çalışma zamanı.
+
+### 2.3 Eski istemci (geçiş bitene kadar)
+
+| Katman | Kullanılan |
+|---|---|
+| Dil ve arayüz | TypeScript (strict), Expo + Expo Router + react-native-web |
+| Stil | NativeWind + `packages/ui` |
+| Durum | TanStack Query (sunucu verisi), Zustand (yerel UI durumu), FlashList |
+| Editör | TipTap + Yjs; mobilde WebView içinde (10tap-editor) |
+| Masaüstü | Tauri 2 |
+| Tip paylaşımı | `ts-rs` ile Rust DTO'larından `packages/api-types` |
+| Test | Vitest (saf TS), jest-expo + React Native Testing Library |
+| Monorepo | pnpm workspaces + Turborepo |
 
 ## 3. Repo yapısı
+
+### 3.1 Bugünkü yapı
+
+`apps/` ve `packages/` eski istemcidir; T8.9.7'de kaldırılır.
 
 ```
 /
@@ -103,6 +133,36 @@
 └─ README.md
 ```
 
+### 3.2 Yeni istemcinin yapısı (öneri)
+
+Henüz repoda yoktur; T8.2.1'de kurulur. Klasör ve crate adları T8.1.6'da spike sonuçlarıyla kesinleşir.
+
+```
+/
+├─ contracts/            # ortak sözleşme: istek, yanıt, olay ve WS mesaj tipleri (§3.3)
+├─ client/               # istemcinin kendi Cargo workspace'i
+│  ├─ crates/
+│  │  ├─ core/           # oturum, HTTP, /ws, bağlantı durum makinesi, durum katmanı, dil, tercihler
+│  │  ├─ editor/         # yrs belgesi, düzenleme komutları, metin yerleşimi, seçim
+│  │  ├─ ui/             # tasarım sistemi: belirteçler, yazı tipleri, simgeler, ortak bileşenler
+│  │  ├─ features/*      # özellik başına bir crate: tasks, routines, goals, notebooks…
+│  │  ├─ platform/       # güvenli depo, bildirim, tepsi, derin bağlantı, paylaşım, güncelleme
+│  │  └─ app/            # giriş noktaları: masaüstü, Android, iOS; kabuk ve gezinme
+│  ├─ android/           # Gradle projesi ve Kotlin köprüleri
+│  └─ ios/               # Xcode projesi
+└─ server/
+```
+
+- İstemci sunucudan ayrı bir workspace'tir: bağımlılıkları, derleme hedefleri ve kilit dosyası ayrı kalır; sunucu imajı arayüz bağımlılıklarını derlemez.
+- **Açık konu:** `.slint` dosyalarının özellik crate'lerinde mi yoksa tek arayüz crate'inde mi duracağı T8.2.1'den önce denenir. Sınırlar her iki durumda da §4'teki gibidir.
+
+### 3.3 Ortak sözleşme crate'i
+
+- İstek ve yanıt DTO'larını, hata kodlarını ve `/ws` mesajlarını içerir. Yalnız `serde` ve değer tiplerine (UUID, tarih, ondalık sayı) dayanır; `sqlx`, `axum` ve Slint'e bağlanamaz.
+- Sunucu modülleri kendi DTO'larını buradan kullanır; iş kuralı, sorgu ve yetki kontrolü buraya girmez.
+- İstemci bilmediği alanı ve olay türünü yok sayar. Kurulu uygulamalar sunucudan eski kalabileceği için alanlar **genişlet → taşı → daralt** sırasıyla değişir; uyum kalmıyorsa en düşük sürüm yükseltilir (§17).
+- Eski istemci durdukça aynı tiplerden `packages/api-types` üretilmeye devam eder.
+
 ## 4. Modül sınırları (spagetti kodu önleyen kurallar)
 
 1. **Her domain modülü bir crate'tir.** Dışarıya sadece `pub` servis arayüzlerini, DTO'larını ve olay tiplerini açar.
@@ -116,7 +176,16 @@
    Döngüsel bağımlılık Cargo tarafından zaten engellenir. Daha üst katmanlar arasındaki iletişim domain olaylarıyla yapılır.
 4. **Saf mantık ile yan etkiler ayrılır.** Erişim hesaplama, tekrar üretimi, ilerleme, streak ve tempo hesapları **saf fonksiyonlardır**. Veritabanı veya saate dokunmazlar; `Clock` dışarıdan enjekte edilir. Bu sayede `proptest` ile yoğun şekilde test edilirler.
 5. **Domain olayları:** `ItemCreated`, `LinkAdded`, `MemberAdded`, `EntryRecorded`, `SubtaskToggled`… gibi olaylar, aynı veritabanı işlemi (transaction) içinde `outbox` tablosuna yazılır. Bir dağıtıcı bu olayları abonelere ve WebSocket hub'ına iletir. Böylece olaylar kaybolmaz.
-6. **İstemcide de aynı kural:** `features/x` klasörü `features/y`'nin iç dosyalarını import edemez; sadece public girişini (`@/features/y`, yani `index.ts`) kullanabilir. Paylaşılan kod `packages/*` veya `src/lib` altında durur ve hiçbir feature'ı import etmez. Bu kural `@secondbrain/config` içindeki ESLint kuralı `secondbrain/feature-boundaries` ile zorlanır (göreli yolları da çözer; `features/modules/<ad>` her biri ayrı feature sayılır).
+6. **Yeni istemcide de aynı kural:**
+   ```
+   contracts ← core ← {editor, features/*} ← app
+                 ui ← {editor, features/*} ← app
+   ```
+   - Bir özellik crate'i başka bir özellik crate'ine bağlanamaz. Ortak ihtiyaç `core` veya `ui`'ye iner; özellikler arası geçişi `app` kurar.
+   - `core` Slint'e bağlanmaz ve pencere açmadan test edilir. `ui` ağa ve oturuma erişmez; veriyi hazır alır.
+   - Platforma özgü kod `platform` crate'indeki arayüzlerin arkasındadır; özelliklerde `cfg(target_os)` kullanılmaz.
+   - İş kuralı `.slint` dosyasına yazılmaz; `.slint` yalnız gösterim ve etkileşim durumudur.
+   - *Eski istemci:* `features/x`, `features/y`'nin iç dosyalarını import edemez (ESLint kuralı `secondbrain/feature-boundaries`).
 7. Ek modüller (§13) çekirdeğe sadece `ModuleManifest` ve `ProgressProvider` arayüzleri üzerinden bağlanır.
 
 ## 5. Veri modeli (çekirdek)
@@ -323,15 +392,32 @@ Bir kayıt için şu koşul aranır: `local_date ≥ bugün(rutin saat dilimi) �
 - **Erişim düşerse:** `AccessRevoked` olayı gelince ilgili collab bağlantısı kapatılır (V10).
 - **Editör şeması sürümlüdür.** Şema değişiklikleri için dönüştürme (migration) fonksiyonları yazılır.
 
+### 9.1 Yeni istemcinin editörü
+Hazır bir zengin metin editörü kullanılmaz (ADR-0032). Katmanlar birbirinden ayrıdır:
+
+| Katman | Sorumluluk |
+|---|---|
+| Belge | `yrs` belgesinin tipli görünümü. Bugünkü sayfa şemasını okur ve yazar; **tanımadığı düğüm ve öznitelikleri korur**, silmez. |
+| Komutlar | Yazma, silme, bölme, biçim, liste, geri al. Arayüzsüz test edilir. Geri alma yalnız kişinin kendi değişikliklerini kapsar. |
+| Yerleşim | Blokların ölçülmesi, imleç ve seçim koordinatları. Kütüphane ve çizim yolu T8.1.3'te seçilir *(spike)*. |
+| Girdi | Klavye, IME, dokunma, pano. Mobil köprü ihtiyacı T8.1.4'te belirlenir *(spike)*. |
+| Bağlantı | `/collab` üzerinde y-sync ve canlı imleçler (awareness). |
+
+- Aynı sayfa geçiş boyunca eski web editörüyle eş zamanlı düzenlenebilir olmalıdır; uyumluluk testleri T8.6.11'dedir.
+- Tablolar (T8.6.5) ve gömülü içerik (T8.6.7) ayrı bloklardır. Oynatıcıların WebView'sız gösterimi T8.1.6'da karara bağlanır.
+
+### 9.2 Eski istemcinin editörü (geçiş bitene kadar)
+Web'de TipTap ve `y-websocket`; mobilde WebView içindeki 10tap ve soket aktarımı (ADR-0019).
+
 ## 10. Gerçek zamanlı kanal ve bağlantı politikası
 
 ### 10.1 `/ws` kanalı
 - Her istemcinin bir WS bağlantısı vardır. Bağlantı kurulurken sunucu saati gönderilir ve istemci kendi saatiyle arasındaki farkı hesaplar (Work Session için).
-- Sunucu, istemciye `item.changed {id, kind}`, `notification.new`, `session.timer` gibi olaylar iter. İstemci bu olaylarla ilgili TanStack Query sorgularını geçersiz kılar ve veriyi tazeler. **Veri WS üzerinden taşınmaz; WS sadece "bu değişti" bilgisi verir** (Work Session timer durumu bunun istisnasıdır).
+- Sunucu, istemciye `item.changed {id, kind}`, `notification.new`, `session.timer` gibi olaylar iter. İstemci bu olaylarla ilgili sorguları geçersiz kılar ve veriyi tazeler. **Veri WS üzerinden taşınmaz; WS sadece "bu değişti" bilgisi verir** (Work Session timer durumu bunun istisnasıdır).
 - Birden fazla sunucu örneği çalıştığında olaylar Postgres `LISTEN/NOTIFY` ile örnekler arasında yayılır.
 
-### 10.2 Bağlantı katmanı (istemci: `src/connectivity`)
-Bağlantının koptuğu üç kaynaktan anlaşılır: işletim sistemi olayları (NetInfo / `navigator.onLine`), WS canlılık sinyali (25 saniye ping, 10 saniye zaman aşımı) ve başarısız HTTP istekleri. Durum makinesi:
+### 10.2 Bağlantı katmanı (istemci)
+Kurallar iki istemcide de aynıdır; eski istemcide `src/connectivity`, yenisinde `core` (T8.2.4). Bağlantının koptuğu üç kaynaktan anlaşılır: işletim sistemi olayları, WS canlılık sinyali (25 saniye ping, 10 saniye zaman aşımı) ve başarısız HTTP istekleri. Durum makinesi:
 
 ```
 BOOTING ──(bağlantı yok)──▶ OFFLINE_BLOCKED (cold start ekranı, "Tekrar dene")
@@ -340,7 +426,16 @@ RECONNECTING ──(ok)──▶ ONLINE (+ tüm sorgular geçersiz kılınır ve
 ```
 
 - **Yazma işlemleri (mutasyonlar):** Her mutasyon istemcide üretilen bir `idempotency_key` taşır, böylece aynı işlem iki kez kaydedilmez. İşlem başarısız olursa hata gösterilir ve form içeriği korunur. **Otomatik çevrimdışı kuyruk yoktur.**
-- **Yjs:** Kopma anında yerel belgede kalan güncellemeler, yeniden bağlanınca y-sync ile kendiliğinden gönderilir (BP4). Kilit katmanı açık olduğu sürece editör salt okunurdur.
+- **Sayfa belgesi:** Kopma anında yerel belgede kalan güncellemeler, yeniden bağlanınca y-sync ile kendiliğinden gönderilir (BP4). Kilit katmanı açık olduğu sürece editör salt okunurdur.
+
+### 10.3 Durum katmanı (yeni istemci, T8.2.5)
+- Sunucu verisi `core`'da, sorgu anahtarıyla tutulur. Her kaydın durumu bellidir: yükleniyor, hazır, tazeleniyor, hatalı. Ekranlar veriyi ayrıca saklamaz.
+- `/ws` olayı ilgili anahtarları geçersiz kılar; yalnız ekranda kullanılan sorgular hemen yeniden istenir. Yeniden bağlanınca hepsi geçersiz sayılır.
+- Veri **yalnız bellektedir**; diske yazılmaz (ADR-0003). Cihazda kalıcı olan yalnız oturum token'ı (güvenli depo) ve cihaz tercihleridir (tema, etiket filtresi, pencere konumu).
+- Ağ ve hesap işleri arka plandaki iş parçacıklarında yürür. Arayüz iş parçacığı beklemez; sonuçlar ona Slint'in olay döngüsü üzerinden iletilir.
+- Listeler arayüze **fark olarak** aktarılır (satır ekle, sil, değiştir). Böylece kaydırma konumu ve odak korunur, ekran baştan çizilmez.
+- Boştayken iş yapılmaz: sürekli çalışan zamanlayıcı ve animasyon bulunmaz; görünmeyen pencere veri tazelemez.
+- Mutasyonlar otomatik tekrarlanmaz. Kullanıcı başarısız bir gönderimi aynı içerikle yinelerse aynı idempotency key kullanılır.
 
 ## 11. Work Session senkronu
 - Timer durumu sunucuda tutulur ve sunucu bu konuda tek otoritedir: `state`, `started_at`, `accumulated_ms`, `planned_ms`.
@@ -375,7 +470,7 @@ struct ModuleManifest {
 - Sunucuda ek modüller, paket başına bir crate'te durur (ADR-0025): `finance` = bütçe + abonelik. Modül crate'i manifestini (`finance::BUDGET`) ve rotalarını verir; `app` manifesti `ModuleRegistry`'ye ekler, rotaları `items::modules::gate` arkasına takar. Modüller takip motorunun özelleşmiş halleridir (T4): bütçe kategorisi `module:budget` türünde, TL birimli, aylık, toplamalı ve "sınırın altında kalmalı" yönünde bir takiptir.
 - Abonelik (T6.2.2) `module:budget-subscription` türünde bir nesnedir ve takip motoruna sığmayan tek parçası olan yenileme planı için `finance` kendi tablolarını açar: `subscriptions` (ücret, aylık/yıllık, ilk yenileme, hatırlatma günü, kategori) ve `subscription_renewals` (her yenileme günü için hatırlatma ve ücret yazma kaydı, ikisi de en fazla bir kez). Yenileme günleri saf fonksiyonlarla hesaplanır (`finance::subscriptions::renewal`, ayın son günü kayması dahil). Zamanlanmış `finance.sweep_subscriptions` işi (15 dakikada bir) oluşturanın saat diliminde, günü gelen ücreti `tracking` servisiyle kategoriye kayıt olarak yazar; yenileme satırının kilidi ve kayıt aynı işlemdedir. Sunucu kapalı kaldıysa en fazla 2 gün geriye yazar. Hatırlatma, yenilemeden `remind_days` gün önce yerel 09:00'da `finance.subscription_renewal_due` olayıyla `notifications`'a gider (`subscription_reminder` türü). Modül kapalıysa, nesne arşivde ya da çöpteyse veya kategori silinmişse ne ücret yazılır ne hatırlatılır.
 - `lifestyle` (M3) sonraki modülleri toplar; her birinin kendi anahtarı vardır, ayrı açılıp kapanır, kendi tablosu yoktur. Dizi/film (T6.3.1, anahtar `series`): dizi `module:series`, film `module:series-film` türünde bir takiptir; birim bölüm (`episode`) ya da `film`, dönem "tümü", toplama "en yüksek", hedef bölüm sayısı (film için 1). Her kayıt kişinin izlediği son bölümdür; geri dönmek ilerlemeyi düşürmez. Arkadaşla paylaşılan dizide herkesin ilerlemesi `TrackerSummary::people` ile yan yana görünür (AK5). Kitap/kurs (T6.3.2, anahtar `books`): kitap `module:books` (birim sayfa), kurs `module:books-course` (birim ders) türünde, aynı yapıda bir takiptir. Dizi ve kitap ortak kısmı `lifestyle::progress::ProgressItems` üzerinden kullanır; birim, oluşturanın dilinde yazılır. İstemcide ikisinin ekranı `src/lib/modules/progress` altındaki ortak `ProgressScreen` ile çizilir. Kalori (T6.3.3, anahtar `calories`): `module:calories` türünde, kcal birimli, günlük, toplamalı ve "sınırın altında kalmalı" yönünde bir takiptir; bütçe kategorisinin gün bazlı halidir. Öğünler takip kaydı olarak girilir, öğünün adı kaydın notudur. Eşya (T6.3.4, anahtar `belongings`): takip değil, düz bir `module:belongings` nesnesidir; başlığı eşyanın kendisi, açıklaması yeridir. Böylece arama ve nesne ekranları yeri de gösterir; taşımak `PATCH /items/{id}` ile açıklamayı değiştirmektir. Fotoğraf yok (PRD §17).
-- İstemcide modüller `features/modules/<ad>` klasöründe durur. Rota, ana sayfa widget'ı ve nesne kartı bileşenini bir kayıt (registry) üzerinden çekirdeğe bildirir.
+- İstemcide modüller ekranını, ana sayfa widget'ını ve nesne kartını bir kayıt (registry) üzerinden kabuğa bildirir. Eski istemcide `features/modules/<ad>` klasöründedir; yenisinde her modül bir özellik crate'idir (T8.7.5).
 - Abonelik takibi = tekrar kuralı (`recurrence`) + hatırlatma + bütçe takibine otomatik kayıt. Bütçe takibi = "sınırın altında kalmalı" yönünde bir takip.
 
 ## 14. Bildirimler ve arka plan işleri
@@ -387,13 +482,17 @@ struct ModuleManifest {
   - sayfa sıkıştırma,
   - hesap silme (30 gün sonra),
   - pomodoro bitişi.
-- Push bildirimleri: mobilde Expo Push, masaüstünde Tauri bildirim eklentisi, web'de Web Push. E-posta için işlemsel e-posta sağlayıcısı **Resend** kullanılır (ADR-0022, `kernel::email::ResendEmailSender`).
+- Bildirim kanalları (yeni istemci): masaüstünde uygulama açıkken `/ws` olayından üretilen sistem bildirimi (T8.8.2). Android'de yerel bildirimler (T8.8.8); kapalı uygulamaya push FCM iledir ve #166'dadır, en sona kalır. iOS push yoktur (ücretli Apple hesabı ister).
+- *Eski istemci:* masaüstünde Tauri bildirim eklentisi, web'de Web Push.
+- E-posta için işlemsel e-posta sağlayıcısı **Resend** kullanılır (ADR-0022, `kernel::email::ResendEmailSender`).
 
 ## 15. Kimlik doğrulama ve güvenlik
 - Şifreler argon2id ile hash'lenir. E-posta doğrulaması ve şifre sıfırlama vardır.
 - Oturum token'ı 256 bit rastgele bir değerdir; veritabanında SHA-256 hash'i saklanır.
-  - Web: `HttpOnly`, `Secure`, `SameSite=Lax` cookie. Cookie kullanıldığı için CSRF token gerekir.
-  - Mobil ve masaüstü: `Authorization: Bearer`. Token cihazda güvenli depoda saklanır. Masaüstünde WebSocket bağlantıları Tauri'nin Rust eklentisiyle açılır (ADR-0020).
+  - Uygulamalar (yeni istemcinin tamamı, eski mobil ve masaüstü): `Authorization: Bearer`. HTTP, `/ws` ve `/collab` aynı başlıkla doğrulanır. Token işletim sisteminin güvenli deposunda durur: macOS ve iOS Keychain, Windows Credential Manager, Android Keystore (T8.2.6). Dosyaya, loglara ve URL'ye yazılmaz.
+  - Eski web istemcisi (T8.9.6'ya kadar): `HttpOnly`, `Secure`, `SameSite=Lax` cookie. Cookie kullanıldığı için CSRF token gerekir.
+- **Google ve Apple ile giriş (yeni istemci, T8.4.3):** Sistem tarayıcısında açılır (OAuth + PKCE) ve uygulamaya güvenli bir dönüş adresiyle döner; uygulama içinde WebView açılmaz. Platform başına dönüş yöntemi T8.4.3'te seçilir. Android'de Apple ile giriş sunulmaz.
+- Çıkışta ya da oturum geçersizleşince bellekteki veri ve token silinir.
 - Hız sınırları: giriş, arkadaşlık isteği, dürtme ve davet uç noktalarında (`tower-governor`).
 - Tüm yetki kontrolleri `PermissionService` üzerinden yapılır. Her uç nokta için hem yetkili hem yetkisiz senaryo test edilir.
 - Kişisel veriler loglara yazılmaz.
@@ -403,28 +502,42 @@ struct ModuleManifest {
 |---|---|---|
 | Saf mantık | erişim hesabı, tekrar üretimi, ilerleme, tempo, streak, geriye dönük işaretleme sınırı | `cargo test` + `proptest` |
 | Entegrasyon | API uç noktaları + gerçek Postgres; özellikle V1–V12 kuralları | testcontainers |
-| İstemci | hook'lar, bileşenler, bağlantı durum makinesi | Vitest + React Native Testing Library |
-| E2E | kritik akışlar (kayıt, görev oluşturma, paylaşım ve uyarı, birlikte düzenleme) | Playwright (web) |
+| İstemci çekirdeği (yeni) | durum katmanı, oturum, bağlantı durum makinesi, biçimler; sahte sunucu ve saatle | `cargo test` + `proptest` |
+| Editör (yeni) | rastgele komutlar, eş zamanlı düzenleme, bilinmeyen düğümlerin korunması, eski istemcinin belgeleri | `cargo test` + `proptest` |
+| Arayüz (yeni) | bileşen etkileşimi, erişilebilirlik etiketleri, ekran görüntüsü karşılaştırması | Araç T8.2.8'de seçilir |
+| Platform (yeni) | derleme ve açılış; klavye, bildirim, güncelleme gibi platform davranışları | CI derlemesi + simülatör/emülatör, gerekince gerçek cihaz |
+| Eski istemci | mevcut testler; yeni test yatırımı yapılmaz | Vitest, jest-expo + React Native Testing Library |
 
 Kapsam beklentisi: `access`, `tracking`, `recurrence` ve `goals` crate'lerinde dal kapsamı (branch coverage) ≥ %90.
 
 ## 17. Ortamlar ve dağıtım
-- **local:** `docker compose up` ile Postgres çalışır, `cargo run` ile sunucu ve `pnpm dev` ile istemci (web) başlar.
-- **canlı (ADR-0021):** Tek ortam, Türkiye'de tek VDS (`routune.dev`). Ortak edge Caddy (`infra/edge`) TLS'i sağlar ve siteleri yönlendirir. Uygulama `infra/production` altındaki Compose'tur: `server`, `web` (statik istemci), `postgres`. `main`'e her merge GitHub Actions ile otomatik deploy edilir. Günlük `pg_dump` ve WAL arşivi S3 uyumlu depoya alınır (T0.7.3).
+- **local:** `docker compose up` ile Postgres, `cargo run` ile sunucu çalışır. Yeni istemci yerelde doğrudan çalışan bir masaüstü uygulamasıdır; komutları T8.2.1 ile `client/README.md`'ye yazılır. Eski web istemcisi gerekirse `pnpm dev` ile açılır.
+- **canlı (ADR-0021):** Tek ortam, Türkiye'de tek VDS (`routune.dev`). Ortak edge Caddy (`infra/edge`) TLS'i sağlar ve siteleri yönlendirir. Uygulama `infra/production` altındaki Compose'tur: `server`, `web` (eski statik istemci, T8.9.6'ya kadar), `postgres`. `main`'e her merge GitHub Actions ile otomatik deploy edilir. Günlük `pg_dump` ve WAL arşivi S3 uyumlu depoya alınır (T0.7.3).
 - **CI (GitHub Actions):**
-  - Rust: `fmt`, `clippy -D warnings`, `test`.
-  - TS: `lint`, `typecheck`, `test`.
-  - `api-types` güncel mi kontrolü: üretilen dosyalarda fark varsa CI başarısız olur.
-  - Web build ve Playwright testleri.
-- **Release:**
-  - Masaüstü: Tauri build (GitHub Actions matrisi: macOS, Windows, Linux).
-  - Mobil: EAS Build (`.ipa`, `.apk`).
+  - Sunucu: `fmt`, `clippy -D warnings`, `test`.
+  - Eski istemci kaldırılana kadar: `lint`, `typecheck`, `test` ve `api-types` güncel mi kontrolü.
+  - Yeni istemci: aynı Rust kontrolleri ve dört platform için derleme (T8.2.9).
+- **Yeni istemcinin sürümleri:**
+  - macOS: universal `.dmg`; Windows: kurulum paketi (T8.8.3). Apple ve Windows kod imzası yoktur (ADR-0026).
+  - Android: mevcut paket adı ve anahtarla imzalı APK (T8.8.5).
+  - iOS: CI'da derlenir, yayınlanmaz (T8.8.9).
+  - Linux paketi yoktur.
+- **Güncelleme:**
+  - Arayüz derlenmiş kod olduğu için OTA yoktur; her değişiklik yeni paket ister.
+  - Masaüstü kendini günceller. Paketin imzası mevcut anahtarla doğrulanır, doğrulanmayan paket kurulmaz. Kurulu Tauri uygulamaları aynı kanaldan yeni uygulamaya geçirilir (T8.8.4); yöntem o görevde denenir.
+  - Android yeni APK'yı bulur, indirir ve sistemin kurulum ekranını açar (T8.8.7).
+  - Uyum bozulursa sunucudaki `MIN_VERSION_*` yükseltilir; eski uygulama "Yeni sürüm gerekli" ekranında kalır.
+- **Eski istemcinin dağıtımı (geçiş bitene kadar):** web her deploy'da aynı koddan yeniden derlenir; Tauri ve Expo hatları (`desktop-v*`, `mobile-v*`, OTA) durur ama yeni sürüm çıkarılmaz.
 
 ## 18. Bilinen riskler
 | Risk | Etki | Önlem |
 |---|---|---|
-| react-native-web'de sürükle-bırak (kanban) | Kullanıcı deneyimi | Spike T0.6.1 tamamlandı: Gesture Handler + Reanimated üzerinde ince katman (ADR-0018). |
-| Mobilde WebView içinde çalışan editörün performansı | Kullanıcı deneyimi | Spike T0.6.2: 10tap + soket aktarımı ile web ↔ iOS ortak düzenleme çalıştı (ADR-0019). Gerçek cihazda gecikme ölçümü ve mobil araç çubuğu E2.5'te. |
+| Kendi zengin metin editörümüz (imleç, seçim, IME, tablo) | Takvim, veri | En riskli parça. Spike T8.1.3; başarısız olursa geçiş durur ve seçenekler sahibe götürülür. |
+| Slint'in mobil metin girişi ve ekran okuyucu desteği | Kullanıcı deneyimi | Spike T8.1.4; eksikler için platform köprüleri. |
+| Slint'te sürükle-bırak ve uzun listeler | Kullanıcı deneyimi | Spike T8.1.5. |
+| İki istemcinin aynı sayfayı düzenlemesi | Veri | Bilinmeyen düğümler korunur; karma kullanım testleri (T8.6.11). |
+| Tauri'den yeni uygulamaya otomatik geçiş | Dağıtım | Canlı kullanıcıları etkilemeyen ayrı bir güncelleme adresinde denenir (T8.8.4). |
+| OTA'nın kalkması | Düzeltme hızı | Masaüstünde otomatik, Android'de uygulama içi güncelleme; en düşük sürüm kontrolü. |
 | Yjs belge şemasının evrimi | Veri | Şema sürümleme ve dönüştürme testleri. |
 | Ortak düzenleme odaları tek süreçte tutulur (T2.5.2) | Ölçek | Tek sunuculu kurulumda sorun yok. Birden fazla sunucuya geçilirse oda durumu ve erişim kesme olayları (V10) sunucular arasında yayılmalı (ör. Postgres LISTEN/NOTIFY). |
 | Takımlarda büyük ölçekte erişim yeniden hesaplama | Performans | Asenkron genişleme (§6.4); ölçek gerektirirse Zanzibar'a geçiş. |

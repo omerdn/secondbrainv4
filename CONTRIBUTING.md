@@ -44,9 +44,13 @@ PR'lar **squash merge** edilir. Bu yüzden `main`'e giren commit mesajı **PR ba
 1. PR açıklaması şablona göre doldurulur: `Closes #<no>`, ilgili PRD ve ADR maddeleri, test notları, kontrol listesi.
 2. Yerel kontroller geçmeden PR açılmaz:
    ```bash
-   pnpm format:check && pnpm lint && pnpm typecheck && pnpm test
    (cd server && cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace)
    ```
+   `pnpm` workspace'indeki bir dosya (eski istemci, biçim denetimine giren dokümanlar, workflow'lar) değiştiyse ayrıca:
+   ```bash
+   pnpm format:check && pnpm lint && pnpm typecheck && pnpm test
+   ```
+   Yeni istemcinin (Rust + Slint) kontrolleri T8.2.1'de eklenir.
 3. CI'daki tüm kontroller yeşil olmadan merge yapılmaz.
 4. Bir PR tek bir issue'yu kapsar. Çalışırken yeni bir iş çıkarsa roadmap'e uygun ID ile yeni bir issue açılır.
 
@@ -56,8 +60,8 @@ Yeni issue'lar **Görev** veya **Hata** şablonuyla açılır. Görev başlıkla
 
 ## Tasarım skill'leri (ADR-0028)
 
-Arayüz işleri iki skill ile yapılır. İkisi de `.claude/skills/` altında repodadır; sürümleri `skills-lock.json`'da sabittir.
+Arayüz işlerinde iki skill kullanılır. İkisi de `.claude/skills/` altında repodadır; sürümleri `skills-lock.json`'da sabittir.
 
-- **Impeccable** (`.claude/skills/impeccable`): genel tasarım ilkeleri ve denetim. Her UI görevinde ilkelerle gözden geçirin; büyük bir yerleşim değişikliğinden sonra `/impeccable audit` (veya `critique`) çalıştırın. Motoru kapalı kaynaklıdır, ilk çalıştırmada `~/.impeccable/bin` altına iner ve `scripts/engine-checksums.txt`'teki özetle doğrulanır. Düzenleme sonrası kontrol hook'ları kişiseldir: `npx impeccable install --project --providers=claude -y` bunları git'e girmeyen `.claude/settings.local.json`'a yazar.
-- **transitions.dev** (`.claude/skills/transitions-dev`, `transitions-polish`): geçiş animasyonları. Tarifler web CSS'idir; React Native'de (ADR-0012) süre ve eğriyi `packages/ui`'deki hareket belirteçlerine çevirip Reanimated ile uygulayın. "Hareketi azalt" ayarında geçiş kapanır (PRD `UX7`).
+- **Impeccable** (`.claude/skills/impeccable`): genel tasarım ilkeleri ve denetim. Her UI görevinde ilkelerle gözden geçirin; büyük bir yerleşim değişikliğinden sonra `/impeccable critique` çalıştırın. Denetim komutları web koduna göre yazılmıştır; `.slint` dosyalarında yalnız ilkeler ve ekran görüntüsü üzerinden değerlendirme geçerlidir. Motoru kapalı kaynaklıdır, ilk çalıştırmada `~/.impeccable/bin` altına iner ve `scripts/engine-checksums.txt`'teki özetle doğrulanır. Düzenleme sonrası kontrol hook'ları kişiseldir: `npx impeccable install --project --providers=claude -y` bunları git'e girmeyen `.claude/settings.local.json`'a yazar.
+- **transitions.dev** (`.claude/skills/transitions-dev`, `transitions-polish`): geçiş animasyonları. Tarifler web CSS'idir; kodu değil, süre ve eğrileri alıp yeni istemcide Slint animasyonlarıyla uygulayın (ADR-0032). "Hareketi azalt" ayarında geçiş kapanır (PRD `UX7`).
 - Ağ çağrısı yapan transitions.dev skill'leri (`transitions-agent`, `refine-live`, `transitions-ui-generation`) kurulmaz. Skill güncellemesinden önce indirilen içeriği okuyun.

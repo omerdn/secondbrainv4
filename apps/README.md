@@ -1,6 +1,6 @@
 # apps/
 
-Çalıştırılabilir uygulamalar (ARCHITECTURE §3):
+Eski istemci. Yeni istemci Rust + Slint ile ayrı bir klasörde yazılacak (ADR-0032, ARCHITECTURE §3.2). Bu klasör yeni geliştirme almaz ve T8.9.7'de kaldırılır.
 
-- `client/` — Expo (iOS, Android, web) · T0.4.1
-- `desktop/` — Tauri 2 kabuğu · T0.6.3 / T4.1.1
+- `client/` — Expo (iOS, Android, web)
+- `desktop/` — Tauri 2 kabuğu
