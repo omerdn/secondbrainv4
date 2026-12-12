@@ -1,5 +1,7 @@
 # Routune masaüstü (Tauri 2)
 
+> **Eski istemci (ADR-0032):** bu uygulama dondurulmuştur; yeni `desktop-v*` etiketi push edilmez. Kurulu uygulamaların yeni istemciye geçişi T8.8.4'tedir ve buradaki güncelleme imza anahtarını kullanır. Linux paketi artık çıkmaz.
+
 Web istemcisinin (`apps/client`) üretim build'ini paketleyen masaüstü uygulaması. Kararlar: ADR-0020 (bearer oturum, Rust WebSocket) ve ADR-0023 (dağıtım ve güncellemeler).
 
 - Oturum token'ı işletim sisteminin güvenli deposunda tutulur: macOS Keychain, Windows Credential Manager, Linux Secret Service (`session_token_*` komutları, `src-tauri/src/lib.rs`).

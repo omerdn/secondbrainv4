@@ -2,11 +2,11 @@
 
 Bu doküman beta kullanıcıları içindir. Routune'u web'de, masaüstünde (macOS, Windows, Linux), Android'de ve iPhone'da nasıl kuracağınızı anlatır. Paketler mağazada değil, GitHub Releases'tadır: <https://github.com/omerdn/secondbrainv4/releases>.
 
-> Masaüstü ve mobil paketler tüm geliştirme fazları bitince yayınlanır (ADR-0024). O zamana kadar Routune'u **web'de** kullanın.
+> Bu rehber **bugünkü** uygulama içindir. Routune yeni bir uygulamaya taşınıyor (ADR-0032); o hazır olana kadar web sürümü ve kurulu uygulamalar çalışmaya devam eder, ama yeni özellik almaz. Yeni uygulama macOS, Windows ve Android için çıkacak; Linux ve iPhone paketi olmayacak. Rehber ilk yeni paketlerle birlikte yenilenecek (T8.9.3).
 
 Hangi platformda olursanız olun aynı hesapla giriş yaparsınız. İlk girişte (ve metinler güncellendiğinde) gizlilik politikası, KVKK aydınlatma metni ve kullanım koşullarını onaylamanız istenir.
 
-## Web (önerilen)
+## Web
 
 1. Tarayıcıda <https://app.routune.dev> adresini açın.
 2. Hesap oluşturun ya da Google/Apple ile giriş yapın.

@@ -1,6 +1,6 @@
 # Roadmap
 
-> Sürüm: 1.0 · Tarih: 2026-11-21
+> Sürüm: 1.1 · Tarih: 2026-12-12
 > Kaynaklar: [PRD.md](PRD.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [DECISIONS.md](DECISIONS.md)
 > Görev takibi GitHub Project üzerinde yapılır: https://github.com/users/omerdn/projects/4
 
@@ -18,13 +18,13 @@ Bu doküman GitHub'a şu şekilde aktarılır:
 
 - **Issue başlığı:** `[T0.1.1] pnpm workspace + Turborepo kurulumu`. Köşeli parantez içindeki ID, issue'nun roadmap'teki yerini gösterir.
 - **Etiketler:**
-  - `faz:0` … `faz:7`
+  - `faz:0` … `faz:8`
   - `alan:backend`, `alan:client`, `alan:infra`, `alan:docs`, `alan:design`
   - `tür:feature`, `tür:chore`, `tür:spike`, `tür:test`
   - `boyut:S` (≤ yarım gün), `boyut:M` (1–2 gün), `boyut:L` (3–5 gün)
   - `epic`
 - **Issue gövdesi** şu bölümlerden oluşur: Bağlam (hangi PRD ve ARCHITECTURE maddeleri), Kapsam, Kabul kriterleri (madde listesi), Bağımlılıklar (issue ID'leri), Notlar.
-- **Project durum sütunları:** Görevler `Backlog`ta başlar. Sırası gelen görev `Todo`ya, üzerinde çalışılan `In Progress`e, PR'ı açılan `In Review`a, merge edilen `Done`a taşınır.
+- **Project durum sütunları:** Görevler `Backlog`ta başlar. Sırası gelen görev `Ready`ye, üzerinde çalışılan `In progress`e, PR'ı açılan `In review`a, merge edilen `Done`a taşınır.
 - **Sıra:** Fazlar sırayla ilerler. Bir faz içindeki epic'ler, belirtilen bağımlılıklar elverdiği sürece paralel yürüyebilir.
 
 Görev satırı formatı: `ID · başlık · alan · boyut`. Altındaki girintili satırlar issue'nun kapsamı ve kabul kriterleridir.
@@ -526,6 +526,8 @@ Her spike'ın sonucu bir ADR olarak yazılır.
 
 > **Not (ADR-0026, 2026-12-04):** T4.1.2 en sondan çıkarıldı ve F7 işleriyle birlikte şimdi yapılır. iOS'a özgü işler kalktı.
 
+> **Not (ADR-0032, 2026-12-12):** Bu fazın görevleri eski istemci (Expo, Tauri) içindi. Paketler, güncelleme ve platform işleri yeni istemcide E8.8'de yapılır; Linux kapsam dışıdır.
+
 ### E4.1 · Masaüstü · bağımlılık: T0.6.3
 - **T4.1.1** · Tauri 2 uygulaması · infra · M
   - Web build'inin paketlenmesi
@@ -885,6 +887,212 @@ Kaynak: `design/` (Routune tasarım dili 1.0). Çelişkide PRD esastır (`UX14`)
 - **T7.0.1** · F7'nin sürüm işlerinin "release" sütununa alınması · docs · S (#405)
 - **T7.0.2** · 2026-12-04 sahip kararlarının kaydı (ADR-0026) · docs · S (#453)
 - **T7.0.3** · Paylaşım kartı mor gradyan yerine düz marka renginde (unslop-anything taraması) · client · S (#615)
+---
+
+## F8 · Slint istemcisi
+
+**Amaç:** İstemciyi tamamen Rust + Slint'e taşımak ve WebView'a dayanan eski istemciyi kaldırmak (sahip kararı, 2026-12-12, ADR-0032). Platformlar: macOS, Windows, Android ve iOS (dağıtılmaz, derlemeye hazır tutulur).
+
+**Çıkış kriteri:**
+- Yeni uygulama macOS, Windows ve Android'de kurulup kullanılıyor; iOS derlemesi yeşil.
+- Eski istemcinin karşıladığı her PRD kuralı yeni uygulamada karşılanıyor (T8.9.2).
+- Mevcut sayfalar veri kaybı olmadan açılıyor ve birlikte düzenleniyor.
+- Kurulu kullanıcılar yeni uygulamaya geçti; web uygulaması ve TypeScript kodu kaldırıldı.
+
+> **Kapı:** E8.2–E8.9, T8.1.6 (#678) sahibin onayıyla kapanmadan başlamaz. Görev ve boyutlar o noktada spike sonuçlarına göre güncellenir.
+
+> **Not:** Kaynak kullanımı için ayrı bir ölçüm çalışması ve sayısal geçme şartı yoktur. Linux ve web kapsam dışıdır. Eski istemciye bağlı açık işlerin (F0, F4, F7) durumu sahip kararıyla güncellenir.
+
+### E8.1 · Slint kararı ve teknik keşifler (#664)
+Slint'e geçişin riskli parçalarını baştan denemek ve kararı ADR ile kesinleştirmek. **Bu epic bir kapıdır:** T8.1.6 sahibin onayıyla kapanmadan E8.2–E8.9 başlamaz.
+- **T8.1.1** · Slint geçişi ve web'in dondurulması: ADR, PRD, ROADMAP ve CLAUDE.md · docs · M (#673)
+- **T8.1.2** · Spike: dört platformda açılan Slint uygulaması · client, infra · L (#674)
+  - Bağımlılık: T8.1.1
+- **T8.1.3** · Spike: Slint'te yrs tabanlı zengin metin editörü · client · L (#675)
+  - Bağımlılık: T8.1.2
+- **T8.1.4** · Spike: Android ve iOS'ta metin girişi, seçim ve ekran okuyucu · client · M (#676)
+  - Bağımlılık: T8.1.2, T8.1.3
+- **T8.1.5** · Spike: kanban sürükle-bırak, uzun listeler ve hareket · client · M (#677)
+  - Bağımlılık: T8.1.2
+- **T8.1.6** · Geçiş kapısı: spike sonuçları ve sahip onayı · docs · S (#678)
+  - Bağımlılık: T8.1.2, T8.1.3, T8.1.4, T8.1.5
+
+### E8.2 · Rust istemci çekirdeği (#665)
+Arayüzden bağımsız istemci katmanı: API, gerçek zamanlı kanal, durum, oturum, dil, test ve CI.
+- **T8.2.1** · İstemci Cargo workspace'i ve modül sınırları · infra · M (#679)
+  - Bağımlılık: T8.1.6
+- **T8.2.2** · Sunucu ve istemcinin ortak sözleşme crate'i · backend, client · L (#680)
+  - Bağımlılık: T8.2.1
+- **T8.2.3** · HTTP istemcisi: bearer oturum, idempotency ve hata modeli · client · M (#681)
+  - Bağımlılık: T8.2.2
+- **T8.2.4** · Gerçek zamanlı kanal ve bağlantı politikası · client · L (#682)
+  - Bağımlılık: T8.2.3
+- **T8.2.5** · Durum katmanı: sorgular, geçersiz kılma ve Slint modelleri · client · L (#683)
+  - Bağımlılık: T8.2.3, T8.2.4
+- **T8.2.6** · Oturum token'ının dört platformda güvenli saklanması · client · M (#684)
+  - Bağımlılık: T8.2.1
+- **T8.2.7** · Dil, tarih, saat ve sayı biçimleri · client · M (#685)
+  - Bağımlılık: T8.2.1
+- **T8.2.8** · İstemci test altyapısı · client, infra · M (#686)
+  - Bağımlılık: T8.2.1, T8.2.3
+- **T8.2.9** · CI: dört platform derlemesi ve istemci kontrolleri · infra · M (#687)
+  - Bağımlılık: T8.2.1
+- **T8.2.10** · Cihaz tercihleri ve istemci loglaması · client · S (#688)
+  - Bağımlılık: T8.2.1
+
+### E8.3 · Slint tasarım sistemi (#666)
+Routune tasarım dili 1.0'ın (`design/`, `UX14`) Slint bileşenleri olarak kurulması.
+- **T8.3.1** · Tasarım belirteçleri ve temalar · client, design · M (#689)
+  - Bağımlılık: T8.2.10
+- **T8.3.2** · Gömülü yazı tipleri ve simge seti · client, design · M (#690)
+  - Bağımlılık: T8.3.1
+- **T8.3.3** · Temel bileşenler · client, design · L (#691)
+  - Bağımlılık: T8.3.2, T8.2.8
+- **T8.3.4** · Katmanlar: pencere, panel, menü ve bildirim · client, design · L (#692)
+  - Bağımlılık: T8.3.3
+- **T8.3.5** · Seçiciler: tarih, saat, seçim listesi, kişi ve renk · client, design · L (#693)
+  - Bağımlılık: T8.3.4, T8.2.7
+- **T8.3.6** · Grafikler: ısı haritası, ilerleme ve takip grafiği · client, design · M (#694)
+  - Bağımlılık: T8.3.1
+- **T8.3.7** · Klavye, odak, ekran okuyucu ve hareket kuralları · client, design · M (#695)
+  - Bağımlılık: T8.3.4
+- **T8.3.8** · Bileşen galerisi · design · S (#696)
+  - Bağımlılık: T8.3.3, T8.3.4, T8.3.5, T8.3.6
+
+### E8.4 · Kabuk, hesap ve ortak akışlar (#667)
+Gezinme, giriş, ayarlar, arama ve tüm modüllerin kullandığı ortak pencereler.
+- **T8.4.1** · Gezinme ve uygulama kabuğu · client · L (#697)
+  - Bağımlılık: T8.3.4, T8.2.5
+- **T8.4.2** · Kayıt, giriş, şifre sıfırlama ve yasal onay · client · L (#698)
+  - Bağımlılık: T8.4.1, T8.2.6
+- **T8.4.3** · Google ve Apple ile giriş · backend, client · L (#699)
+  - Bağımlılık: T8.4.2
+- **T8.4.4** · Bağlantı yok, güncelleme gerekli ve hata ekranları · client · M (#700)
+  - Bağımlılık: T8.4.1, T8.2.4
+- **T8.4.5** · Ayarlar ve hesap yönetimi · client · L (#701)
+  - Bağımlılık: T8.4.2, T8.3.5
+- **T8.4.6** · Üyeler, bağlantılar ve görünürlük uyarıları · client · L (#702)
+  - Bağımlılık: T8.4.1, T8.3.5
+- **T8.4.7** · Nesne detay paneli ve adım adım oluşturma çatısı · client · L (#703)
+  - Bağımlılık: T8.4.6
+- **T8.4.8** · Etiketler ve uygulama geneli etiket filtresi · client · M (#704)
+  - Bağımlılık: T8.4.1, T8.2.10
+- **T8.4.9** · Arama, komut paleti ve klavye kısayolları · client · L (#705)
+  - Bağımlılık: T8.4.7
+
+### E8.5 · Çekirdek ekranlar (#668)
+Görev, rutin, hedef, takip, Bugün, takvim ve Work Session ekranları.
+- **T8.5.1** · Görev panosu · client · L (#706)
+  - Bağımlılık: T8.4.7, T8.4.8
+- **T8.5.2** · Görev oluşturma ve detayı · client · L (#707)
+  - Bağımlılık: T8.5.1
+- **T8.5.3** · Rutinler ekranı ve detayı · client · L (#708)
+  - Bağımlılık: T8.4.7, T8.4.8, T8.3.6
+- **T8.5.4** · Rutin oluşturma ve düzenleme · client · L (#709)
+  - Bağımlılık: T8.5.3
+- **T8.5.5** · Hedefler ekranı ve detayı · client · L (#710)
+  - Bağımlılık: T8.4.7, T8.4.8, T8.3.6
+- **T8.5.6** · Hedef oluşturma, nesne bağlama ve bekleyen erişim · client · L (#711)
+  - Bağımlılık: T8.5.5
+- **T8.5.7** · Takipler · client · L (#712)
+  - Bağımlılık: T8.4.7, T8.4.8, T8.3.6
+- **T8.5.8** · Takvim · client · L (#713)
+  - Bağımlılık: T8.5.2, T8.5.4, T8.5.6
+- **T8.5.9** · Work Session · client · L (#714)
+  - Bağımlılık: T8.4.7
+- **T8.5.10** · Ortak Work Session · client · M (#715)
+  - Bağımlılık: T8.5.9
+- **T8.5.11** · Bugün ekranı · client · L (#716)
+  - Bağımlılık: T8.5.2, T8.5.4, T8.5.6, T8.5.9
+
+### E8.6 · Defterler ve zengin metin editörü (#669)
+Kendi editörümüz: yrs belgesi üzerinde, WebView'sız ve eski istemcinin belgeleriyle uyumlu.
+- **T8.6.1** · Belge modeli: yrs ve mevcut sayfa şeması · client · L (#717)
+  - Bağımlılık: T8.1.6
+- **T8.6.2** · Metin yerleşimi, imleç ve seçim · client · L (#718)
+  - Bağımlılık: T8.6.1, T8.3.3
+- **T8.6.3** · Düzenleme komutları ve geri alma · client · L (#719)
+  - Bağımlılık: T8.6.2
+- **T8.6.4** · Ortak düzenleme, canlı imleçler ve kopma davranışı · client · L (#720)
+  - Bağımlılık: T8.6.3, T8.2.4
+- **T8.6.5** · Tablolar · client · L (#721)
+  - Bağımlılık: T8.6.3
+- **T8.6.6** · Araç çubuğu, "/" menüsü ve pano · client · L (#722)
+  - Bağımlılık: T8.6.3
+- **T8.6.7** · Gömülü içerik ve bağlantı kartları · client · M (#723)
+  - Bağımlılık: T8.6.3
+- **T8.6.8** · Mobilde editör · client · L (#724)
+  - Bağımlılık: T8.6.6
+- **T8.6.9** · Defter yerleşimi, paylaşım, taşıma ve sürüm geçmişi · client · L (#725)
+  - Bağımlılık: T8.6.4, T8.4.6
+- **T8.6.10** · Süreç sayfası · client · M (#726)
+  - Bağımlılık: T8.6.9, T8.5.7
+- **T8.6.11** · Editör dayanıklılık ve uyumluluk testleri · client · M (#727)
+  - Bağımlılık: T8.6.4, T8.6.5, T8.6.7
+
+### E8.7 · Sosyal, takımlar ve ek modüller (#670)
+Kalan ekranların taşınması.
+- **T8.7.1** · Arkadaşlar, dürtme ve tepkiler · client · M (#728)
+  - Bağımlılık: T8.4.6
+- **T8.7.2** · Bildirim merkezi ve tercihleri · client · M (#729)
+  - Bağımlılık: T8.4.7
+- **T8.7.3** · Takımlar, roller ve yetki matrisi · client · L (#730)
+  - Bağımlılık: T8.4.6, T8.4.8
+- **T8.7.4** · Takım panosu ve aktivite · client · M (#731)
+  - Bağımlılık: T8.7.3, T8.5.5
+- **T8.7.5** · Bütçe ve abonelik modülleri · client · M (#732)
+  - Bağımlılık: T8.5.7
+- **T8.7.6** · Kalori, dizi, kitap/kurs ve eşya modülleri · client · L (#733)
+  - Bağımlılık: T8.7.5
+- **T8.7.7** · Hedef şablonları · client · M (#734)
+  - Bağımlılık: T8.5.6
+- **T8.7.8** · Arşiv, çöp kutusu ve kayıtlı görünümler · client · M (#735)
+  - Bağımlılık: T8.4.8
+- **T8.7.9** · Haftalık özet ve Wrapped · client · M (#736)
+  - Bağımlılık: T8.5.11
+
+### E8.8 · Platform entegrasyonu ve dağıtım (#671)
+macOS, Windows ve Android paketleri; iOS'un dağıtılmadan derlemeye ve dağıtıma hazır tutulması.
+- **T8.8.1** · Masaüstü entegrasyonu: pencere, tepsi, tek örnek ve derin bağlantı · client · L (#737)
+  - Bağımlılık: T8.4.1
+- **T8.8.2** · Masaüstü bildirimleri ve zil sesi · client · M (#738)
+  - Bağımlılık: T8.8.1, T8.7.2
+- **T8.8.3** · macOS ve Windows paketleri · infra · M (#739)
+  - Bağımlılık: T8.8.1, T8.2.9
+- **T8.8.4** · Masaüstü otomatik güncelleme ve Tauri'den geçiş · client, infra · L (#740)
+  - Bağımlılık: T8.8.3
+- **T8.8.5** · Android paketi, imza ve izinler · client, infra · M (#741)
+  - Bağımlılık: T8.4.2, T8.2.9
+- **T8.8.6** · Mobil yaşam döngüsü: güvenli alan, geri, arka plan ve paylaşım · client · M (#742)
+  - Bağımlılık: T8.4.1, T8.8.5
+- **T8.8.7** · Android uygulama içi güncelleme · backend, client · M (#743)
+  - Bağımlılık: T8.8.5, T8.4.4
+- **T8.8.8** · Android bildirim kanalları, oturum bildirimi ve ana ekran widget'ı · client · L (#744)
+  - Bağımlılık: T8.8.6, T8.5.9
+- **T8.8.9** · iOS: dağıtım yapmadan derlemeye ve dağıtıma hazır tutma · client, infra · M (#745)
+  - Bağımlılık: T8.8.6, T8.6.8
+- **T8.8.10** · Kaynak kullanımı kontrolü · client, infra · M (#746)
+  - Bağımlılık: T8.5.11, T8.6.9, T8.8.3, T8.8.5
+
+### E8.9 · Geçiş ve eski istemcinin kaldırılması (#672)
+Özellik eşitliği, kullanıcıların yeni uygulamaya alınması, web'in ve TypeScript kodunun kaldırılması.
+- **T8.9.1** · E-posta bağlantıları ve yasal metinler için web'den bağımsız sayfalar · backend · M (#747)
+  - Bağımlılık: T8.1.6
+- **T8.9.2** · Özellik eşitliği turu · client · L (#748)
+  - Bağımlılık: T8.5.8, T8.5.10, T8.5.11, T8.6.10, T8.6.11, T8.7.1, T8.7.4, T8.7.6, T8.7.7, T8.7.8, T8.7.9, T8.8.2, T8.8.8, T8.8.9, T8.4.3, T8.4.5, T8.4.9, T8.3.7, T8.3.8
+- **T8.9.3** · İlk Slint beta paketleri · infra · S (#749)
+  - Bağımlılık: T8.9.2, T8.8.4, T8.8.7, T8.8.10, T8.9.1
+- **T8.9.4** · Kurulu eski istemcilerin yeni uygulamaya alınması · backend, infra · M (#750)
+  - Bağımlılık: T8.9.3
+- **T8.9.5** · Deploy hattının web ve OTA'dan ayrılması · infra · M (#751)
+  - Bağımlılık: T8.9.1
+- **T8.9.6** · Web uygulamasının kapatılması · infra · S (#752)
+  - Bağımlılık: T8.9.4, T8.9.5
+- **T8.9.7** · Expo, Tauri ve TypeScript kodunun kaldırılması · client, infra · L (#753)
+  - Bağımlılık: T8.9.6
+- **T8.9.8** · Mimari ve geliştirici dokümanlarının yenilenmesi · docs · M (#754)
+  - Bağımlılık: T8.9.7
+
 ---
 
 ## Backlog (faza atanmamış)

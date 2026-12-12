@@ -14,7 +14,7 @@ Tek ortam vardır: `main`'e giren her değişiklik canlıya deploy edilir. Sunuc
 | ---------- | ------------------------------------------ | ----------------------------------------------------------------------------------------- |
 | `postgres` | `postgres:17`                              | Sadece `internal` ağında. Port açmaz, edge'den erişilemez.                                |
 | `server`   | `server/Dockerfile` → `routune-server`     | Rust sunucu. Migration'lar binary'ye gömülüdür, açılışta uygulanır. Edge'deki adı `routune-server`. |
-| `web`      | `web.Dockerfile` → `routune-web`           | Statik web istemcisi (TLS'siz Caddy, :80). Edge'deki adı `routune-web`.                   |
+| `web`      | `web.Dockerfile` → `routune-web`           | Eski web istemcisi (dondurulmuş, T8.9.6'da kalkar; TLS'siz Caddy, :80). Edge'deki adı `routune-web`. |
 
 Alan adları: `app.routune.dev` (web) ve `api.routune.dev` (API ve `/ws`). Aynı site olduklarından oturum cookie'si (`SameSite=Lax`) gönderilir. CORS `PUBLIC_WEB_URL` origin'ine izin verir.
 

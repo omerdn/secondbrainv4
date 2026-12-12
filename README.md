@@ -2,7 +2,7 @@
 
 Görevleri, rutinleri, hedefleri, sayısal takipleri ve defterleri **tek bir merkezde, birbirine bağlı** yöneten; kişisel, arkadaşla ortak ve takım kullanımını tek bir workspace'te destekleyen bir "hayat işletim sistemi".
 
-> Durum: **Planlama tamamlandı, geliştirme Faz 0'dan başlıyor.**
+> Durum: Sunucu ve ürün işlevleri hazır. **İstemci Rust + Slint'e taşınıyor** (Faz 8, [ADR-0032](docs/DECISIONS.md)). Expo ve Tauri istemcisi geçiş bitene kadar repoda durur, yeni geliştirme almaz.
 
 ## Dokümanlar
 | Doküman | İçerik |
@@ -15,15 +15,15 @@ Görevleri, rutinleri, hedefleri, sayısal takipleri ve defterleri **tek bir mer
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Dal adları, Conventional Commits, PR ve issue kuralları |
 
 ## Stack (özet)
-- **Arayüz:** Expo (React Native) + react-native-web. iOS, Android ve web tek kod tabanından çıkar.
-- **Masaüstü:** Tauri 2
+- **İstemci (yazılıyor):** Rust + Slint. macOS, Windows, Android ve iOS tek kod tabanından çıkar; iOS şimdilik dağıtılmaz.
+- **Eski istemci (geçiş bitene kadar):** Expo (React Native), react-native-web ve Tauri 2
 - **Sunucu:** Rust (axum, sqlx), PostgreSQL
-- **Gerçek zamanlı düzenleme:** Yjs + yrs
+- **Gerçek zamanlı düzenleme:** yrs (y-sync protokolü)
 
 ## Geliştirme
 
 ### Gereksinimler
-- Node.js ≥ 24 (önerilen sürüm `.nvmrc` içinde) ve pnpm 12
+- Eski istemci, veritabanı betikleri ve `api-types` için: Node.js ≥ 24 (önerilen sürüm `.nvmrc` içinde) ve pnpm 12
 - rustup: Rust sürümü `rust-toolchain.toml` ile sabittir. macOS'ta `brew install rustup`, ardından `PATH`'e `/opt/homebrew/opt/rustup/bin` eklenir.
 - Docker (Docker Desktop veya OrbStack) ve Docker Compose v2
 
@@ -60,17 +60,18 @@ Repo yapısı ([ARCHITECTURE §3](docs/ARCHITECTURE.md#3-repo-yapısı)):
 
 | Klasör | İçerik |
 |---|---|
-| `apps/client` | Expo istemcisi (iOS, Android, web). Rotalar `app/` altında (Expo Router), kod `src/` altında |
-| `apps/` | Tauri masaüstü kabuğu (T0.6.3) |
+| `apps/client` | Eski Expo istemcisi (iOS, Android, web). Rotalar `app/` altında (Expo Router), kod `src/` altında |
+| `apps/desktop` | Eski Tauri masaüstü kabuğu |
 | `packages/ui` | Tasarım sistemi: token'lar, açık/koyu tema, takım rengi, Tailwind preset (`@secondbrain/ui`) |
 | `packages/api-client` | Tipli API istemcisi, hata eşleme, idempotency key, TanStack Query (`@secondbrain/api-client`) |
 | `packages/config` | Paylaşılan ESLint, Prettier ve tsconfig ayarları (`@secondbrain/config`) |
 | `packages/api-types` | Rust DTO'larından ts-rs ile **üretilen** TS tipleri; elle düzenlenmez, CI farkı yakalar |
 | `server/` | Rust Cargo workspace (pnpm workspace'inin parçası değil). Komutlar: [server/README.md](server/README.md) |
 
-### İstemci (`apps/client`)
+### Eski istemci (`apps/client`)
+Dondurulmuştur; davranış referansı olarak çalıştırılabilir. Yeni istemcinin komutları T8.2.1 ile eklenecek.
 ```bash
-pnpm --filter @secondbrain/client web   # web (önce web geliştirilir, ADR-0012)
+pnpm --filter @secondbrain/client web   # web
 pnpm --filter @secondbrain/client exec expo run:ios   # iOS simülatörü (Xcode + CocoaPods gerekir)
 ```
 - `expo run:ios` yerel `ios/` klasörünü üretir; bu klasör git'e girmez (CNG). CocoaPods UTF-8 ister: `export LANG=en_US.UTF-8`.
