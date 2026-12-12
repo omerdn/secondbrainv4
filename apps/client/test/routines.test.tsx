@@ -7,7 +7,13 @@ import type {
 } from "@secondbrain/api-types";
 import { act, fireEvent, screen, waitFor, within } from "expo-router/testing-library";
 
-import { currentPlan, finishedTheDay, isLive, todayState } from "@/features/routines/card";
+import {
+  currentPlan,
+  finishedTheDay,
+  isLive,
+  stripState,
+  todayState,
+} from "@/features/routines/card";
 import {
   canMark,
   completionShare,
@@ -334,6 +340,56 @@ describe("routine cards (design: Rutinler, T7.8.9)", () => {
     expect(await screen.findByText("Bugünkü hedef tamam!")).toBeTruthy();
     expect(await screen.findByText("Bugün · 8 / 8")).toBeTruthy();
     expect(server.calls.filter((c) => c.method === "POST")).toHaveLength(1);
+  });
+
+  it("tells full, partial, missed and unplanned days apart (R15, R4)", () => {
+    expect(stripState({ scheduled: true, done: 4, complete: true })).toBe("full");
+    expect(stripState({ scheduled: true, done: 3, complete: false })).toBe("partial");
+    expect(stripState({ scheduled: true, done: 0, complete: false })).toBe("missed");
+    expect(stripState({ scheduled: false, done: 0, complete: false })).toBe("off");
+    expect(stripState(undefined)).toBe("off");
+  });
+
+  it("shows the last 7 days in the routine's time zone without letting them be marked (R15)", async () => {
+    const today = todayIn("Europe/Istanbul");
+    const longDay = (date: string) =>
+      new Intl.DateTimeFormat("tr", { weekday: "long", timeZone: "UTC" }).format(
+        new Date(`${date}T00:00:00Z`),
+      );
+    const day = (delta: number, done: number, scheduled = true): RoutineDay => ({
+      date: addDays(today, delta),
+      scheduled,
+      target: 4,
+      done,
+      complete: scheduled && done >= 4,
+    });
+    const server = fakeServer({
+      "GET /me": () => json(200, user),
+      "GET /items/filter": () => json(200, { items: [item], next_cursor: null }),
+      "GET /routines/r1": () => json(200, routine),
+      "GET /routines/r1/completions": () =>
+        json(200, [
+          day(-6, 4),
+          day(-5, 1),
+          day(-4, 0),
+          day(-3, 0, false),
+          day(-2, 4),
+          day(-1, 4),
+          day(0, 2),
+        ]),
+      "GET /routines/r1/streak": () => json(200, { current: 2, today_pending: true }),
+    });
+    await open(server, "/routines");
+    const name = (delta: number) => longDay(addDays(today, delta));
+    expect(await screen.findByLabelText(`${name(-6)}: tamamlandı`)).toBeTruthy();
+    expect(screen.getByLabelText(`${name(-5)}: 4 tekrardan 1 yapıldı`)).toBeTruthy();
+    expect(screen.getByLabelText(`${name(-4)}: yapılmadı`)).toBeTruthy();
+    expect(screen.getByLabelText(`${name(-3)}: tekrar yok`)).toBeTruthy();
+    expect(screen.getByLabelText("Bugün: 4 tekrardan 2 yapıldı")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: new RegExp(name(-5)) })).toBeNull();
+    const asked = server.calls.find((call) => call.path.includes("/completions"));
+    expect(asked?.path).toContain(`from=${addDays(today, -6)}`);
+    expect(asked?.path).toContain(`to=${today}`);
   });
 
   it("offers no +1 on a day without a repeat", async () => {

@@ -1807,6 +1807,14 @@ export const en: Catalog = {
       perDay_one: "{{count}} time a day",
       perDay_other: "{{count}} times a day",
       celebrate: "Today's goal is done!",
+      week: {
+        title: "Last 7 days",
+        today: "Today",
+        full: "{{day}}: done",
+        partial: "{{day}}: {{done}} of {{target}} done",
+        missed: "{{day}}: not done",
+        off: "{{day}}: no repeat",
+      },
     },
     steps: {
       title: "Name",
