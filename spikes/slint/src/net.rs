@@ -34,6 +34,11 @@ pub async fn login(http: reqwest::Client, server: &str, email: &str, password: &
 }
 
 impl Session {
+    pub async fn put(&self, path: &str, body: &serde_json::Value) -> Result<(), Failure> {
+        let key = format!("spike-{:?}", std::time::SystemTime::now()).replace(|c: char| !c.is_ascii_alphanumeric(), "-");
+        self.http.put(format!("{}{path}", self.server)).bearer_auth(&self.token).header("Idempotency-Key", key).json(body).send().await?.error_for_status()?;
+        Ok(())
+    }
     pub async fn get(&self, path: &str) -> Result<serde_json::Value, Failure> {
         Ok(self.http.get(format!("{}{path}", self.server)).bearer_auth(&self.token).send().await?.error_for_status()?.json().await?)
     }

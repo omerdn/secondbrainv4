@@ -1,0 +1,166 @@
+import { Theme } from "theme.slint";
+import { Btn } from "parts.slint";
+
+export struct CardView { id: string, title: string, meta: string }
+export struct ColumnView { id: string, name: string, count: int, cards: [CardView] }
+
+// Every card has the same height, so a place in a column is plain arithmetic (see src/board.rs).
+export global Metrics {
+    out property <length> card: 76px;
+    out property <length> header: 48px;
+    out property <length> column: 292px;
+    out property <length> edge: 56px;
+}
+
+component Card inherits Rectangle {
+    in property <CardView> card; in property <bool> lifted;
+    height: Metrics.card - 8px; border-radius: 14px; border-width: 1px; border-color: lifted ? Theme.primary : Theme.border; background: Theme.surface;
+    drop-shadow-blur: lifted ? 18px : 0px; drop-shadow-offset-y: lifted ? 6px : 0px; drop-shadow-color: lifted ? #00000040 : transparent;
+    Text { x: 14px; y: 12px; width: parent.width - 28px; text: card.title; color: Theme.ink; font-size: 15px; font-weight: 600; overflow: elide; accessible-role: none; }
+    Text { x: 14px; y: 36px; text: card.meta; color: Theme.ink-muted; font-size: 13px; accessible-role: none; }
+}
+
+component Column inherits Rectangle {
+    in property <ColumnView> column;
+    in property <bool> touch;
+    in property <bool> dragging;      // any card, anywhere on the board
+    in property <int> lifted: -1;     // row of ours that is in the air
+    in property <int> gap: -1;        // where it would land
+    in property <string> hidden-id;   // just dropped, still flying to its place
+    in property <int> auto;           // -1 up, 1 down: the finger is at our edge
+    callback lift(int, length, length, length, length);
+    callback drag(length, length); callback drop(); callback cancel(); callback open(int); callback scrolled(length);
+    width: Metrics.column - 12px; border-radius: 18px; background: Theme.surface-2; clip: true;
+    accessible-role: list; accessible-label: column.name + ", " + column.count;
+    Text { x: 16px; y: 0; height: Metrics.header; vertical-alignment: center; text: column.name; color: Theme.ink; font-size: 16px; font-weight: 700; accessible-role: none; }
+    Text { x: parent.width - self.width - 16px; y: 0; height: Metrics.header; vertical-alignment: center; text: column.count; color: Theme.ink-muted; font-size: 14px; accessible-role: none; }
+    flick := Flickable {
+        x: 8px; y: Metrics.header; width: parent.width - 16px; height: parent.height - Metrics.header;
+        interactive: root.touch && !root.dragging;
+        content-width: self.width; content-height: max(self.height, root.column.count * Metrics.card + 8px);
+        property <int> first: floor(-self.content-y / Metrics.card);
+        property <int> shown: min(root.column.count, ceil(self.height / Metrics.card) + 1);
+        changed content-y => { root.scrolled(self.content-y); }
+        // One area for the whole column, not one per card: cards come and go while scrolling, and the
+        // pressed element must outlive that or the drag would end.
+        ta := TouchArea {
+            property <int> index-row: floor(self.pressed-y / Metrics.card);
+            property <bool> holding; property <bool> lifted;
+            function lift() {
+                if (self.index-row >= 0 && self.index-row < root.column.count) {
+                    self.lifted = true;
+                    root.lift(self.index-row, self.pressed-x, self.pressed-y - self.index-row * Metrics.card, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+                }
+            }
+            // The Flickable passes a press on after 100 ms, so this makes about 250 ms.
+            Timer { interval: 150ms; running: ta.holding; triggered => { ta.holding = false; ta.lift(); } }
+            pointer-event(e) => {
+                if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) { self.lifted = false; self.holding = root.touch; }
+                if (e.kind == PointerEventKind.up) { self.holding = false; if (self.lifted) { root.drop(); } }
+                if (e.kind == PointerEventKind.cancel) { self.holding = false; if (self.lifted) { self.lifted = false; root.cancel(); } }
+            }
+            moved => {
+                if (self.lifted) { root.drag(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y); }
+                else if (abs(self.mouse-x - self.pressed-x) + abs(self.mouse-y - self.pressed-y) > 6px) { if (root.touch) { self.holding = false; } else if (self.pressed) { self.lift(); } }
+            }
+            clicked => { if (!self.lifted && self.index-row < root.column.count) { root.open(self.index-row); } }
+        }
+        for slot in flick.shown: Rectangle {
+            // A fixed set of elements; scrolling only changes which card each of them shows.
+            property <int> index-row: flick.first + Math.mod(slot - flick.first, flick.shown);
+            visible: self.index-row >= 0 && self.index-row < root.column.count;
+            y: self.index-row * Metrics.card; height: Metrics.card; width: flick.width;
+            opacity: self.index-row == root.lifted ? 0.35 : c.card.id == root.hidden-id && c.card.id != "" ? 0 : 1;
+            c := Card { y: 0; card: root.column.cards[parent.index-row]; }
+            accessible-role: button; accessible-label: c.card.title + ", " + c.card.meta;
+            accessible-action-default => { root.open(self.index-row); }
+        }
+        if root.gap >= 0: Rectangle { y: max(0px, root.gap * Metrics.card - 6px); height: 3px; border-radius: 2px; background: Theme.primary; }
+    }
+    Timer { interval: 16ms; running: root.auto != 0; triggered => {
+        flick.content-y = max(flick.height - flick.content-height, min(0px, flick.content-y - root.auto * 9px));
+    } }
+}
+
+export component BoardPage inherits Rectangle {
+    in property <[ColumnView]> columns;
+    in property <int> drop-column: -1; in property <int> drop-row: -1;
+    in-out property <bool> touch: Platform.os == OperatingSystemType.android || Platform.os == OperatingSystemType.ios;
+    in property <string> note;
+    callback pointer(length, length, length); // x, y in the board, scroll of the columns
+    callback column-scrolled(int, length);
+    callback commit(int, int) -> bool; callback move-to(int, int, int);
+
+    property <bool> dragging; property <int> from-column: -1; property <int> from-row: -1;
+    property <CardView> card; property <length> grab-x; property <length> grab-y;
+    property <length> px; property <length> py;
+    // The card in the air. `fly` animates it home after the drop; a drag itself is never animated.
+    property <bool> fly; property <length> fly-x; property <float> flown;
+    animate flown { duration: root.fly && !Theme.still ? 170ms : 0ms; easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    function at(x: length, y: length) { root.px = x - root.absolute-position.x; root.py = y - root.absolute-position.y; root.pointer(root.px, root.py, -across.content-x); }
+    function land() { root.dragging = false; root.from-row = -1; root.from-column = -1; }
+
+    across := Flickable {
+        interactive: root.touch && !root.dragging;
+        content-width: max(self.width, root.columns.length * Metrics.column + 20px); content-height: self.height;
+        changed content-x => { if (root.dragging) { root.pointer(root.px, root.py, -self.content-x); } }
+        for column[i] in root.columns: Column {
+            x: 16px + i * Metrics.column; y: 12px; height: across.height - 24px;
+            column: column; touch: root.touch; dragging: root.dragging;
+            lifted: root.from-column == i ? root.from-row : -1;
+            gap: root.dragging && root.drop-column == i ? root.drop-row : -1;
+            hidden-id: root.fly ? root.card.id : "";
+            auto: !root.dragging || root.drop-column != i ? 0 : root.py < 12px + Metrics.header + Metrics.edge ? -1 : root.py > root.height - 12px - Metrics.edge ? 1 : 0;
+            lift(row, gx, gy, x, y) => { root.fly = false; root.flown = 0; root.card = column.cards[row]; root.grab-x = gx; root.grab-y = gy; root.from-column = i; root.from-row = row; root.dragging = true; root.at(x, y); }
+            drag(x, y) => { root.at(x, y); }
+            drop => {
+                // Where the card will be, for the last bit of flight.
+                root.fly-x = 16px + root.drop-column * Metrics.column + across.content-x + 8px;
+                root.commit(root.from-column, root.from-row);
+                root.fly = true; root.flown = 1; root.land();
+            }
+            cancel => { root.land(); }
+            open(row) => { panel.column = i; panel.index-row = row; panel.card = column.cards[row]; panel.open = true; }
+            scrolled(y) => { root.column-scrolled(i, -y); if (root.dragging) { root.pointer(root.px, root.py, -across.content-x); } }
+        }
+    }
+    // At the left or right edge the board itself moves.
+    property <int> auto-x: !root.dragging ? 0 : root.px < 36px ? -1 : root.px > root.width - 36px ? 1 : 0;
+    Timer { interval: 16ms; running: root.auto-x != 0; triggered => {
+        across.content-x = max(across.width - across.content-width, min(0px, across.content-x - root.auto-x * 8px));
+    } }
+    in property <length> landing-y; // from Rust: the top of the landing row in the board
+    if root.dragging || root.fly: Card {
+        x: root.mix(root.px - root.grab-x, root.fly-x); y: root.mix(root.py - root.grab-y, root.landing-y);
+        width: Metrics.column - 28px; card: root.card; lifted: true;
+    }
+    pure function mix(a: length, b: length) -> length { return a + (b - a) * root.flown; }
+    changed flown => { if (root.flown >= 1) { root.fly = false; } }
+
+    // Details: from the right on a wide window, from below on a narrow one (a drawer).
+    panel := Rectangle {
+        property <bool> open; property <int> column; property <int> index-row; property <CardView> card;
+        property <float> shown: self.open ? 1 : 0;
+        animate shown { duration: Theme.still ? 0ms : 220ms; easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+        property <bool> narrow: root.width < 700px;
+        visible: self.shown > 0;
+        Rectangle { background: #000000; opacity: panel.shown * 0.35; TouchArea { clicked => { panel.open = false; } } }
+        Rectangle {
+            width: panel.narrow ? root.width : 380px; height: panel.narrow ? 380px : root.height;
+            x: panel.narrow ? 0px : root.width - self.width * panel.shown;
+            y: panel.narrow ? root.height - self.height * panel.shown : 0px;
+            background: Theme.surface; border-radius: panel.narrow ? 22px : 0px;
+            TouchArea { }
+            VerticalLayout {
+                padding: 20px; spacing: 10px; alignment: start;
+                Text { text: panel.card.title; font-size: 20px; font-weight: 700; color: Theme.ink; wrap: word-wrap; }
+                Text { text: panel.card.meta; color: Theme.ink-muted; }
+                // The way to move a card without dragging (UX1).
+                Text { text: "Sütuna taşı"; color: Theme.ink-muted; font-size: 13px; }
+                for column[i] in root.columns: Btn { text: column.name; primary: i == panel.column; clicked => { if (i != panel.column) { root.move-to(panel.column, panel.index-row, i); } panel.open = false; } }
+                Btn { text: "Kapat"; primary: false; clicked => { panel.open = false; } }
+            }
+        }
+    }
+    if root.note != "": Rectangle { y: root.height - 56px; height: 40px; width: n.preferred-width + 32px; border-radius: 12px; background: Theme.danger; n := Text { text: root.note; color: white; } }
+}

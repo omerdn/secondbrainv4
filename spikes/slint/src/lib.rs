@@ -1,4 +1,5 @@
 //! Slint spike (E8.1): one code base for macOS, Windows, Android and iOS.
+mod board;
 pub mod editor;
 mod net;
 slint::include_modules!();
@@ -52,6 +53,8 @@ pub fn run() -> Result<(), slint::PlatformError> {
                             SESSION.set(Some(session));
                             app.set_password("".into());
                             app.set_tasks(task_rows(&board));
+                            board::show(&app, &board);
+                            if let Some(tab) = std::env::var("SPIKE_TAB").ok().and_then(|n| n.parse().ok()) { app.set_page(tab); }
                             app.set_signed_in(true);
                             if let Some(id) = std::env::var("SPIKE_PAGE").ok().and_then(|n| ids.get(n.parse::<usize>().ok()?).cloned()) { app.set_page(1); app.invoke_open_page(id); }
                         }
@@ -61,6 +64,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
             });
         }
     });
+    board::bind(&app, runtime.handle().clone(), || SESSION.with_borrow(Clone::clone));
     editor::view::bind(&app);
     app.on_open_page({
         let (weak, handle) = (app.as_weak(), runtime.handle().clone());
@@ -68,9 +72,16 @@ pub fn run() -> Result<(), slint::PlatformError> {
     });
     // Skia on macOS accepts the notifier but never calls it; FemtoVG does (SLINT_BACKEND=winit-femtovg).
     slint::Timer::single_shot(std::time::Duration::from_secs(1), { let weak = app.as_weak(); move || if let Some(app) = weak.upgrade() {
-        if let Err(error) = app.window().set_rendering_notifier(|state, _| if matches!(state, slint::RenderingState::AfterRendering) && let Some(e) = editor::view::current() { e.drawn(); }) { eprintln!("no frame times: {error}"); }
+        if let Err(error) = app.window().set_rendering_notifier(|state, _| {
+            match state {
+                slint::RenderingState::BeforeRendering => FRAMES.with_borrow_mut(|f| f.0 = Some(std::time::Instant::now())),
+                slint::RenderingState::AfterRendering => FRAMES.with_borrow_mut(|f| if let Some(start) = f.0.take() && std::env::var_os("SPIKE_BENCH").is_some() { f.1.push((start, start.elapsed().as_secs_f32() * 1000.0)) }),
+                _ => {}
+            }
+            if matches!(state, slint::RenderingState::AfterRendering) && let Some(e) = editor::view::current() { e.drawn(); } }) { eprintln!("no frame times: {error}"); }
     }});
     let _demo = demo(&app);
+    let _bench = scroll_benchmark(&app);
     let _typing = typing_benchmark(&app);
     if let Some(auto) = auto {
         let mut parts = auto.splitn(3, '|');
@@ -118,7 +129,14 @@ fn demo(app: &App) -> Option<slint::Timer> {
     let key = |k: Key| E::KeyPressed { text: char::from(k).into() };
     let (left, weak, mut step) = (PointerEventButton::Left, app.as_weak(), 0);
     let mut events: Vec<E> = vec![E::PointerMoved { position: at(310.0, 190.0) }, E::PointerPressed { position: at(310.0, 190.0), button: left }, E::PointerMoved { position: at(420.0, 190.0) }, E::PointerMoved { position: at(520.0, 216.0) }, E::PointerReleased { position: at(520.0, 216.0), button: left }];
-    if std::env::var("SPIKE_DEMO").is_ok_and(|v| v == "hold") {
+    if let Ok(v) = std::env::var("SPIKE_DEMO") && v.starts_with("board") {
+        // Lifts the second card of the first column and carries it to the second column; "board-edge" waits
+        // at its lower edge for two seconds; "board-mid" never lets go.
+        events = vec![E::PointerMoved { position: at(120.0, 240.0) }, E::PointerPressed { position: at(120.0, 240.0), button: left }];
+        events.extend((1..=10).map(|i| E::PointerMoved { position: at(120.0 + 30.0 * i as f32, 240.0 + 18.0 * i as f32) }));
+        if v == "board-edge" { events.extend((0..25).map(|i| E::PointerMoved { position: at(420.0 + (i % 2) as f32, 730.0) })); }
+        if v != "board-mid" { events.push(E::PointerReleased { position: at(420.0, if v == "board-edge" { 730.0 } else { 420.0 }), button: left }); }
+    } else if std::env::var("SPIKE_DEMO").is_ok_and(|v| v == "hold") {
         // Long press as a finger would do it, then take the second handle and pull it down.
         app.set_touch(true);
         events = vec![E::PointerMoved { position: at(310.0, 190.0) }, E::PointerPressed { position: at(310.0, 190.0), button: left }];
@@ -135,6 +153,31 @@ fn demo(app: &App) -> Option<slint::Timer> {
         let Some(app) = weak.upgrade() else { return };
         step += 1;
         if step > 40 && let Some(event) = events.get(step - 41) { app.window().dispatch_event(event.clone()); }
+    });
+    Some(timer)
+}
+
+thread_local! { static FRAMES: std::cell::RefCell<(Option<std::time::Instant>, Vec<(std::time::Instant, f32)>)> = const { std::cell::RefCell::new((None, Vec::new())) }; }
+
+/// SPIKE_BENCH: scrolls the first column of the board for six seconds and prints frame times (FemtoVG only).
+fn scroll_benchmark(app: &App) -> Option<slint::Timer> {
+    std::env::var("SPIKE_BENCH").ok()?;
+    let (weak, timer, mut step) = (app.as_weak(), slint::Timer::default(), 0);
+    timer.start(slint::TimerMode::Repeated, std::time::Duration::from_millis(8), move || {
+        let Some(app) = weak.upgrade() else { return };
+        step += 1;
+        let position = slint::LogicalPosition::new(120.0, 400.0);
+        match step {
+            500 => FRAMES.with_borrow_mut(|f| f.1.clear()),
+            501..=1250 => app.window().dispatch_event(slint::platform::WindowEvent::PointerScrolled { position, delta_x: 0.0, delta_y: if (step / 250) % 2 == 0 { -23.0 } else { 19.0 } }),
+            1251 => FRAMES.with_borrow(|f| {
+                let sorted = |mut v: Vec<f32>| { v.sort_by(f32::total_cmp); v };
+                let stats = |name: &str, v: Vec<f32>| if !v.is_empty() { println!("{name}: n={} median={:.2} p95={:.2} p99={:.2} max={:.2} ms", v.len(), v[v.len() / 2], v[v.len() * 95 / 100], v[v.len() * 99 / 100], v[v.len() - 1]); };
+                stats("drawing", sorted(f.1.iter().map(|x| x.1).collect()));
+                stats("between frames", sorted(f.1.windows(2).map(|w| (w[1].0 - w[0].0).as_secs_f32() * 1000.0).collect()));
+            }),
+            _ => {}
+        }
     });
     Some(timer)
 }
