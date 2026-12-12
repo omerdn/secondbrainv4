@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
+import { useCompleteTask } from "@/lib/complete-task";
 import { deviceTimeZone, todayIn } from "@/lib/dates";
 import { isOwnerOnly, useItemPermissions } from "@/lib/items";
 
@@ -12,7 +13,7 @@ import { moveToToday } from "./model";
 
 /**
  * The bottom bar of a task's panel (design "Görev detayı"): to the trash, where it can be restored
- * for 30 days (V6), and "due today". Nothing is asked first: both are easy to take back.
+ * for 30 days (V6), "due today" and completing all of it (G3a). Nothing is asked first: all are easy to take back.
  */
 export function TaskDetailActions({ id, onTrashed }: { id: string; onTrashed: () => void }) {
   const { t } = useTranslation();
@@ -20,6 +21,7 @@ export function TaskDetailActions({ id, onTrashed }: { id: string; onTrashed: ()
   const api = useApi();
   const client = useQueryClient();
   const toast = useToast();
+  const completion = useCompleteTask();
   const permissions = useItemPermissions(id);
   const task = useQuery({ queryKey: ["task", id], queryFn: () => api.tasks.get(id) });
   const refresh = () =>
@@ -65,8 +67,9 @@ export function TaskDetailActions({ id, onTrashed }: { id: string; onTrashed: ()
   const canTrash = permissions?.includes("delete") === true;
   if (!task.isSuccess || task.data.item.deleted_at !== null) return null;
   const toToday = moveToToday(task.data, todayIn(deviceTimeZone()));
-  if (toToday === null && !canTrash) return null;
-  const busy = trash.isPending || move.isPending;
+  const unfinished = task.data.subtasks.some((subtask) => subtask.done_at === null);
+  if (toToday === null && !canTrash && !unfinished) return null;
+  const busy = trash.isPending || move.isPending || completion.busy;
   return (
     <View className="flex-1 flex-row items-center justify-between gap-2">
       {canTrash ? (
@@ -82,17 +85,29 @@ export function TaskDetailActions({ id, onTrashed }: { id: string; onTrashed: ()
       ) : (
         <View />
       )}
-      {toToday === null ? null : (
-        <Button
-          title={t("tasks.toToday")}
-          variant="secondary"
-          loading={move.isPending}
-          disabled={busy}
-          onPress={() => {
-            move.mutate(toToday);
-          }}
-        />
-      )}
+      <View className="flex-row flex-wrap justify-end gap-2" style={{ flexShrink: 1 }}>
+        {toToday === null ? null : (
+          <Button
+            title={t("tasks.toToday")}
+            variant="secondary"
+            loading={move.isPending}
+            disabled={busy}
+            onPress={() => {
+              move.mutate(toToday);
+            }}
+          />
+        )}
+        {unfinished ? (
+          <Button
+            title={t("tasks.complete")}
+            loading={completion.completing}
+            disabled={busy}
+            onPress={() => {
+              completion.complete(id);
+            }}
+          />
+        ) : null}
+      </View>
     </View>
   );
 }

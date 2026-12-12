@@ -336,6 +336,58 @@ describe("tasks screen", () => {
 });
 
 describe("task detail (G1, G2)", () => {
+  it("takes a checked subtask back from its notice (T7.8.17)", async () => {
+    let first = subtask("s1", "Taslak");
+    const server = fakeServer({
+      ...routes,
+      "GET /tasks/t1": () => json(200, { ...task, subtasks: [first] }),
+      "POST /tasks/t1/subtasks/s1/complete": () => {
+        first = subtask("s1", "Taslak", true);
+        return json(200, first);
+      },
+      "POST /tasks/t1/subtasks/s1/reopen": () => {
+        first = subtask("s1", "Taslak");
+        return json(200, first);
+      },
+    });
+    await open(server, "/tasks/t1");
+    await fireEvent.press(await screen.findByRole("checkbox", { name: "Taslak" }));
+    expect(await screen.findByText('"Taslak" tamamlandı.')).toBeTruthy();
+    await waitFor(() => {
+      expect(screen.getByRole("checkbox", { name: "Taslak" })).toBeChecked();
+    });
+    await fireEvent.press(screen.getByRole("button", { name: "Geri al" }));
+    await waitFor(() => {
+      expect(screen.getByRole("checkbox", { name: "Taslak" })).not.toBeChecked();
+    });
+    // Opening it again is not something to take back.
+    expect(screen.queryByRole("button", { name: "Geri al" })).toBeNull();
+  });
+
+  it("completes the whole task from the panel and takes it back (G3a)", async () => {
+    let first = subtask("s1", "Taslak");
+    const server = fakeServer({
+      ...routes,
+      "GET /items/t1": () => json(200, item),
+      "GET /tasks/t1": () => json(200, { ...task, subtasks: [first] }),
+      "POST /tasks/t1/subtasks/s1/complete": () => {
+        first = subtask("s1", "Taslak", true);
+        return json(200, first);
+      },
+      "POST /tasks/t1/subtasks/s1/reopen": () => {
+        first = subtask("s1", "Taslak");
+        return json(200, first);
+      },
+    });
+    await open(server, "/tasks/t1");
+    await fireEvent.press(await screen.findByRole("button", { name: "Tamamla" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("button", { name: "Tamamla" })).toBeNull();
+    });
+    await fireEvent.press(await screen.findByRole("button", { name: "Geri al" }));
+    expect(await screen.findByRole("button", { name: "Tamamla" })).toBeTruthy();
+  });
+
   it("checks and unchecks subtasks", async () => {
     const server = fakeServer({
       ...routes,

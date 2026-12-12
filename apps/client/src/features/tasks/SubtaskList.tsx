@@ -7,11 +7,16 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, View } from "react-native";
 
+import { useDoneToast } from "@/lib/complete-task";
+
 type Change =
   | { type: "toggle"; subtask: Subtask }
   | { type: "rename"; subtask: Subtask; title: string }
   | { type: "delete"; subtask: Subtask }
   | { type: "add"; title: string };
+
+/** Any time: "Geri al" only needs the subtask to count as done. */
+const DONE = "done";
 
 /** The task's subtasks: add, rename, check and delete (PRD G2, G4). */
 export function SubtaskList({
@@ -29,6 +34,7 @@ export function SubtaskList({
   const [editing, setEditing] = useState<{ id: string; title: string } | null>(null);
   const [newTitle, setNewTitle] = useState("");
   const [failure, setFailure] = useState<string | null>(null);
+  const doneToast = useDoneToast();
   const change = useIdempotentMutation<unknown, Change>(
     (input, idempotencyKey) => {
       const options = { idempotencyKey };
@@ -56,10 +62,17 @@ export function SubtaskList({
         if (input.type === "rename") {
           setEditing(null);
         }
-        await Promise.all([
-          client.invalidateQueries({ queryKey: ["task", taskId] }),
-          client.invalidateQueries({ queryKey: ["tasks"] }),
-        ]);
+        if (input.type === "toggle" && input.subtask.done_at === null) {
+          const { subtask } = input;
+          doneToast(t("tasks.completed", { title: subtask.title }), () => {
+            change.mutate({ type: "toggle", subtask: { ...subtask, done_at: DONE } });
+          });
+        }
+        await Promise.all(
+          [["task", taskId], ["tasks"], ["board"], ["today"]].map((queryKey) =>
+            client.invalidateQueries({ queryKey }),
+          ),
+        );
       },
       onError: (error) => {
         const denied = error instanceof ApiError && error.status === 403;

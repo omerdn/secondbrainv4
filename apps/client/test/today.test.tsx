@@ -288,6 +288,58 @@ describe("today screen (H1-H7)", () => {
     );
   });
 
+  it("completes a late task from its ring and brings it back (G3a, T7.8.17)", async () => {
+    const step = (id: string, done: boolean) => ({
+      id,
+      task_id: "t1",
+      title: id,
+      position: 0,
+      done_at: done ? "2026-12-12T09:00:00Z" : null,
+      done_by: null,
+      assignee_ids: [],
+    });
+    const open2 = new Set(["s2", "s3"]);
+    const server = fakeServer({
+      "GET /me": () => json(200, user),
+      "GET /today": () => json(200, { ...full(), ...(open2.size === 0 ? { overdue: [] } : {}) }),
+      "GET /tasks/t1": () =>
+        json(200, {
+          item: item("t1", "task", "Rapor"),
+          subtasks: ["s1", "s2", "s3"].map((id) => step(id, !open2.has(id))),
+        }),
+      ...Object.fromEntries(
+        ["s2", "s3"].flatMap((id) => [
+          [
+            `POST /tasks/t1/subtasks/${id}/complete`,
+            () => {
+              open2.delete(id);
+              return json(200, step(id, true));
+            },
+          ],
+          [
+            `POST /tasks/t1/subtasks/${id}/reopen`,
+            () => {
+              open2.add(id);
+              return json(200, step(id, false));
+            },
+          ],
+        ]),
+      ),
+    });
+    await open(server);
+    const ring = { name: '"Rapor" görevini tamamla' };
+    await fireEvent.press(await screen.findByRole("checkbox", ring));
+    expect(await screen.findByText('"Rapor" tamamlandı.')).toBeTruthy();
+    // The row is gone; the notice still brings it back, without touching s1.
+    await waitFor(() => {
+      expect(screen.queryByRole("checkbox", ring)).toBeNull();
+    });
+    await fireEvent.press(screen.getByRole("button", { name: "Geri al" }));
+    expect(await screen.findByRole("checkbox", ring)).toBeTruthy();
+    expect([...open2]).toEqual(["s2", "s3"]);
+    expect(server.calls.some((c) => c.path.includes("/s1/"))).toBe(false);
+  });
+
   it("changes the forgotten threshold (H4)", async () => {
     let days = 7;
     const server = fakeServer({

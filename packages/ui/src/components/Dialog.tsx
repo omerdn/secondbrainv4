@@ -20,6 +20,7 @@ import { CardSectionsContext } from "./Card";
 import { IconButton } from "./IconButton";
 import { sheetKeyboardBehavior } from "./Sheet";
 import { Text } from "./Text";
+import { ToastOutlet } from "./Toast";
 
 /** From this width on a dialog floats as a window; below it fills the screen (PRD UX4). */
 export const DIALOG_WINDOW_MIN_WIDTH = 768;
@@ -151,6 +152,7 @@ export function Dialog({
             </View>
           </KeyboardAvoidingView>
         </CardSectionsContext.Provider>
+        <ToastOutlet />
       </ThemeScope>
     </Modal>
   );

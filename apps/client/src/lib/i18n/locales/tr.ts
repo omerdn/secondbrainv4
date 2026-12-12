@@ -632,6 +632,8 @@ export const tr = {
     shareConfirm: "Oluştur ve paylaş",
   },
   tasks: {
+    complete: "Tamamla",
+    completeOf: '"{{title}}" görevini tamamla',
     completed: '"{{title}}" tamamlandı.',
     alreadyDone: '"{{title}}" zaten tamamlanmış.',
     wasDue_one: "Dün bitecekti",
@@ -1778,6 +1780,7 @@ export const tr = {
     },
   },
   routines: {
+    marked: '"{{title}}" için +1 işlendi.',
     titleExample: "Örn. Sabah esnemesi",
     targetHint: "Su gibi gün içine yayılanlar için artır",
     targetLess: "Günlük hedefi azalt",

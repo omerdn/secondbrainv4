@@ -15,6 +15,7 @@ import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
 
+import { TaskRing } from "@/lib/complete-task";
 import { navItem } from "@/lib/shortcuts";
 import { kindLabel, StatusLineText } from "@/lib/items";
 
@@ -106,6 +107,7 @@ function RowLink({
   label,
   onPress,
   divided,
+  before,
   after,
   children,
 }: {
@@ -113,6 +115,8 @@ function RowLink({
   label: string;
   onPress: () => void;
   divided: boolean;
+  /** A control in front of the link; not part of it. */
+  before?: ReactNode;
   after?: ReactNode;
   children: ReactNode;
 }) {
@@ -121,6 +125,7 @@ function RowLink({
     borderBottomWidth: divided ? 1 : 0,
     borderBottomColor: c.divider,
   };
+  const grow = { flexGrow: 1, flexShrink: 1, flexBasis: 240 };
   const link = (
     <StatePressable
       {...navItem(item.kind, item.id)}
@@ -134,7 +139,7 @@ function RowLink({
         paddingHorizontal: 8,
         marginHorizontal: -8,
         borderRadius: 12,
-        ...(after === undefined ? divider : { flexGrow: 1, flexShrink: 1, flexBasis: 240 }),
+        ...(before !== undefined ? { flex: 1 } : after === undefined ? divider : grow),
         backgroundColor: pressed ? c["surface-2"] : hovered ? c["surface-hover"] : "transparent",
         ...webTransition(),
       })}
@@ -142,10 +147,19 @@ function RowLink({
       {children}
     </StatePressable>
   );
-  if (after === undefined) return link;
+  const row =
+    before === undefined ? (
+      link
+    ) : (
+      <View className="flex-row items-center" style={after === undefined ? divider : grow}>
+        {before}
+        {link}
+      </View>
+    );
+  if (after === undefined) return row;
   return (
     <View className="flex-row flex-wrap items-center" style={{ columnGap: 16, ...divider }}>
-      {link}
+      {row}
       <View className="flex-row items-center" style={{ gap: 4, paddingBottom: 4 }}>
         {after}
       </View>
@@ -186,29 +200,26 @@ export function TaskRow({
   onPress: (item: Item) => void;
 }) {
   const { t } = useTranslation();
-  const c = themes[useScheme()];
   const due = useDueText(today, task.due_date);
   return (
     <RowLink
       item={task.item}
       label={task.item.title}
       divided={divided}
+      before={
+        <TaskRing
+          id={task.item.id}
+          title={task.item.title}
+          done={task.total > 0 && task.done === task.total}
+          late={due.late}
+          size={22}
+        />
+      }
       after={after}
       onPress={() => {
         onPress(task.item);
       }}
     >
-      <View
-        aria-hidden
-        style={{
-          width: 22,
-          height: 22,
-          borderRadius: 11,
-          borderWidth: 2,
-          borderColor: due.late ? c.danger : c["ink-disabled"],
-          marginHorizontal: 11,
-        }}
-      />
       <View className="flex-1">
         <Text variant="item" numberOfLines={2}>
           {task.item.title}

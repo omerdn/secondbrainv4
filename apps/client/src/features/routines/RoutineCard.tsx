@@ -16,6 +16,7 @@ import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AccessibilityInfo, Animated, View } from "react-native";
 
+import { useDoneToast } from "@/lib/complete-task";
 import { navItem } from "@/lib/shortcuts";
 import { todayIn } from "@/lib/dates";
 import { StatusLineText, useStatusLine } from "@/lib/items";
@@ -63,10 +64,18 @@ export function RoutineCard({ item, onOpen }: { item: Item; onOpen: () => void }
     void client.invalidateQueries({ queryKey: ["routine", id] });
     void client.invalidateQueries({ queryKey: ["today"] });
   };
+  const doneToast = useDoneToast();
   const add = useIdempotentMutation<RoutineDay, { date: string; entries?: TrackerAmount[] }>(
     ({ date, entries }, idempotencyKey) =>
       api.routines.complete(id, { date, entries }, { idempotencyKey }),
-    { onSuccess: refresh },
+    {
+      onSuccess: (next, { date }) => {
+        doneToast(t("routines.marked", { title: item.title }), () => {
+          undo.mutate({ date });
+        });
+        refresh(next);
+      },
+    },
   );
   const amounts = useTrackerAmounts(id, (date, entries) => {
     add.mutate({ date, entries });

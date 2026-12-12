@@ -20,6 +20,7 @@ import { DIALOG_WINDOW_MIN_WIDTH } from "./Dialog";
 import { CardSectionsContext } from "./Card";
 import { IconButton } from "./IconButton";
 import { sheetKeyboardBehavior } from "./Sheet";
+import { ToastOutlet } from "./Toast";
 
 export interface DrawerProps {
   visible: boolean;
@@ -156,6 +157,7 @@ export function Drawer({
               ) : null}
             </KeyboardAvoidingView>
           )}
+          <ToastOutlet bottom={footer === undefined ? 16 : 92} />
         </Animated.View>
       </ThemeScope>
     </Modal>

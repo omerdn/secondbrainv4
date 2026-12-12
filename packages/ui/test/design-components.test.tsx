@@ -1,4 +1,4 @@
-import { act, fireEvent, render, renderHook, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, renderHook, screen, within } from "@testing-library/react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import {
@@ -264,6 +264,33 @@ describe("overlays", () => {
 });
 
 describe("Toast (design)", () => {
+  it("shows inside the window that is open, and over the app once it closes", async () => {
+    let show: ReturnType<typeof useToast>["show"] = () => 0;
+    function Grab() {
+      show = useToast().show;
+      return null;
+    }
+    const app = (visible: boolean) => (
+      <SafeAreaProvider initialMetrics={metrics}>
+        <ToastProvider>
+          <Grab />
+          <Drawer visible={visible} onClose={() => {}} title="Görev" closeLabel="Kapat">
+            <></>
+          </Drawer>
+        </ToastProvider>
+      </SafeAreaProvider>
+    );
+    const view = await render(app(true));
+    await act(() => {
+      show({ message: "Kaydedildi" });
+    });
+    expect(within(screen.getByTestId("theme-scope")).getByText("Kaydedildi")).toBeTruthy();
+    expect(screen.getAllByText("Kaydedildi")).toHaveLength(1);
+    await view.rerender(app(false));
+    expect(screen.queryByTestId("theme-scope")).toBeNull();
+    expect(screen.getByText("Kaydedildi")).toBeTruthy();
+  });
+
   it("lasts 5 seconds and runs its undo action once", async () => {
     jest.useFakeTimers();
     const undo = jest.fn();

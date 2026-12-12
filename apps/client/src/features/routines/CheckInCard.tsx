@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, View } from "react-native";
 
+import { useDoneToast } from "@/lib/complete-task";
 import { addDays, todayIn, useDateFormat } from "@/lib/dates";
 
 import {
@@ -85,10 +86,18 @@ export function CheckInCard({ routine }: { routine: Routine }) {
     queryFn: () => api.routines.streak(id),
   });
   const refresh = () => client.invalidateQueries({ queryKey: ["routine", id] });
+  const doneToast = useDoneToast();
   const add = useIdempotentMutation<RoutineDay, { date: string; entries?: TrackerAmount[] }>(
     ({ date, entries }, idempotencyKey) =>
       api.routines.complete(id, { date, entries }, { idempotencyKey }),
-    { onSuccess: refresh },
+    {
+      onSuccess: async (_, { date }) => {
+        doneToast(t("routines.marked", { title: routine.item.title }), () => {
+          undo.mutate({ date });
+        });
+        await refresh();
+      },
+    },
   );
   const amounts = useTrackerAmounts(id, (date, entries) => {
     add.mutate({ date, entries });

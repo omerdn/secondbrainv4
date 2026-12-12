@@ -4,6 +4,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useId,
   useMemo,
   useReducer,
   useRef,
@@ -66,6 +67,17 @@ interface ToastApi {
 }
 
 const ToastContext = createContext<ToastApi | null>(null);
+
+interface ToastStack {
+  toasts: readonly ToastItem[];
+  dismiss: (id: number) => void;
+  /** The windows open over the app, oldest first; the toasts show in the last one. */
+  outlets: readonly string[];
+  enter: (outlet: string) => void;
+  leave: (outlet: string) => void;
+}
+
+const ToastStackContext = createContext<ToastStack | null>(null);
 
 /** Shows transient messages: `const toast = useToast(); toast.show({ message })`. */
 export function useToast(): ToastApi {
@@ -168,11 +180,45 @@ function ToastView({ toast, onDismiss }: { toast: ToastItem; onDismiss: (id: num
   );
 }
 
+function ToastList({ stack, bottom }: { stack: ToastStack; bottom: number }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View
+      pointerEvents="box-none"
+      className="absolute left-0 right-0 items-center gap-2 px-4"
+      style={{ bottom: insets.bottom + bottom }}
+    >
+      {stack.toasts.map((toast) => (
+        <ToastView key={toast.id} toast={toast} onDismiss={stack.dismiss} />
+      ))}
+    </View>
+  );
+}
+
+/**
+ * Where toasts show while a window is open: a `Modal` is drawn over the app, so the window has
+ * to host them itself. Without a provider it draws nothing.
+ */
+export function ToastOutlet({ bottom = 16 }: { bottom?: number }) {
+  const id = useId();
+  const stack = useContext(ToastStackContext);
+  const enter = stack?.enter;
+  const leave = stack?.leave;
+  useEffect(() => {
+    enter?.(id);
+    return () => leave?.(id);
+  }, [id, enter, leave]);
+  if (stack === null || stack.outlets.at(-1) !== id) return null;
+  return <ToastList stack={stack} bottom={bottom} />;
+}
+
 /** Hosts the toast stack above the app content, clear of the home indicator. */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, dispatch] = useReducer(toastReducer, []);
   const nextId = useRef(1);
-  const insets = useSafeAreaInsets();
+  const [outlets, setOutlets] = useState<readonly string[]>([]);
+  const enter = useCallback((id: string) => setOutlets((all) => [...all, id]), []);
+  const leave = useCallback((id: string) => setOutlets((all) => all.filter((o) => o !== id)), []);
 
   const dismiss = useCallback((id: number) => dispatch({ type: "dismiss", id }), []);
   const show = useCallback((input: ToastInput) => {
@@ -190,19 +236,17 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     return id;
   }, []);
   const api = useMemo(() => ({ show, dismiss }), [show, dismiss]);
+  const stack = useMemo(
+    () => ({ toasts, dismiss, outlets, enter, leave }),
+    [toasts, dismiss, outlets, enter, leave],
+  );
 
   return (
     <ToastContext.Provider value={api}>
-      {children}
-      <View
-        pointerEvents="box-none"
-        className="absolute left-0 right-0 items-center gap-2 px-4"
-        style={{ bottom: insets.bottom + 16 }}
-      >
-        {toasts.map((toast) => (
-          <ToastView key={toast.id} toast={toast} onDismiss={dismiss} />
-        ))}
-      </View>
+      <ToastStackContext.Provider value={stack}>
+        {children}
+        {outlets.length === 0 ? <ToastList stack={stack} bottom={16} /> : null}
+      </ToastStackContext.Provider>
     </ToastContext.Provider>
   );
 }
