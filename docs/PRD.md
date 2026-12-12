@@ -175,6 +175,7 @@ Hiçbiri birbirine bağlı değildir ve bu yüzden bağlam kopar.
 - `R12` Bir rutine sayfa bağlanabilir ve kişiler (sorumlu, izleyici) eklenebilir. Rutinlerin alt kırılımı yoktur.
 - `R13` Rutinler için hatırlatma saatleri tanımlanabilir (bildirim gönderilir).
 - `R14` *(2026-12-06, sahip kararı, E7.7)* **Rutin–takip bağı:** Rutin oluşturulurken veya düzenlenirken "Takibe işle" seçilip bir veya birden çok takip bağlanabilir. Bağ yalnız rutinin ve takibin **sahibi aynı kişiyse** ve **üyeleri aynıysa** kurulur; karışık bağ yoktur (ortak rutin–kişisel takip gibi). Bağlıyken birine eklenen veya çıkarılan kişi diğerine de eklenir veya çıkarılır; işlemi yapan önceden uyarılır. Her tamamlamada tamamlayan kişiye miktar sorulur (son değer önceden dolu, "Kaydetme" seçilebilir) ve kayıt bağlı takiplere yazılır. Tamamlama geri alınınca kayıt silinir; kayıt silinince tamamlama kalır. Takibe kayıt girmek rutini tamamlamaz.
+- `R15` *(2026-12-12, sahip kararı, E7.8)* Rutinler ekranındaki kartta bugünle biten **son 7 günün şeridi** görünür. Tam tamamlanan, kısmen yapılan (`R4`), yapılmayan ve planlanmamış günler birbirinden yalnız renkle değil, şekille de ayrılır. Şerit yalnız gösterir; geçmişe dönük işaretleme rutinin detayından yapılır (`R7`).
 
 ### 6.4 Hedefler
 - `D1` Başlangıç ve bitiş tarihi **zorunludur**.
@@ -193,6 +194,8 @@ Hiçbiri birbirine bağlı değildir ve bu yüzden bağlam kopar.
   - Hedefte olmayan birini içeren nesne bağlanamaz. Koşul sağlanmazsa sebebi alanın yanında söylenir (`UX2`).
 - `D9` *(2026-12-06, sahip kararı, E7.7)* **Hedef yoluyla üyelik:** K1 ve K3 ile bağlanan nesneye hedefin üyeleri **izleyici** olarak, "hedef yoluyla" eklenir; bağlayan önceden uyarılır (`V7`). Hedefe yeni üye eklenince bu nesnelere de eklenir. Hedef yoluyla eklenen kişi hedefte kaldıkça nesneden çıkarılamaz. Hedeften çıkınca veya bağ kalkınca yalnız hedef yoluyla gelen üyelikleri düşer; doğrudan üyelikleri kalır.
 - `D10` *(2026-12-06, sahip kararı, E7.7)* **Bekleyen erişim:** Hedefe sonradan eklenen kişi, sahibi başkası olan (K2 ile bağlanmış) bir nesneyi göremiyorsa nesnenin sahibine "Bu kişiyi de ekle" isteği gider. Kabul edilene kadar kişi o nesneyi hedefte görmez (`V9`), hedefin toplam yüzdesini görür. Hedef ekranında kişinin avatarında sarı bir uyarı üçgeni görünür; dokununca veya üstüne gelince "X'i göremiyor, sahibinin onayını bekliyor" yazar.
+- `D11` *(2026-12-12, sahip kararı, E7.8)* **Tamamlandı durumu:** Hedefin sahibi ve sorumluları hedefi elle "tamamlandı" olarak işaretler ve yeniden açabilir. Hedef kendiliğinden tamamlanmaz; ilerleme ve tempo hesabı (`D3`, `D4`) ile bağlı nesneler bundan etkilenmez. Tamamlanan hedef Hedefler ekranında "Tamamlanan" sekmesinde durur, Bugün'ün aktif hedeflerinde (`H3`) görünmez. Tamamlama aktivite olarak kaydedilir (`A1`).
+- `D12` *(2026-12-12, sahip kararı, E7.8)* **Oluştururken hedef seçimi:** Yeni görev ve yeni rutin pencerelerinde isteğe bağlı bir "Hedef" alanı bulunur. Yalnız kullanıcının bağlayabileceği (`D8`), tamamlanmamış hedefler önerilir. Hedefin başka üyeleri varsa bağlamadan önce uyarılır (`D9`, `V7`). Bağlama başarısız olursa nesne yine oluşur ve kullanıcıya söylenir.
 
 ### 6.5 Takipler
 - `K1` Kullanıcı genel bir takip oluşturabilir (`T1`). Kayıt girerken değeri ve isteğe bağlı bir notu yazar.

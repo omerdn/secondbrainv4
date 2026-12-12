@@ -538,6 +538,7 @@
 - **Sonuçlar:**
   - `react-native-svg` yeni bir native pakettir. Mobil parmak izi (`runtimeVersion.policy: fingerprint`) değişir; kurulu mobil uygulamalar bu noktadan sonraki OTA güncellemelerini almaz, eski sürümle çalışmaya devam eder ve yeni görünüm onlara bir sonraki `mobile-v*` sürümüyle gider (ADR-0024, en sonda). Web ve masaüstü her deploy'da günceldir.
   - Veri modeli isteyen tasarım parçaları (öncelik, "haftada X kez", en iyi seri, duraklatılan rutin, yeni takip türleri, odak notu, defterde görev bloğu) bu ADR'nin kapsamında değildir; her biri sahibin onayıyla ayrı iş olur.
+  - *(2026-12-12, sahip kararı)* Bu listeye sonradan eklenen üç parça açıldı: rutin kartında son 7 gün şeridi (`R15`), hedefe "tamamlandı" durumu (`D11`), oluştururken hedef seçimi (`D12`). Diğerleri kapalı kalır.
 - **Alternatifler:**
   - Tasarım simgelerini bir simge fontuna çevirmek: native paket gerektirmezdi ama sahip simgelerin birebir çizilmesini seçti; reddedildi.
   - `tokens.css`'i doğrudan içe aktarmak: mobilde çalışmaz ve tek kaynak ilkesini bozar; reddedildi.

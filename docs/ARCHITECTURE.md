@@ -175,7 +175,7 @@ Her türün kendi detay tablosu vardır: `tasks`, `routines`, `goals`, `trackers
 - Tamamlamalar `tracker_entries` tablosunda tutulur. Rutinin bir takibi vardır (`owner_kind = routine`). Bir tekrar, `local_date` ile eşleştirilir.
 
 ### 5.7 Hedefler
-- `goals(item_id, start_date, end_date)`
+- `goals(item_id, start_date, end_date, completed_at NULL)`: `completed_at` elle verilen "tamamlandı" durumudur (D11); ilerleme hesabına girmez.
 - `goal_links(goal_id, item_id, weight numeric default 1)`: Emekli. Eskiden bağlantının elle verilen ağırlığını tutuyordu; D3 eşit ağırlığa geçtiğinden (T7.7.20) okunmaz ve yazılmaz, T7.7.46'da kaldırılır. Bağlantının kendisi `item_links`'tedir (B1); `goals` onu `ItemsService` üzerinden okur, böylece görünmeyen bağlantılar (V9) hedefte de görünmez.
 
 ### 5.8 Defterler
