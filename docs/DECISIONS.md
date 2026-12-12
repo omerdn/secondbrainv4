@@ -597,3 +597,39 @@
   - **Flutter:** Mobilde olgun, ama dili Dart'tır ve kendi motorunu taşır. Tek dil hedefini karşılamadan bütün istemciyi yeniden yazdırırdı; kazanç yetersiz bulundu.
   - **GPUI:** Mobil desteği yok (ADR-0030).
   - **Bugünkü istemcide kalmak:** En ucuz yol; WebView'ın bellek yükü kalıcı olacağı için sahip reddetti.
+
+## ADR-0033 · Yeni istemcinin platform zemini: Slint 1.19, winit ve Skia
+**Durum:** Öneri · 2026-12-12 (T8.1.2 spike sonucu; kesin kabul T8.1.6'da)
+
+- **Bağlam:** ADR-0032 istemciyi Slint'e taşıyor. Tek kod tabanının dört platformda derlenip çalıştığını ve hangi çizicinin kullanılacağını denemek gerekiyordu. Deneme uygulaması (`spikes/slint`): giriş, sunucudan 500 satırlık görev listesi, Gündüz/Akşam teması.
+- **Sonuç:**
+
+  | Platform | Derleme | Çalıştırma | Boştayken CPU |
+  |---|---|---|---|
+  | macOS (arm64) | Geçti | Geçti | 30 saniyede 0,01 sn işlemci süresi |
+  | iOS (simülatör, iOS 27) | Geçti, Xcode projesi gerekmedi | Geçti; ekran klavyesi alanları örtmüyor | %0 |
+  | Android (arm64 emülatör) | Geçti, Gradle gerekmedi | Geçti; ekran klavyesi alanları örtmüyor | %0 |
+  | Windows (x64) | Geçti (CI) | Sahibin bilgisayarında denenecek | Aynı denemede bakılacak |
+
+- **Çiziciler:**
+
+  | | Skia | FemtoVG | Yazılım |
+  |---|---|---|---|
+  | Platform | Dördü de; Android'de tek seçenek | macOS, Windows, iOS | macOS, Windows, iOS |
+  | Derleme | Hazır ikili indirir. Windows'ta statik CRT ile, Android'de eski NDK ile hazır ikili yoktur ve derleme kırılır ya da çok uzar | Ek bağımlılık yok | Ek bağımlılık yok |
+  | Görünüm (macOS, 500 satır) | Doğru | Gözle fark yok | Gözle fark yok |
+  | Bellek ayak izi (macOS, tek ölçüm) | 123 MB | 145 MB | 108 MB |
+
+- **Karar (öneri):**
+  - **Skia** her platformda varsayılan çizicidir: Android zaten başka seçenek vermiyor, tek çizici platformlar arası fark riskini azaltır.
+  - **Yazılım çizicisi** masaüstünde yedek olarak pakete girer (ekran kartı sürücüsü sorunlu bilgisayarlar için).
+  - Pencere katmanı masaüstünde ve iOS'ta winit, Android'de `android-activity`'dir (NativeActivity).
+  - TLS için `rustls` + `ring` ve gömülü kök sertifikalar kullanılır; işletim sistemi doğrulayıcısı Android'de ek JNI kurulumu ister.
+  - Android derlemesi **NDK r30** kullanır; Windows derlemesi dinamik CRT ile yapılır.
+- **Bilinen eksikler:**
+  - Windows paketi Visual C++ çalışma kütüphanesine ihtiyaç duyar; T8.9.3'teki kurulum paketi bunu içermelidir.
+  - Slint 1.19'un Android arka ucunda ekran okuyucu desteği yoktur; T8.1.4'te ele alınır.
+  - Uygulama boyutu: macOS ikilisi 22 MB (üç çizici birlikte), Windows 29 MB, Android APK 18 MB.
+- **Alternatifler:**
+  - **FemtoVG varsayılan:** derlemesi kolaydır, ama Android'de yoktur; iki farklı çiziciyle yaşamak gerekirdi.
+  - **Yalnız yazılım çizicisi:** belleği en azdır, ama büyük pencerede ve animasyonda yük işlemciye biner; varsayılan olarak seçilmedi.
