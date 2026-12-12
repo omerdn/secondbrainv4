@@ -13,6 +13,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
+import { navItem } from "@/lib/shortcuts";
 import { formatDay } from "@/lib/dates";
 import { StatusLineText, useStatusLine } from "@/lib/items";
 
@@ -79,6 +80,7 @@ export function TrackerCard({ item, onOpen }: { item: Item; onOpen: () => void }
     summary.data === undefined ? 0 : progressShare(summary.data.value, summary.data.target_value);
   return (
     <StatePressable
+      {...navItem("tracker", item.id)}
       accessibilityRole="link"
       accessibilityLabel={item.title}
       onPress={onOpen}

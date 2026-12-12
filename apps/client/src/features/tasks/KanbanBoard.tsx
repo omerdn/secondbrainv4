@@ -23,6 +23,7 @@ import { type ComponentRef, type ReactNode, useCallback, useEffect, useRef, useS
 import { useTranslation } from "react-i18next";
 import { type HostInstance, Pressable, ScrollView, View } from "react-native";
 
+import { navItem } from "@/lib/shortcuts";
 import {
   autoScrollStep,
   type CardLayout,
@@ -236,6 +237,7 @@ function DraggableCard({
         {...keyboard}
       >
         <Pressable
+          {...navItem("task", id)}
           accessibilityRole="button"
           accessibilityLabel={t("board.openCard", { title: card.title })}
           accessibilityHint={t("board.moveHint")}
@@ -248,8 +250,13 @@ function DraggableCard({
             else onOpen();
           }}
           onPress={onOpen}
+          // The column clips what is outside the card, so the focus ring sits inside it.
+          style={{ borderRadius: 14, outlineOffset: -2 }}
         >
-          <CardBody card={card} today={today} />
+          {/* Below the ring: a browser draws positioned children over their parent's outline. */}
+          <View style={{ zIndex: -1 }}>
+            <CardBody card={card} today={today} />
+          </View>
         </Pressable>
       </View>
     </DragHandle>

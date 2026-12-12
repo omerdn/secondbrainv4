@@ -628,6 +628,8 @@ export const en: Catalog = {
     shareConfirm: "Create and share",
   },
   tasks: {
+    completed: '"{{title}}" is done.',
+    alreadyDone: '"{{title}}" is already done.',
     wasDue_one: "Was due yesterday",
     wasDue_other: "Was due {{count}} days ago",
     trash: "Move to trash",
@@ -659,7 +661,8 @@ export const en: Catalog = {
       week: "This week",
       late: "Left behind",
     },
-    boardHint: "Drag cards to move them between columns. On a card, M opens the column menu.",
+    boardHint:
+      "Drag cards to move them between columns. J and K move between cards; on a card, X completes it and M opens the column menu.",
     steps: {
       text: "Title and description",
       subtasks: "Subtasks",
@@ -1245,6 +1248,26 @@ export const en: Catalog = {
       confirmNo: "Cancel",
       cancel: "Keep my account",
       failed: "That did not work. Try again.",
+    },
+  },
+  palette: {
+    title: "Command palette",
+    placeholder: "Search or type a command",
+    results: "Results",
+    commands: "Commands",
+    noCommands: "No command by that name.",
+    newTask: "New task",
+    newRoutine: "New routine",
+    newGoal: "New goal",
+    session: "Start a work session",
+    toEvening: "Switch to the evening theme",
+    toDay: "Switch to the day theme",
+    goTo: "Go to: {{name}}",
+    hints: {
+      move: "move",
+      open: "open",
+      newTab: "in a new tab",
+      only: "“>” for commands only",
     },
   },
   search: {

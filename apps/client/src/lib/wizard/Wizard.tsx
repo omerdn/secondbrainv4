@@ -3,6 +3,8 @@ import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
+import { useShortcuts } from "@/lib/shortcuts";
+
 import { nextIndex, previousIndex, type WizardStep } from "./model";
 
 /** Where a step-by-step creation is, and the moves between its steps (PRD UX11). */
@@ -145,6 +147,9 @@ export function WizardWindow({
 }) {
   const { t } = useTranslation();
   const compact = useBreakpoint() === "compact";
+  useShortcuts({
+    submit: visible && !busy ? (wizard.onSummary ? onFinish : wizard.next) : undefined,
+  });
   const moves = (
     <WizardFooter
       wizard={wizard}

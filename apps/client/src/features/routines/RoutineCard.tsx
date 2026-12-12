@@ -16,6 +16,7 @@ import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AccessibilityInfo, Animated, View } from "react-native";
 
+import { navItem } from "@/lib/shortcuts";
 import { todayIn } from "@/lib/dates";
 import { StatusLineText, useStatusLine } from "@/lib/items";
 
@@ -108,6 +109,7 @@ export function RoutineCard({ item, onOpen }: { item: Item; onOpen: () => void }
     >
       {amounts.sheet}
       <StatePressable
+        {...navItem("routine", item.id)}
         accessibilityRole="link"
         accessibilityLabel={title}
         onPress={onOpen}

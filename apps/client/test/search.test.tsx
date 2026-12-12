@@ -2,7 +2,7 @@ import type { Item, SearchHit, Tag } from "@secondbrain/api-types";
 import { act, fireEvent, screen, waitFor } from "expo-router/testing-library";
 import { useWindowDimensions } from "react-native";
 
-import { isSearchShortcut } from "@/features/search/shortcut";
+import { type Command, matchCommands, parseQuery, splitMatch } from "@/features/search/commands";
 import { i18n } from "@/lib/i18n";
 import { suggestTags, TAG_SUGGESTION_LIMIT } from "@/lib/tag-filter";
 
@@ -72,26 +72,41 @@ beforeEach(async () => {
   });
 });
 
-describe("search shortcut", () => {
-  const event = (
-    key: string,
-    mods: Partial<{ meta: boolean; ctrl: boolean; alt: boolean }> = {},
-    typing = false,
-  ) => ({
-    key,
-    metaKey: mods.meta ?? false,
-    ctrlKey: mods.ctrl ?? false,
-    altKey: mods.alt ?? false,
-    typing,
+describe("command palette model (T7.8.16)", () => {
+  const command = (id: string, label: string, suggested = false): Command => ({
+    id,
+    label,
+    icon: "task",
+    suggested,
+    run: () => undefined,
+  });
+  const commands = [
+    command("task", "Yeni görev", true),
+    command("theme", "Akşam temasına geç", true),
+    command("go", "Git: İstatistik"),
+  ];
+  const ids = (text: string) => matchCommands(commands, text, "tr").map((c) => c.id);
+
+  it("offers the main commands first and finds the rest by the words of their names", () => {
+    expect(ids("")).toEqual(["task", "theme"]);
+    expect(ids(">")).toEqual(["task", "theme", "go"]);
+    expect(ids("> gör")).toEqual(["task"]);
+    expect(ids("görev yeni")).toEqual(["task"]);
+    expect(ids("ist")).toEqual(["go"]);
+    expect(ids("örev")).toEqual([]);
+    expect(ids("#yeni")).toEqual([]);
   });
 
-  it("opens on ⌘K, Ctrl+K and / outside text fields", () => {
-    expect(isSearchShortcut(event("k", { meta: true }))).toBe(true);
-    expect(isSearchShortcut(event("K", { ctrl: true }, true))).toBe(true);
-    expect(isSearchShortcut(event("/"))).toBe(true);
-    expect(isSearchShortcut(event("/", {}, true))).toBe(false);
-    expect(isSearchShortcut(event("k"))).toBe(false);
-    expect(isSearchShortcut(event("k", { ctrl: true, alt: true }))).toBe(false);
+  it("reads the mode from the first character", () => {
+    expect(parseQuery(" > tema ")).toEqual({ mode: "commands", term: "tema" });
+    expect(parseQuery("#ev")).toEqual({ mode: "tags", term: "ev" });
+    expect(parseQuery("ev")).toEqual({ mode: "all", term: "ev" });
+  });
+
+  it("marks the match the Turkish way", () => {
+    expect(splitMatch("Gitar kursu", "gitar", "tr")).toEqual(["", "Gitar", " kursu"]);
+    expect(splitMatch("Yeni İş", "iş", "tr")).toEqual(["Yeni ", "İş", ""]);
+    expect(splitMatch("Notlar", "gitar", "tr")).toEqual(["Notlar", "", ""]);
   });
 });
 
@@ -119,15 +134,46 @@ describe("global search (AR1)", () => {
       ),
     ).toBeTruthy();
     await fireEvent.changeText(screen.getByLabelText("Ne arıyorsun?"), "gitar");
-    expect(await screen.findByRole("link", { name: "Görev: Gitar kursu" })).toBeTruthy();
+    expect(await screen.findByRole("option", { name: "Görev: Gitar kursu" })).toBeTruthy();
     expect(screen.getByText("yeni bir gitar teli taktım")).toBeTruthy();
     expect(screen.getByText("Rutin · Etiket: gitarist · Arşivde")).toBeTruthy();
     // Typing pauses before a request: one search for the whole word.
     expect(server.calls.filter((c) => c.path.startsWith("/search"))).toHaveLength(1);
-    await fireEvent.press(screen.getByRole("link", { name: "Görev: Gitar kursu" }));
+    await fireEvent.press(screen.getByRole("option", { name: "Görev: Gitar kursu" }));
     await waitFor(() => {
       expect(server.calls.some((c) => c.path.startsWith("/tasks/t1"))).toBe(true);
     });
+  });
+
+  it("walks the list with the arrows and runs a command with Enter (T7.8.16)", async () => {
+    const server = searchServer();
+    await renderApp(server.api, "/", { tokenStore: memoryTokenStore("t") });
+    await fireEvent.press(await screen.findByRole("button", { name: "Ara" }));
+    const field = screen.getByLabelText("Ne arıyorsun?");
+    expect(screen.getByRole("option", { name: "Yeni görev" })).toBeSelected();
+    await fireEvent(field, "keyPress", {
+      nativeEvent: { key: "ArrowDown" },
+      preventDefault: () => undefined,
+    });
+    expect(screen.getByRole("option", { name: "Yeni görev" })).not.toBeSelected();
+    expect(screen.getByRole("option", { name: "Yeni rutin" })).toBeSelected();
+    await fireEvent(field, "submitEditing");
+    expect(await screen.findByText("Adım 1 / 6")).toBeTruthy();
+    expect(screen.queryByTestId("palette-body")).toBeNull();
+  });
+
+  it("does not run a command while the results are still coming (T7.8.16)", async () => {
+    const server = searchServer();
+    await renderApp(server.api, "/", { tokenStore: memoryTokenStore("t") });
+    await fireEvent.press(await screen.findByRole("button", { name: "Ara" }));
+    const field = screen.getByLabelText("Ne arıyorsun?");
+    await fireEvent.changeText(field, "yeni");
+    expect(screen.getByRole("option", { name: "Yeni görev" })).not.toBeSelected();
+    await fireEvent(field, "submitEditing");
+    expect(screen.getByTestId("palette-body")).toBeTruthy();
+    // No item is called that: the first command is next in line.
+    expect(await screen.findByText('"yeni" için sonuç yok.')).toBeTruthy();
+    expect(screen.getByRole("option", { name: "Yeni görev" })).toBeSelected();
   });
 
   it("chooses tags from search and keeps them in step with the strip (T7.6.10)", async () => {

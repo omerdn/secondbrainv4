@@ -14,6 +14,7 @@ import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
 
+import { navItem } from "@/lib/shortcuts";
 import { formatDay } from "@/lib/dates";
 import { StatusLineText, useStatusLine } from "@/lib/items";
 
@@ -90,6 +91,7 @@ export function GoalCard({
       }}
     >
       <StatePressable
+        {...navItem("goal", item.id)}
         accessibilityRole="link"
         accessibilityLabel={item.title}
         onPress={onOpen}
