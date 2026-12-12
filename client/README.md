@@ -19,6 +19,14 @@ Paketler `client-` önekini alır, çünkü `core` adlı bir bağımlılık Rust
 
 Kurallar `crates/app/tests/workspace_layout.rs` ile korunur: bağımlılık yönü, özelliklerin birbirine erişmemesi, `unsafe` ve `target_os` kullanılan yerler, sunucuyla aynı biçim ve lint ayarları.
 
+## Sunucuya istek (`client_core::api`)
+
+- Okuma `Api::get`, değiştirme `Api::submit` iledir. `submit` bir `Submission` ister; idempotency anahtarı oradan gelir, bu yüzden anahtarsız değişiklik gönderilemez. `Submission`, form ya da düğme yaşadığı sürece saklanır.
+- Her hata `ApiError`'dır. Ekran metnini `failure`'a göre seçer; `message` İngilizcedir ve geliştirici içindir.
+- 401 ele alınmaz: `Session` kendiliğinden `Ended` olur, kabuk `Session::subscribe` ile giriş ekranına döner.
+- Log'a yalnız yöntem, yolun ilk parçası, durum ve süre yazılır. `contracts` tiplerini `Debug` ile loglamayın; içlerinde parola ve token olabilir.
+- Platforma bağlı TLS ayarı `Platform` ile seçilir (`client_platform::current()`).
+
 ## Yeni özellik eklemek
 
 1. `crates/features/<ad>` (paket `feature-<ad>`) oluşturun; `features/tasks` örnektir.
