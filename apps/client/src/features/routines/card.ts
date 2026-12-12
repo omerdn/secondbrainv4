@@ -1,4 +1,4 @@
-import type { Routine, RoutinePlanVersion, RoutineToday } from "@secondbrain/api-types";
+import type { Routine, RoutineDay, RoutinePlanVersion, RoutineToday } from "@secondbrain/api-types";
 
 /** Pure helpers of the routine cards (design: Rutinler, T7.8.9). */
 
@@ -40,4 +40,22 @@ export const MAX_SEGMENTS = 12;
 /** Whether a +1 that turned `before` into `after` finished the day (the celebration). */
 export function finishedTheDay(before: { complete: boolean }, after: { complete: boolean }) {
   return !before.complete && after.complete;
+}
+
+/** Days on the card's strip, today included (PRD R15). */
+export const STRIP_DAYS = 7;
+
+/** How a day reads on the strip: done in full, partly (R4), not at all, or not planned. */
+export type StripState = "full" | "partial" | "missed" | "off";
+
+export function stripState(
+  day: Pick<RoutineDay, "scheduled" | "done" | "complete"> | undefined,
+): StripState {
+  if (day === undefined || !day.scheduled) {
+    return "off";
+  }
+  if (day.complete) {
+    return "full";
+  }
+  return day.done > 0 ? "partial" : "missed";
 }

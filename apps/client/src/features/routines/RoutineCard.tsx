@@ -18,16 +18,18 @@ import { AccessibilityInfo, Animated, View } from "react-native";
 
 import { useDoneToast } from "@/lib/complete-task";
 import { navItem } from "@/lib/shortcuts";
-import { todayIn } from "@/lib/dates";
+import { addDays, todayIn } from "@/lib/dates";
 import { StatusLineText, useStatusLine } from "@/lib/items";
 
-import { currentPlan, finishedTheDay, isLive, MAX_SEGMENTS } from "./card";
+import { currentPlan, finishedTheDay, isLive, MAX_SEGMENTS, STRIP_DAYS } from "./card";
 import { describePlan } from "./describe";
 import { useTrackerAmounts } from "./TrackerAmounts";
+import { WeekStrip } from "./WeekStrip";
 
 /**
  * A routine on the Routines page (design: Rutinler, PRD R4, R7, R10): its plan, today's repeats
- * with a one-tap +1, a small celebration when the last repeat lands, and the current streak.
+ * with a one-tap +1, a small celebration when the last repeat lands, the last seven days (R15) and
+ * the current streak.
  * The header opens the routine; the +1 sits outside that link.
  */
 export function RoutineCard({ item, onOpen }: { item: Item; onOpen: () => void }) {
@@ -39,9 +41,10 @@ export function RoutineCard({ item, onOpen }: { item: Item; onOpen: () => void }
   const c = themes[useScheme()];
   const routine = useQuery({ queryKey: ["routine", id], queryFn: () => api.routines.get(id) });
   const today = routine.data === undefined ? null : todayIn(routine.data.timezone);
+  const from = today === null ? null : addDays(today, 1 - STRIP_DAYS);
   const days = useQuery({
-    queryKey: ["routine", id, "days", today, today],
-    queryFn: () => api.routines.days(id, { from: today ?? "", to: today ?? "" }),
+    queryKey: ["routine", id, "days", from, today],
+    queryFn: () => api.routines.days(id, { from: from ?? "", to: today ?? "" }),
     enabled: today !== null,
   });
   const streak = useQuery({
@@ -252,6 +255,9 @@ export function RoutineCard({ item, onOpen }: { item: Item; onOpen: () => void }
           {t("routines.markFailed")}
         </Text>
       ) : null}
+      {today === null || days.data === undefined ? null : (
+        <WeekStrip today={today} days={days.data} />
+      )}
       <View
         className="flex-row"
         style={{ gap: 20, borderTopWidth: 1, borderTopColor: c.divider, paddingTop: 12 }}

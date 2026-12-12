@@ -1815,6 +1815,14 @@ export const tr = {
       perDay_one: "günde {{count}} kez",
       perDay_other: "günde {{count}} kez",
       celebrate: "Bugünkü hedef tamam!",
+      week: {
+        title: "Son 7 gün",
+        today: "Bugün",
+        full: "{{day}}: tamamlandı",
+        partial: "{{day}}: {{target}} tekrardan {{done}} yapıldı",
+        missed: "{{day}}: yapılmadı",
+        off: "{{day}}: tekrar yok",
+      },
     },
     steps: {
       title: "Ad",
