@@ -4,6 +4,7 @@
 
 pub mod api;
 pub mod connection;
+pub mod i18n;
 pub mod session;
 
 /// Requests, responses and `/ws` messages, shared with the server. Other crates reach them here.

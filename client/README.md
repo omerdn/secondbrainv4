@@ -43,6 +43,15 @@ Kurallar `crates/app/tests/workspace_layout.rs` ile korunur: bağımlılık yön
 - **macOS:** kayıt, onu yazan derlemenin imzasına bağlıdır. Ücretli Apple kimliği olmadan her yeni sürüm "başka uygulama" sayılır: eski sürümün ve eski masaüstü uygulamasının kaydını okuyamaz, kullanıcı bir kez yeniden giriş yapar. Karar T8.8.4'te.
 - **Windows:** eski masaüstü uygulamasının oturumu devralınır.
 
+## Dil ve biçimler (`client_core::i18n`)
+
+- Metinler `crates/core/locales/tr.json` ve `en.json`'dadır, programa derlenir. Bir dilde eksik anahtar, boş metin ya da farklı `{{yer tutucu}}` derlemeyi durdurur. Çoğullar `<anahtar>_one` ve `<anahtar>_other` yazılır, son ek olmadan kullanılır.
+- `.slint` içinde `Texts.t("nav.today")`, `Texts.fill(…)`, `Texts.count(…)`. Anahtar açık yazılır; var olduğunu `crates/app/tests/texts.rs` denetler. Dil değişince bu metinler kendiliğinden yenilenir.
+- Rust'ta `language.text(key!("nav.today"))`, `fill`, `count`; olmayan anahtar derlenmez. Çalışırken oluşan adlar için `Key::find`. Rust'ta hazırlanan metin ve tarihler, `Localization::subscribe` değişiklik bildirince yeniden oluşturulur.
+- Hesap yüklenince, değişince ve oturum bitince `Localization::follow` çağrılır. Oturum yokken cihazın dili ve varsayılan tarih biçimi geçerlidir.
+- Gün `Locale::day`, yazılan gün `mask_day` ve `parse_day`, saat `Language::time`, sayı `Language::number` ve `amount` ile yazılır (`UX9`).
+- Büyük/küçük harf için `str::to_lowercase` değil `Language::lowercase` ve `uppercase`; listede aramak için `i18n::contains`.
+
 ## Yeni özellik eklemek
 
 1. `crates/features/<ad>` (paket `feature-<ad>`) oluşturun; `features/tasks` örnektir.

@@ -20,7 +20,7 @@ mod generated {
 
 /// The window that holds the whole application.
 pub mod shell {
-    pub use crate::generated::AppWindow;
+    pub use crate::generated::{AppWindow, TextValue, Texts};
 }
 
 /// View model of the tasks feature (`slint/features/tasks`).
