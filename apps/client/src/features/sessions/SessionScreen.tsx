@@ -95,9 +95,12 @@ function useNow(ticking: boolean, changed: unknown): number {
 export function SessionScreen({
   sharedId,
   personal = false,
+  itemId,
 }: {
   sharedId?: string | undefined;
   personal?: boolean;
+  /** The item chosen at first in the form, e.g. from a task's panel (W3). */
+  itemId?: string | undefined;
 }) {
   const { t } = useTranslation();
   const api = useApi();
@@ -180,6 +183,7 @@ export function SessionScreen({
           />
         ) : (
           <OpenForm
+            itemId={itemId}
             busy={open.isPending}
             failed={open.isError}
             onOpen={(choice) => {
@@ -278,10 +282,12 @@ const LONG_BREAK = 15;
  * stay in the session's settings (W2, W8).
  */
 function OpenForm({
+  itemId,
   busy,
   failed,
   onOpen,
 }: {
+  itemId: string | undefined;
   busy: boolean;
   failed: boolean;
   onOpen: (choice: OpenChoice) => void;
@@ -289,7 +295,20 @@ function OpenForm({
   const { t } = useTranslation();
   const c = themes[useScheme()];
   const [length, setLength] = useState<number | null>(25);
-  const [item, setItem] = useState<{ id: string; title: string } | null>(null);
+  const api = useApi();
+  const preset = useQuery({
+    queryKey: ["item", itemId],
+    queryFn: () => api.items.get(itemId ?? ""),
+    enabled: itemId !== undefined,
+  });
+  // `undefined` until something is picked here: the item the form was opened for stands.
+  const [picked, setItem] = useState<{ id: string; title: string } | null | undefined>();
+  const item =
+    picked !== undefined
+      ? picked
+      : preset.data === undefined
+        ? null
+        : { id: preset.data.id, title: preset.data.title };
   const [picking, setPicking] = useState(false);
   const submit = () => {
     const work = length ?? 25;
@@ -406,7 +425,8 @@ function OpenForm({
         }
         leading={<Icon icon="start" size={18} color={c["on-primary"]} />}
         loading={busy}
-        disabled={busy}
+        // The item it was opened for is still loading: starting now would lose it.
+        disabled={busy || (picked === undefined && preset.isLoading)}
         onPress={submit}
       />
       <ItemPicker

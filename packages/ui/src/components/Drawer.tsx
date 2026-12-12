@@ -1,20 +1,25 @@
 import type { ReactNode } from "react";
 import {
   Animated,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   useWindowDimensions,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useEffects } from "../effects";
 import { motion, useEntrance } from "../motion";
 import { ThemeScope, useScheme } from "../ThemeProvider";
 import { themes } from "../tokens";
 import { DIALOG_WINDOW_MIN_WIDTH } from "./Dialog";
+import { CardSectionsContext } from "./Card";
 import { IconButton } from "./IconButton";
+import { sheetKeyboardBehavior } from "./Sheet";
 
 export interface DrawerProps {
   visible: boolean;
@@ -52,6 +57,7 @@ export function Drawer({
   bare = false,
 }: DrawerProps) {
   const window = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const c = themes[useScheme()];
   const fx = useEffects();
   const wide = window.width >= DIALOG_WINDOW_MIN_WIDTH;
@@ -102,7 +108,10 @@ export function Drawer({
           {bare ? (
             children
           ) : (
-            <>
+            <KeyboardAvoidingView
+              behavior={sheetKeyboardBehavior(Platform.OS)}
+              style={{ flex: 1, paddingTop: insets.top }}
+            >
               <View
                 className="flex-row items-center"
                 style={{
@@ -122,20 +131,30 @@ export function Drawer({
               <ScrollView
                 testID="drawer-body"
                 style={{ flex: 1 }}
-                contentContainerStyle={{ padding: 24 }}
+                contentContainerStyle={{
+                  padding: wide ? 28 : 20,
+                  paddingBottom: 32 + (footer === undefined ? insets.bottom : 0),
+                }}
                 keyboardShouldPersistTaps="handled"
               >
-                {children}
+                <CardSectionsContext.Provider value={true}>{children}</CardSectionsContext.Provider>
               </ScrollView>
               {footer !== undefined ? (
                 <View
-                  style={{ padding: 16, borderTopWidth: 1, borderTopColor: c.divider }}
+                  style={{
+                    paddingHorizontal: wide ? 24 : 16,
+                    paddingTop: 16,
+                    paddingBottom: 16 + insets.bottom,
+                    borderTopWidth: 1,
+                    borderTopColor: c.border,
+                    backgroundColor: c["surface-hover"],
+                  }}
                   className="flex-row items-center justify-end gap-2"
                 >
                   {footer}
                 </View>
               ) : null}
-            </>
+            </KeyboardAvoidingView>
           )}
         </Animated.View>
       </ThemeScope>

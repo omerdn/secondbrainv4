@@ -16,6 +16,7 @@ import { motion, useEntrance } from "../motion";
 import { ThemeScope, useScheme } from "../ThemeProvider";
 import { themes } from "../tokens";
 import { Button } from "./Button";
+import { CardSectionsContext } from "./Card";
 import { IconButton } from "./IconButton";
 import { sheetKeyboardBehavior } from "./Sheet";
 import { Text } from "./Text";
@@ -62,92 +63,94 @@ export function Dialog({
   return (
     <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
       <ThemeScope>
-        <KeyboardAvoidingView behavior={sheetKeyboardBehavior(Platform.OS)} style={{ flex: 1 }}>
-          <Animated.View
-            pointerEvents="box-none"
-            style={[StyleSheet.absoluteFill, { opacity: progress }]}
-          >
-            <Pressable
-              testID="dialog-backdrop"
-              accessibilityRole="button"
-              accessibilityLabel={closeLabel}
-              onPress={onClose}
-              style={[StyleSheet.absoluteFill, { backgroundColor: fx.overlay }]}
-            />
-          </Animated.View>
-          <View
-            pointerEvents="box-none"
-            style={{ flex: 1, alignItems: "center", paddingTop: floating ? 88 : 0 }}
-          >
+        <CardSectionsContext.Provider value={false}>
+          <KeyboardAvoidingView behavior={sheetKeyboardBehavior(Platform.OS)} style={{ flex: 1 }}>
             <Animated.View
-              accessibilityViewIsModal
-              aria-modal
-              role="dialog"
-              aria-label={title}
-              style={{
-                width: floating ? Math.min(width, window.width - 48) : "100%",
-                maxHeight: floating ? window.height - 88 - 24 : "100%",
-                flex: floating ? undefined : 1,
-                backgroundColor: c.surface,
-                borderRadius: floating ? 20 : 0,
-                boxShadow: fx.shadowModal,
-                opacity: progress,
-                transform: [
-                  { scale: progress.interpolate({ inputRange: [0, 1], outputRange: [0.97, 1] }) },
-                ],
-              }}
+              pointerEvents="box-none"
+              style={[StyleSheet.absoluteFill, { opacity: progress }]}
             >
-              <View
-                className="flex-row items-center"
-                style={{ gap: 12, paddingTop: 20, paddingRight: 20, paddingLeft: 28 }}
-              >
-                {icon}
-                <Text variant="section" accessibilityRole="header" style={{ fontSize: 22 }}>
-                  {title}
-                </Text>
-                {subtitle !== undefined ? (
-                  <Text
-                    variant="meta"
-                    tone="muted"
-                    weight={400}
-                    numberOfLines={1}
-                    className="flex-1"
-                  >
-                    {subtitle}
-                  </Text>
-                ) : (
-                  <View className="flex-1" />
-                )}
-                <IconButton icon="close" label={closeLabel} onPress={onClose} />
-              </View>
-              <ScrollView
-                testID="dialog-body"
-                style={{ flexShrink: 1 }}
-                contentContainerStyle={{ paddingHorizontal: 28, paddingVertical: 16 }}
-                keyboardShouldPersistTaps="handled"
-              >
-                {children}
-              </ScrollView>
-              {footer !== undefined ? (
-                <View
-                  className="flex-row items-center justify-end"
-                  style={{
-                    gap: 8,
-                    paddingHorizontal: 28,
-                    paddingVertical: 16,
-                    borderTopWidth: 1,
-                    borderTopColor: c.border,
-                    backgroundColor: c["surface-hover"],
-                    borderBottomLeftRadius: floating ? 20 : 0,
-                    borderBottomRightRadius: floating ? 20 : 0,
-                  }}
-                >
-                  {footer}
-                </View>
-              ) : null}
+              <Pressable
+                testID="dialog-backdrop"
+                accessibilityRole="button"
+                accessibilityLabel={closeLabel}
+                onPress={onClose}
+                style={[StyleSheet.absoluteFill, { backgroundColor: fx.overlay }]}
+              />
             </Animated.View>
-          </View>
-        </KeyboardAvoidingView>
+            <View
+              pointerEvents="box-none"
+              style={{ flex: 1, alignItems: "center", paddingTop: floating ? 88 : 0 }}
+            >
+              <Animated.View
+                accessibilityViewIsModal
+                aria-modal
+                role="dialog"
+                aria-label={title}
+                style={{
+                  width: floating ? Math.min(width, window.width - 48) : "100%",
+                  maxHeight: floating ? window.height - 88 - 24 : "100%",
+                  flex: floating ? undefined : 1,
+                  backgroundColor: c.surface,
+                  borderRadius: floating ? 20 : 0,
+                  boxShadow: fx.shadowModal,
+                  opacity: progress,
+                  transform: [
+                    { scale: progress.interpolate({ inputRange: [0, 1], outputRange: [0.97, 1] }) },
+                  ],
+                }}
+              >
+                <View
+                  className="flex-row items-center"
+                  style={{ gap: 12, paddingTop: 20, paddingRight: 20, paddingLeft: 28 }}
+                >
+                  {icon}
+                  <Text variant="section" accessibilityRole="header" style={{ fontSize: 22 }}>
+                    {title}
+                  </Text>
+                  {subtitle !== undefined ? (
+                    <Text
+                      variant="meta"
+                      tone="muted"
+                      weight={400}
+                      numberOfLines={1}
+                      className="flex-1"
+                    >
+                      {subtitle}
+                    </Text>
+                  ) : (
+                    <View className="flex-1" />
+                  )}
+                  <IconButton icon="close" label={closeLabel} onPress={onClose} />
+                </View>
+                <ScrollView
+                  testID="dialog-body"
+                  style={{ flexShrink: 1 }}
+                  contentContainerStyle={{ paddingHorizontal: 28, paddingVertical: 16 }}
+                  keyboardShouldPersistTaps="handled"
+                >
+                  {children}
+                </ScrollView>
+                {footer !== undefined ? (
+                  <View
+                    className="flex-row items-center justify-end"
+                    style={{
+                      gap: 8,
+                      paddingHorizontal: 28,
+                      paddingVertical: 16,
+                      borderTopWidth: 1,
+                      borderTopColor: c.border,
+                      backgroundColor: c["surface-hover"],
+                      borderBottomLeftRadius: floating ? 20 : 0,
+                      borderBottomRightRadius: floating ? 20 : 0,
+                    }}
+                  >
+                    {footer}
+                  </View>
+                ) : null}
+              </Animated.View>
+            </View>
+          </KeyboardAvoidingView>
+        </CardSectionsContext.Provider>
       </ThemeScope>
     </Modal>
   );
@@ -199,55 +202,57 @@ export function ConfirmDialog({
   return (
     <Modal visible={visible} transparent animationType="none" onRequestClose={onCancel}>
       <ThemeScope>
-        <Animated.View style={[StyleSheet.absoluteFill, { opacity: progress }]}>
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: fx.overlay }]} />
-        </Animated.View>
-        <View
-          pointerEvents="box-none"
-          style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 24 }}
-        >
-          <Animated.View
-            accessibilityViewIsModal
-            aria-modal
-            role="alertdialog"
-            aria-label={title}
-            style={{
-              width: Math.min(400, window.width - 48),
-              gap: 8,
-              padding: 18,
-              borderRadius: 16,
-              backgroundColor: c.surface,
-              boxShadow: fx.shadowDialog,
-              opacity: progress,
-              transform: [
-                { scale: progress.interpolate({ inputRange: [0, 1], outputRange: [0.97, 1] }) },
-              ],
-            }}
-          >
-            <Text variant="section" style={{ fontSize: 17, lineHeight: 24, letterSpacing: 0 }}>
-              {title}
-            </Text>
-            <Text variant="meta" tone="muted" weight={400}>
-              {message}
-            </Text>
-            <View className="flex-row justify-end" style={{ gap: 6, marginTop: 6 }}>
-              <Button
-                ref={cancelRef}
-                title={cancelLabel}
-                variant="quiet"
-                size="sm"
-                onPress={onCancel}
-              />
-              <Button
-                title={confirmLabel}
-                variant={tone === "danger" ? "danger" : "primary"}
-                size="sm"
-                loading={loading}
-                onPress={onConfirm}
-              />
-            </View>
+        <CardSectionsContext.Provider value={false}>
+          <Animated.View style={[StyleSheet.absoluteFill, { opacity: progress }]}>
+            <View style={[StyleSheet.absoluteFill, { backgroundColor: fx.overlay }]} />
           </Animated.View>
-        </View>
+          <View
+            pointerEvents="box-none"
+            style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 24 }}
+          >
+            <Animated.View
+              accessibilityViewIsModal
+              aria-modal
+              role="alertdialog"
+              aria-label={title}
+              style={{
+                width: Math.min(400, window.width - 48),
+                gap: 8,
+                padding: 18,
+                borderRadius: 16,
+                backgroundColor: c.surface,
+                boxShadow: fx.shadowDialog,
+                opacity: progress,
+                transform: [
+                  { scale: progress.interpolate({ inputRange: [0, 1], outputRange: [0.97, 1] }) },
+                ],
+              }}
+            >
+              <Text variant="section" style={{ fontSize: 17, lineHeight: 24, letterSpacing: 0 }}>
+                {title}
+              </Text>
+              <Text variant="meta" tone="muted" weight={400}>
+                {message}
+              </Text>
+              <View className="flex-row justify-end" style={{ gap: 6, marginTop: 6 }}>
+                <Button
+                  ref={cancelRef}
+                  title={cancelLabel}
+                  variant="quiet"
+                  size="sm"
+                  onPress={onCancel}
+                />
+                <Button
+                  title={confirmLabel}
+                  variant={tone === "danger" ? "danger" : "primary"}
+                  size="sm"
+                  loading={loading}
+                  onPress={onConfirm}
+                />
+              </View>
+            </Animated.View>
+          </View>
+        </CardSectionsContext.Provider>
       </ThemeScope>
     </Modal>
   );

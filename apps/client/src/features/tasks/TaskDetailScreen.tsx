@@ -1,17 +1,31 @@
 import { ApiError } from "@secondbrain/api-client";
 import { useApi, useIdempotentMutation } from "@secondbrain/api-client/react";
 import type { Task } from "@secondbrain/api-types";
-import { Button, Card, EmptyState, SplitLayout, Text } from "@secondbrain/ui";
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  Icon,
+  SplitLayout,
+  Text,
+  themes,
+  useScheme,
+} from "@secondbrain/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { type Href, useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { View } from "react-native";
 
 import { Screen } from "@/features/shell";
+import { deviceTimeZone, todayIn } from "@/lib/dates";
 import { ItemLinksCard } from "@/lib/links";
 import { ItemTagsCard } from "@/lib/tags";
 
 import {
   datesPatch,
+  daysLate,
   type DraftErrors,
   draftErrors,
   draftOf,
@@ -25,10 +39,24 @@ function TaskEditor({ task }: { task: Task }) {
   const { t } = useTranslation();
   const api = useApi();
   const client = useQueryClient();
+  const c = themes[useScheme()];
+  const router = useRouter();
   const id = task.item.id;
   const [draft, setDraft] = useState<TaskDraft>(() => draftOf(task));
   const [errors, setErrors] = useState<DraftErrors>({});
+  // "Bugüne taşı" changes the dates from outside the form: they come in, unsaved text stays.
+  const [dates, setDates] = useState({ start: task.start_date, due: task.due_date });
+  if (dates.start !== task.start_date || dates.due !== task.due_date) {
+    setDates({ start: task.start_date, due: task.due_date });
+    setDraft((current) => ({
+      ...current,
+      startDate: task.start_date ?? "",
+      dueDate: task.due_date ?? "",
+    }));
+  }
   const readOnly = task.item.deleted_at !== null;
+  const done = task.subtasks.filter((subtask) => subtask.done_at !== null).length;
+  const late = daysLate(task, todayIn(deviceTimeZone()));
   const save = useIdempotentMutation<void, TaskDraft>(
     async (next, idempotencyKey) => {
       const fields = itemPatch(task, next);
@@ -56,6 +84,9 @@ function TaskEditor({ task }: { task: Task }) {
     <SplitLayout
       main={
         <>
+          {late === null ? null : (
+            <Badge tone="danger" label={t("tasks.wasDue", { count: late })} />
+          )}
           <Card className="gap-3">
             <TaskFields
               draft={draft}
@@ -85,7 +116,30 @@ function TaskEditor({ task }: { task: Task }) {
             )}
           </Card>
           <Card className="gap-3">
-            <Text variant="label">{t("tasks.subtasks")}</Text>
+            <View className="flex-row items-center" style={{ gap: 10 }}>
+              <Text weight={700}>{t("tasks.subtasks")}</Text>
+              <Text variant="meta" weight={400} tone="muted" numeric>
+                {`${String(done)} / ${String(task.subtasks.length)}`}
+              </Text>
+              <View
+                aria-hidden
+                style={{
+                  flex: 1,
+                  height: 4,
+                  borderRadius: 999,
+                  backgroundColor: c["segmented-bg"],
+                }}
+              >
+                <View
+                  style={{
+                    height: 4,
+                    width: `${Math.round((done / Math.max(1, task.subtasks.length)) * 100)}%`,
+                    borderRadius: 999,
+                    backgroundColor: c.primary,
+                  }}
+                />
+              </View>
+            </View>
             <SubtaskList taskId={id} subtasks={task.subtasks} readOnly={readOnly} />
           </Card>
         </>
@@ -94,6 +148,17 @@ function TaskEditor({ task }: { task: Task }) {
         <>
           <ItemTagsCard itemId={id} readOnly={readOnly} initial={task.tags} />
           <ItemLinksCard itemId={id} kind="task" readOnly={readOnly} />
+          {readOnly ? null : (
+            <Button
+              title={t("tasks.startSession")}
+              variant="secondary"
+              leading={<Icon icon="start" size={14} color={c.ink} />}
+              onPress={() => {
+                const href = `/session?personal=1&item=${encodeURIComponent(id)}` as Href;
+                router.push(href);
+              }}
+            />
+          )}
         </>
       }
     />

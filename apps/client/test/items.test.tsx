@@ -237,7 +237,7 @@ describe("item detail route", () => {
     });
     await open(server, "/items/i1");
     // UX3: the detail opens as a modal over Today, which has its own retry.
-    const body = await screen.findByTestId("detail-body");
+    const body = await screen.findByTestId("drawer-body");
     const retry = await within(body).findByRole("button", { name: "Tekrar dene" });
     fail = false;
     await fireEvent.press(retry);

@@ -140,6 +140,11 @@ describe("selection controls", () => {
   });
 });
 
+const metrics = {
+  frame: { x: 0, y: 0, width: 390, height: 844 },
+  insets: { top: 47, left: 0, right: 0, bottom: 34 },
+};
+
 describe("overlays", () => {
   it("placeBelow keeps a popover inside the window", () => {
     const win = { width: 400, height: 800 };
@@ -242,14 +247,14 @@ describe("overlays", () => {
     const closeDialog = jest.fn();
     const closeDrawer = jest.fn();
     await render(
-      <>
+      <SafeAreaProvider initialMetrics={metrics}>
         <Dialog visible onClose={closeDialog} title="Yeni görev" closeLabel="Pencereyi kapat">
           <></>
         </Dialog>
         <Drawer visible onClose={closeDrawer} title="Görev" closeLabel="Paneli kapat">
           <></>
         </Drawer>
-      </>,
+      </SafeAreaProvider>,
     );
     await fireEvent.press(screen.getAllByRole("button", { name: "Pencereyi kapat" })[0]!);
     await fireEvent.press(screen.getAllByRole("button", { name: "Paneli kapat" })[0]!);
@@ -259,11 +264,6 @@ describe("overlays", () => {
 });
 
 describe("Toast (design)", () => {
-  const metrics = {
-    frame: { x: 0, y: 0, width: 390, height: 844 },
-    insets: { top: 47, left: 0, right: 0, bottom: 34 },
-  };
-
   it("lasts 5 seconds and runs its undo action once", async () => {
     jest.useFakeTimers();
     const undo = jest.fn();

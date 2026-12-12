@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { createContext, type ReactNode, useContext } from "react";
 import { View, type ViewProps, type ViewStyle } from "react-native";
 
 import { cx } from "../cx";
@@ -21,6 +21,12 @@ export interface CardProps extends Omit<ViewProps, "children"> {
   className?: string;
 }
 
+/**
+ * Inside a detail panel (design "Görev detayı") plain cards are sections of one surface: a line
+ * between them instead of a box each. Windows opened from the panel turn it off again.
+ */
+export const CardSectionsContext = createContext(false);
+
 const radius = { card: 16, board: 14, window: 20 } as const;
 
 /**
@@ -39,6 +45,7 @@ export function Card({
 }: CardProps) {
   const c = themes[useScheme()];
   const fx = useEffects();
+  const section = useContext(CardSectionsContext);
   const base: ViewStyle = {
     borderRadius: radius[shape],
     borderWidth: accent ? 0 : 1,
@@ -72,6 +79,18 @@ export function Card({
       >
         {children}
       </StatePressable>
+    );
+  }
+  if (section && !accent) {
+    return (
+      <View
+        accessibilityLabel={accessibilityLabel}
+        className={cx(className)}
+        style={[{ paddingTop: 20, borderTopWidth: 1, borderTopColor: c.divider }, style]}
+        {...rest}
+      >
+        {children}
+      </View>
     );
   }
   return (

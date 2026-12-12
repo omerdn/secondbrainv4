@@ -14,6 +14,7 @@ import {
 import { cx } from "../cx";
 import { useEntrance } from "../motion";
 import { ThemeScope } from "../ThemeProvider";
+import { CardSectionsContext } from "./Card";
 import { IconButton } from "./IconButton";
 import { Text } from "./Text";
 
@@ -83,64 +84,66 @@ export function Sheet({
       statusBarTranslucent
     >
       <ThemeScope>
-        <KeyboardAvoidingView behavior={sheetKeyboardBehavior(Platform.OS)} style={{ flex: 1 }}>
-          <View
-            className={cx("flex-1", dialog ? "items-center justify-center p-6" : "justify-end")}
-          >
-            {/* Animated views take no class names (NativeWind); they carry only the motion. */}
-            <Animated.View
-              pointerEvents="box-none"
-              style={[StyleSheet.absoluteFill, { opacity: progress }]}
+        <CardSectionsContext.Provider value={false}>
+          <KeyboardAvoidingView behavior={sheetKeyboardBehavior(Platform.OS)} style={{ flex: 1 }}>
+            <View
+              className={cx("flex-1", dialog ? "items-center justify-center p-6" : "justify-end")}
             >
-              <Pressable
-                testID="sheet-backdrop"
-                accessibilityRole="button"
-                accessibilityLabel={closeLabel}
-                onPress={onClose}
-                className="flex-1 bg-foreground/40"
-              />
-            </Animated.View>
-            <Animated.View
-              accessibilityViewIsModal
-              aria-modal
-              role="dialog"
-              aria-label={title}
-              style={{
-                width: "100%",
-                alignItems: dialog ? "center" : "stretch",
-                opacity: progress,
-                transform: [enter],
-              }}
-            >
-              <View
-                className={cx(
-                  "gap-4 bg-surface-raised p-6",
-                  dialog
-                    ? cx("w-full rounded-xl", size === "wide" ? "max-w-3xl" : "max-w-lg")
-                    : "rounded-t-xl pb-10",
-                )}
-                style={{ maxHeight: window.height * SHEET_MAX_HEIGHT }}
+              {/* Animated views take no class names (NativeWind); they carry only the motion. */}
+              <Animated.View
+                pointerEvents="box-none"
+                style={[StyleSheet.absoluteFill, { opacity: progress }]}
               >
-                <View className="flex-row items-center justify-between gap-4">
-                  <Text variant="heading" className="flex-1">
-                    {title}
-                  </Text>
-                  <IconButton icon="close" label={closeLabel} tone="muted" onPress={onClose} />
-                </View>
-                <ScrollView
-                  testID="sheet-body"
-                  style={{ flexShrink: 1 }}
-                  keyboardShouldPersistTaps="handled"
+                <Pressable
+                  testID="sheet-backdrop"
+                  accessibilityRole="button"
+                  accessibilityLabel={closeLabel}
+                  onPress={onClose}
+                  className="flex-1 bg-foreground/40"
+                />
+              </Animated.View>
+              <Animated.View
+                accessibilityViewIsModal
+                aria-modal
+                role="dialog"
+                aria-label={title}
+                style={{
+                  width: "100%",
+                  alignItems: dialog ? "center" : "stretch",
+                  opacity: progress,
+                  transform: [enter],
+                }}
+              >
+                <View
+                  className={cx(
+                    "gap-4 bg-surface-raised p-6",
+                    dialog
+                      ? cx("w-full rounded-xl", size === "wide" ? "max-w-3xl" : "max-w-lg")
+                      : "rounded-t-xl pb-10",
+                  )}
+                  style={{ maxHeight: window.height * SHEET_MAX_HEIGHT }}
                 >
-                  {children}
-                </ScrollView>
-                {footer !== undefined ? (
-                  <View className="flex-row justify-end gap-2">{footer}</View>
-                ) : null}
-              </View>
-            </Animated.View>
-          </View>
-        </KeyboardAvoidingView>
+                  <View className="flex-row items-center justify-between gap-4">
+                    <Text variant="heading" className="flex-1">
+                      {title}
+                    </Text>
+                    <IconButton icon="close" label={closeLabel} tone="muted" onPress={onClose} />
+                  </View>
+                  <ScrollView
+                    testID="sheet-body"
+                    style={{ flexShrink: 1 }}
+                    keyboardShouldPersistTaps="handled"
+                  >
+                    {children}
+                  </ScrollView>
+                  {footer !== undefined ? (
+                    <View className="flex-row justify-end gap-2">{footer}</View>
+                  ) : null}
+                </View>
+              </Animated.View>
+            </View>
+          </KeyboardAvoidingView>
+        </CardSectionsContext.Provider>
       </ThemeScope>
     </Modal>
   );

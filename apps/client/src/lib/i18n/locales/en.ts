@@ -628,6 +628,13 @@ export const en: Catalog = {
     shareConfirm: "Create and share",
   },
   tasks: {
+    wasDue_one: "Was due yesterday",
+    wasDue_other: "Was due {{count}} days ago",
+    trash: "Move to trash",
+    trashed: '"{{title}}" was moved to the trash.',
+    undo: "Undo",
+    toToday: "Move to today",
+    startSession: "Start a session for this task",
     titlePlaceholder: "What needs doing?",
     descriptionPlaceholder: "Add a note (optional)",
     toInbox: "Goes to your inbox",
