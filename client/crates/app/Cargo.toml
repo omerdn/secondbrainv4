@@ -20,11 +20,13 @@ name = "routune"
 path = "src/main.rs"
 
 [dependencies]
+chrono.workspace = true
 client-core.workspace = true
 client-platform.workspace = true
 client-ui.workspace = true
 feature-tasks.workspace = true
 slint.workspace = true
+tokio = { workspace = true, features = ["macros", "sync"] }
 tracing.workspace = true
 
 # ADR-0033: Skia everywhere, the software renderer as the desktop fallback.

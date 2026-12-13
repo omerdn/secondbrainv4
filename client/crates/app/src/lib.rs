@@ -3,7 +3,11 @@
 #[cfg(target_os = "android")]
 mod android;
 mod texts;
+mod theme;
 
+use std::sync::Arc;
+
+use client_core::clock::SystemClock;
 use client_core::i18n::{Locale, Localization};
 use client_core::preferences::DevicePreferences;
 use client_platform::folders::Folders;
@@ -13,6 +17,7 @@ use client_ui::tasks::TasksModel;
 use slint::ComponentHandle;
 
 pub use texts::follow;
+pub use theme::ThemeSwitch;
 
 /// Opens the window and runs until it is closed. Without `folders` there is no log and the device's
 /// preferences are forgotten at the end.
@@ -30,11 +35,12 @@ pub fn run(folders: Option<Folders>) -> Result<(), slint::PlatformError> {
 }
 
 fn open(folders: Option<Folders>) -> Result<(), slint::PlatformError> {
-    // The theme is applied with T8.3.1, the selected tags with the strip.
-    let _preferences = DevicePreferences::load(folders.map(|folders| folders.preferences()));
+    // The selected tags are used with the strip.
+    let preferences = DevicePreferences::load(folders.map(|folders| folders.preferences()));
     let localization = Localization::new(&client_platform::languages());
     let window = window(localization.current())?;
     follow(&window, &localization)?;
+    ThemeSwitch::new(&window, preferences, Arc::new(SystemClock)).follow()?;
     window.run()
 }
 

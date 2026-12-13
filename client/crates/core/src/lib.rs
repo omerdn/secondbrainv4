@@ -9,6 +9,7 @@ pub mod i18n;
 pub mod preferences;
 pub mod session;
 pub mod state;
+pub mod theme;
 
 /// Requests, responses and `/ws` messages, shared with the server. Other crates reach them here.
 pub use contracts;

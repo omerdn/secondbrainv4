@@ -10,7 +10,7 @@
 //! | Windows | default routes | suspend/resume notification |
 //! | Android | `NetworkCallback` | `ActivityLifecycleCallbacks` |
 
-use std::sync::{Mutex, OnceLock, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, Once, PoisonError};
 
 use client_core::connection::Connection;
 
@@ -38,10 +38,11 @@ pub enum SystemEvent {
     Resumed,
 }
 
-type Listener = Box<dyn Fn(SystemEvent) + Send + Sync>;
+type Listener = Arc<dyn Fn(SystemEvent) + Send + Sync>;
 
-/// One for the process, like the system's own reports. The callbacks need no pointer to it.
-static LISTENER: OnceLock<Listener> = OnceLock::new();
+/// For the whole process, like the system's own reports. The callbacks need no pointer to them.
+static LISTENERS: Mutex<Vec<Listener>> = Mutex::new(Vec::new());
+static STARTED: Once = Once::new();
 static NETWORK: Mutex<Network> = Mutex::new(Network::new());
 
 /// Tells the connection from now on until the app ends. Call it once, on the main thread.
@@ -53,31 +54,38 @@ pub fn follow(connection: &Connection) {
     });
 }
 
-/// Calls `listener` from now on until the app ends, on any thread. Only the first call counts.
+/// Calls `listener` from now on until the app ends, on any thread. Call it on the main thread.
 pub fn listen(listener: impl Fn(SystemEvent) + Send + Sync + 'static) {
-    if LISTENER.set(Box::new(listener)).is_err() {
-        tracing::error!("the system's reports already have a listener");
-        return;
+    let listener: Listener = Arc::new(listener);
+    lock(&LISTENERS).push(Arc::clone(&listener));
+    // A later listener has missed that there is no network.
+    if lock(&NETWORK).0 == Some(false) {
+        listener(SystemEvent::Network(false));
     }
-    if let Err(error) = source::start() {
-        // The app works without them.
-        tracing::warn!(%error, "some reports of the system are missing");
-    }
+    STARTED.call_once(|| {
+        if let Err(error) = source::start() {
+            // The app works without them.
+            tracing::warn!(%error, "some reports of the system are missing");
+        }
+    });
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 fn report(event: SystemEvent) {
     tracing::info!(?event, "the system reports");
-    if let Some(listener) = LISTENER.get() {
+    // Not called under the lock: a listener may do anything.
+    let listeners = lock(&LISTENERS).clone();
+    for listener in listeners {
         listener(event);
     }
 }
 
 /// The system's view of the network now; `report`s it if it says something new.
 fn network(available: bool) {
-    let event = NETWORK
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .now(available);
+    let event = lock(&NETWORK).now(available);
     if let Some(event) = event {
         report(event);
     }

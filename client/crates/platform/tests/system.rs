@@ -20,11 +20,21 @@ fn the_system_accepts_the_listener() {
         "{first:?}"
     );
 
+    // The connection and the theme listen at the same time.
+    let (events, also_heard) = mpsc::channel();
+    listen(move |event| {
+        let _ = events.send(event);
+    });
+    // It is told what the first one knows, so they agree.
+    assert_eq!(also_heard.try_recv().ok(), first.ok());
+
     #[cfg(target_os = "macos")]
     {
         wake();
-        let woken = heard.recv_timeout(Duration::from_secs(1));
-        assert_eq!(woken, Ok(SystemEvent::Resumed));
+        for heard in [heard, also_heard] {
+            let woken = heard.recv_timeout(Duration::from_secs(1));
+            assert_eq!(woken, Ok(SystemEvent::Resumed));
+        }
     }
 }
 

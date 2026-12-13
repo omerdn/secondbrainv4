@@ -1,4 +1,5 @@
 import { Texts } from "../../texts.slint";
+import { Theme } from "theme.slint";
 
 export struct TaskRow {
     title: string,
@@ -10,15 +11,17 @@ export global TasksModel {
 
 export component TasksScreen inherits VerticalLayout {
     alignment: start;
-    spacing: 8px;
+    spacing: Theme.space-2;
 
     Text {
         text: Texts.t("nav.tasks");
+        color: Theme.ink;
         accessible-role: text;
     }
 
     for row in TasksModel.rows: Text {
         text: row.title;
+        color: Theme.ink;
         overflow: elide;
     }
 }

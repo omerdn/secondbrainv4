@@ -46,8 +46,9 @@ jobs:
               echo "$1=true" >>"$GITHUB_OUTPUT"
             fi
           }
-          # The client's settings must equal the server's (workspace_layout test).
-          client='^client/|^rust-toolchain\.toml$|^server/[^/]*\.toml$|^server/crates/contracts/|^\.github/workflows/client\.yml$'
+          # The client's settings must equal the server's (workspace_layout test), and its theme is
+          # made from the design's values.
+          client='^client/|^rust-toolchain\.toml$|^server/[^/]*\.toml$|^server/crates/contracts/|^design/tokens/|^\.github/workflows/client\.yml$'
           affects client "$client"
           # The server must keep working with this client.
           affects end-to-end "$client|^server/|^compose\.yaml$|^infra/postgres/"

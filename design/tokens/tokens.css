@@ -105,6 +105,28 @@
 
   --overlay: rgba(30, 27, 23, .42);
   --overlay-light: rgba(30, 27, 23, .22); /* yan panel */
+
+  /* Bileşen durumları: teslim paketinde değişken değil, EtkilesimDurumlari ekranında
+     çizili değerler. Akşam karşılıkları aynı karışımla Akşam paletinden türetildi (T7.8.3). */
+  --surface-pressed: #E6DFD3;
+  --primary-disabled: #D7E3DC;
+  --on-primary-disabled: #5E7A6B;
+  --ink-inactive: #8A8174;
+  --danger-ink-active: #7E2B1C;
+  --danger-ink-disabled: #C79D93;
+  --inverse: #1E1B17;          /* ipucu, bildirim */
+  --inverse-2: #2B261F;
+  --on-inverse: #F4EFE7;
+  --on-inverse-muted: #BDB3A4;
+  --inverse-accent: #A9DFC2;
+  --switch-knob: #FFFFFF;
+  --shadow-primary-hover: 0 4px 12px rgba(47, 107, 79, .25);
+  --shadow-board-hover: 0 6px 16px rgba(30, 27, 23, .1);
+  --shadow-drag: 0 16px 32px rgba(30, 27, 23, .2);
+  --shadow-dialog: 0 16px 40px rgba(30, 27, 23, .18), 0 0 0 1px rgba(30, 27, 23, .06);
+  --shadow-toast: 0 12px 32px rgba(30, 27, 23, .25);
+  --shadow-segment: 0 1px 2px rgba(30, 27, 23, .1);
+  --focus-ring-danger: 0 0 0 2px var(--surface), 0 0 0 4px var(--danger);
 }
 
 /* ===== Akşam renkleri ===== */
@@ -156,6 +178,25 @@
   --shadow-popover: 0 12px 32px rgba(0, 0, 0, .45), 0 0 0 1px rgba(244, 239, 231, .06);
   --shadow-modal: 0 24px 64px rgba(0, 0, 0, .55);
   --overlay: rgba(0, 0, 0, .55);
+
+  --surface-pressed: #3A342B;
+  --primary-disabled: #344033;
+  --on-primary-disabled: #58836A;
+  --ink-inactive: #8A8170;
+  --danger-ink-active: #F7BDAF;
+  --danger-ink-disabled: #7A4C42;
+  --inverse: #F4EFE7;
+  --inverse-2: #F1ECE3;
+  --on-inverse: #1E1B17;
+  --on-inverse-muted: #5E574D;
+  --inverse-accent: #22513B;
+  --switch-knob: #F4EFE7;
+  --shadow-primary-hover: 0 4px 12px rgba(0, 0, 0, .35);
+  --shadow-board-hover: 0 6px 16px rgba(0, 0, 0, .35);
+  --shadow-drag: 0 16px 32px rgba(0, 0, 0, .5);
+  --shadow-dialog: 0 16px 40px rgba(0, 0, 0, .5), 0 0 0 1px rgba(244, 239, 231, .06);
+  --shadow-toast: 0 12px 32px rgba(0, 0, 0, .5);
+  --shadow-segment: 0 1px 2px rgba(0, 0, 0, .4);
 }
 
 @media (prefers-color-scheme: dark) {
