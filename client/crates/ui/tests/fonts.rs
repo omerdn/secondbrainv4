@@ -54,11 +54,11 @@ fn every_font_writes_turkish_and_comes_with_its_license() {
 
 #[test]
 fn the_families_of_the_design_are_in_the_program() {
-    let app = include_str!("../slint/app.slint");
+    let source = include_str!("../slint/components/text.slint");
     let mut families = BTreeSet::new();
     for (name, data) in fonts() {
         assert!(
-            app.contains(&format!("import \"../fonts/{name}\";")),
+            source.contains(&format!("import \"../../fonts/{name}\";")),
             "{name}"
         );
         families.insert(family(&FontRef::new(&data).unwrap()));

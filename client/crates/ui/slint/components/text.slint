@@ -1,0 +1,104 @@
+// The fonts of the design language, inside the program (ADR-0031). A weight that is not here is drawn
+// as the nearest one. Characters they do not have, like emoji, come from the system.
+import "../../fonts/BricolageGrotesque-Bold.ttf";
+import "../../fonts/BricolageGrotesque-Medium.ttf";
+import "../../fonts/BricolageGrotesque-SemiBold.ttf";
+import "../../fonts/Figtree-Bold.ttf";
+import "../../fonts/Figtree-Medium.ttf";
+import "../../fonts/Figtree-Regular.ttf";
+import "../../fonts/Figtree-SemiBold.ttf";
+import "../../fonts/JetBrainsMono-Bold.ttf";
+import "../../fonts/JetBrainsMono-Regular.ttf";
+import "../../fonts/Newsreader-Italic.ttf";
+import "../../fonts/Newsreader-Regular.ttf";
+import "../../fonts/Newsreader-SemiBold.ttf";
+import "../../fonts/Newsreader-SemiBoldItalic.ttf";
+
+import { Texts } from "../texts.slint";
+import { Theme } from "theme.slint";
+
+// The steps of the type scale (PRD `UX14`). The small heading in capitals is `LabelText`.
+export enum TextStep {
+    display,
+    page,
+    section,
+    item,
+    body,
+    small,
+    meta,
+    label,
+}
+
+export enum TextTone {
+    normal,
+    strong,
+    muted,
+    subtle,
+    primary,
+    danger,
+    amber,
+}
+
+// Sizes a text needs to have the line height of the design. Slint cuts off what is outside the
+// line, so every text has one.
+export global Lines {
+    // The own line height of Figtree and Bricolage Grotesque, as a factor of the size.
+    out property <float> natural: 1.2;
+
+    public pure function factor(size: length, leading: length) -> float {
+        return leading / (size * root.natural);
+    }
+}
+
+// Every text of the interface that is not inside another component.
+export component AppText inherits Text {
+    in property <TextStep> step: TextStep.body;
+    in property <TextTone> tone: TextTone.normal;
+
+    property <bool> headline: root.step == TextStep.display || root.step == TextStep.page || root.step == TextStep.section;
+    property <length> size: root.step == TextStep.display ? Theme.text-display
+        : root.step == TextStep.page ? Theme.text-page
+        : root.step == TextStep.section ? Theme.text-section
+        : root.step == TextStep.item ? Theme.text-item
+        : root.step == TextStep.small ? Theme.text-small
+        : root.step == TextStep.meta ? Theme.text-meta
+        : root.step == TextStep.label ? Theme.text-label
+        : Theme.text-body;
+    property <length> leading: root.step == TextStep.display ? Theme.leading-display
+        : root.step == TextStep.page ? Theme.leading-page
+        : root.step == TextStep.section ? Theme.leading-section
+        : root.step == TextStep.item ? Theme.leading-item
+        : root.step == TextStep.small ? Theme.leading-small
+        : root.step == TextStep.meta ? Theme.leading-meta
+        : root.step == TextStep.label ? Theme.leading-label
+        : Theme.leading-body;
+
+    font-family: root.headline ? Theme.font-display : Theme.font-body;
+    font-size: root.size;
+    font-weight: root.step == TextStep.label ? 700
+        : root.headline || root.step == TextStep.item ? 600
+        : root.step == TextStep.meta ? 500
+        : 400;
+    line-height-factor: Lines.factor(root.size, root.leading);
+    letter-spacing: root.headline ? root.size * Theme.tracking-display : 0px;
+    color: root.tone == TextTone.strong ? Theme.ink-2
+        : root.tone == TextTone.muted ? Theme.ink-muted
+        : root.tone == TextTone.subtle ? Theme.ink-subtle
+        : root.tone == TextTone.primary ? Theme.primary-ink
+        : root.tone == TextTone.danger ? Theme.danger-ink
+        : root.tone == TextTone.amber ? Theme.amber-ink
+        : Theme.ink;
+    accessible-role: text;
+}
+
+// A small heading in capitals, above a group.
+export component LabelText inherits AppText {
+    in property <string> label;
+
+    step: TextStep.label;
+    tone: TextTone.subtle;
+    letter-spacing: Theme.text-label * Theme.tracking-label;
+    text: Texts.upper(root.label);
+    // Some screen readers spell capitals.
+    accessible-label: root.label;
+}

@@ -17,6 +17,7 @@ slint.workspace = true
 slint-build.workspace = true
 
 [dev-dependencies]
+client-testing = { workspace = true, features = ["ui"] }
 i-slint-core.workspace = true
 kurbo.workspace = true
 proptest.workspace = true

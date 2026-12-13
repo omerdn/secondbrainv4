@@ -44,12 +44,13 @@ const FEATURE_MAY_USE: &[&str] = &["client-core", "client-ui"];
 const WITHOUT_SLINT: &[&str] = &["client-core"];
 
 /// Where `unsafe` may be allowed and `target_os` may be read. Generated code is the only `unsafe`
-/// in `client-ui` and in the sample window of `client-testing`.
+/// in `client-ui` and in the sample windows of tests.
 const UNSAFE_ALLOWED: &[&str] = &[
     "crates/platform/",
     "crates/testing/tests/ui.rs",
     "crates/app/src/android.rs",
     "crates/ui/src/lib.rs",
+    "crates/ui/tests/components.rs",
 ];
 const TARGET_OS_ALLOWED: &[&str] = &["crates/platform/", "crates/app/"];
 

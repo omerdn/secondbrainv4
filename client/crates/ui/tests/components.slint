@@ -1,0 +1,405 @@
+// Every component once, for `components.rs`: each is found by its label, put into its states and
+// drawn. `SmallWindow` is for behaviour over time.
+
+import { Avatar, AvatarSize } from "../slint/components/avatar.slint";
+import { Button, ButtonKind, ButtonSize, IconButton, IconButtonSize } from "../slint/components/button.slint";
+import { Card, CardButton, CardShape } from "../slint/components/card.slint";
+import { EmptyState, InlineWarning } from "../slint/components/messages.slint";
+import { Touch } from "../slint/components/pressable.slint";
+import { TagButton, TagChip } from "../slint/components/tag.slint";
+import { AppText, LabelText, TextStep, TextTone } from "../slint/components/text.slint";
+import { TextField } from "../slint/components/text-field.slint";
+import { Checkbox, CheckState, Switch, Tabs } from "../slint/components/toggles.slint";
+import { Icons } from "../slint/icons.slint";
+import { Texts } from "../slint/texts.slint";
+import { Theme } from "theme.slint";
+
+export { Texts, Touch }
+
+component Row inherits HorizontalLayout {
+    alignment: start;
+    spacing: 16px;
+}
+
+// What can be used. `disabled` and `loading` are for all of them.
+export component Controls inherits Window {
+    in property <bool> disabled;
+    in property <bool> loading;
+    in-out property <string> pressed;
+    in-out property <CheckState> check;
+    in-out property <bool> on;
+    in-out property <int> tab;
+    in-out property <string> typed <=> field.text;
+    out property <string> accepted;
+
+    background: Theme.bg;
+    default-font-family: Theme.font-body;
+    width: 460px;
+    height: 1240px;
+
+    VerticalLayout {
+        alignment: start;
+        padding: 16px;
+        spacing: 16px;
+
+        for item in [
+            { text: "Kaydet", kind: ButtonKind.primary },
+            { text: "İptal", kind: ButtonKind.secondary },
+            { text: "Vazgeç", kind: ButtonKind.quiet },
+            { text: "+ 1", kind: ButtonKind.soft },
+            { text: "Kalıcı sil", kind: ButtonKind.danger },
+            { text: "Çöpe at", kind: ButtonKind.danger-quiet },
+        ]: Row {
+            Button {
+                text: item.text;
+                kind: item.kind;
+                disabled: root.disabled;
+                loading: root.loading;
+                loading-text: item.text == "Kaydet" ? "Kaydediliyor" : "";
+                clicked => {
+                    root.pressed += item.text;
+                }
+            }
+        }
+
+        Row {
+            Button {
+                text: "Görev ekle";
+                icon: Icons.add;
+                size: ButtonSize.dense;
+                disabled: root.disabled;
+                loading: root.loading;
+            }
+
+            Button {
+                text: "Küçük";
+                kind: ButtonKind.secondary;
+                size: ButtonSize.small;
+                disabled: root.disabled;
+                clicked => {
+                    root.pressed += self.text;
+                }
+            }
+        }
+
+        Row {
+            IconButton {
+                icon: Icons.edit;
+                label: "Düzenle";
+                disabled: root.disabled;
+                loading: root.loading;
+            }
+
+            IconButton {
+                icon: Icons.pin;
+                label: "Sabitle";
+                selected: true;
+                disabled: root.disabled;
+            }
+
+            IconButton {
+                icon: Icons.delete;
+                label: "Sil";
+                danger: true;
+                disabled: root.disabled;
+            }
+
+            IconButton {
+                icon: Icons.close;
+                label: "Kapat";
+                size: IconButtonSize.small;
+                disabled: root.disabled;
+                clicked => {
+                    root.pressed += self.label;
+                }
+            }
+
+            IconButton {
+                icon: Icons.more;
+                label: "Diğer";
+                size: IconButtonSize.large;
+                disabled: root.disabled;
+            }
+        }
+
+        field := TextField {
+            label: "Ad";
+            placeholder: "Ne yapılacak?";
+            hint: "Kısa bir ad yeter.";
+            enabled: !root.disabled;
+            accepted(text) => {
+                root.accepted = text;
+            }
+        }
+
+        TextField {
+            label: "Adsız";
+            placeholder: "Ne yapılacak?";
+            error: "Görevin bir adı olmalı.";
+            enabled: !root.disabled;
+        }
+
+        TextField {
+            label: "Not";
+            multiline: true;
+            text: "İlk satır oldukça uzun olduğu için alttaki satıra geçer.\nİkinci satır";
+            enabled: !root.disabled;
+        }
+
+        CardButton {
+            label: "Haftalık plan kartı";
+            enabled: !root.disabled;
+            clicked => {
+                root.pressed += "kart";
+            }
+
+            Row {
+                AppText {
+                    text: "Haftalık plan";
+                    step: TextStep.item;
+                }
+
+                IconButton {
+                    icon: Icons.more;
+                    label: "Kart menüsü";
+                    size: IconButtonSize.small;
+                    disabled: root.disabled;
+                    clicked => {
+                        root.pressed += "menü";
+                    }
+                }
+            }
+        }
+
+        Row {
+            TagButton {
+                text: "ev";
+                color: #B4432F;
+                enabled: !root.disabled;
+                clicked => {
+                    root.pressed += self.text;
+                }
+            }
+
+            TagButton {
+                text: "iş";
+                selected: true;
+                enabled: !root.disabled;
+            }
+
+            TagButton {
+                text: "tasarım";
+                label: "tasarım etiketini kaldır";
+                team: true;
+                color: #FDE047;
+                removable: true;
+                enabled: !root.disabled;
+            }
+        }
+
+        Row {
+            Checkbox {
+                text: "Tekrarla";
+                state: root.check;
+                enabled: !root.disabled;
+                toggled(on) => {
+                    root.check = on ? CheckState.on : CheckState.off;
+                }
+            }
+
+            Checkbox {
+                label: "Bitti";
+                hide-text: true;
+                state: CheckState.on;
+                enabled: !root.disabled;
+            }
+
+            Checkbox {
+                text: "Kısmen";
+                state: CheckState.partly;
+                enabled: !root.disabled;
+            }
+        }
+
+        Row {
+            Switch {
+                text: "Bildirimler";
+                on: root.on;
+                enabled: !root.disabled;
+                toggled(on) => {
+                    root.on = on;
+                }
+            }
+
+            Switch {
+                text: "E-posta";
+                on: true;
+                enabled: !root.disabled;
+            }
+        }
+
+        Row {
+            Tabs {
+                label: "Görünüm";
+                items: [{ text: "Pano", icon: Icons.task }, { text: "Liste" }, { text: "Takvim" }];
+                current: root.tab;
+                enabled: !root.disabled;
+                selected(index) => {
+                    root.tab = index;
+                }
+            }
+        }
+    }
+}
+
+// What is only looked at.
+export component Looks inherits Window {
+    callback started();
+    in property <image> picture;
+
+    background: Theme.bg;
+    default-font-family: Theme.font-body;
+
+    VerticalLayout {
+        alignment: start;
+        padding: 20px;
+        spacing: 12px;
+
+        AppText {
+            text: "İyi günler, Ömer";
+            step: TextStep.display;
+            overflow: elide;
+        }
+
+        AppText {
+            text: "Görevler";
+            step: TextStep.page;
+        }
+
+        AppText {
+            text: "Bugünün ğüşiöçı İĞÜŞÖÇ";
+            step: TextStep.section;
+        }
+
+        AppText {
+            text: "Sunum taslağını hazırla";
+            step: TextStep.item;
+        }
+
+        AppText {
+            text: "Uzun bir açıklama satıra sığmazsa alttaki satırda sürer ve satırlar tasarımın aralığında kalır.";
+            wrap: word-wrap;
+        }
+
+        AppText {
+            text: "Yarın bitecek";
+            step: TextStep.small;
+            tone: TextTone.muted;
+        }
+
+        AppText {
+            text: "Dün bitecekti";
+            step: TextStep.meta;
+            tone: TextTone.danger;
+        }
+
+        LabelText {
+            label: "Bitiş tarihi";
+        }
+
+        HorizontalLayout {
+            alignment: start;
+            spacing: 12px;
+
+            Avatar {
+                name: "ilker şahin";
+                size: AvatarSize.small;
+            }
+
+            Avatar {
+                name: "Ada Lovelace";
+            }
+
+            Avatar {
+                name: "Ömer";
+                size: AvatarSize.large;
+            }
+
+            Avatar {
+                name: "Resimli";
+                size: AvatarSize.large;
+                picture: root.picture;
+            }
+        }
+
+        HorizontalLayout {
+            alignment: start;
+            spacing: 8px;
+
+            TagChip {
+                text: "kişisel";
+                color: #2F5FA8;
+            }
+
+            TagChip {
+                text: "sprint";
+                team: true;
+                color: #1E3A8A;
+            }
+        }
+
+        Card {
+            AppText {
+                text: "Düz kart";
+            }
+        }
+
+        Card {
+            shape: CardShape.board;
+            accent: true;
+
+            AppText {
+                text: "Vurgulu pano kartı";
+                wrap: word-wrap;
+            }
+        }
+
+        EmptyState {
+            icon: Icons.task;
+            title: "Henüz görev yok";
+            description: "Aklındaki ilk işi yaz; tarih ve etiket sonra da eklenir.";
+            action: "Görev ekle";
+            fresh: true;
+            framed: true;
+            action-clicked => {
+                root.started();
+            }
+        }
+    }
+}
+
+export component WarningWindow inherits Window {
+    public function show() {
+        warning.show();
+    }
+
+    public function dismiss() {
+        warning.dismiss();
+    }
+
+    out property <length> taken: warning.preferred-height;
+
+    background: Theme.bg;
+    default-font-family: Theme.font-body;
+    width: 300px;
+    height: 120px;
+
+    VerticalLayout {
+        alignment: start;
+        padding: 16px;
+
+        warning := InlineWarning {
+            message: "Bitiş, başlangıçtan önce olamaz.";
+        }
+    }
+}

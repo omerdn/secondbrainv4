@@ -10,7 +10,9 @@ use std::time::Duration;
 use i_slint_backend_testing::{TestingBackend, TestingBackendOptions, mock_elapsed_time};
 use i_slint_core::items::ColorScheme;
 use slint::platform::{PointerEventButton, WindowEvent};
-use slint::{ComponentHandle, LogicalSize, Rgba8Pixel, SharedPixelBuffer, SharedString};
+use slint::{
+    ComponentHandle, LogicalPosition, LogicalSize, Rgba8Pixel, SharedPixelBuffer, SharedString,
+};
 
 pub use i_slint_backend_testing::{AccessibleRole, ElementHandle, ElementQuery};
 
@@ -75,14 +77,53 @@ pub fn advance(time: Duration) {
 
 /// The one element a screen reader announces as `label`.
 pub fn element(window: &impl ComponentHandle, label: &str) -> ElementHandle {
-    let found: Vec<_> = ElementHandle::find_by_accessible_label(window, label).collect();
+    let found = elements(window, label);
     assert_eq!(found.len(), 1, "elements called {label:?}");
     found.into_iter().next().unwrap()
+}
+
+/// Everything a screen reader announces as `label`. What has no role is not announced.
+pub fn elements(window: &impl ComponentHandle, label: &str) -> Vec<ElementHandle> {
+    ElementHandle::find_by_accessible_label(window, label)
+        .filter(|element| {
+            let role = element.accessible_role();
+            role.is_some_and(|role| role != AccessibleRole::None)
+        })
+        .collect()
 }
 
 /// Presses and releases in the middle of the element, with the mouse or a finger.
 pub fn click(element: &ElementHandle) {
     element.mock_single_click(PointerEventButton::Left);
+}
+
+fn middle(element: &ElementHandle) -> LogicalPosition {
+    let (corner, size) = (element.absolute_position(), element.size());
+    LogicalPosition::new(corner.x + size.width / 2.0, corner.y + size.height / 2.0)
+}
+
+/// Puts the pointer over the middle of the element.
+pub fn hover(window: &impl ComponentHandle, element: &ElementHandle) {
+    let position = middle(element);
+    window
+        .window()
+        .dispatch_event(WindowEvent::PointerMoved { position });
+}
+
+/// Presses at a point of the window, without letting go.
+pub fn hold(window: &impl ComponentHandle, position: LogicalPosition) {
+    let button = PointerEventButton::Left;
+    let window = window.window();
+    window.dispatch_event(WindowEvent::PointerMoved { position });
+    window.dispatch_event(WindowEvent::PointerPressed { position, button });
+}
+
+/// Lets go at a point of the window and takes the pointer away.
+pub fn release(window: &impl ComponentHandle, position: LogicalPosition) {
+    let button = PointerEventButton::Left;
+    let window = window.window();
+    window.dispatch_event(WindowEvent::PointerReleased { position, button });
+    window.dispatch_event(WindowEvent::PointerExited);
 }
 
 /// Types into whatever has the focus.
@@ -109,30 +150,41 @@ const EDGE_TOLERANCE: u8 = 64;
 const EDGES_PER_ROUGH_ONE: usize = 100;
 
 /// Compares the window with the reference pictures `tests/screenshots/<name>-<look>-<shape>.png`, in
-/// both looks and both shapes.
-///
-/// `crate_dir` is `env!("CARGO_MANIFEST_DIR")`. `UPDATE_SCREENSHOTS=1` writes the references instead.
-/// On a difference, the picture and a map of the changed pixels are left in `target/screenshots`.
+/// both looks and both shapes. See [`assert_pictures`].
 pub fn assert_screenshots(window: &impl ComponentHandle, crate_dir: &str, name: &str) {
-    let update = std::env::var_os("UPDATE_SCREENSHOTS").is_some();
-    let mut problems = Vec::new();
+    let mut pictures = Vec::new();
     for look in [Look::Day, Look::Evening] {
         for shape in [Shape::Wide, Shape::Narrow] {
             set_look(look);
             set_shape(window, shape);
+            // Colors may change gradually.
+            let _ = window.window().take_snapshot();
+            advance(Duration::from_secs(1));
             let picture = window.window().take_snapshot().expect("a picture");
-            let file = format!("{name}-{look:?}-{shape:?}.png").to_lowercase();
-            let reference = Path::new(crate_dir).join("tests/screenshots").join(&file);
-            if update {
-                write(&reference, &picture);
-            } else if let Err(problem) = compare(&reference, &picture) {
-                let output = output_dir(crate_dir);
-                write(&output.join(&file), &picture);
-                problems.push(format!("{file}: {problem}"));
-            }
+            pictures.push((format!("{name}-{look:?}-{shape:?}").to_lowercase(), picture));
         }
     }
     set_look(Look::Day);
+    assert_pictures(crate_dir, &pictures);
+}
+
+/// Compares pictures with `tests/screenshots/<name>.png`.
+///
+/// `crate_dir` is `env!("CARGO_MANIFEST_DIR")`. `UPDATE_SCREENSHOTS=1` writes the references instead.
+/// On a difference, the picture and a map of the changed pixels are left in `target/screenshots`.
+pub fn assert_pictures(crate_dir: &str, pictures: &[(String, Picture)]) {
+    let update = std::env::var_os("UPDATE_SCREENSHOTS").is_some();
+    let mut problems = Vec::new();
+    for (name, picture) in pictures {
+        let file = format!("{name}.png");
+        let reference = Path::new(crate_dir).join("tests/screenshots").join(&file);
+        if update {
+            write(&reference, picture);
+        } else if let Err(problem) = compare(&reference, picture) {
+            write(&output_dir(crate_dir).join(&file), picture);
+            problems.push(format!("{file}: {problem}"));
+        }
+    }
     assert!(
         problems.is_empty(),
         "{}\nLook at {}; if the change is wanted, run the test with UPDATE_SCREENSHOTS=1.",
@@ -150,7 +202,57 @@ fn output_dir(crate_dir: &str) -> PathBuf {
     client.join("target/screenshots")
 }
 
-type Picture = SharedPixelBuffer<Rgba8Pixel>;
+/// What was drawn.
+pub type Picture = SharedPixelBuffer<Rgba8Pixel>;
+
+/// The element as it is drawn now, with `margin` pixels around it.
+pub fn picture_of(window: &impl ComponentHandle, element: &ElementHandle, margin: u32) -> Picture {
+    let whole = window.window().take_snapshot().expect("a picture");
+    let (corner, size) = (element.absolute_position(), element.size());
+    let first = |start: f32| (start as u32).saturating_sub(margin);
+    let (left, top) = (first(corner.x), first(corner.y));
+    let last = |start: f32, length: f32, end: u32| end.min((start + length) as u32 + margin);
+    let right = last(corner.x, size.width, whole.width());
+    let bottom = last(corner.y, size.height, whole.height());
+    let mut picture = Picture::new(right - left, bottom - top);
+    paste(&mut picture, &whole, -i64::from(left), -i64::from(top));
+    picture
+}
+
+/// Puts pictures into one, as a table.
+pub fn table(rows: &[Vec<Picture>]) -> Picture {
+    let columns = rows.iter().map(Vec::len).max().unwrap_or_default();
+    let width = |column| {
+        let cells = rows.iter().filter_map(|row| row.get(column));
+        cells.map(Picture::width).max().unwrap_or_default()
+    };
+    let widths: Vec<u32> = (0..columns).map(width).collect();
+    let height = |row: &Vec<Picture>| row.iter().map(Picture::height).max().unwrap_or_default();
+    let heights: Vec<u32> = rows.iter().map(height).collect();
+    let mut whole = Picture::new(widths.iter().sum(), heights.iter().sum());
+    let mut y = 0;
+    for (row, height) in rows.iter().zip(heights) {
+        let mut x = 0;
+        for (cell, width) in row.iter().zip(&widths) {
+            paste(&mut whole, cell, x, y);
+            x += i64::from(*width);
+        }
+        y += i64::from(height);
+    }
+    whole
+}
+
+fn paste(target: &mut Picture, source: &Picture, x: i64, y: i64) {
+    let (width, height) = (i64::from(target.width()), i64::from(target.height()));
+    let columns = i64::from(source.width()).max(1);
+    let pixels = target.make_mut_slice();
+    for (index, pixel) in (0_i64..).zip(source.as_slice()) {
+        let (column, row) = (index % columns + x, index / columns + y);
+        if (0..width).contains(&column) && (0..height).contains(&row) {
+            pixels[(row * width + column) as usize] = *pixel;
+        }
+    }
+}
 
 fn compare(reference: &Path, picture: &Picture) -> Result<(), String> {
     let Ok(expected) = read(reference) else {

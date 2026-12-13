@@ -1,0 +1,194 @@
+import { Icon, Icons } from "../icons.slint";
+import { AppText, Lines, TextStep, TextTone } from "text.slint";
+import { Theme } from "theme.slint";
+
+// A field with its name above and a hint or the problem below. `text` follows what is typed.
+export component TextField {
+    in property <string> label;
+    // Only for screen readers; the placeholder tells the rest.
+    in property <bool> hide-label;
+    in property <string> placeholder;
+    in property <string> hint;
+    // What is wrong; replaces the hint.
+    in property <string> error;
+    in property <bool> enabled: true;
+    in property <bool> read-only;
+    // Several lines; the field grows with them.
+    in property <bool> multiline;
+    in property <InputType> input-type;
+    in property <InputMethodHints> input-method-hints <=> input.input-method-hints;
+    in-out property <string> text <=> input.text;
+    out property <bool> has-focus: input.has-focus;
+    callback edited(text: string);
+    // Enter, in a single line.
+    callback accepted(text: string);
+    callback key-pressed(event: KeyEvent) -> EventResult;
+
+    public function select-all() {
+        input.select-all();
+    }
+
+    property <bool> invalid: root.error != "";
+    property <bool> thick: root.invalid || root.has-focus;
+    property <string> message: root.invalid ? root.error : root.hint;
+    property <length> scroll;
+
+    forward-focus: input;
+    vertical-stretch: 0;
+    accessible-role: text-input;
+    accessible-label: root.label;
+    accessible-description: root.message;
+    accessible-enabled: root.enabled;
+    accessible-read-only: root.read-only;
+    accessible-placeholder-text: root.placeholder;
+    accessible-value: root.text;
+    accessible-action-set-value(value) => {
+        if root.enabled && !root.read-only {
+            root.text = value;
+            root.edited(value);
+        }
+    }
+    accessible-action-set-selection-offsets(anchor, focus) => {
+        input.set-selection-offsets(anchor, focus);
+    }
+    key-pressed(event) => {
+        return reject;
+    }
+
+    VerticalLayout {
+        spacing: 6px;
+
+        if !root.hide-label: AppText {
+            text: root.label;
+            step: TextStep.small;
+            font-weight: 600;
+            tone: TextTone.strong;
+            // The field itself says it.
+            accessible-role: none;
+        }
+
+        box := TouchArea {
+            enabled: root.enabled;
+            mouse-cursor: MouseCursor.text;
+            min-width: 120px;
+            min-height: root.multiline ? max(96px, input.preferred-height + 20px) : 48px;
+            vertical-stretch: 0;
+            clicked => {
+                input.focus();
+            }
+
+            if root.has-focus && !root.invalid: Rectangle {
+                x: -4px;
+                y: -4px;
+                width: parent.width + 8px;
+                height: parent.height + 8px;
+                border-radius: Theme.radius-md + 4px;
+                background: Theme.input-focus-ring.color;
+            }
+
+            Rectangle {
+                border-radius: Theme.radius-md;
+                border-width: root.thick ? 2px : 1px;
+                border-color: root.invalid ? Theme.danger
+                    : root.has-focus ? Theme.primary
+                    : !root.enabled ? Theme.segmented-bg
+                    : box.has-hover ? Theme.border-hover
+                    : Theme.border;
+                background: !root.enabled ? Theme.bg
+                    : box.has-hover && !root.has-focus ? Theme.surface-hover
+                    : Theme.surface;
+                animate background, border-color {
+                    duration: Theme.dur-fast;
+                    easing: Theme.ease-out;
+                }
+            }
+
+            view := Rectangle {
+                x: 14px;
+                y: root.multiline ? 10px : 0px;
+                width: parent.width - 28px;
+                height: parent.height - 2 * self.y;
+                clip: true;
+
+                if root.text == "" && input.preedit-text == "": Text {
+                    width: 100%;
+                    height: 100%;
+                    text: root.placeholder;
+                    color: root.enabled ? Theme.ink-subtle : Theme.ink-inactive;
+                    font-family: Theme.font-body;
+                    font-size: Theme.text-body;
+                    line-height-factor: input.line-height-factor;
+                    vertical-alignment: input.vertical-alignment;
+                    wrap: root.multiline ? word-wrap : no-wrap;
+                    overflow: elide;
+                    accessible-role: none;
+                }
+
+                input := TextInput {
+                    // A long line moves so that the cursor stays in sight.
+                    x: root.multiline ? 0px : min(0px, max(parent.width - self.width, root.scroll));
+                    width: root.multiline ? parent.width : max(parent.width, self.preferred-width + self.text-cursor-width);
+                    height: 100%;
+                    enabled: root.enabled;
+                    read-only: root.read-only;
+                    single-line: !root.multiline;
+                    wrap: root.multiline ? word-wrap : no-wrap;
+                    input-type: root.input-type;
+                    text-cursor-width: 2px;
+                    font-family: Theme.font-body;
+                    font-size: Theme.text-body;
+                    line-height-factor: Lines.factor(Theme.text-body, Theme.leading-body);
+                    vertical-alignment: root.multiline ? top : center;
+                    color: root.enabled ? Theme.ink : Theme.ink-inactive;
+                    // Except on Windows, the cursor has the same color without the transparency.
+                    selection-background-color: Theme.primary.with-alpha(0.28);
+                    selection-foreground-color: Theme.ink;
+                    // The field around it speaks.
+                    accessible-role: none;
+                    cursor-position-changed(cursor) => {
+                        if cursor.x + root.scroll < 0px {
+                            root.scroll = -cursor.x;
+                        } else if cursor.x + root.scroll > view.width - self.text-cursor-width {
+                            root.scroll = view.width - self.text-cursor-width - cursor.x;
+                        }
+                    }
+                    edited => {
+                        root.edited(self.text);
+                    }
+                    accepted => {
+                        root.accepted(self.text);
+                    }
+                    key-pressed(event) => {
+                        return root.key-pressed(event);
+                    }
+                }
+            }
+        }
+
+        if root.message != "": HorizontalLayout {
+            spacing: 6px;
+
+            if root.invalid: VerticalLayout {
+                padding-top: 2px;
+                alignment: start;
+
+                Icon {
+                    icon: Icons.warning;
+                    size: 16px;
+                    color: Theme.danger-ink;
+                }
+            }
+
+            AppText {
+                text: root.message;
+                step: TextStep.meta;
+                font-weight: root.invalid ? 600 : 500;
+                tone: root.invalid ? TextTone.danger : TextTone.muted;
+                wrap: word-wrap;
+                horizontal-stretch: 1;
+                // Said when it appears.
+                accessible-live-region: polite;
+            }
+        }
+    }
+}
