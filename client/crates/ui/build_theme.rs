@@ -24,9 +24,6 @@ export struct Shadow {
 export global Theme {
 "#;
 
-/// Fonts come with the files that hold them (T8.3.2).
-const LEFT_OUT: &str = "font-";
-
 type Variables<'a> = Vec<(&'a str, &'a str)>;
 
 /// The variables of the first rule that starts with `selector`, in their order.
@@ -145,6 +142,13 @@ fn translate(name: &str, value: &str) -> Vec<(&'static str, String)> {
             })
             .collect();
     }
+    if name.starts_with("font-") {
+        // The first family is in the program, so the ones after it are never needed.
+        let family = split(value, ',').into_iter().next();
+        let family = family.filter(|it| it.len() > 2 && it.starts_with('"') && it.ends_with('"'));
+        let family = family.unwrap_or_else(|| panic!("--{name}: no family"));
+        return vec![("string", family.to_owned())];
+    }
     let translated = if let Some(value) = color(value) {
         Some(("color", value))
     } else if let Some(value) = length(value) {
@@ -173,9 +177,6 @@ pub(crate) fn theme(css: &str) -> String {
     }
     let mut slint = HEADER.to_owned();
     for (name, value) in day {
-        if name.starts_with(LEFT_OUT) {
-            continue;
-        }
         let in_day = translate(name, value);
         let other = evening.iter().find(|it| it.0 == name);
         let in_evening = other.map_or_else(|| in_day.clone(), |it| translate(name, it.1));

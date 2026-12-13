@@ -47,6 +47,9 @@ slint-build = "=1.19.1"
 i-slint-backend-testing = { version = "=1.19.1", default-features = false }
 i-slint-core = { version = "=1.19.1", default-features = false }
 png = "0.18"
+# Tests of the embedded fonts and the icons; both are already there because of Slint.
+kurbo = "0.13.1"
+skrifa = "0.44.0"
 # The languages the user set in the system.
 tempfile = "3"
 sys-locale = "0.3.2"

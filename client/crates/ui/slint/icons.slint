@@ -1,0 +1,166 @@
+// The icon dictionary (PRD `UX1`): one meaning, one drawing, everywhere. A screen asks for a meaning
+// (`Icons.delete`), never for a drawing, so a metaphor changes in one place.
+//
+// Drawings are SVG paths in the line style of the design language (ADR-0031), on a grid of 24 x 24.
+// A segment without a length (`M12 16h.01`) is a dot.
+
+import { Theme } from "theme.slint";
+
+export struct IconShape {
+    // Drawn with a pen.
+    line: string,
+    // Filled.
+    dots: string,
+}
+
+export global Icons {
+    // The Routune mark.
+    out property <IconShape> logo: { line: "M20 12a8 8 0 1 1-3-6.2M20 4v4h-4M9.5 12a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0" };
+
+    // Common actions.
+    out property <IconShape> add: { line: "M12 5v14M5 12h14" };
+    out property <IconShape> remove: { line: "M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M8 12h8" };
+    out property <IconShape> minus: { line: "M5 12h14" };
+    out property <IconShape> theme: { line: "M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" };
+    out property <IconShape> delete: { line: "M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" };
+    out property <IconShape> clear: { line: "M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M9 9l6 6M15 9l-6 6" };
+    out property <IconShape> close: { line: "M6 6l12 12M18 6L6 18" };
+    out property <IconShape> cancel: { line: "M6 6l12 12M18 6L6 18" };
+    out property <IconShape> confirm: { line: "M5 12l5 5L20 7" };
+    out property <IconShape> edit: { line: "M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" };
+    out property <IconShape> rename: { line: "M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4zM14 6l4 4" };
+    out property <IconShape> back: { line: "M15 18l-6-6 6-6" };
+    out property <IconShape> forward: { line: "M9 6l6 6-6 6" };
+    out property <IconShape> more: { dots: "M3.4 12a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0M10.4 12a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0M17.4 12a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0" };
+    out property <IconShape> retry: { line: "M20 12a8 8 0 1 1-3-6.2M20 4v4h-4" };
+    out property <IconShape> undo: { line: "M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11" };
+    out property <IconShape> share: { line: "M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7M16 6l-4-4-4 4M12 2v14" };
+    out property <IconShape> archive: { line: "M3.5 3h17A1.5 1.5 0 0 1 22 4.5v2A1.5 1.5 0 0 1 20.5 8h-17A1.5 1.5 0 0 1 2 6.5v-2A1.5 1.5 0 0 1 3.5 3zM4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4" };
+    out property <IconShape> restore: { line: "M3.5 3h17A1.5 1.5 0 0 1 22 4.5v2A1.5 1.5 0 0 1 20.5 8h-17A1.5 1.5 0 0 1 2 6.5v-2A1.5 1.5 0 0 1 3.5 3zM4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M12 18v-6M9.5 14.5L12 12l2.5 2.5" };
+    out property <IconShape> move: { line: "M17 3l4 4-4 4M21 7H8M7 21l-4-4 4-4M3 17h13" };
+    out property <IconShape> move-up: { line: "M12 19V5M6 11l6-6 6 6" };
+    out property <IconShape> move-down: { line: "M12 5v14M6 13l6 6 6-6" };
+    out property <IconShape> move-left: { line: "M19 12H5M11 6l-6 6 6 6" };
+    out property <IconShape> move-right: { line: "M5 12h14M13 6l6 6-6 6" };
+    out property <IconShape> color: { line: "M12 3a9 9 0 0 0 0 18c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.4A4.6 4.6 0 0 0 21 9.8C21 6 17 3 12 3z", dots: "M6.3 11a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0 -2.4 0M9.3 7a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0 -2.4 0M14.3 7.5a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0 -2.4 0" };
+    out property <IconShape> pin: { line: "M12 17v5M9 3h6l-1 6 3 3v2H7v-2l3-3z" };
+    out property <IconShape> unpin: { line: "M12 17v5M9 3h6l-1 6 3 3v2H7v-2l3-3zM3 3l18 18" };
+    out property <IconShape> link: { line: "M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" };
+    out property <IconShape> unlink: { line: "M15 7h2a5 5 0 0 1 0 10h-2M9 17H7A5 5 0 0 1 7 7h2M3 3l18 18" };
+    out property <IconShape> open: { line: "M14 3h7v7M21 3l-9 9M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5" };
+    out property <IconShape> search: { line: "M4 11a7 7 0 1 0 14 0a7 7 0 1 0-14 0M20 20l-3.5-3.5" };
+    out property <IconShape> filter: { line: "M3 4h18l-7 8.5V19l-4 2v-8.5z" };
+    out property <IconShape> sort: { line: "M8 9l4-4 4 4M8 15l4 4 4-4" };
+    out property <IconShape> drag: { dots: "M7.6 6a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0M13.6 6a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0M7.6 12a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0M13.6 12a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0M7.6 18a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0M13.6 18a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0" };
+    out property <IconShape> drag-move: { line: "M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20" };
+
+    // Objects and places.
+    out property <IconShape> settings: { line: "M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" };
+    out property <IconShape> members: { line: "M5.5 8a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0M2 20c0-3.3 3.1-6 7-6s7 2.7 7 6M16 4.5a3.5 3.5 0 0 1 0 7M22 20c0-2.6-1.8-4.8-4.5-5.6" };
+    out property <IconShape> teams: { line: "M5.5 8a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0M2 20c0-3.3 3.1-6 7-6s7 2.7 7 6M16 4.5a3.5 3.5 0 0 1 0 7M22 20c0-2.6-1.8-4.8-4.5-5.6" };
+    out property <IconShape> person: { line: "M8 8a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M4 21c0-3.9 3.6-7 8-7s8 3.1 8 7" };
+    out property <IconShape> sign-out: { line: "M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3M16 17l5-5-5-5M21 12H9" };
+    out property <IconShape> expand: { line: "M6 9l6 6 6-6" };
+    out property <IconShape> collapse: { line: "M18 15l-6-6-6 6" };
+    out property <IconShape> person-add: { line: "M5.5 8a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0M2 20c0-3.3 3.1-6 7-6s7 2.7 7 6M19 8v6M16 11h6" };
+    out property <IconShape> tag: { line: "M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8zM6 7.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0" };
+    out property <IconShape> calendar: { line: "M6 4h12a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3zM16 2v4M8 2v4M3 10h18" };
+    out property <IconShape> time: { line: "M4 12a8 8 0 1 0 16 0a8 8 0 1 0 -16 0M12 8v4l3 2" };
+    out property <IconShape> notifications: { line: "M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0" };
+    out property <IconShape> friends: { line: "M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5h.01M15 9.5h.01" };
+    out property <IconShape> page: { line: "M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h5" };
+    out property <IconShape> page-add: { line: "M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M12 12v6M9 15h6" };
+    out property <IconShape> notebook: { line: "M2 5a2 2 0 0 1 2-2h5a3 3 0 0 1 3 3v15a2 2 0 0 0-2-2H2zM22 5a2 2 0 0 0-2-2h-5a3 3 0 0 0-3 3v15a2 2 0 0 1 2-2h8z" };
+    out property <IconShape> notebook-add: { line: "M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5zM4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5M12 7v6M9 10h6" };
+    out property <IconShape> today: { line: "M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" };
+    out property <IconShape> session: { line: "M4 13a8 8 0 1 0 16 0a8 8 0 1 0 -16 0M12 9v4l2.5 2M9 2h6" };
+    out property <IconShape> templates: { line: "M11 8h7a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3h-7a3 3 0 0 1-3-3v-7a3 3 0 0 1 3-3zM16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3" };
+    out property <IconShape> views: { line: "M3 4h18l-7 8.5V19l-4 2v-8.5z" };
+    out property <IconShape> trash: { line: "M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" };
+    out property <IconShape> columns: { line: "M5 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM15 3h4a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" };
+    out property <IconShape> subtasks: { line: "M9 6h12M9 12h12M9 18h12M4 6l1 1 2-2M4 12h1M4 18h1" };
+    out property <IconShape> evening: { line: "M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" };
+    out property <IconShape> star: { line: "M12 2l2.9 6.3 6.9.7-5.2 4.6 1.5 6.8L12 17l-6.1 3.4 1.5-6.8L2.2 9l6.9-.7z" };
+    out property <IconShape> minimize: { line: "M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7" };
+    out property <IconShape> maximize: { line: "M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" };
+
+    // Modules (PRD `M*`): each module names one of these.
+    out property <IconShape> wallet: { line: "M4 6h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11M16 13h.01" };
+    out property <IconShape> watch: { line: "M4 7h16a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1zM8 3l4 4 4-4" };
+    out property <IconShape> book: { line: "M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5zM4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5" };
+    out property <IconShape> nutrition: { line: "M12 7c-1.5-1-4-1.2-5.5.3C4.6 9.2 5 13.5 7 17c1.2 2 2.8 3.5 5 2.6 2.2.9 3.8-.6 5-2.6 2-3.5 2.4-7.8.5-9.7C16 5.8 13.5 6 12 7zM12 7c0-2 1-3.5 3-4" };
+    out property <IconShape> inbox: { line: "M3 13h5l1.5 3h5L16 13h5M5.5 5h13L21 13v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-5z" };
+
+    // Item kinds (`UX12`): a linked object shows its kind by these.
+    out property <IconShape> task: { line: "M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4zM8 12l3 3 5-6" };
+    out property <IconShape> routine: { line: "M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3" };
+    out property <IconShape> goal: { line: "M5 22V4M5 4h12l-2.5 4.5L17 13H5" };
+    out property <IconShape> tracker: { line: "M5 20V11M12 20V5M19 20v-6" };
+    out property <IconShape> module: { line: "M12 2l9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10" };
+    out property <IconShape> details: { line: "M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M12 11v5M12 8h.01" };
+    out property <IconShape> stats: { line: "M3 3v18h18M8 16v-5M13 16V8M18 16v-3" };
+    out property <IconShape> read-all: { line: "M2 12l5 5L17 7M12 16l1 1L23 7" };
+    out property <IconShape> warning: { line: "M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M12 8v5M12 16h.01" };
+    // Someone waits for an approval (`D10`).
+    out property <IconShape> waiting: { line: "M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01" };
+
+    // Session controls.
+    out property <IconShape> start: { line: "M7 4l13 8-13 8z" };
+    out property <IconShape> pause: { line: "M6 4h4v16H6zM14 4h4v16h-4z" };
+    out property <IconShape> resume: { line: "M7 4l13 8-13 8z" };
+    out property <IconShape> stop: { line: "M8 5h8a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3z" };
+    out property <IconShape> plus-one: { line: "M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M12 8v8M8 12h8" };
+
+    // Text formats (editor toolbar).
+    out property <IconShape> bold: { line: "M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z" };
+    out property <IconShape> italic: { line: "M11 5h7M6 19h7M14.5 5l-5 14" };
+    out property <IconShape> strike: { line: "M16.5 7.5C15.8 5.9 14.1 5 12 5c-2.6 0-4.5 1.3-4.5 3.3 0 1.6 1.2 2.7 3.5 3.2M4 12h16M16 14c.4.5.6 1.1.6 1.8 0 2-1.9 3.2-4.6 3.2-2.3 0-4.1-1-4.8-2.8" };
+    out property <IconShape> code: { line: "M16 18l6-6-6-6M8 6l-6 6 6 6" };
+    out property <IconShape> heading-1: { line: "M3 6v12M11 6v12M3 12h8M16 11l3-2v9" };
+    out property <IconShape> heading-2: { line: "M3 6v12M11 6v12M3 12h8M15.5 11.5a2.5 2.5 0 1 1 4.4 1.6L15.5 18H21" };
+    out property <IconShape> heading-3: { line: "M3 6v12M11 6v12M3 12h8M16 9h4.5l-2.6 3.5a2.8 2.8 0 1 1-2.6 4" };
+    out property <IconShape> bullet-list: { line: "M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01" };
+    out property <IconShape> ordered-list: { line: "M10 6h11M10 12h11M10 18h11M3.5 5l1.5-1v5M3.2 15.3a1.4 1.4 0 1 1 2.5.9L3.2 20H6" };
+    out property <IconShape> task-list: { line: "M5 3h4a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM4.5 7l1.5 1.5 3-3M14 7h7M5 13h4a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2zM14 17h7" };
+    out property <IconShape> quote: { line: "M4 6v12M9 8h11M9 12h11M9 16h7" };
+    out property <IconShape> code-block: { line: "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM10 9l-3 3 3 3M14 9l3 3-3 3" };
+    out property <IconShape> table: { line: "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM3 9h18M3 15h18M9 3v18" };
+    out property <IconShape> add-row: { line: "M3 5h18M3 10h18M12 14v6M9 17h6" };
+    out property <IconShape> add-column: { line: "M5 3v18M10 3v18M14 12h6M17 9v6" };
+    out property <IconShape> delete-row: { line: "M3 5h18M3 10h18M9 17h6" };
+    out property <IconShape> delete-column: { line: "M5 3v18M10 3v18M14 12h6" };
+    out property <IconShape> delete-table: { line: "M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6" };
+}
+
+// Decorative: the control around it has the label for screen readers.
+export component Icon {
+    in property <IconShape> icon;
+    in property <length> size: 20px;
+    in property <color> color: Theme.ink-muted;
+    // Of the pen, on the grid. The design has 1.8 in menus and 2 to 2.2 on small buttons.
+    in property <float> weight: 1.8;
+
+    width: root.size;
+    height: root.size;
+
+    if root.icon.line != "": Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        commands: root.icon.line;
+        stroke: root.color;
+        stroke-width: root.size * root.weight / 24;
+        stroke-line-cap: round;
+        stroke-line-join: round;
+    }
+
+    if root.icon.dots != "": Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        commands: root.icon.dots;
+        fill: root.color;
+    }
+}

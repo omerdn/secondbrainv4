@@ -80,6 +80,9 @@ slint::spawn_local(async move {
 
 - Renk, yazı boyutu, aralık, köşe, gölge ve süreler tek yerdedir: [`design/tokens/tokens.css`](../design/tokens/tokens.css). Derleme (`crates/ui/build_theme.rs`) bunlardan `Theme`'i üretir; adlar aynıdır. Yeni değer oraya eklenir, ekrana sayı veya renk yazılmaz. Tanınmayan bir değer derlemeyi durdurur.
 - `.slint` içinde `import { Theme } from "theme.slint";`, sonra `Theme.ink`, `Theme.space-4`, `Theme.shadow-card.blur`. İki katmanlı gölge ve odak halkaları `-1` ve `-2` diye ayrılır. Üretilen dosya `target` içindedir; editörün Slint eklentisi onu bulamayabilir.
+- **Yazı tipleri** `crates/ui/fonts`'tadır ve programa gömülür: başlıkta Bricolage Grotesque, metinde Figtree (varsayılan), defterde Newsreader, kodda JetBrains Mono. Adları `Theme.font-*`'tan alınır. Hepsi OFL lisanslıdır, lisans metni yanındadır. Yeni bir kalınlık dosyasıyla birlikte `app.slint`'e eklenir. Emoji ve ₺ (Figtree'de yok) sistemden gelir; Windows bayrak emojisi yerine ülke kodu gösterir.
+- Slint satırın dışına taşan harfi keser. Newsreader'ın kendi satırı "İ" ve "Ğ" için alçaktır; defter metninde `line-height-factor: 1.7` (tasarımın değeri) verilir. `crates/ui/tests/fonts.rs` tasarımın satırlarında her harfe yer olduğunu denetler.
+- **Simgeler** `icons.slint`'tedir: `Icon { icon: Icons.delete; }`. Ekran çizimi değil anlamı ister; olmayan anlam derlenmez. `Icon` ekran okuyucuya görünmez, etiketi çevresindeki düğme taşır (`UX1`). Yeni simge 24 × 24 ızgarada, 1,8 kalınlıkta SVG yoludur; `crates/ui/tests/icons.rs` çizimin ızgarada kaldığını denetler.
 - `Theme.bg` gibi renkler tema değişince kendiliğinden değişir. Slint'in hazır bileşenleri (`std-widgets`) bu renkleri bilmez ve seçilen temayı değil sistemi izler; ekranlarda kullanılmaz.
 - `ThemeSwitch` (`crates/app`) tercihe ve saate göre `Appearance.look`'u seçer. Otomatik tema bir sonraki 07:00 veya 19:00 için tek bir zamanlayıcı kurar; cihaz uykudan uyanınca ve uygulama öne gelince saate yeniden bakar.
 
@@ -148,7 +151,7 @@ fn saving_shows_the_new_title() {
 
 - Öğeler erişilebilirlik etiketiyle bulunur; bulunamayan bir düğme ekran okuyucu için de eksiktir (`UX1`).
 - Bir ekran bilerek değiştiyse referansları `UPDATE_SCREENSHOTS=1 cargo test -p client-app --test screens` ile yenileyin ve resimlere bakıp commit'leyin. Fark çıkınca yeni resim ve farkın haritası `target/screenshots`'a yazılır; CI'da "screenshots" adıyla indirilir.
-- Referanslar macOS'ta üretilir. Sürüm, tarih gibi değişen şeyler testte sabitlenir.
+- Referanslar macOS'ta üretilir. Harf kenarları her macOS sürümünde biraz farklı yumuşatılır; karşılaştırma kenar piksellerinin en çok %1'inde küçük farkı kabul eder, başka hiçbir farkı etmez. Sürüm, tarih gibi değişen şeyler testte sabitlenir.
 - Olay döngüsü isteyen kod (`slint::spawn_local`) için `crates/app/tests/texts.rs` örnektir; o türden bir dosyada tek test olabilir.
 
 ## Yerel kontroller

@@ -1,4 +1,5 @@
 import { Texts } from "../../texts.slint";
+import { Icon, Icons } from "../../icons.slint";
 import { Theme } from "theme.slint";
 
 export struct TaskRow {
@@ -13,10 +14,29 @@ export component TasksScreen inherits VerticalLayout {
     alignment: start;
     spacing: Theme.space-2;
 
-    Text {
-        text: Texts.t("nav.tasks");
-        color: Theme.ink;
-        accessible-role: text;
+    HorizontalLayout {
+        alignment: start;
+        spacing: Theme.space-2;
+
+        VerticalLayout {
+            alignment: center;
+
+            Icon {
+                icon: Icons.task;
+                size: 28px;
+                color: Theme.type-gorev;
+            }
+        }
+
+        Text {
+            text: Texts.t("nav.tasks");
+            color: Theme.ink;
+            font-family: Theme.font-display;
+            font-size: Theme.text-page;
+            font-weight: 600;
+            letter-spacing: Theme.text-page * Theme.tracking-display;
+            accessible-role: text;
+        }
     }
 
     for row in TasksModel.rows: Text {

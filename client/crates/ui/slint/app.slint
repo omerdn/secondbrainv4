@@ -1,3 +1,19 @@
+// The fonts of the design language, inside the program (ADR-0031). A weight that is not here is drawn
+// as the nearest one. Characters they do not have, like emoji, come from the system.
+import "../fonts/BricolageGrotesque-Bold.ttf";
+import "../fonts/BricolageGrotesque-Medium.ttf";
+import "../fonts/BricolageGrotesque-SemiBold.ttf";
+import "../fonts/Figtree-Bold.ttf";
+import "../fonts/Figtree-Medium.ttf";
+import "../fonts/Figtree-Regular.ttf";
+import "../fonts/Figtree-SemiBold.ttf";
+import "../fonts/JetBrainsMono-Bold.ttf";
+import "../fonts/JetBrainsMono-Regular.ttf";
+import "../fonts/Newsreader-Italic.ttf";
+import "../fonts/Newsreader-Regular.ttf";
+import "../fonts/Newsreader-SemiBold.ttf";
+import "../fonts/Newsreader-SemiBoldItalic.ttf";
+
 import { Appearance, Look } from "appearance.slint";
 import { Texts } from "texts.slint";
 import { Theme } from "theme.slint";
@@ -12,6 +28,8 @@ export component AppWindow inherits Window {
     preferred-width: 1100px;
     preferred-height: 720px;
     background: Theme.bg;
+    default-font-family: Theme.font-body;
+    default-font-size: Theme.text-body;
 
     VerticalLayout {
         padding: Theme.space-6;
