@@ -970,6 +970,8 @@ Routune tasarım dili 1.0'ın (`design/`, `UX14`) Slint bileşenleri olarak kuru
   - Bağımlılık: T8.3.4
 - **T8.3.8** · Bileşen galerisi · design · S (#696)
   - Bağımlılık: T8.3.3, T8.3.4, T8.3.5, T8.3.6
+- **T8.3.9** · Başlık ve durum çubuğu seçilen temaya uyar · client · S (#782)
+  - Bağımlılık: T8.3.1
 
 ### E8.4 · Kabuk, hesap ve ortak akışlar (#667)
 Gezinme, giriş, ayarlar, arama ve tüm modüllerin kullandığı ortak pencereler.
