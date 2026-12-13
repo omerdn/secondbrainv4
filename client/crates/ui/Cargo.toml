@@ -15,3 +15,7 @@ slint.workspace = true
 
 [build-dependencies]
 slint-build.workspace = true
+
+[dev-dependencies]
+i-slint-core.workspace = true
+proptest.workspace = true

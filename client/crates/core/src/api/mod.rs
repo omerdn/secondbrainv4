@@ -160,15 +160,19 @@ impl Api {
         change: Change,
     ) -> Result<T, ApiError> {
         let key = submission.key_for(&change);
-        let result = self
-            .send(change.method, &change.path, &[], change.body, Some(&key))
-            .await;
-        match &result {
-            Ok(_) => submission.settled(),
-            Err(error) if error.is_refusal() => submission.settled(),
-            Err(_) => {}
-        }
+        let result = self.send_change(change, &key).await;
+        submission.answered(&result);
         result
+    }
+
+    /// One attempt to send a change; `key` comes from its [`Submission`].
+    pub(crate) async fn send_change<T: DeserializeOwned>(
+        &self,
+        change: Change,
+        key: &str,
+    ) -> Result<T, ApiError> {
+        let Change { method, path, body } = change;
+        self.send(method, &path, &[], body, Some(key)).await
     }
 
     async fn send<T: DeserializeOwned>(

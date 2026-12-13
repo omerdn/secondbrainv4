@@ -18,6 +18,8 @@ mod generated {
     slint::include_modules!();
 }
 
+pub mod rows;
+
 /// The window that holds the whole application.
 pub mod shell {
     pub use crate::generated::{AppWindow, TextValue, Texts};

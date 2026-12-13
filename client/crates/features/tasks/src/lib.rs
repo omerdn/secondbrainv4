@@ -3,7 +3,7 @@
 use client_ui::tasks::{TaskRow, TasksModel};
 use slint::{ModelRc, VecModel};
 
-/// Connects the screen to its data. Placeholder rows until the state layer exists (T8.2.5).
+/// Connects the screen to its data. Placeholder rows until the board is built (T8.5.1).
 pub fn attach(model: &TasksModel<'_>) {
     let rows = ["Görev 1", "Görev 2"].map(|title| TaskRow {
         title: title.into(),

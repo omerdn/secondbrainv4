@@ -42,5 +42,5 @@ required-features = ["end-to-end"]
 client-testing.workspace = true
 proptest.workspace = true
 tempfile.workspace = true
-tokio = { workspace = true, features = ["io-util"] }
+tokio = { workspace = true, features = ["io-util", "rt-multi-thread", "test-util"] }
 tracing-subscriber = { workspace = true, features = ["tracing-log"] }

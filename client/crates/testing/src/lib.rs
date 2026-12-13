@@ -5,6 +5,7 @@
 // Everything here runs inside tests, where a panic is the report.
 #![allow(clippy::expect_used, clippy::print_stderr, clippy::unwrap_used)]
 
+pub mod backend;
 mod clock;
 pub mod server;
 #[cfg(feature = "ui")]

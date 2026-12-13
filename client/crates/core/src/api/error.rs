@@ -38,7 +38,7 @@ pub struct ApiError {
 }
 
 impl ApiError {
-    pub(super) fn network() -> Self {
+    pub(crate) fn network() -> Self {
         Self::plain(Failure::Network, None, "no answer from the server")
     }
 
@@ -107,7 +107,7 @@ impl ApiError {
 
     /// Whether the server certainly refused the change. Otherwise it may have been applied, or is
     /// being applied now: `conflict` is also the answer while the first attempt still runs.
-    pub(super) fn is_refusal(&self) -> bool {
+    pub(crate) fn is_refusal(&self) -> bool {
         match self.failure {
             Failure::Network | Failure::Unexpected => false,
             Failure::Server(ErrorCode::Internal | ErrorCode::Conflict) => false,
