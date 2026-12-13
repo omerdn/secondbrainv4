@@ -5,14 +5,33 @@ mod android;
 mod texts;
 
 use client_core::i18n::{Locale, Localization};
+use client_core::preferences::DevicePreferences;
+use client_platform::folders::Folders;
+use client_platform::logs;
 use client_ui::shell::AppWindow;
 use client_ui::tasks::TasksModel;
 use slint::ComponentHandle;
 
 pub use texts::follow;
 
-/// Opens the window and runs until it is closed.
-pub fn run() -> Result<(), slint::PlatformError> {
+/// Opens the window and runs until it is closed. Without `folders` there is no log and the device's
+/// preferences are forgotten at the end.
+pub fn run(folders: Option<Folders>) -> Result<(), slint::PlatformError> {
+    if let Some(folders) = &folders {
+        // Nowhere to report it: the app works without a log.
+        let _ = logs::start(&folders.logs);
+    }
+    tracing::info!(version = client_core::VERSION, platform = ?client_platform::current(), "started");
+    let result = open(folders);
+    if let Err(error) = &result {
+        tracing::error!(%error, "the window could not be opened");
+    }
+    result
+}
+
+fn open(folders: Option<Folders>) -> Result<(), slint::PlatformError> {
+    // The theme is applied with T8.3.1, the selected tags with the strip.
+    let _preferences = DevicePreferences::load(folders.map(|folders| folders.preferences()));
     let localization = Localization::new(&client_platform::languages());
     let window = window(localization.current())?;
     follow(&window, &localization)?;
