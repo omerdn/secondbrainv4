@@ -95,8 +95,8 @@ fn account(locale: &str) -> CurrentUser {
 fn the_language_changes_while_the_window_is_open() {
     i_slint_backend_testing::init_integration_test_with_system_time();
     let localization = Localization::new(&["tr-TR".to_owned()]);
-    let window = AppWindow::new().unwrap();
-    client_app::texts::connect(&window, &localization).unwrap();
+    let window = client_app::window(localization.current()).unwrap();
+    client_app::follow(&window, &localization).unwrap();
     let shows = |window: &AppWindow, text: &str| {
         ElementHandle::find_by_accessible_label(window, text).count() == 1
     };

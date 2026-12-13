@@ -1,5 +1,6 @@
 //! A local server that gives scripted answers.
-#![allow(dead_code, unreachable_pub)] // Each test file uses a part of it.
+//!
+//! For a server that talks over `/ws`, see `crates/core/tests/connection.rs`.
 
 use std::sync::{Arc, Mutex};
 
@@ -14,6 +15,7 @@ pub const HANG_UP: &str = "";
 pub struct Received(pub String);
 
 impl Received {
+    /// The value of a header.
     pub fn header(&self, name: &str) -> Option<&str> {
         let head = self.0.split("\r\n\r\n").next().unwrap();
         head.lines()
@@ -23,6 +25,7 @@ impl Received {
             .map(|(_, value)| value)
     }
 
+    /// What came after the headers.
     pub fn body(&self) -> &str {
         self.0.split_once("\r\n\r\n").unwrap().1
     }
@@ -44,11 +47,13 @@ async fn read_request(stream: &mut TcpStream) -> Received {
     }
 }
 
+/// A complete answer with a JSON body.
 pub fn answer(status: u16, body: &str) -> String {
     let length = body.len();
     format!("HTTP/1.1 {status} X\r\nconnection: close\r\ncontent-length: {length}\r\n\r\n{body}")
 }
 
+/// An error as the server sends it.
 pub fn refusal(status: u16, code: &str) -> String {
     answer(
         status,

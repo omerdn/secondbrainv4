@@ -1,14 +1,12 @@
 //! What really goes over the wire (T8.2.3): requests are answered by a scripted local server.
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
-mod support;
-
 use client_core::api::{Api, Change, Failure, Nothing, Platform, Submission};
 use client_core::contracts::error::ErrorCode;
 use client_core::contracts::identity::{ClientKind, ForgotPasswordRequest, LoginRequest};
 use client_core::session::{Session, SessionState, Token};
+use client_testing::server::{HANG_UP, answer, refusal, serve};
 use serde_json::{Value, json};
-use support::{HANG_UP, answer, refusal, serve};
 
 fn api(origin: &str) -> Api {
     Api::new(origin, Platform::MacOs, Session::new()).unwrap()

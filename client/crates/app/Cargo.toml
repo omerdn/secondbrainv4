@@ -38,6 +38,7 @@ slint = { workspace = true, features = ["accessibility", "backend-winit", "rende
 slint = { workspace = true, features = ["backend-android-activity-06"] }
 
 [dev-dependencies]
+client-testing = { workspace = true, features = ["ui"] }
 i-slint-backend-testing.workspace = true
 serde_json.workspace = true
 toml.workspace = true

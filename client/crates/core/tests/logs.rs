@@ -2,16 +2,14 @@
 //! remembers per process whether anybody listens.
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
-mod support;
-
 use std::io::Write;
 use std::sync::{Arc, Mutex};
 
 use client_core::api::{Api, Change, Platform, Submission};
 use client_core::connection::{Connection, ConnectionState, Timing};
 use client_core::session::{Session, Token};
+use client_testing::server::{HANG_UP, answer, serve};
 use serde_json::{Value, json};
-use support::{HANG_UP, answer, serve};
 use tracing_subscriber::util::SubscriberInitExt;
 
 #[derive(Clone, Default)]

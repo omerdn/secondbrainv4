@@ -1,3 +1,6 @@
 [env]
 # Windows: use the assembled objects shipped with aws-lc (TLS), so that building needs no NASM.
 AWS_LC_SYS_PREBUILT_NASM = "1"
+# Lets tests find elements in a `slint!` window. The application's own files are compiled in
+# `client-ui`, which leaves this out of release builds.
+SLINT_EMIT_DEBUG_INFO = "1"
