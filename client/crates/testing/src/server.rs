@@ -31,7 +31,7 @@ impl Received {
     }
 }
 
-async fn read_request(stream: &mut TcpStream) -> Received {
+pub(crate) async fn read_request(stream: &mut TcpStream) -> Received {
     let mut bytes = Vec::new();
     loop {
         stream.read_buf(&mut bytes).await.unwrap();

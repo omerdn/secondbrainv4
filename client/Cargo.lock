@@ -854,6 +854,7 @@ dependencies = [
  "i-slint-backend-testing",
  "serde_json",
  "slint",
+ "tokio",
  "toml",
  "tracing",
 ]
@@ -909,18 +910,22 @@ version = "0.1.0"
 dependencies = [
  "chrono",
  "client-core",
+ "futures-util",
  "i-slint-backend-testing",
  "i-slint-core",
  "png",
  "serde_json",
  "slint",
  "tokio",
+ "tokio-tungstenite",
 ]
 
 [[package]]
 name = "client-ui"
 version = "0.1.0"
 dependencies = [
+ "i-slint-core",
+ "proptest",
  "slint",
  "slint-build",
 ]

@@ -8,6 +8,7 @@ pub mod connection;
 pub mod i18n;
 pub mod preferences;
 pub mod session;
+pub mod state;
 
 /// Requests, responses and `/ws` messages, shared with the server. Other crates reach them here.
 pub use contracts;

@@ -4,6 +4,8 @@ use reqwest::Method;
 use serde::Serialize;
 use uuid::Uuid;
 
+use super::ApiError;
+
 /// One request that changes something. It can only be sent through a [`Submission`], which is what
 /// gives it an idempotency key.
 #[derive(Clone, PartialEq, Eq)]
@@ -69,7 +71,7 @@ impl Submission {
     }
 
     /// The key for sending `change` now.
-    pub(super) fn key_for(&mut self, change: &Change) -> String {
+    pub(crate) fn key_for(&mut self, change: &Change) -> String {
         match &self.pending {
             Some((pending, key)) if pending == change => key.clone(),
             _ => {
@@ -80,9 +82,11 @@ impl Submission {
         }
     }
 
-    /// The change was applied or refused: the next one is a new operation.
-    pub(super) fn settled(&mut self) {
-        self.pending = None;
+    /// If the change was applied or refused, the next one is a new operation.
+    pub(crate) fn answered<T>(&mut self, result: &Result<T, ApiError>) {
+        if !matches!(result, Err(error) if !error.is_refusal()) {
+            self.pending = None;
+        }
     }
 }
 
@@ -107,7 +111,7 @@ mod tests {
         );
 
         let key = submission.key_for(&rename);
-        submission.settled();
+        submission.answered(&Ok(()));
         assert_ne!(submission.key_for(&rename), key);
     }
 }

@@ -36,6 +36,30 @@ Kurallar `crates/app/tests/workspace_layout.rs` ile korunur: bağımlılık yön
 - Testlerde `Timing` ile süreler kısaltılır; gerçek soketli örnekler `crates/core/tests/connection.rs`'dedir.
 - `log` crate'inin en ayrıntılı seviyesi derlemede kapalıdır: WebSocket kütüphanesi orada token'ı yazar.
 
+## Sunucu verisi (`client_core::state`, `client_ui::rows`)
+
+```rust
+// Sorgu bir kez, fonksiyon olarak yazılır; her ekran aynısını kullanır.
+fn task(id: Uuid) -> Query<Task> {
+    Query::new(format!("/tasks/{id}")).about(Topic::Item(id))
+}
+
+let mut observer = store.observe(&task(id));      // arayüz iş parçacığında çağrılabilir
+slint::spawn_local(async move {
+    while observer.changed().await {              // `false`: oturum değişti, ekran kapanır
+        let snapshot = observer.snapshot();       // veri + yükleniyor, hazır, tazeleniyor, hatalı
+        rows.set(/* (anahtar, satır) */);
+    }
+})?;
+```
+
+- Ekran veriyi saklamaz; `Observer`'ı açık kaldığı sürece tutar, kapanınca bırakır. Aynı sorguyu isteyenler tek isteği paylaşır. Kimsenin kullanmadığı veri 1 dakika sonra, oturum değişince her şey hemen silinir.
+- `Topic` verinin ne hakkında olduğunu söyler: `/ws` olayı ve kendi değişikliklerimiz aynı konudaki sorguları tazeletir. Canlı kanalın bildirmediği yeni bir veri türü için `Topic`'e değer eklenir. Tek bir nesnenin içeriği mutlaka `Topic::Item(id)` taşır; erişim kalkınca bununla silinir (`V10`).
+- Değişiklik `store.submit(&mut submission, Mutation::new(change).edit(&sorgu, …).affects([konu]))` ile gönderilir. `edit` sonucu hemen gösterir, hata olursa geri alınır. Düzenleme yeni gelen yanıtlara yeniden uygulanır; bu yüzden sonucu yazar ("bitti = evet"), farkı değil ("tersine çevir", "bir ekle").
+- Kabuk, pencere gizlenince ve uygulama arka plana geçince `set_visible(false)` çağırır; gizliyken veri tazelenmez.
+- Listeler `Rows` ile gösterilir: yeni listenin tamamı verilir, Slint'e yalnız farklar iletilir. Anahtar nesnenin kimliğidir, sırası değil.
+- Kendi durumunu taşıyan `session.timer` olayı sorguları tazeletmez; oturum özelliği onu `Connection::notices`'tan alır.
+
 ## Oturumun saklanması (`client_platform::session`)
 
 - Kabuk açılışta bir kez `keep(session, TokenStore::default())` çağırır: son oturumu geri getirir, sonra her girişi saklar, oturum bitince siler. Döndüğünde ilk ekran seçilebilir.
@@ -90,6 +114,7 @@ Testler ekran, ağ ya da gerçek saat beklemez. Araçlar `client-testing` crate'
 | Ne | Nasıl | Örnek |
 |---|---|---|
 | Sunucuyla konuşma | `server::serve(&[answer(200, "{}"), refusal(409, "conflict")])`: yanıtları yazılı yerel sunucu, gelen istekleri saklar | `crates/core/tests/api.rs` |
+| Verisi olan sunucu | `backend::Backend`: yola göre yanıt, bekletilen yanıt, `/ws` olayı, kopma, istek sayısı | `crates/core/tests/state.rs` |
 | Saat | Saate bakan kod `client_core::clock::Clock` alır; testte `TestClock::at("2026-12-13T09:30:00+03:00")`, `advance` ile ilerler | `crates/testing/src/clock.rs` |
 | Arayüz | `ui::start()`, sonra `ui::element(&window, "Etiket")`, `click`, `type_text`, `press`; animasyon ve zamanlayıcı `ui::advance` ile ilerler | `crates/testing/tests/ui.rs` |
 | Ekran görüntüsü | `ui::assert_screenshots(&window, env!("CARGO_MANIFEST_DIR"), "ad")`: Gündüz ve Akşam, geniş ve dar | `crates/app/tests/screens.rs` |

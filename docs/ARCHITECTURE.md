@@ -442,6 +442,10 @@ RECONNECTING ──(ok)──▶ ONLINE (+ tüm sorgular geçersiz kılınır ve
 - Veri **yalnız bellektedir**; diske yazılmaz (ADR-0003). Cihazda kalıcı olan yalnız oturum token'ı (güvenli depo) ve cihaz tercihleridir (tema, etiket filtresi, pencere konumu).
 - Ağ ve hesap işleri arka plandaki iş parçacıklarında yürür. Arayüz iş parçacığı beklemez; sonuçlar ona Slint'in olay döngüsü üzerinden iletilir.
 - Listeler arayüze **fark olarak** aktarılır (satır ekle, sil, değiştir). Böylece kaydırma konumu ve odak korunur, ekran baştan çizilmez.
+- Aynı sorgu için aynı anda tek istek gider; istek sürerken gelen olaylar, kaç tane olursa olsun, bir istek daha doğurur. Yeniden bağlanınca yoldaki eski istekler beklenmeden bırakılır.
+- İyimser düzenleme, sunucunun yanıtından ayrı bir katmanda durur ve her yeni yanıta yeniden uygulanır. Hata olursa yalnız o düzenleme kalkar; başarılı olursa, değişikliği içeren yanıt gelene kadar kalır.
+- Okuma istekleri geçici hatada en çok iki kez kendiliğinden yinelenir. 403 ve 404 yanıtı ile `AccessLost`, eldeki içeriği siler (`V10`).
+- Kimsenin kullanmadığı veri 1 dakika sonra, oturum değişince hepsi hemen silinir.
 - Boştayken iş yapılmaz: sürekli çalışan zamanlayıcı ve animasyon bulunmaz; görünmeyen pencere veri tazelemez.
 - Mutasyonlar otomatik tekrarlanmaz. Kullanıcı başarısız bir gönderimi aynı içerikle yinelerse aynı idempotency key kullanılır. İçerik değişirse veya sunucu işlemi kesin olarak reddettiyse (ör. 403, 422) sonraki gönderim yeni bir işlemdir ve yeni anahtar alır; yoksa sunucu, reddin nedeni ortadan kalksa da 24 saat aynı yanıtı verir.
 - Yanıt en çok 30 sn beklenir; süre dolarsa işlem hata ile biter (`BP3`). Sunucu token'ı reddederse oturumu `core` tek noktadan kapatır; kabuk bunu dinleyip giriş ekranını açar.

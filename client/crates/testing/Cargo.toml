@@ -21,8 +21,10 @@ i-slint-backend-testing = { workspace = true, optional = true, features = ["rend
 i-slint-core = { workspace = true, optional = true }
 png = { workspace = true, optional = true }
 serde_json.workspace = true
+futures-util.workspace = true
 slint = { workspace = true, optional = true }
-tokio = { workspace = true, features = ["io-util", "macros", "net", "rt"] }
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "sync", "time"] }
+tokio-tungstenite.workspace = true
 
 [[test]]
 name = "ui"
