@@ -30,4 +30,17 @@ export global Texts {
     public pure function count(key: string, count: int, values: [TextValue]) -> string {
         return root.lookup-count(root.language, key, count, values);
     }
+
+    pure callback uppercase(language: string, text: string) -> string;
+    pure callback initials-of(language: string, name: string) -> string;
+
+    // Capitals by the rules of the language; Slint's own `to-uppercase` turns "i" into "I".
+    public pure function upper(text: string) -> string {
+        return root.uppercase(root.language, text);
+    }
+
+    // One or two letters for a person without a picture.
+    public pure function initials(name: string) -> string {
+        return root.initials-of(root.language, name);
+    }
 }

@@ -9,6 +9,7 @@ use std::{env, fs};
 mod theme;
 
 const TOKENS: &str = "../../../design/tokens/tokens.css";
+const COMPONENTS: &str = "tests/components.slint";
 
 fn main() -> Result<(), slint_build::CompileError> {
     println!("cargo::rerun-if-changed={TOKENS}");
@@ -17,15 +18,23 @@ fn main() -> Result<(), slint_build::CompileError> {
     let tokens = fs::read_to_string(TOKENS).expect("design/tokens/tokens.css");
     fs::write(out.join("theme.slint"), theme::theme(&tokens)).expect("OUT_DIR can be written");
 
-    let config = slint_build::CompilerConfiguration::new()
-        .with_style("fluent".into())
-        // `theme.slint` is in the first one and finds `appearance.slint` in the second.
-        .with_include_paths(vec![
-            out,
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("slint"),
-        ])
-        // Lets tests find elements by their label; left out of release builds.
-        .with_debug_info(env::var("PROFILE").is_ok_and(|profile| profile == "debug"))
-        .embed_resources(slint_build::EmbedResourcesKind::EmbedFiles);
-    slint_build::compile_with_config("slint/app.slint", config)
+    let debug = env::var("PROFILE").is_ok_and(|profile| profile == "debug");
+    let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let config = || {
+        slint_build::CompilerConfiguration::new()
+            .with_style("fluent".into())
+            // `theme.slint` is in the first one and finds `appearance.slint` in the second.
+            .with_include_paths(vec![out.clone(), manifest_dir.join("slint")])
+            // Lets tests find elements by their label; left out of release builds.
+            .with_debug_info(debug)
+            .embed_resources(slint_build::EmbedResourcesKind::EmbedFiles)
+    };
+    if debug {
+        // The window of `tests/components.rs`.
+        println!("cargo::rerun-if-changed={COMPONENTS}");
+        println!("cargo::rerun-if-changed=slint");
+        let code = out.join("components.rs");
+        slint_build::compile_with_output_path(manifest_dir.join(COMPONENTS), code, config())?;
+    }
+    slint_build::compile_with_config("slint/app.slint", config())
 }

@@ -22,6 +22,21 @@ impl Language {
             Self::English => text.to_uppercase(),
         }
     }
+
+    /// Initials of the first and the last word, for a person without a picture; `?` for nobody.
+    pub fn initials(self, name: &str) -> String {
+        let mut words = name.split_whitespace();
+        let letters: String = [words.next(), words.next_back()]
+            .into_iter()
+            .flatten()
+            .filter_map(|word| word.chars().next())
+            .collect();
+        if letters.is_empty() {
+            "?".to_owned()
+        } else {
+            self.uppercase(&letters)
+        }
+    }
 }
 
 /// Whether `text` contains what the user typed, ignoring case. Titles mix languages, so all four
@@ -46,6 +61,16 @@ mod tests {
         assert_eq!(tr.uppercase("ığdır izmir şçöü"), "IĞDIR İZMİR ŞÇÖÜ");
         assert_eq!(Language::English.lowercase("IDEA"), "idea");
         assert_eq!(Language::English.uppercase("idea"), "IDEA");
+    }
+
+    #[test]
+    fn a_person_has_up_to_two_initials() {
+        let tr = Language::Turkish;
+        assert_eq!(tr.initials("ilker şahin"), "İŞ");
+        assert_eq!(tr.initials(" Ada  Augusta Lovelace "), "AL");
+        assert_eq!(tr.initials("ömer"), "Ö");
+        assert_eq!(tr.initials("  "), "?");
+        assert_eq!(Language::English.initials("ian"), "I");
     }
 
     #[test]

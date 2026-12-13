@@ -1,0 +1,87 @@
+import { Pressable } from "pressable.slint";
+import { Shadow, Theme } from "theme.slint";
+
+export enum CardShape {
+    card,
+    // On a board: smaller corners and padding.
+    board,
+    // As large as a window.
+    window,
+}
+
+component CardFace inherits Rectangle {
+    in property <CardShape> shape;
+    // Invites to something new; at most one on a screen.
+    in property <bool> accent;
+    in property <bool> lifted;
+    in property <bool> held;
+    out property <length> padding-x: root.shape == CardShape.board ? 14px : Theme.space-6;
+    out property <length> padding-y: root.shape == CardShape.board ? 12px : Theme.space-6;
+
+    property <Shadow> shadow: !root.lifted ? Theme.shadow-card
+        : root.shape == CardShape.board ? Theme.shadow-board-hover
+        : Theme.shadow-card-hover;
+
+    border-radius: root.shape == CardShape.board ? Theme.radius-card-sm : root.shape == CardShape.window ? Theme.radius-xl : Theme.radius-lg;
+    border-width: root.accent ? 0px : 1px;
+    border-color: root.lifted ? Theme.border-strong : Theme.border;
+    background: root.accent ? (root.held ? Theme.primary-soft-active : root.lifted ? Theme.primary-soft-hover : Theme.primary-soft) : Theme.surface;
+    drop-shadow-offset-y: root.shadow.y;
+    drop-shadow-blur: root.shadow.blur;
+    drop-shadow-color: root.accent ? transparent : root.shadow.color;
+    transform-scale: root.held ? 0.99 : 1;
+    animate background, border-color, transform-scale {
+        duration: Theme.dur-fast;
+        easing: Theme.ease-out;
+    }
+}
+
+// A flat surface around its children.
+export component Card {
+    in property <CardShape> shape <=> face.shape;
+    in property <bool> accent <=> face.accent;
+
+    min-width: content.min-width;
+    preferred-width: content.preferred-width;
+    min-height: content.min-height;
+    preferred-height: content.preferred-height;
+
+    face := CardFace {
+        content := VerticalLayout {
+            padding-left: face.padding-x;
+            padding-right: face.padding-x;
+            padding-top: face.padding-y;
+            padding-bottom: face.padding-y;
+
+            @children
+        }
+    }
+}
+
+// A card that opens something. Buttons inside it work on their own. `label` is what a screen reader
+// says.
+export component CardButton inherits Pressable {
+    in property <CardShape> shape <=> face.shape;
+    in property <bool> accent <=> face.accent;
+
+    radius: face.border-radius;
+    min-width: content.min-width;
+    preferred-width: content.preferred-width;
+    min-height: content.min-height;
+    preferred-height: content.preferred-height;
+
+    face := CardFace {
+        lifted: root.has-hover;
+        held: root.held;
+        opacity: root.enabled ? 1 : 0.5;
+
+        content := VerticalLayout {
+            padding-left: face.padding-x;
+            padding-right: face.padding-x;
+            padding-top: face.padding-y;
+            padding-bottom: face.padding-y;
+
+            @children
+        }
+    }
+}

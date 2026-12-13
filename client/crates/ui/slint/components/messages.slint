@@ -1,0 +1,161 @@
+import { Icon, Icons, IconShape } from "../icons.slint";
+import { Button, ButtonKind, ButtonSize } from "button.slint";
+import { AppText, TextStep, TextTone } from "text.slint";
+import { Theme } from "theme.slint";
+
+// An empty place is a beginning: what it is, why or what next, and one thing to do.
+export component EmptyState {
+    in property <IconShape> icon;
+    in property <string> title;
+    in property <string> description;
+    in property <string> action;
+    in property <ButtonKind> action-kind: ButtonKind.primary;
+    // A fresh start; otherwise it stays quiet.
+    in property <bool> fresh;
+    // With a card around it.
+    in property <bool> framed;
+    callback action-clicked();
+
+    min-width: content.min-width;
+    min-height: content.min-height;
+    preferred-width: content.preferred-width;
+    preferred-height: content.preferred-height;
+
+    Rectangle {
+        border-radius: Theme.radius-xl;
+        border-width: root.framed ? 1px : 0px;
+        border-color: Theme.border;
+        background: root.framed ? Theme.surface : transparent;
+
+        content := VerticalLayout {
+            alignment: center;
+            padding: Theme.space-6;
+            padding-top: Theme.space-8;
+            padding-bottom: Theme.space-8;
+            spacing: 10px;
+
+            HorizontalLayout {
+                alignment: center;
+
+                Rectangle {
+                    width: 48px;
+                    height: 48px;
+                    border-radius: 14px;
+                    background: root.fresh ? Theme.primary-soft : Theme.surface-2;
+
+                    Icon {
+                        icon: root.icon;
+                        size: 24px;
+                        color: root.fresh ? Theme.primary : Theme.ink-muted;
+                    }
+                }
+            }
+
+            AppText {
+                text: root.title;
+                step: TextStep.item;
+                font-weight: 700;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+            }
+
+            if root.description != "": HorizontalLayout {
+                alignment: center;
+
+                AppText {
+                    text: root.description;
+                    step: TextStep.small;
+                    tone: TextTone.muted;
+                    horizontal-alignment: center;
+                    wrap: word-wrap;
+                    max-width: 384px;
+                }
+            }
+
+            if root.action != "": HorizontalLayout {
+                alignment: center;
+                padding-top: 6px;
+
+                Button {
+                    text: root.action;
+                    kind: root.action-kind;
+                    size: ButtonSize.dense;
+                    clicked => {
+                        root.action-clicked();
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Tells a rule next to a field at the moment it is broken, and goes away by itself (PRD `UX2`). What
+// must not be missed stays visible instead.
+export component InlineWarning {
+    in property <string> message;
+    out property <bool> shown;
+    property <float> progress: root.shown ? 1 : 0;
+
+    // The rule was broken.
+    public function show() {
+        root.shown = true;
+        hold.restart();
+    }
+
+    // The rule is kept again.
+    public function dismiss() {
+        root.shown = false;
+    }
+
+    animate progress {
+        duration: root.shown ? 300ms : Theme.dur-fast;
+        easing: Theme.ease-out;
+    }
+    vertical-stretch: 0;
+
+    hold := Timer {
+        interval: 3s;
+        running: root.shown;
+        triggered => {
+            root.shown = false;
+        }
+    }
+
+    VerticalLayout {
+        if root.progress > 0: Rectangle {
+            opacity: root.progress;
+            border-radius: Theme.radius-xs;
+            background: Theme.amber-soft;
+            accessible-role: text;
+            accessible-label: root.message;
+            accessible-live-region: polite;
+            // A small shake catches the eye.
+
+            HorizontalLayout {
+                padding: 4px;
+                padding-left: 8px + (root.shown ? 3px * sin(root.progress * 720deg) : 0px);
+                padding-right: 8px;
+                spacing: 6px;
+
+                VerticalLayout {
+                    padding-top: 3px;
+                    alignment: start;
+
+                    Icon {
+                        icon: Icons.warning;
+                        size: 14px;
+                        color: Theme.amber-icon;
+                    }
+                }
+
+                AppText {
+                    text: root.message;
+                    step: TextStep.meta;
+                    wrap: word-wrap;
+                    horizontal-stretch: 1;
+                    accessible-role: none;
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,303 @@
+import { Icon, Icons, IconShape } from "../icons.slint";
+import { FocusRing, Pressable, Touch } from "pressable.slint";
+import { AppText, Lines } from "text.slint";
+import { Theme } from "theme.slint";
+
+export enum CheckState {
+    off,
+    on,
+    // Some of what it stands for.
+    partly,
+}
+
+// These components do not change themselves: `toggled` says what is wanted, and the owner of the
+// value sets it. So a value that comes from the server is never out of step.
+export component Checkbox inherits Pressable {
+    in property <string> text;
+    // `label` is then what a screen reader says.
+    in property <bool> hide-text;
+    in property <CheckState> state;
+    callback toggled(on: bool);
+
+    property <bool> filled: root.state != CheckState.off;
+
+    label: root.text;
+    radius: 6px;
+    min-width: content.min-width;
+    preferred-width: content.preferred-width;
+    height: Theme.control-h;
+    accessible-role: checkbox;
+    accessible-checkable: true;
+    accessible-checked: root.state == CheckState.on;
+    clicked => {
+        root.toggled(root.state != CheckState.on);
+    }
+
+    content := HorizontalLayout {
+        padding-left: root.hide-text ? 12px : 0px;
+        padding-right: self.padding-left;
+        spacing: 12px;
+
+        VerticalLayout {
+            alignment: center;
+
+            Rectangle {
+                width: 20px;
+                height: 20px;
+                border-radius: 6px;
+                border-width: root.filled ? 0px : 2px;
+                border-color: root.has-hover ? Theme.primary : Theme.ink-disabled;
+                background: root.filled ? (root.held ? Theme.primary-active : root.has-hover ? Theme.primary-hover : Theme.primary)
+                    : root.held ? Theme.primary-soft
+                    : transparent;
+                opacity: root.enabled ? 1 : 0.5;
+                animate background, border-color {
+                    duration: Theme.dur-fast;
+                    easing: Theme.ease-out;
+                }
+
+                if root.state == CheckState.on: Icon {
+                    icon: Icons.confirm;
+                    size: 14px;
+                    weight: 3;
+                    color: Theme.on-primary;
+                }
+
+                if root.state == CheckState.partly: Rectangle {
+                    width: 10px;
+                    height: 2.5px;
+                    border-radius: 1.25px;
+                    background: Theme.on-primary;
+                }
+            }
+        }
+
+        if !root.hide-text: AppText {
+            text: root.text;
+            color: root.enabled ? Theme.ink : Theme.ink-inactive;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+            accessible-role: none;
+        }
+    }
+}
+
+// For what takes effect at once.
+export component Switch inherits Pressable {
+    in property <string> text;
+    in property <bool> hide-text;
+    in property <bool> on;
+    callback toggled(on: bool);
+
+    label: root.text;
+    radius: Theme.radius-sm;
+    min-width: content.min-width;
+    preferred-width: content.preferred-width;
+    height: Theme.control-h;
+    accessible-role: switch;
+    accessible-checkable: true;
+    accessible-checked: root.on;
+    clicked => {
+        root.toggled(!root.on);
+    }
+
+    content := HorizontalLayout {
+        spacing: 12px;
+
+        if !root.hide-text: AppText {
+            text: root.text;
+            color: root.enabled ? Theme.ink : Theme.ink-inactive;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+            accessible-role: none;
+        }
+
+        VerticalLayout {
+            alignment: center;
+
+            Rectangle {
+                width: 48px;
+                height: 28px;
+                border-radius: 14px;
+                background: root.on ? (root.held ? Theme.primary-active : root.has-hover ? Theme.primary-hover : Theme.primary)
+                    : root.held ? Theme.ink-disabled
+                    : root.has-hover ? Theme.border-hover
+                    : Theme.border-strong;
+                opacity: root.enabled ? 1 : 0.5;
+                animate background {
+                    duration: Theme.dur-fast;
+                    easing: Theme.ease-out;
+                }
+
+                Rectangle {
+                    x: root.on ? 23px : 3px;
+                    width: 22px;
+                    height: 22px;
+                    border-radius: 11px;
+                    background: Theme.switch-knob;
+                    animate x {
+                        duration: Theme.dur-fast;
+                        easing: Theme.ease-out;
+                    }
+                }
+            }
+        }
+    }
+}
+
+export struct TabItem {
+    text: string,
+    icon: IconShape,
+}
+
+// One of a few views or choices. Tab goes to the chosen one, the arrow keys change it.
+export component Tabs {
+    // What is chosen here, for screen readers.
+    in property <string> label;
+    in property <[TabItem]> items;
+    in property <int> current;
+    in property <bool> enabled: true;
+    // They share the whole width.
+    in property <bool> fill;
+    callback selected(index: int);
+
+    function go(index: int) {
+        if root.enabled && index >= 0 && index < root.items.length && index != root.current {
+            root.selected(index);
+        }
+    }
+
+    forward-focus: keys;
+    height: track.padding * 2 + (root.fill ? 40px : 36px);
+    min-width: track.min-width;
+    preferred-width: track.preferred-width;
+    horizontal-stretch: root.fill ? 1 : 0;
+    accessible-role: tab-list;
+    accessible-label: root.label;
+    accessible-enabled: root.enabled;
+    accessible-delegate-focus: root.current;
+
+    keys := FocusScope {
+        enabled: root.enabled;
+        focus-on-click: false;
+        x: 0px;
+        width: 0px;
+        key-pressed(event) => {
+            if event.text == Key.LeftArrow || event.text == Key.UpArrow {
+                root.go(root.current - 1);
+                return accept;
+            }
+            if event.text == Key.RightArrow || event.text == Key.DownArrow {
+                root.go(root.current + 1);
+                return accept;
+            }
+            if event.text == Key.Home {
+                root.go(0);
+                return accept;
+            }
+            if event.text == Key.End {
+                root.go(root.items.length - 1);
+                return accept;
+            }
+            return reject;
+        }
+    }
+
+    Rectangle {
+        border-radius: Theme.radius-md;
+        background: Theme.segmented-bg;
+        opacity: root.enabled ? 1 : 0.5;
+
+        track := HorizontalLayout {
+            padding: 4px;
+
+            for item[index] in root.items: tab := TouchArea {
+                property <bool> chosen: index == root.current;
+                property <bool> held: self.pressed || around.pressed;
+                property <color> ink: tab.chosen ? Theme.ink : Theme.ink-muted;
+
+                enabled: root.enabled;
+                mouse-cursor: pointer;
+                horizontal-stretch: root.fill ? 1 : 0;
+                min-width: content.min-width;
+                preferred-width: content.preferred-width;
+                accessible-role: AccessibleRole.tab;
+                accessible-label: item.text;
+                accessible-enabled: root.enabled;
+                accessible-item-selectable: true;
+                accessible-item-selected: tab.chosen;
+                accessible-item-index: index;
+                accessible-item-count: root.items.length;
+                accessible-action-default => {
+                    root.go(index);
+                }
+                clicked => {
+                    root.go(index);
+                }
+
+                // The track around it belongs to the finger as well.
+                around := TouchArea {
+                    enabled: root.enabled && Touch.finger;
+                    y: (parent.height - self.height) / 2;
+                    height: max(parent.height, Touch.target);
+                    clicked => {
+                        root.go(index);
+                    }
+                }
+
+                Rectangle {
+                    border-radius: 9px;
+                    background: tab.chosen ? Theme.surface
+                        : tab.held ? Theme.surface-pressed
+                        : tab.has-hover ? Theme.surface-2
+                        : transparent;
+                    drop-shadow-offset-y: Theme.shadow-segment.y;
+                    drop-shadow-blur: Theme.shadow-segment.blur;
+                    drop-shadow-color: tab.chosen ? Theme.shadow-segment.color : transparent;
+                    animate background {
+                        duration: Theme.dur-fast;
+                        easing: Theme.ease-out;
+                    }
+
+                    content := HorizontalLayout {
+                        alignment: center;
+                        spacing: 6px;
+                        padding-left: root.fill ? 4px : 12px;
+                        padding-right: self.padding-left;
+
+                        if item.icon.line != "" || item.icon.dots != "": VerticalLayout {
+                            alignment: center;
+
+                            Icon {
+                                icon: item.icon;
+                                size: 16px;
+                                weight: 2;
+                                color: tab.ink;
+                            }
+                        }
+
+                        Text {
+                            text: item.text;
+                            color: tab.ink;
+                            font-family: Theme.font-body;
+                            font-size: Theme.text-small;
+                            font-weight: 600;
+                            line-height-factor: Lines.factor(Theme.text-small, Theme.leading-small);
+                            vertical-alignment: center;
+                            overflow: elide;
+                            accessible-role: none;
+                        }
+                    }
+                }
+
+                if keys.has-focus && tab.chosen: FocusRing {
+                    width: 100%;
+                    height: 100%;
+                    radius: 9px;
+                }
+            }
+        }
+    }
+}

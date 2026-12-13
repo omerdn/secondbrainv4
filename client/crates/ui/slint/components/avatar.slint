@@ -1,0 +1,54 @@
+import { Texts } from "../texts.slint";
+import { AppText, TextStep, TextTone } from "text.slint";
+import { Theme } from "theme.slint";
+
+export enum AvatarSize {
+    // 24 px
+    small,
+    // 40 px
+    regular,
+    // 64 px
+    large,
+}
+
+// A person: the picture, or the initials as long as there is none.
+export component Avatar {
+    in property <string> name;
+    in property <image> picture;
+    in property <AvatarSize> size: AvatarSize.regular;
+
+    width: root.size == AvatarSize.small ? 24px : root.size == AvatarSize.large ? 64px : 40px;
+    height: self.width;
+    accessible-role: image;
+    accessible-label: root.name;
+
+    Rectangle {
+        border-radius: self.width / 2;
+        background: Theme.surface;
+        clip: true;
+
+        if root.picture.width > 0: Image {
+            width: 100%;
+            height: 100%;
+            source: root.picture;
+            image-fit: cover;
+            accessible-role: none;
+        }
+
+        if root.picture.width == 0: AppText {
+            text: Texts.initials(root.name);
+            step: root.size == AvatarSize.large ? TextStep.section : root.size == AvatarSize.small ? TextStep.label : TextStep.small;
+            font-size: root.size == AvatarSize.small ? 10px : root.size == AvatarSize.large ? Theme.text-section : Theme.text-small;
+            font-weight: 600;
+            tone: TextTone.muted;
+            accessible-role: none;
+        }
+    }
+
+    // Above the picture.
+    Rectangle {
+        border-radius: self.width / 2;
+        border-width: 1px;
+        border-color: Theme.border;
+    }
+}

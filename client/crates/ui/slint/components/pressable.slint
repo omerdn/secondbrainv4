@@ -1,0 +1,100 @@
+import { Theme } from "theme.slint";
+
+export global Touch {
+    // Whether a finger is used; then everything that can be pressed is at least `target` large.
+    in property <bool> finger: Platform.os == OperatingSystemType.android || Platform.os == OperatingSystemType.ios;
+    out property <length> target: Theme.control-h;
+}
+
+// The ring around what the keyboard is on. Outside its parent, so it moves nothing.
+export component FocusRing {
+    in property <length> radius;
+    in property <bool> danger;
+
+    Rectangle {
+        x: -4px;
+        y: -4px;
+        width: root.width + 8px;
+        height: root.height + 8px;
+        border-radius: root.radius + 4px;
+        border-width: 2px;
+        border-color: root.danger ? Theme.danger : Theme.primary;
+    }
+
+    Rectangle {
+        x: -2px;
+        y: -2px;
+        width: root.width + 4px;
+        height: root.height + 4px;
+        border-radius: root.radius + 2px;
+        border-width: 2px;
+        border-color: Theme.surface;
+    }
+}
+
+// Behaviour of everything that can be pressed: mouse, finger, keyboard and screen reader. How it
+// looks is up to the component; it has a look for `has-hover`, `held` and `!enabled`, and the ring.
+//
+// A click does not take the focus, so the ring is only seen by who uses the keyboard.
+export component Pressable inherits TouchArea {
+    // What a screen reader says.
+    in property <string> label;
+    in property <length> radius: Theme.radius-md;
+    in property <bool> danger;
+    out property <bool> held: self.pressed || around.pressed;
+    out property <bool> focused: keys.has-focus;
+    // For `KeyEvent`s other than Space and Enter.
+    callback key-pressed(event: KeyEvent) -> EventResult;
+
+    mouse-cursor: pointer;
+    forward-focus: keys;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-enabled: root.enabled;
+    accessible-action-default => {
+        if root.enabled {
+            root.clicked();
+        }
+    }
+    key-pressed(event) => {
+        return reject;
+    }
+
+    // Finger sized, also when the component is drawn smaller.
+    around := TouchArea {
+        enabled: root.enabled && Touch.finger;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: max(parent.width, Touch.target);
+        height: max(parent.height, Touch.target);
+        clicked => {
+            root.clicked();
+        }
+    }
+
+    keys := FocusScope {
+        enabled: root.enabled;
+        focus-on-click: false;
+        x: 0px;
+        width: 0px;
+        key-pressed(event) => {
+            if event.text == Key.Space || event.text == Key.Return {
+                // Holding the key down is still one press.
+                if !event.repeat {
+                    root.clicked();
+                }
+                return accept;
+            }
+            return root.key-pressed(event);
+        }
+    }
+
+    @children
+
+    if root.focused: FocusRing {
+        width: 100%;
+        height: 100%;
+        radius: root.radius;
+        danger: root.danger;
+    }
+}

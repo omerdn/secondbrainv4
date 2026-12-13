@@ -25,6 +25,10 @@ fn uses(source: &str) -> Vec<(&str, &str)> {
 }
 
 fn check(function: &str, argument: &str) -> Result<(), String> {
+    // These change a text they are given.
+    if ["upper", "initials"].contains(&function) {
+        return Ok(());
+    }
     let name = argument
         .strip_prefix('"')
         .and_then(|rest| rest.strip_suffix('"'))

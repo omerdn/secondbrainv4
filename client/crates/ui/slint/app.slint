@@ -1,20 +1,5 @@
-// The fonts of the design language, inside the program (ADR-0031). A weight that is not here is drawn
-// as the nearest one. Characters they do not have, like emoji, come from the system.
-import "../fonts/BricolageGrotesque-Bold.ttf";
-import "../fonts/BricolageGrotesque-Medium.ttf";
-import "../fonts/BricolageGrotesque-SemiBold.ttf";
-import "../fonts/Figtree-Bold.ttf";
-import "../fonts/Figtree-Medium.ttf";
-import "../fonts/Figtree-Regular.ttf";
-import "../fonts/Figtree-SemiBold.ttf";
-import "../fonts/JetBrainsMono-Bold.ttf";
-import "../fonts/JetBrainsMono-Regular.ttf";
-import "../fonts/Newsreader-Italic.ttf";
-import "../fonts/Newsreader-Regular.ttf";
-import "../fonts/Newsreader-SemiBold.ttf";
-import "../fonts/Newsreader-SemiBoldItalic.ttf";
-
 import { Appearance, Look } from "appearance.slint";
+import { AppText } from "components/text.slint";
 import { Texts } from "texts.slint";
 import { Theme } from "theme.slint";
 import { TasksScreen, TasksModel } from "features/tasks/tasks.slint";
@@ -37,10 +22,8 @@ export component AppWindow inherits Window {
         padding-bottom: Theme.space-6 + root.safe-area-insets.bottom;
         spacing: Theme.space-4;
 
-        Text {
+        AppText {
             text: "Routune \{root.version}";
-            color: Theme.ink;
-            accessible-role: text;
         }
 
         TasksScreen {

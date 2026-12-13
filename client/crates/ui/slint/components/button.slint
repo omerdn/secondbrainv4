@@ -1,0 +1,222 @@
+import { Icon, IconShape } from "../icons.slint";
+import { Pressable } from "pressable.slint";
+import { Lines } from "text.slint";
+import { Theme } from "theme.slint";
+
+export enum ButtonKind {
+    // One in an area.
+    primary,
+    secondary,
+    // Can be ignored, like "Vazgeç".
+    quiet,
+    // Pressed again and again, like +1.
+    soft,
+    // The last word in a question, like "Kalıcı olarak sil".
+    danger,
+    // Starts something dangerous, like "Çöpe at".
+    danger-quiet,
+}
+
+export enum ButtonSize {
+    // 44 px
+    regular,
+    // 40 px, in full lists
+    dense,
+    // 36 px, in windows
+    small,
+}
+
+struct ButtonLook {
+    fill: color,
+    ink: color,
+    line: color,
+}
+
+// Turns as long as it is there; only while something is being waited for.
+export component Spinner {
+    in property <length> size: 16px;
+    in property <color> color: Theme.ink-muted;
+
+    width: root.size;
+    height: root.size;
+
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        commands: "M12 3a9 9 0 1 0 9 9";
+        stroke: root.color;
+        stroke-width: root.size * 2.5 / 24;
+        stroke-line-cap: round;
+        transform-rotation: mod(animation-tick(), 1s) / 1s * 360deg;
+    }
+}
+
+export component Button inherits Pressable {
+    in property <string> text;
+    in property <ButtonKind> kind: ButtonKind.primary;
+    in property <ButtonSize> size: ButtonSize.regular;
+    in property <IconShape> icon;
+    // Waits for an answer; cannot be pressed meanwhile.
+    in property <bool> loading;
+    // "Kaydediliyor"; without it the text stays.
+    in property <string> loading-text;
+    // Use this one, not `enabled`.
+    in property <bool> disabled;
+
+    property <bool> hovered: self.has-hover;
+    property <bool> small-text: root.size != ButtonSize.regular;
+    property <length> font-size: root.small-text ? Theme.text-small : Theme.text-body;
+    property <string> shown: root.loading && root.loading-text != "" ? root.loading-text : root.text;
+
+    // Value for value the sheet `EtkilesimDurumlari`.
+    property <ButtonLook> primary: root.disabled ? { fill: Theme.primary-disabled, ink: Theme.on-primary-disabled }
+        : root.held ? { fill: Theme.primary-active, ink: Theme.on-primary }
+        : root.hovered ? { fill: Theme.primary-hover, ink: Theme.on-primary }
+        : { fill: Theme.primary, ink: Theme.on-primary };
+    property <ButtonLook> secondary: root.disabled ? { fill: Theme.bg, ink: Theme.ink-inactive, line: Theme.segmented-bg }
+        : root.held ? { fill: Theme.surface-pressed, ink: Theme.ink, line: Theme.border-strong }
+        : root.hovered ? { fill: Theme.surface-2, ink: Theme.ink, line: Theme.border-strong }
+        : { fill: Theme.surface, ink: Theme.ink, line: Theme.border };
+    property <ButtonLook> quiet: root.disabled ? { ink: Theme.ink-disabled }
+        : root.held ? { fill: Theme.surface-pressed, ink: Theme.ink }
+        : root.hovered ? { fill: Theme.surface-2, ink: Theme.ink }
+        : { ink: Theme.ink-muted };
+    property <ButtonLook> soft: root.disabled ? { fill: Theme.primary-disabled, ink: Theme.on-primary-disabled }
+        : root.held ? { fill: Theme.primary-soft-active, ink: Theme.primary-ink-strong }
+        : root.hovered ? { fill: Theme.primary-soft-hover, ink: Theme.primary-ink-strong }
+        : { fill: Theme.primary-soft, ink: Theme.primary-ink };
+    // The sheet has no filled one; its hover is halfway to pressed.
+    property <ButtonLook> filled-danger: root.disabled ? { fill: Theme.danger-soft, ink: Theme.danger-ink-disabled }
+        : root.held ? { fill: Theme.danger-ink, ink: Theme.on-primary }
+        : root.hovered ? { fill: Theme.danger.mix(Theme.danger-ink, 0.5), ink: Theme.on-primary }
+        : { fill: Theme.danger, ink: Theme.on-primary };
+    property <ButtonLook> danger-quiet: root.disabled ? { ink: Theme.danger-ink-disabled }
+        : root.held ? { fill: Theme.danger-soft-active, ink: Theme.danger-ink-active }
+        : root.hovered ? { fill: Theme.danger-soft, ink: Theme.danger-ink }
+        : { ink: Theme.danger-ink };
+    property <ButtonLook> look: root.kind == ButtonKind.primary ? root.primary
+        : root.kind == ButtonKind.secondary ? root.secondary
+        : root.kind == ButtonKind.quiet ? root.quiet
+        : root.kind == ButtonKind.soft ? root.soft
+        : root.kind == ButtonKind.danger ? root.filled-danger
+        : root.danger-quiet;
+
+    label: root.shown;
+    enabled: !root.disabled && !root.loading;
+    danger: root.kind == ButtonKind.danger || root.kind == ButtonKind.danger-quiet;
+    radius: root.small-text ? Theme.radius-sm : Theme.radius-md;
+    min-width: max(content.min-width, root.kind != ButtonKind.soft ? 0px : root.small-text ? 56px : 64px);
+    preferred-width: max(self.min-width, content.preferred-width);
+    height: root.size == ButtonSize.small ? 36px : root.size == ButtonSize.dense ? Theme.control-h-dense : Theme.control-h;
+    horizontal-stretch: 0;
+
+    Rectangle {
+        border-radius: root.radius;
+        background: root.look.fill;
+        border-width: root.kind == ButtonKind.secondary ? 1px : 0px;
+        border-color: root.look.line;
+        drop-shadow-offset-y: Theme.shadow-primary-hover.y;
+        drop-shadow-blur: Theme.shadow-primary-hover.blur;
+        drop-shadow-color: root.kind == ButtonKind.primary && root.hovered && !root.held && root.enabled ? Theme.shadow-primary-hover.color : transparent;
+        transform-scale: !root.held ? 1 : root.kind == ButtonKind.soft ? 0.94 : 0.97;
+        animate background, border-color, transform-scale {
+            duration: Theme.dur-fast;
+            easing: Theme.ease-out;
+        }
+
+        content := HorizontalLayout {
+            alignment: center;
+            spacing: Theme.space-2;
+            padding-left: root.size == ButtonSize.small ? 12px : root.kind == ButtonKind.quiet || root.kind == ButtonKind.danger-quiet ? 14px : 16px;
+            padding-right: self.padding-left;
+
+            if root.loading: VerticalLayout {
+                alignment: center;
+
+                Spinner {
+                    color: root.look.ink;
+                }
+            }
+
+            if !root.loading && (root.icon.line != "" || root.icon.dots != ""): VerticalLayout {
+                alignment: center;
+
+                Icon {
+                    icon: root.icon;
+                    size: root.small-text ? 16px : 18px;
+                    weight: 2;
+                    color: root.look.ink;
+                }
+            }
+
+            Text {
+                text: root.shown;
+                color: root.look.ink;
+                font-family: Theme.font-body;
+                font-size: root.font-size;
+                font-weight: root.kind == ButtonKind.soft ? 700 : 600;
+                line-height-factor: Lines.factor(root.font-size, root.small-text ? Theme.leading-small : Theme.leading-body);
+                vertical-alignment: center;
+                overflow: elide;
+                accessible-role: none;
+            }
+        }
+    }
+}
+
+export enum IconButtonSize {
+    // 40 px
+    regular,
+    // 32 px, inside a row
+    small,
+    // 48 px
+    large,
+}
+
+// `label` is required (PRD `UX1`): `tests/components.rs` finds one without it.
+export component IconButton inherits Pressable {
+    in property <IconShape> icon;
+    in property <IconButtonSize> size;
+    // Switched on, such as "kalın" in the editor.
+    in property <bool> selected;
+    in property <bool> loading;
+    in property <bool> disabled;
+
+    property <color> ink: root.selected ? Theme.primary
+        : root.danger ? Theme.danger-ink
+        : root.has-hover || root.held ? Theme.ink
+        : Theme.ink-muted;
+
+    enabled: !root.disabled && !root.loading;
+    radius: root.size == IconButtonSize.large ? Theme.radius-md : Theme.radius-sm;
+    width: root.size == IconButtonSize.small ? 32px : root.size == IconButtonSize.large ? 48px : 40px;
+    height: self.width;
+    accessible-item-selected: root.selected;
+
+    Rectangle {
+        border-radius: root.radius;
+        background: root.held ? (root.selected ? Theme.primary-soft-active : root.danger ? Theme.danger-soft-active : Theme.surface-pressed)
+            : root.has-hover ? (root.selected ? Theme.primary-soft-hover : root.danger ? Theme.danger-soft : Theme.surface-2)
+            : root.selected ? Theme.primary-soft
+            : transparent;
+        opacity: root.enabled ? 1 : 0.4;
+        animate background {
+            duration: Theme.dur-fast;
+            easing: Theme.ease-out;
+        }
+
+        if root.loading: Spinner {
+            size: icon-size;
+            color: root.ink;
+            property <length> icon-size: root.size == IconButtonSize.small ? 16px : 20px;
+        }
+
+        if !root.loading: Icon {
+            icon: root.icon;
+            size: root.size == IconButtonSize.small ? 16px : root.size == IconButtonSize.large ? 24px : 20px;
+            color: root.ink;
+        }
+    }
+}

@@ -1,4 +1,5 @@
 import { Texts } from "../../texts.slint";
+import { AppText, TextStep } from "../../components/text.slint";
 import { Icon, Icons } from "../../icons.slint";
 import { Theme } from "theme.slint";
 
@@ -28,20 +29,14 @@ export component TasksScreen inherits VerticalLayout {
             }
         }
 
-        Text {
+        AppText {
             text: Texts.t("nav.tasks");
-            color: Theme.ink;
-            font-family: Theme.font-display;
-            font-size: Theme.text-page;
-            font-weight: 600;
-            letter-spacing: Theme.text-page * Theme.tracking-display;
-            accessible-role: text;
+            step: TextStep.page;
         }
     }
 
-    for row in TasksModel.rows: Text {
+    for row in TasksModel.rows: AppText {
         text: row.title;
-        color: Theme.ink;
         overflow: elide;
     }
 }

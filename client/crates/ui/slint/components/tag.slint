@@ -1,0 +1,114 @@
+import { Icon, Icons } from "../icons.slint";
+import { Pressable } from "pressable.slint";
+import { Lines } from "text.slint";
+import { Theme } from "theme.slint";
+
+// A personal tag is outlined, with the color its owner chose as a dot; a tag of a team is filled
+// with the team's color (PRD `E3`).
+export component TagChip {
+    in property <string> text;
+    in property <bool> team;
+    // Without one, a personal tag has no dot.
+    in property <color> color: transparent;
+    in property <bool> selected;
+    in property <bool> removable;
+    in property <bool> hovered;
+    in property <bool> held;
+
+    // Black or white on the team's color, whatever the theme.
+    property <color> ink: root.team ? (root.color.to-oklch().lightness > 0.62 ? #1E1B17 : #FFFFFF)
+        : root.selected ? Theme.primary-ink
+        : Theme.ink-2;
+
+    min-width: content.min-width;
+    preferred-width: content.preferred-width;
+    height: 24px;
+    horizontal-stretch: 0;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.text;
+
+    Rectangle {
+        border-radius: self.height / 2;
+        background: root.team ? (root.held ? root.color.mix(root.ink, 0.8) : root.hovered ? root.color.mix(root.ink, 0.9) : root.color)
+            : root.held ? (root.selected ? Theme.primary-soft-active : Theme.surface-pressed)
+            : root.hovered ? (root.selected ? Theme.primary-soft-hover : Theme.surface-2)
+            : root.selected ? Theme.primary-soft
+            : Theme.surface;
+        border-width: !root.team ? 1px : root.selected ? 2px : 0px;
+        border-color: root.team ? Theme.ink
+            : root.selected ? Theme.primary
+            : root.hovered ? Theme.border-hover
+            : Theme.border;
+        animate background, border-color {
+            duration: Theme.dur-fast;
+            easing: Theme.ease-out;
+        }
+
+        content := HorizontalLayout {
+            alignment: center;
+            spacing: 4px;
+            padding-left: 8px;
+            padding-right: 8px;
+
+            if !root.team && root.color != transparent: VerticalLayout {
+                alignment: center;
+
+                Rectangle {
+                    width: 8px;
+                    height: 8px;
+                    border-radius: 4px;
+                    background: root.color;
+                }
+            }
+
+            Text {
+                text: root.team ? "# " + root.text : root.text;
+                color: root.ink;
+                font-family: Theme.font-body;
+                font-size: Theme.text-label;
+                font-weight: 600;
+                line-height-factor: Lines.factor(Theme.text-label, Theme.leading-label);
+                vertical-alignment: center;
+                overflow: elide;
+                accessible-role: none;
+            }
+
+            if root.removable: VerticalLayout {
+                alignment: center;
+
+                Icon {
+                    icon: Icons.close;
+                    size: 12px;
+                    weight: 2.2;
+                    color: root.ink;
+                }
+            }
+        }
+    }
+}
+
+// A tag that is chosen or, with `removable`, taken away by pressing it. It is one target, because
+// two would not fit a finger. `label` says what pressing does.
+export component TagButton inherits Pressable {
+    in property <string> text <=> chip.text;
+    in property <bool> team <=> chip.team;
+    in property <color> color <=> chip.color;
+    in property <bool> selected <=> chip.selected;
+    in property <bool> removable <=> chip.removable;
+
+    label: root.text;
+    radius: 12px;
+    min-width: chip.min-width;
+    preferred-width: chip.preferred-width;
+    height: chip.height;
+    horizontal-stretch: 0;
+    accessible-item-selected: root.selected;
+
+    chip := TagChip {
+        width: 100%;
+        hovered: root.has-hover;
+        held: root.held;
+        opacity: root.enabled ? 1 : 0.5;
+        accessible-role: none;
+    }
+}

@@ -17,6 +17,8 @@ pub(crate) fn connect(window: &AppWindow, locale: Locale) {
             language_of(&language).count(key, count.into(), values)
         })
     });
+    texts.on_uppercase(|language, text| language_of(&language).uppercase(&text).into());
+    texts.on_initials_of(|language, name| language_of(&language).initials(&name).into());
     set_language(window, locale.language);
 }
 
