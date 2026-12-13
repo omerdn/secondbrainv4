@@ -23,6 +23,7 @@ const LAYERS: &[(&str, &[&str])] = &[
     ("client-core", &[]),
     ("client-ui", &[]),
     ("client-platform", &["client-core"]),
+    ("client-testing", &["client-core"]),
     ("client-editor", &["client-core", "client-ui"]),
     (
         "client-app",
@@ -35,15 +36,18 @@ const LAYERS: &[(&str, &[&str])] = &[
         ],
     ),
 ];
+/// Tools for tests: every crate may use it, but only as a dev-dependency.
+const FOR_TESTS: &str = "client-testing";
 const FEATURE_MAY_USE: &[&str] = &["client-core", "client-ui"];
 
 /// Crates that must work without the interface toolkit.
 const WITHOUT_SLINT: &[&str] = &["client-core"];
 
 /// Where `unsafe` may be allowed and `target_os` may be read. Generated code is the only `unsafe`
-/// in `client-ui`.
+/// in `client-ui` and in the sample window of `client-testing`.
 const UNSAFE_ALLOWED: &[&str] = &[
     "crates/platform/",
+    "crates/testing/tests/ui.rs",
     "crates/app/src/android.rs",
     "crates/ui/src/lib.rs",
 ];
@@ -171,7 +175,7 @@ fn forbidden(name: &str, dependencies: &BTreeSet<String>) -> Vec<String> {
     dependencies
         .iter()
         .filter(|used| used.starts_with("client-") || used.starts_with("feature-"))
-        .filter(|used| !allowed.contains(&used.as_str()))
+        .filter(|used| *used != FOR_TESTS && !allowed.contains(&used.as_str()))
         .filter(|used| !(used.starts_with("feature-") && allowed.contains(&"*")))
         .cloned()
         .collect()
@@ -293,6 +297,19 @@ fn dependencies_point_one_way() {
                 c.name
             );
         }
+    }
+}
+
+#[test]
+fn test_tools_stay_out_of_the_application() {
+    for c in crates() {
+        let mut shipped = c.manifest.clone();
+        shipped.remove("dev-dependencies");
+        assert!(
+            !dependencies(&shipped).contains(FOR_TESTS),
+            "{} ships {FOR_TESTS}",
+            c.name
+        );
     }
 }
 

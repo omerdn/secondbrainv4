@@ -2,7 +2,7 @@
 # builds the interface's dependencies.
 [workspace]
 resolver = "3"
-members = ["crates/app", "crates/core", "crates/editor", "crates/features/*", "crates/platform", "crates/ui"]
+members = ["crates/app", "crates/core", "crates/editor", "crates/features/*", "crates/platform", "crates/testing", "crates/ui"]
 default-members = ["crates/app"]
 
 [workspace.package]
@@ -37,6 +37,7 @@ expect_used = "warn"
 contracts = { path = "../server/crates/contracts" }
 client-core = { path = "crates/core" }
 client-platform = { path = "crates/platform" }
+client-testing = { path = "crates/testing" }
 client-ui = { path = "crates/ui" }
 feature-tasks = { path = "crates/features/tasks" }
 # Pinned: the generated code, the compiler and the runtime must be the same release. Renderers and
@@ -44,6 +45,8 @@ feature-tasks = { path = "crates/features/tasks" }
 slint = { version = "=1.19.1", default-features = false, features = ["std", "compat-1-2"] }
 slint-build = "=1.19.1"
 i-slint-backend-testing = { version = "=1.19.1", default-features = false }
+i-slint-core = { version = "=1.19.1", default-features = false }
+png = "0.18"
 # The languages the user set in the system.
 sys-locale = "0.3.2"
 toml = "1"

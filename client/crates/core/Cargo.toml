@@ -30,7 +30,16 @@ webpki-roots.workspace = true
 [build-dependencies]
 serde_json.workspace = true
 
+[features]
+# The tests against a real server (`scripts/end-to-end.sh`).
+end-to-end = []
+
+[[test]]
+name = "end_to_end"
+required-features = ["end-to-end"]
+
 [dev-dependencies]
+client-testing.workspace = true
 proptest.workspace = true
 tokio = { workspace = true, features = ["io-util"] }
 tracing-subscriber.workspace = true

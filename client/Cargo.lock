@@ -848,6 +848,7 @@ version = "0.1.0"
 dependencies = [
  "client-core",
  "client-platform",
+ "client-testing",
  "client-ui",
  "feature-tasks",
  "i-slint-backend-testing",
@@ -862,6 +863,7 @@ name = "client-core"
 version = "0.1.0"
 dependencies = [
  "chrono",
+ "client-testing",
  "contracts",
  "fastrand",
  "futures-util",
@@ -896,6 +898,20 @@ dependencies = [
  "tokio",
  "tracing",
  "windows-native-keyring-store",
+]
+
+[[package]]
+name = "client-testing"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "client-core",
+ "i-slint-backend-testing",
+ "i-slint-core",
+ "png",
+ "serde_json",
+ "slint",
+ "tokio",
 ]
 
 [[package]]

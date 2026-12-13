@@ -148,6 +148,7 @@ Crate listesi, paket adları ve derleme komutları: [client/README.md](../client
 │  │  ├─ ui/             # tasarım sistemi ve bütün .slint dosyaları (özellik ekranları dahil)
 │  │  ├─ features/*      # özellik başına bir crate: tasks, routines, goals, notebooks…
 │  │  ├─ platform/       # güvenli depo, bildirim, tepsi, derin bağlantı, paylaşım, güncelleme
+│  │  ├─ testing/        # test araçları; pakete girmez
 │  │  └─ app/            # giriş noktaları: masaüstü, Android, iOS; kabuk ve gezinme
 │  ├─ android/           # manifest; gerekirse Kotlin köprüleri
 │  └─ ios/               # Info.plist; Xcode projesi T8.8.9'da
@@ -513,7 +514,8 @@ struct ModuleManifest {
 | Entegrasyon | API uç noktaları + gerçek Postgres; özellikle V1–V12 kuralları | testcontainers |
 | İstemci çekirdeği (yeni) | durum katmanı, oturum, bağlantı durum makinesi, biçimler; sahte sunucu ve saatle | `cargo test` + `proptest` |
 | Editör (yeni) | rastgele komutlar, eş zamanlı düzenleme, bilinmeyen düğümlerin korunması, eski istemcinin belgeleri | `cargo test` + `proptest` |
-| Arayüz (yeni) | bileşen etkileşimi, erişilebilirlik etiketleri, ekran görüntüsü karşılaştırması | Araç T8.2.8'de seçilir |
+| Arayüz (yeni) | bileşen etkileşimi, erişilebilirlik etiketleri, ekran görüntüsü karşılaştırması | `i-slint-backend-testing` ve Skia, ekransız (`client-testing`) |
+| Uçtan uca (yeni) | gerçek sunucu ve boş veritabanıyla giriş ve canlı kanal | `client/scripts/end-to-end.sh` |
 | Platform (yeni) | derleme ve açılış; klavye, bildirim, güncelleme gibi platform davranışları | CI derlemesi + simülatör/emülatör, gerekince gerçek cihaz |
 | Eski istemci | mevcut testler; yeni test yatırımı yapılmaz | Vitest, jest-expo + React Native Testing Library |
 

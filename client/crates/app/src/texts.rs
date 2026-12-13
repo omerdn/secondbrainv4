@@ -1,14 +1,11 @@
 //! Gives the texts of `client-core` to the `.slint` files and keeps their language current.
 
-use client_core::i18n::{Key, Language, Localization};
+use client_core::i18n::{Key, Language, Locale, Localization};
 use client_ui::shell::{AppWindow, TextValue, Texts};
 use slint::{ComponentHandle, Model, ModelRc, SharedString};
 
-/// Connects `Texts` of the window. The language changes while the window is open, without a restart.
-pub fn connect(
-    window: &AppWindow,
-    localization: &Localization,
-) -> Result<(), slint::PlatformError> {
+/// Connects `Texts` of the window.
+pub(crate) fn connect(window: &AppWindow, locale: Locale) {
     let texts = window.global::<Texts<'_>>();
     texts.on_lookup(|language, key, values| {
         write(&key, &values, |key, values| {
@@ -20,9 +17,12 @@ pub fn connect(
             language_of(&language).count(key, count.into(), values)
         })
     });
+    set_language(window, locale.language);
+}
 
+/// Changes the language of the window with the account's, without a restart. Needs an event loop.
+pub fn follow(window: &AppWindow, localization: &Localization) -> Result<(), slint::PlatformError> {
     let mut changes = localization.subscribe();
-    texts.set_language(changes.borrow_and_update().language.tag().into());
     let window = window.as_weak();
     slint::spawn_local(async move {
         while changes.changed().await.is_ok() {
@@ -30,13 +30,16 @@ pub fn connect(
                 return;
             };
             let language = changes.borrow_and_update().language;
-            window
-                .global::<Texts<'_>>()
-                .set_language(language.tag().into());
+            set_language(&window, language);
         }
     })
     .map_err(|error| slint::PlatformError::Other(error.to_string()))?;
     Ok(())
+}
+
+fn set_language(window: &AppWindow, language: Language) {
+    let texts = window.global::<Texts<'_>>();
+    texts.set_language(language.tag().into());
 }
 
 fn language_of(tag: &str) -> Language {

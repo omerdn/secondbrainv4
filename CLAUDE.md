@@ -36,7 +36,7 @@ Bu dosya her Claude oturumunda otomatik okunur ve tek başına yeterli olmalıd�
    - `server/` içinde: `cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace`
    - kökte, `pnpm` workspace'indeki bir dosya değiştiyse: `pnpm format:check && pnpm lint && pnpm typecheck && pnpm test`
    - Rust DTO değiştiyse `pnpm api-types:generate` çalıştırıp çıktıyı commit'leyin (eski istemci kaldırılana kadar).
-   - `client/` içinde (yeni istemci): `cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace`
+   - `client/` içinde (yeni istemci): `cargo fmt --all --check && cargo clippy --workspace --all-targets --all-features -- -D warnings && cargo test --workspace`
    - `apps/desktop/src-tauri` değiştiyse orada da `cargo fmt --check && cargo clippy --all-targets -- -D warnings` çalıştırın (CI bu crate'i derlemez).
    - Davranış değiştiyse çalıştırarak doğrulayın: sunucuda `pnpm db:up` + `cargo run -p app`. Arayüz macOS'ta yerel sunucuya bağlanarak, dar ekran ve mobil davranış iOS simülatöründe ve Android emülatöründe denenir. Windows'ta elle deneme gerekiyorsa sahibe paketi ve adımları verin. Yerel test hesabı yoksa localhost'ta oluşturun.
    - Uzun derleme ve testleri arka planda çalıştırın.
