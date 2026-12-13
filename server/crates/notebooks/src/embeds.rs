@@ -19,8 +19,8 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::time::Duration;
 
 use reqwest::Url;
-use serde::{Deserialize, Serialize};
-use ts_rs::TS;
+
+pub use contracts::notebooks::{Preview, PreviewQuery, Provider};
 
 /// Redirects followed for one preview.
 pub const MAX_REDIRECTS: usize = 3;
@@ -32,44 +32,6 @@ pub const FETCH_TIMEOUT: Duration = Duration::from_secs(5);
 pub const MAX_URL_CHARS: usize = 2048;
 const MAX_TITLE_CHARS: usize = 300;
 const MAX_DESCRIPTION_CHARS: usize = 500;
-
-/// A provider whose content may be embedded (ADR-0013).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
-#[serde(rename_all = "snake_case")]
-#[ts(export, rename = "EmbedProvider")]
-pub enum Provider {
-    Youtube,
-    Spotify,
-    Soundcloud,
-    GoogleDrive,
-}
-
-/// `GET /embeds/preview` query.
-#[derive(Debug, Clone, Deserialize)]
-pub struct PreviewQuery {
-    pub url: String,
-}
-
-/// What the editor inserts for a link.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[serde(tag = "type", rename_all = "snake_case")]
-#[ts(export, rename = "LinkPreview")]
-pub enum Preview {
-    /// An allowed provider: shown in an iframe of `embed_url`.
-    Embed {
-        url: String,
-        provider: Provider,
-        embed_url: String,
-    },
-    /// Any other page: a card. Every field may be missing.
-    Link {
-        url: String,
-        title: Option<String>,
-        description: Option<String>,
-        image: Option<String>,
-        site_name: Option<String>,
-    },
-}
 
 /// Why a link cannot be previewed.
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]

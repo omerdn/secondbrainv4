@@ -34,7 +34,7 @@ use crate::model::{
     CreateNotebookRequest, CreatePageRequest, CreateTeamNotebookRequest, MovePageRequest, Notebook,
     NotebookSummary, Page, PageVersion, PageVersionContent, VersionsQuery, default_title,
 };
-use crate::process::{ItemStatusLine, ProcessPage, ProcessPages};
+use crate::process::{ItemStatusLine, ProcessLinesQuery, ProcessPage, ProcessPages};
 use crate::service::NotebooksService;
 
 /// State of the notebook routes.
@@ -252,12 +252,6 @@ async fn preview_link(
             site_name: None,
         })),
     }
-}
-
-/// `GET /process-lines` query: comma-separated item ids.
-#[derive(Debug, serde::Deserialize)]
-struct ProcessLinesQuery {
-    ids: String,
 }
 
 async fn process_lines(

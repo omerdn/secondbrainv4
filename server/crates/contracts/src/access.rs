@@ -4,16 +4,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 use uuid::Uuid;
 
-/// A team role, highest first.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, TS)]
-#[ts(export)]
-#[serde(rename_all = "snake_case")]
-pub enum TeamRole {
-    Admin,
-    Manager,
-    Member,
-    Guest,
-}
+use crate::teams::TeamRole;
 
 /// Why a user has access ("Why am I seeing this?", V11). Stored in `item_access.reasons`,
 /// sorted in declaration order: direct relations first, inherited ones last.

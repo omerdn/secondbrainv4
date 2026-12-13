@@ -1,7 +1,7 @@
 //! `Notifications`: the in-app center and channel preferences (PRD BL1–BL3, T2.8.1).
 
 use identity::UserId;
-use kernel::{AppError, SharedClock};
+use kernel::{AppError, FieldError, FieldErrorCode, SharedClock, ValidationErrors};
 use realtime::{Channel as RealtimeChannel, Event, Notifier};
 use sqlx::PgPool;
 use uuid::Uuid;
@@ -10,7 +10,9 @@ use crate::model::{
     Channel, InvitationAnswer, NOTIFICATION_PAGE, Notification, NotificationKind, NotificationList,
     NotificationPayload, NotificationPreference,
 };
-use crate::push::{PushPublicKey, PushSubscriptionRequest, PushTarget, SendPush};
+use crate::push::{
+    PushPublicKey, PushSubscriptionRequest, PushTarget, SendPush, check_subscription,
+};
 use crate::repo::{self, NotificationRow};
 
 /// The realtime event that announces a new notification; it carries only its id.
@@ -52,7 +54,7 @@ fn channels_of(kind: NotificationKind, stored: Option<Vec<String>>) -> (Vec<Chan
             channels.dedup();
             (channels, false)
         }
-        None => (kind.default_channels(), true),
+        None => (crate::model::default_channels(kind), true),
     }
 }
 
@@ -103,7 +105,7 @@ impl Notifications {
         actor: Uuid,
         request: &PushSubscriptionRequest,
     ) -> Result<(), AppError> {
-        request.validate()?;
+        check_subscription(request)?;
         repo::upsert_push(
             &self.pool,
             (Uuid::now_v7(), actor),
@@ -389,6 +391,7 @@ impl Notifications {
     /// Sets a type's channels (BL3); none turns the type off.
     ///
     /// # Errors
+    /// [`AppError::Validation`] for a channel this server does not know, or
     /// [`AppError::Internal`] on database errors.
     pub async fn set_preference(
         &self,
@@ -396,6 +399,15 @@ impl Notifications {
         kind: NotificationKind,
         mut channels: Vec<Channel>,
     ) -> Result<NotificationPreference, AppError> {
+        // Only readers may see a channel they do not know.
+        if channels.contains(&Channel::Unknown) {
+            return Err(ValidationErrors::from(FieldError::new(
+                "channels",
+                FieldErrorCode::Invalid,
+                "unknown channel",
+            ))
+            .into());
+        }
         channels.sort_unstable();
         channels.dedup();
         let names: Vec<String> = channels.iter().map(|c| c.as_str().to_owned()).collect();

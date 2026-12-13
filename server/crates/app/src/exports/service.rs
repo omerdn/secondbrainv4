@@ -6,8 +6,9 @@ use chrono::{DateTime, Duration, Utc};
 use kernel::{AppError, SharedClock};
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
-use ts_rs::TS;
 use uuid::Uuid;
+
+pub use contracts::exports::{DataExport, ExportFile, ExportStatus};
 
 use crate::exports::build::{Sources, markdown};
 
@@ -18,67 +19,12 @@ pub const LINK_LIFETIME: Duration = Duration::hours(24);
 pub const CLEANUP_CRON: &str = "0 0 5 * * *";
 pub const CLEANUP_SCHEDULE: &str = "exports-cleanup";
 
-/// The two files of an export.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "snake_case")]
-#[ts(export, rename = "DataExportFile")]
-pub enum ExportFile {
-    Json,
-    Markdown,
-}
-
-impl ExportFile {
-    /// From the last path segment of a download link.
-    #[must_use]
-    pub fn from_name(name: &str) -> Option<Self> {
-        match name {
-            "routune.json" => Some(Self::Json),
-            "routune.md" => Some(Self::Markdown),
-            _ => None,
-        }
+#[must_use]
+pub(super) const fn content_type(file: ExportFile) -> &'static str {
+    match file {
+        ExportFile::Json => "application/json; charset=utf-8",
+        ExportFile::Markdown => "text/markdown; charset=utf-8",
     }
-
-    #[must_use]
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::Json => "routune.json",
-            Self::Markdown => "routune.md",
-        }
-    }
-
-    #[must_use]
-    pub const fn content_type(self) -> &'static str {
-        match self {
-            Self::Json => "application/json; charset=utf-8",
-            Self::Markdown => "text/markdown; charset=utf-8",
-        }
-    }
-}
-
-/// Where an export stands.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
-#[serde(rename_all = "snake_case")]
-#[ts(export, rename = "DataExportStatus")]
-pub enum ExportStatus {
-    Pending,
-    Ready,
-    Failed,
-}
-
-/// `GET`/`POST /account/exports`: the caller's latest export.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
-pub struct DataExport {
-    pub id: Uuid,
-    pub status: ExportStatus,
-    #[ts(type = "string")]
-    pub created_at: DateTime<Utc>,
-    /// The links stop working then.
-    #[ts(type = "string")]
-    pub expires_at: DateTime<Utc>,
-    /// API paths of the files, set once ready: `/exports/{token}/routune.json` and `.md`.
-    pub json_path: Option<String>,
-    pub markdown_path: Option<String>,
 }
 
 #[derive(sqlx::FromRow)]

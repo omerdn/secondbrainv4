@@ -90,7 +90,7 @@ fn link(preview: Preview) -> (Option<String>, Option<String>) {
         Preview::Link {
             title, description, ..
         } => (title, description),
-        Preview::Embed { .. } => panic!("not a link"),
+        Preview::Embed { .. } | Preview::Unknown => panic!("not a link"),
     }
 }
 

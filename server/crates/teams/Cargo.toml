@@ -11,6 +11,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+contracts = { path = "../contracts" }
 access = { path = "../access" }
 axum.workspace = true
 chrono.workspace = true
@@ -20,7 +21,6 @@ items = { path = "../items" }
 kernel = { path = "../kernel" }
 serde.workspace = true
 sqlx.workspace = true
-ts-rs.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]

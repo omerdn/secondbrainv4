@@ -6,52 +6,22 @@ use std::sync::Arc;
 use items::{Item, ItemsService};
 use kernel::search::{MatchField, SearchSource, SourceHit};
 use kernel::{AppError, FieldError, FieldErrorCode, ValidationErrors};
-use serde::{Deserialize, Serialize};
-use ts_rs::TS;
 use uuid::Uuid;
+
+pub use contracts::search::{SearchField, SearchHit, SearchQuery};
 
 /// Longest query accepted.
 pub const MAX_QUERY_CHARS: usize = 100;
 /// Most results of one search.
 pub const SEARCH_LIMIT: usize = 50;
 
-/// `GET /search` query.
-#[derive(Debug, Clone, Default, Deserialize)]
-pub struct SearchQuery {
-    #[serde(default)]
-    pub q: String,
-}
-
-/// Where a result matched.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
-#[serde(rename_all = "snake_case")]
-#[ts(export)]
-pub enum SearchField {
-    Title,
-    Tag,
-    Description,
-    Content,
-}
-
-impl From<MatchField> for SearchField {
-    fn from(field: MatchField) -> Self {
-        match field {
-            MatchField::Title => Self::Title,
-            MatchField::Tag => Self::Tag,
-            MatchField::Description => Self::Description,
-            MatchField::Content => Self::Content,
-        }
+const fn field_of(field: MatchField) -> SearchField {
+    match field {
+        MatchField::Title => SearchField::Title,
+        MatchField::Tag => SearchField::Tag,
+        MatchField::Description => SearchField::Description,
+        MatchField::Content => SearchField::Content,
     }
-}
-
-/// One result: an item the caller can view (AR2).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
-pub struct SearchHit {
-    pub item: Item,
-    pub field: SearchField,
-    /// The matching tag's name, or an excerpt of the page.
-    pub snippet: Option<String>,
 }
 
 /// Shared handle; cheap to clone.
@@ -139,7 +109,7 @@ impl SearchService {
             .filter_map(|hit| {
                 items.remove(&hit.item_id).map(|item| SearchHit {
                     item,
-                    field: hit.field.into(),
+                    field: field_of(hit.field),
                     snippet: hit.snippet,
                 })
             })

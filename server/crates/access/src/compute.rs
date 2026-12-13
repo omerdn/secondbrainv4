@@ -5,7 +5,8 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use uuid::Uuid;
 
-pub use contracts::access::{Reason, TeamRole};
+pub use contracts::access::Reason;
+pub use contracts::teams::TeamRole;
 
 use crate::model::{ObjectType, Perms, Relation, RelationTuple};
 

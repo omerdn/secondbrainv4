@@ -9,7 +9,7 @@ use std::path::Path;
 
 use contracts::access::{
     AccessPreview, Explanation, MemberRole as NewMemberRole, Permission, PreviewItem,
-    PreviewObject, PreviewPerson, PreviewRequest, PreviewVisibility, Reason, TeamRole,
+    PreviewObject, PreviewPerson, PreviewRequest, PreviewVisibility, Reason,
 };
 use contracts::client::{ClientPolicy, Health};
 use contracts::error::{ErrorBody, ErrorCode, FieldErrorCode};
@@ -46,11 +46,16 @@ use contracts::tasks::{
     CreateTaskRequest, DatedTask, DueTask, MoveBoardTaskRequest, SubtaskView, TaskView,
     UpdateBoardColumnRequest, UpdateSubtaskRequest, UpdateTaskRequest,
 };
+use contracts::teams::TeamRole;
 use contracts::tracking::{
     Aggregation, CreateEntryRequest, CreateTrackerRequest, Direction, EntryView, ListEntriesQuery,
     OwnerKind, Period, PersonValue, TrackerSummary, TrackerView, UpdateTrackerRequest,
 };
 use contracts::ws::{ClientMessage, ServerMessage, UnsubscribeReason};
+use contracts::{
+    exports, finance, lifestyle, notebooks, notifications, search, sessions, social, teams,
+    templates, today, wrapped,
+};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -659,6 +664,577 @@ fn trackers() {
     }));
 }
 
+fn tracker() -> Value {
+    json!({
+        "item": item(), "unit": "TL", "target_value": "100", "period": { "type": "month" },
+        "aggregation": "sum", "direction": "limit", "owner_kind": "module", "created_at": TIME,
+        "updated_at": TIME
+    })
+}
+
+fn summary() -> Value {
+    json!({
+        "today": DAY, "period_start": DAY, "period_end": DAY, "value": "4", "target_value": "100",
+        "remaining": "96", "exceeded_by": "0", "over_limit": false, "people": []
+    })
+}
+
+#[test]
+fn notebooks_and_pages() {
+    same::<notebooks::CreateNotebookRequest>(json!({ "title": "t" }));
+    same::<notebooks::CreateNotebookRequest>(json!({ "title": "t", "description": "d" }));
+    same::<notebooks::CreateTeamNotebookRequest>(json!({ "title": "t" }));
+    same::<notebooks::CreateTeamNotebookRequest>(json!({
+        "title": "t", "description": "d", "visibility": "assignees", "editors": [ID],
+        "viewers": [ID]
+    }));
+    same::<notebooks::CreatePageRequest>(json!({ "title": "t" }));
+    same::<notebooks::MovePageRequest>(json!({ "notebook_id": ID }));
+    same::<notebooks::NotebookSummary>(
+        json!({ "item": item(), "is_default": true, "shared": false }),
+    );
+    let page = json!({
+        "item": item(), "notebook_id": ID, "process_of_item_id": null, "placed_in": ID
+    });
+    same::<notebooks::Page>(page.clone());
+    same::<notebooks::Notebook>(json!({ "item": item(), "is_default": false, "pages": [page] }));
+    same::<notebooks::VersionsQuery>(json!({}));
+    same::<notebooks::VersionsQuery>(json!({ "before": 3 }));
+    same::<notebooks::PageVersion>(json!({ "version": 3, "created_at": TIME, "preview": "p" }));
+    same::<notebooks::PageVersionContent>(
+        json!({ "version": 3, "created_at": TIME, "plain_text": "p", "state": "AAA=" }),
+    );
+    let line = json!({ "text": "l", "date": DAY });
+    same::<notebooks::StatusLine>(line.clone());
+    same::<notebooks::StatusLine>(json!({ "text": "l", "date": null }));
+    same::<notebooks::ItemStatusLine>(json!({ "item_id": ID, "line": line }));
+    same::<notebooks::ProcessPage>(json!({ "page": page, "latest": line }));
+    same::<notebooks::ProcessPage>(json!({ "page": page, "latest": null }));
+    same::<notebooks::ProcessLinesQuery>(json!({ "ids": ID }));
+}
+
+#[test]
+fn link_previews() {
+    same::<notebooks::PreviewQuery>(json!({ "url": "https://routune.dev" }));
+    for provider in ["youtube", "spotify", "soundcloud", "google_drive"] {
+        same::<notebooks::Provider>(json!(provider));
+        same::<notebooks::Preview>(
+            json!({ "type": "embed", "url": "u", "provider": provider, "embed_url": "e" }),
+        );
+    }
+    same::<notebooks::Preview>(json!({
+        "type": "link", "url": "u", "title": "t", "description": null, "image": null,
+        "site_name": "s"
+    }));
+}
+
+#[test]
+fn search_results() {
+    same::<search::SearchQuery>(json!({ "q": "ev" }));
+    for field in ["title", "tag", "description", "content"] {
+        same::<search::SearchField>(json!(field));
+    }
+    same::<search::SearchHit>(json!({ "item": item(), "field": "title", "snippet": null }));
+    same::<search::SearchHit>(json!({ "item": item(), "field": "content", "snippet": "s" }));
+}
+
+fn timer() -> Value {
+    json!({
+        "state": "running", "mode": "pomodoro", "item_id": ID, "started_at": TIME,
+        "accumulated_ms": 1000, "planned_ms": 1_500_000
+    })
+}
+
+#[test]
+fn work_sessions() {
+    for mode in ["pomodoro", "stopwatch", "break"] {
+        same::<sessions::Mode>(json!(mode));
+        assert_eq!(
+            sessions::Mode::parse(mode).map(sessions::Mode::as_str),
+            Some(mode)
+        );
+    }
+    for state in ["running", "paused", "stopped"] {
+        same::<sessions::State>(json!(state));
+        assert_eq!(
+            sessions::State::parse(state).map(sessions::State::as_str),
+            Some(state)
+        );
+    }
+    for end in ["stop", "continue"] {
+        same::<sessions::OnEnd>(json!(end));
+    }
+    same::<sessions::Command>(json!({
+        "command": "start", "mode": "break", "item_id": null, "planned_ms": 300_000
+    }));
+    same::<sessions::Command>(json!({ "command": "switch_item", "item_id": ID }));
+    for command in ["pause", "resume", "stop"] {
+        same::<sessions::Command>(json!({ "command": command }));
+    }
+    let pomodoro = json!({
+        "work_ms": 1_500_000, "short_break_ms": 300_000, "long_break_ms": 900_000,
+        "on_end": "continue"
+    });
+    same::<sessions::PomodoroConfig>(pomodoro.clone());
+    same::<sessions::OpenRequest>(json!({}));
+    same::<sessions::OpenRequest>(json!({ "pomodoro": pomodoro }));
+    same::<sessions::UpdateRequest>(json!({ "pomodoro": pomodoro }));
+    same::<sessions::InviteRequest>(json!({ "user_id": ID }));
+    same::<sessions::JoinRequest>(json!({}));
+    same::<sessions::JoinRequest>(json!({ "item_id": ID }));
+    same::<sessions::SessionInvitation>(
+        json!({ "session_id": ID, "invited_by": ID, "created_at": TIME }),
+    );
+    same::<sessions::TimerView>(timer());
+    same::<sessions::TimerView>(json!({
+        "state": "stopped", "mode": null, "item_id": null, "started_at": null,
+        "accumulated_ms": 0, "planned_ms": null
+    }));
+    let pause = json!({ "paused_at": TIME, "resumed_at": null });
+    same::<sessions::SegmentPause>(pause.clone());
+    let segment = json!({
+        "id": ID, "mode": "stopwatch", "item_id": null, "started_at": TIME, "ended_at": null,
+        "active_ms": 1000, "pauses": [pause]
+    });
+    same::<sessions::Segment>(segment.clone());
+    same::<sessions::WorkSession>(json!({
+        "id": ID, "open": true, "shared": true, "created_by": ID, "participants": [ID],
+        "timer": timer(), "pomodoro": pomodoro, "segments": [segment], "created_at": TIME,
+        "closed_at": null, "server_time": TIME
+    }));
+}
+
+#[test]
+fn work_session_statistics() {
+    same::<sessions::HistoryQuery>(json!({}));
+    same::<sessions::HistoryQuery>(json!({ "before": TIME }));
+    same::<sessions::SessionSummary>(json!({
+        "id": ID, "open": false, "created_at": TIME, "closed_at": TIME, "work_ms": 1,
+        "break_ms": 2, "segments": 3
+    }));
+    same::<sessions::StatsQuery>(json!({}));
+    same::<sessions::StatsQuery>(json!({ "from": DAY, "to": DAY }));
+    let day = json!({ "date": DAY, "work_ms": 1, "break_ms": 2 });
+    same::<sessions::DayStats>(day.clone());
+    let stats = json!({ "item_id": null, "work_ms": 1 });
+    same::<sessions::ItemStats>(stats.clone());
+    same::<sessions::SessionStats>(json!({
+        "from": DAY, "to": DAY, "days": [day], "items": [stats], "work_ms": 1, "break_ms": 2
+    }));
+    let totals = json!({ "item_id": ID, "work_ms": 4, "sessions": 2, "average_ms": 2 });
+    same::<sessions::ItemTotals>(totals.clone());
+    for scope in ["today", "week", "all"] {
+        same::<sessions::ItemScope>(json!(scope));
+        same::<sessions::ItemStatsQuery>(json!({ "scope": scope }));
+        same::<sessions::ItemStatsList>(json!({ "scope": scope, "items": [totals] }));
+    }
+}
+
+fn weekly_summary() -> Value {
+    json!({
+        "week_start": DAY, "week_end": DAY,
+        "routines": [{
+            "routine_id": ID, "title": "t", "done_days": 5, "scheduled_days": 7, "streak": 3
+        }],
+        "goals": [{
+            "goal_id": ID, "title": "t", "actual_percent": 40, "expected_percent": 50
+        }],
+        "sessions": [{ "item_id": null, "title": "t", "minutes": 30 }],
+        "work_minutes": 30, "forgotten": ["f"]
+    })
+}
+
+/// One of each, with and without what may be missing.
+fn payloads() -> Vec<Value> {
+    let mut weekly = weekly_summary();
+    weekly["type"] = json!("weekly_summary");
+    vec![
+        json!({
+            "type": "invitation", "invitation_id": ID, "item_id": ID, "item_kind": "task",
+            "item_title": "t", "from_user": ID, "from_name": "ada", "role": "watcher"
+        }),
+        json!({
+            "type": "invitation", "invitation_id": ID, "item_id": ID, "item_kind": "task",
+            "item_title": "t", "from_user": ID, "from_name": "ada", "role": "watcher",
+            "answer": "accepted"
+        }),
+        json!({
+            "type": "invitation_declined", "item_id": ID, "item_kind": "task", "item_title": "t",
+            "from_user": ID, "from_name": "ada"
+        }),
+        json!({
+            "type": "goal_access_request", "request_id": ID, "goal_id": ID, "goal_title": "g",
+            "item_id": ID, "item_kind": "task", "item_title": "t", "user_id": ID,
+            "user_name": "ada", "answer": "declined"
+        }),
+        json!({
+            "type": "goal_access_declined", "item_id": ID, "item_kind": "task", "item_title": "t",
+            "user_id": ID, "user_name": "ada", "owner_id": ID, "owner_name": "can"
+        }),
+        json!({
+            "type": "routine_reminder", "routine_id": ID, "title": "t", "local_date": DAY,
+            "time": "09:00"
+        }),
+        json!({
+            "type": "subscription_reminder", "subscription_id": ID, "title": "t",
+            "amount": "99.90", "renewal_date": DAY
+        }),
+        json!({ "type": "nudge", "from_user": ID, "from_name": "ada" }),
+        json!({
+            "type": "reaction", "activity_id": ID, "item_id": ID, "item_kind": "task",
+            "item_title": "t", "from_user": ID, "from_name": "ada", "emoji": "🎉",
+            "activity_kind": null
+        }),
+        json!({
+            "type": "assignment", "item_id": ID, "item_kind": "task", "item_title": "t",
+            "subtask_title": null, "from_user": ID, "from_name": "ada"
+        }),
+        json!({
+            "type": "sharing_change", "change": "removed", "item_id": null, "item_title": "t",
+            "from_user": ID, "from_name": "ada"
+        }),
+        json!({ "type": "forgotten_reminder", "local_date": DAY, "count": 2, "titles": ["t"] }),
+        json!({
+            "type": "team_invitation", "team_id": ID, "team_name": "Ev", "role": "member",
+            "from_user": ID, "from_name": "ada", "answer": "expired"
+        }),
+        json!({
+            "type": "team_invitation_declined", "team_id": ID, "team_name": "Ev",
+            "from_user": ID, "from_name": "ada"
+        }),
+        json!({
+            "type": "session_invitation", "session_id": ID, "from_user": ID, "from_name": "ada"
+        }),
+        weekly,
+    ]
+}
+
+#[test]
+fn notification_center() {
+    for payload in payloads() {
+        same::<notifications::NotificationPayload>(payload.clone());
+        let notification =
+            json!({ "id": ID, "payload": payload, "read_at": null, "created_at": TIME });
+        same::<notifications::Notification>(notification.clone());
+        same::<notifications::NotificationList>(
+            json!({ "notifications": [notification], "unread": 1 }),
+        );
+    }
+    let summary = weekly_summary();
+    same::<notifications::WeeklySummary>(summary.clone());
+    same::<notifications::SummaryRoutine>(summary["routines"][0].clone());
+    same::<notifications::SummaryGoal>(summary["goals"][0].clone());
+    same::<notifications::SummarySession>(summary["sessions"][0].clone());
+    for answer in ["accepted", "declined", "expired"] {
+        same::<notifications::InvitationAnswer>(json!(answer));
+    }
+    for change in ["removed", "became_owner"] {
+        same::<notifications::SharingChangeKind>(json!(change));
+    }
+    same::<notifications::NotificationsQuery>(json!({}));
+    same::<notifications::NotificationsQuery>(json!({ "before": TIME, "read": false }));
+}
+
+#[test]
+fn notification_preferences() {
+    for kind in notifications::NotificationKind::ALL {
+        same::<notifications::NotificationKind>(json!(kind.as_str()));
+        assert_eq!(
+            notifications::NotificationKind::parse(kind.as_str()),
+            Some(kind)
+        );
+    }
+    for channel in ["in_app", "push", "email"] {
+        same::<notifications::Channel>(json!(channel));
+        let parsed = notifications::Channel::parse(channel);
+        assert_eq!(parsed.map(notifications::Channel::as_str), Some(channel));
+    }
+    same::<notifications::NotificationPreference>(
+        json!({ "kind": "nudge", "channels": ["in_app", "push"], "default": true }),
+    );
+    same::<notifications::UpdatePreferenceRequest>(json!({ "channels": [] }));
+    same::<notifications::PushPublicKey>(json!({ "public_key": null }));
+    same::<notifications::PushPublicKey>(json!({ "public_key": "k" }));
+    let keys = json!({ "p256dh": "p", "auth": "a" });
+    same::<notifications::PushSubscriptionKeys>(keys.clone());
+    same::<notifications::PushSubscriptionRequest>(json!({ "endpoint": "e", "keys": keys }));
+    same::<notifications::RemovePushSubscriptionRequest>(json!({ "endpoint": "e" }));
+}
+
+#[test]
+fn friends() {
+    same::<social::SendFriendRequest>(json!({ "username": "ada" }));
+    same::<social::OutgoingRequest>(json!({ "id": ID, "to": "ada", "created_at": TIME }));
+    same::<social::IncomingRequest>(
+        json!({ "id": ID, "from_user": ID, "from_name": "ada", "created_at": TIME }),
+    );
+    let person = json!({ "user_id": ID, "display_name": "ada", "since": TIME });
+    same::<social::Friend>(person.clone());
+    same::<social::BlockedUser>(person);
+}
+
+#[test]
+fn teams_and_roles() {
+    for role in ["admin", "manager", "member", "guest"] {
+        assert_eq!(TeamRole::parse(role).map(TeamRole::as_str), Some(role));
+        same::<teams::SetRoleRequest>(json!({ "role": role }));
+    }
+    let team = json!({
+        "id": ID, "name": "Ev", "color": "#4f46e5", "logo_url": null, "created_at": TIME,
+        "role": "admin"
+    });
+    same::<teams::Team>(team.clone());
+    let member = json!({ "user_id": ID, "display_name": "ada", "role": "guest", "active": false });
+    same::<teams::TeamMember>(member.clone());
+    same::<teams::TeamDetail>(json!({ "team": team, "members": [member] }));
+    same::<teams::TeamInvitation>(json!({
+        "team_id": ID, "team_name": "Ev", "role": "member", "invited_by": null,
+        "invited_at": TIME
+    }));
+    same::<teams::CreateTeamRequest>(json!({ "name": "Ev", "color": "#4f46e5" }));
+    same::<teams::CreateTeamRequest>(
+        json!({ "name": "Ev", "color": "#4f46e5", "logo_url": "https://routune.dev/l" }),
+    );
+    same::<teams::InviteToTeamRequest>(json!({ "user_id": ID, "role": "member" }));
+    same::<teams::InviteToTeamByUsernameRequest>(json!({ "username": "ada", "role": "guest" }));
+}
+
+#[test]
+fn team_matrix() {
+    for permission in ["view", "edit", "share", "link", "manage", "delete"] {
+        same::<teams::ItemPermission>(json!(permission));
+    }
+    for permission in teams::TeamPermission::ALL {
+        same::<teams::TeamPermission>(json!(permission.as_str()));
+        assert_eq!(
+            teams::TeamPermission::parse(permission.as_str()),
+            Some(permission)
+        );
+    }
+    let row = json!({ "role": "member", "item": ["view"], "team": ["create_items"] });
+    same::<teams::RoleRights>(row.clone());
+    same::<teams::TeamMatrix>(json!({ "roles": [row] }));
+}
+
+#[test]
+fn budget() {
+    same::<finance::CreateBudgetCategoryRequest>(json!({ "name": "n", "monthly_limit": "100" }));
+    same::<finance::CreateBudgetCategoryRequest>(
+        json!({ "name": "n", "monthly_limit": "99.50", "team": placement() }),
+    );
+    let category = json!({ "tracker": tracker(), "month": summary() });
+    same::<finance::BudgetCategory>(category.clone());
+    same::<finance::BudgetOverview>(json!({
+        "categories": [category], "total_limit": "100", "total_spent": "4",
+        "total_remaining": "96", "over_limit": 0
+    }));
+    for every in ["month", "year"] {
+        same::<finance::Every>(json!(every));
+        assert_eq!(
+            finance::Every::parse(every).map(finance::Every::as_str),
+            Some(every)
+        );
+    }
+    same::<finance::CreateSubscriptionRequest>(json!({
+        "name": "n", "amount": "99.90", "every": "month", "first_renewal": DAY,
+        "category_id": ID
+    }));
+    same::<finance::CreateSubscriptionRequest>(json!({
+        "name": "n", "amount": "99.90", "every": "year", "first_renewal": DAY, "category_id": ID,
+        "remind_days": 3, "team": placement()
+    }));
+    same::<finance::Subscription>(json!({
+        "item": item(), "amount": "99.90", "every": "month", "first_renewal": DAY,
+        "next_renewal": null, "category_id": ID, "remind_days": null
+    }));
+}
+
+#[test]
+fn lifestyle_modules() {
+    same::<lifestyle::CreateBelongingRequest>(json!({ "name": "n", "place": "p" }));
+    same::<lifestyle::CreateBelongingRequest>(
+        json!({ "name": "n", "place": "p", "team": placement() }),
+    );
+    same::<lifestyle::Belonging>(json!({ "item": item(), "place": "p" }));
+    for kind in ["book", "course"] {
+        same::<lifestyle::BookKind>(json!(kind));
+        same::<lifestyle::Book>(
+            json!({ "kind": kind, "tracker": tracker(), "progress": summary() }),
+        );
+    }
+    same::<lifestyle::CreateBookRequest>(json!({ "name": "n", "kind": "book", "total": 300 }));
+    same::<lifestyle::CreateBookRequest>(
+        json!({ "name": "n", "kind": "course", "total": 12, "team": placement() }),
+    );
+    same::<lifestyle::CreateCalorieLimitRequest>(json!({ "name": "n", "daily_limit": 2000 }));
+    same::<lifestyle::CreateCalorieLimitRequest>(
+        json!({ "name": "n", "daily_limit": 2000, "team": placement() }),
+    );
+    same::<lifestyle::CalorieLimit>(json!({ "tracker": tracker(), "today": summary() }));
+    for kind in ["series", "film"] {
+        same::<lifestyle::ShowKind>(json!(kind));
+        same::<lifestyle::Show>(
+            json!({ "kind": kind, "tracker": tracker(), "progress": summary() }),
+        );
+    }
+    same::<lifestyle::CreateShowRequest>(json!({ "name": "n", "kind": "film" }));
+    same::<lifestyle::CreateShowRequest>(
+        json!({ "name": "n", "kind": "series", "episodes": 8, "team": placement() }),
+    );
+}
+
+#[test]
+fn template_bodies() {
+    for period in ["day", "week", "month", "total"] {
+        same::<templates::TemplatePeriod>(json!({ "type": period }));
+    }
+    let range = json!({ "type": "range", "days": 10 });
+    same::<templates::TemplatePeriod>(range.clone());
+    same::<templates::TemplateTask>(json!({ "title": "t", "subtasks": [] }));
+    let task = json!({ "title": "t", "subtasks": ["s"], "start_day": 0, "due_day": 3 });
+    same::<templates::TemplateTask>(task.clone());
+    let routine = json!({
+        "title": "t", "rrule": "FREQ=DAILY", "daily_target": 1, "reminder_times": ["09:00"],
+        "completion_mode": "pool", "start_day": 0
+    });
+    same::<templates::TemplateRoutine>(routine.clone());
+    let tracker = json!({
+        "title": "t", "unit": "km", "target_value": "12.5", "period": range,
+        "aggregation": "sum", "direction": "increase", "start_day": 0
+    });
+    same::<templates::TemplateTracker>(tracker.clone());
+    for body in [
+        json!({ "kind": "task", "subtasks": ["s"] }),
+        json!({ "kind": "task", "subtasks": ["s"], "duration_days": 3 }),
+        json!({
+            "kind": "routine", "rrule": "FREQ=DAILY", "daily_target": 1, "reminder_times": [],
+            "completion_mode": "individual"
+        }),
+        json!({
+            "kind": "goal", "duration_days": 29, "tasks": [task], "routines": [routine],
+            "trackers": [tracker], "pages": ["p"]
+        }),
+        json!({
+            "kind": "tracker", "unit": "km", "target_value": "12.5", "period": { "type": "week" },
+            "aggregation": "max", "direction": "limit"
+        }),
+        json!({ "kind": "notebook", "pages": ["p"] }),
+    ] {
+        same::<templates::TemplateBody>(body.clone());
+        let kind = body["kind"].as_str().unwrap();
+        let parsed: templates::TemplateBody = serde_json::from_value(body.clone()).unwrap();
+        assert_eq!(parsed.kind().as_str(), kind);
+    }
+}
+
+#[test]
+fn template_library() {
+    for kind in ["task", "routine", "goal", "tracker", "notebook"] {
+        same::<templates::TemplateKind>(json!(kind));
+        let parsed = templates::TemplateKind::of_item(kind);
+        assert_eq!(parsed.map(templates::TemplateKind::as_str), Some(kind));
+    }
+    for visibility in ["private", "friends", "selected", "public"] {
+        same::<templates::TemplateVisibility>(json!(visibility));
+        let parsed = templates::TemplateVisibility::parse(visibility);
+        assert_eq!(
+            parsed.map(templates::TemplateVisibility::as_str),
+            Some(visibility)
+        );
+    }
+    for source in ["system", "mine", "friend"] {
+        same::<templates::TemplateSource>(json!(source));
+    }
+    same::<templates::Template>(json!({
+        "id": ID, "kind": "goal", "title": "t", "description": null,
+        "body": {
+            "kind": "goal", "duration_days": 29, "tasks": [], "routines": [], "trackers": [],
+            "pages": []
+        },
+        "visibility": "selected", "source": "mine", "author": null, "shared_with": [ID],
+        "package": null
+    }));
+    same::<templates::TemplateQuery>(json!({}));
+    same::<templates::TemplateQuery>(json!({ "kind": "goal", "q": "ev" }));
+    same::<templates::CreateTemplateRequest>(json!({ "item_id": ID }));
+    same::<templates::CreateTemplateRequest>(json!({
+        "item_id": ID, "title": "t", "description": "d", "visibility": "friends",
+        "shared_with": [ID]
+    }));
+    same::<templates::UpdateTemplateRequest>(json!({}));
+    same::<templates::UpdateTemplateRequest>(json!({
+        "title": "t", "description": "", "visibility": "private", "shared_with": []
+    }));
+    same::<templates::UseTemplateRequest>(json!({ "timezone": "Europe/Istanbul" }));
+    same::<templates::UseTemplateRequest>(
+        json!({ "title": "t", "timezone": "Europe/Istanbul", "start_date": DAY }),
+    );
+    same::<templates::UsedTemplate>(json!({ "kind": "goal", "item_id": ID }));
+}
+
+#[test]
+fn home_and_calendar() {
+    same::<today::HomePreferences>(json!({ "forgotten_days": 14 }));
+    same::<today::UpdateHomePreferences>(json!({ "forgotten_days": 14 }));
+    same::<today::TodayQuery>(json!({}));
+    same::<today::TodayQuery>(json!({ "today": DAY }));
+    let resume = json!({ "item": item(), "line": { "text": "l", "date": null } });
+    same::<today::ResumeItem>(resume.clone());
+    let session = json!({ "id": ID, "timer": timer(), "server_time": TIME });
+    same::<today::SessionGlance>(session.clone());
+    let due = json!({ "item": item(), "due_date": DAY, "done": 1, "total": 2 });
+    let goal = json!({
+        "item": item(), "start_date": DAY, "end_date": DAY, "actual": 0.3, "expected": 0.5,
+        "pace": 0.6
+    });
+    same::<today::Today>(json!({
+        "today": DAY,
+        "routines": [{
+            "item": item(), "timezone": "Europe/Istanbul",
+            "day": { "date": DAY, "scheduled": true, "target": 1, "done": 0, "complete": false }
+        }],
+        "overdue": [due], "upcoming": [], "goals": [goal], "forgotten": [item()],
+        "forgotten_days": 14, "resume": [resume], "session": session
+    }));
+    same::<today::CalendarQuery>(json!({ "from": DAY, "to": DAY }));
+    same::<today::Calendar>(json!({
+        "from": DAY, "to": DAY,
+        "tasks": [{ "item": item(), "start_date": null, "due_date": DAY, "done": false }],
+        "routines": [{ "item": item(), "timezone": "Europe/Istanbul", "dates": [DAY] }],
+        "goals": [{ "item": item(), "start_date": DAY, "end_date": DAY }]
+    }));
+    same::<today::TeamDashboard>(json!({
+        "today": DAY, "goals": [goal],
+        "routines": [{ "item": item(), "scheduled": 7, "complete": 5 }], "adherence_days": 7,
+        "overdue": [due]
+    }));
+}
+
+#[test]
+fn exports_and_wrapped() {
+    for (file, name) in [("json", "routune.json"), ("markdown", "routune.md")] {
+        same::<exports::ExportFile>(json!(file));
+        let parsed = exports::ExportFile::from_name(name);
+        assert_eq!(parsed.map(exports::ExportFile::name), Some(name));
+    }
+    for status in ["pending", "ready", "failed"] {
+        same::<exports::ExportStatus>(json!(status));
+        same::<exports::DataExport>(json!({
+            "id": ID, "status": status, "created_at": TIME, "expires_at": TIME,
+            "json_path": "/j", "markdown_path": null
+        }));
+    }
+    for period in ["week", "month", "year"] {
+        same::<wrapped::WrappedPeriod>(json!(period));
+        same::<wrapped::WrappedQuery>(json!({ "period": period }));
+    }
+    same::<wrapped::Wrapped>(json!({
+        "period": "year", "start": DAY, "end": DAY, "tasks_completed": 1, "routine_days_done": 2,
+        "routine_days_scheduled": 3, "longest_streak": 4, "longest_streak_routine": null,
+        "summary": weekly_summary(), "own": [ID], "empty": false
+    }));
+}
+
 /// A type without a sample is a contract nobody checks.
 #[test]
 fn every_type_has_a_sample() {
@@ -668,6 +1244,7 @@ fn every_type_has_a_sample() {
         .split("same::<")
         .skip(1)
         .flat_map(|rest| rest.split(">(").next().unwrap().split(['<', '>']))
+        .map(|path| path.rsplit("::").next().unwrap())
         .collect();
     let mut missing = Vec::new();
     for file in fs::read_dir(folder.join("src")).unwrap() {
@@ -745,4 +1322,36 @@ fn what_a_newer_server_adds_is_survived() {
     assert_eq!(kind, ActivityKind::Unknown);
     let role: MemberRole = serde_json::from_value(json!("levitated")).unwrap();
     assert_eq!(role, MemberRole::Unknown);
+
+    let matrix: teams::TeamMatrix = serde_json::from_value(
+        json!({ "roles": [{ "role": "member", "item": ["print"], "team": ["sing"] }] }),
+    )
+    .unwrap();
+    assert_eq!(matrix.roles[0].item, [teams::ItemPermission::Unknown]);
+    assert_eq!(matrix.roles[0].team, [teams::TeamPermission::Unknown]);
+    let preference: notifications::NotificationPreference = serde_json::from_value(
+        json!({ "kind": "birthday", "channels": ["in_app", "pigeon"], "default": true }),
+    )
+    .unwrap();
+    assert_eq!(preference.kind, notifications::NotificationKind::Unknown);
+    assert_eq!(
+        preference.channels,
+        [
+            notifications::Channel::InApp,
+            notifications::Channel::Unknown
+        ]
+    );
+    let payload: notifications::NotificationPayload =
+        serde_json::from_value(json!({ "type": "birthday", "of": ID })).unwrap();
+    assert_eq!(payload, notifications::NotificationPayload::Unknown);
+    assert_eq!(payload.kind(), notifications::NotificationKind::Unknown);
+    let change: notifications::SharingChangeKind = serde_json::from_value(json!("lent")).unwrap();
+    assert_eq!(change, notifications::SharingChangeKind::Unknown);
+    let preview: notebooks::Preview =
+        serde_json::from_value(json!({ "type": "map", "url": "u" })).unwrap();
+    assert_eq!(preview, notebooks::Preview::Unknown);
+    let provider: notebooks::Provider = serde_json::from_value(json!("vimeo")).unwrap();
+    assert_eq!(provider, notebooks::Provider::Unknown);
+    let field: search::SearchField = serde_json::from_value(json!("comment")).unwrap();
+    assert_eq!(field, search::SearchField::Unknown);
 }

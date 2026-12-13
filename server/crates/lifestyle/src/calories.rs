@@ -6,17 +6,14 @@
 //! (AK5).
 
 use identity::IdentityService;
-use items::{ItemFilter, ItemsService, ModuleManifest, TeamPlacementRequest};
+use items::{ItemFilter, ItemsService, ModuleManifest};
 use kernel::validation::{FieldError, FieldErrorCode, ValidationErrors};
 use kernel::{AppError, PageParams, PageRequest};
 use rust_decimal::Decimal;
-use serde::{Deserialize, Serialize};
-use tracking::{
-    Aggregation, CreateTrackerRequest, Direction, Period, TrackerEntries, TrackerSummary,
-    TrackerView,
-};
-use ts_rs::TS;
+use tracking::{Aggregation, CreateTrackerRequest, Direction, Period, TrackerEntries};
 use uuid::Uuid;
+
+pub use contracts::lifestyle::{CalorieLimit, CreateCalorieLimitRequest};
 
 use crate::progress::LIST_LIMIT;
 
@@ -34,28 +31,6 @@ pub const KCAL: &str = "kcal";
 
 /// The highest daily limit.
 pub const MAX_DAILY_LIMIT: u32 = 20_000;
-
-/// `POST /calories` body.
-#[derive(Debug, Clone, Deserialize, TS)]
-#[serde(deny_unknown_fields)]
-#[ts(export)]
-pub struct CreateCalorieLimitRequest {
-    pub name: String,
-    /// kcal a day (1–20,000).
-    pub daily_limit: u32,
-    /// A team's limit; personal when absent (V12).
-    #[serde(default)]
-    #[ts(optional)]
-    pub team: Option<TeamPlacementRequest>,
-}
-
-/// A calorie limit with today's meals summed (K2).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
-pub struct CalorieLimit {
-    pub tracker: TrackerView,
-    pub today: TrackerSummary,
-}
 
 fn check(request: &CreateCalorieLimitRequest) -> Result<Decimal, AppError> {
     let mut errors = ValidationErrors::new();

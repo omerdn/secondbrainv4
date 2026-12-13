@@ -12,11 +12,13 @@ use sqlx::PgPool;
 use uuid::Uuid;
 
 use crate::matrix::{
-    RoleRights, TeamMatrix, TeamPermission, item_permissions, policy_of, team_rights,
+    RoleRights, TeamMatrix, TeamPermission, default_permissions, has_unknown, item_permissions,
+    policy_of, team_rights,
 };
 use crate::model::{
     CreateTeamRequest, InviteToTeamByUsernameRequest, InviteToTeamRequest, Team, TeamDetail,
-    TeamInvitation, TeamInvitationAnswered, TeamInvitationCreated, TeamMember, TeamRole,
+    TeamInvitation, TeamInvitationAnswered, TeamInvitationCreated, TeamMember, TeamRole, checked,
+    relation_of,
 };
 
 fn internal(err: impl std::error::Error + Send + Sync + 'static) -> AppError {
@@ -94,7 +96,7 @@ impl TeamsService {
     /// # Errors
     /// [`AppError::Validation`] or [`AppError::Internal`].
     pub async fn create(&self, actor: Uuid, request: CreateTeamRequest) -> Result<Team, AppError> {
-        let request = request.validate()?;
+        let request = checked(request)?;
         let now = self.clock.now();
         let id = Uuid::now_v7();
         let mut tx = self.pool.begin().await.map_err(internal)?;
@@ -124,7 +126,7 @@ impl TeamsService {
         self.access
             .grant(
                 &mut tx,
-                RelationTuple::new(id, TeamRole::Admin.relation(), actor),
+                RelationTuple::new(id, relation_of(TeamRole::Admin), actor),
             )
             .await
             .map_err(internal)?;
@@ -372,7 +374,7 @@ impl TeamsService {
         let (role, invited_by) = row.ok_or(AppError::NotFound)?;
         let role = TeamRole::parse(&role).ok_or(AppError::NotFound)?;
         self.access
-            .grant(&mut tx, RelationTuple::new(team, role.relation(), actor))
+            .grant(&mut tx, RelationTuple::new(team, relation_of(role), actor))
             .await
             .map_err(internal)?;
         db::outbox::publish(
@@ -465,7 +467,7 @@ impl TeamsService {
                 .iter()
                 .filter_map(|n| TeamPermission::parse(n))
                 .collect(),
-            None => TeamPermission::defaults(role),
+            None => default_permissions(role),
         })
     }
 
@@ -517,7 +519,7 @@ impl TeamsService {
         ] {
             roles.push(RoleRights {
                 role,
-                item: item_permissions(policy.perms(role.access_role())),
+                item: item_permissions(policy.perms(role)),
                 team: self.rights(role, team).await?,
             });
         }
@@ -529,7 +531,8 @@ impl TeamsService {
     ///
     /// # Errors
     /// [`AppError::NotFound`] for a team the caller is not in, [`AppError::Forbidden`] for a
-    /// non-admin, or [`AppError::Internal`].
+    /// non-admin, [`AppError::Validation`] for a right this server does not know, or
+    /// [`AppError::Internal`].
     pub async fn set_matrix(
         &self,
         actor: Uuid,
@@ -539,6 +542,9 @@ impl TeamsService {
         let role = self.role_of(actor, team).await?.ok_or(AppError::NotFound)?;
         if role != TeamRole::Admin {
             return Err(AppError::Forbidden);
+        }
+        if has_unknown(&matrix) {
+            return Err(invalid("roles", "unknown permission"));
         }
         let mut tx = self.pool.begin().await.map_err(internal)?;
         let current = self
@@ -630,11 +636,11 @@ impl TeamsService {
             .await
             .map_err(internal)?;
         self.access
-            .grant(&mut tx, RelationTuple::new(team, role.relation(), member))
+            .grant(&mut tx, RelationTuple::new(team, relation_of(role), member))
             .await
             .map_err(internal)?;
         self.access
-            .revoke(&mut tx, RelationTuple::new(team, old.relation(), member))
+            .revoke(&mut tx, RelationTuple::new(team, relation_of(old), member))
             .await
             .map_err(internal)?;
         tx.commit().await.map_err(internal)
@@ -724,7 +730,7 @@ impl TeamsService {
             }
         }
         self.access
-            .revoke(&mut tx, RelationTuple::new(team, role.relation(), member))
+            .revoke(&mut tx, RelationTuple::new(team, relation_of(role), member))
             .await
             .map_err(internal)?;
         let owned: std::collections::HashSet<Uuid> = self

@@ -10,114 +10,44 @@
 //! Admins always have everything: the matrix never locks a team out of itself.
 
 use access::{Perms, RolePolicy};
-use serde::{Deserialize, Serialize};
-use ts_rs::TS;
+
+pub use contracts::teams::{ItemPermission, RoleRights, TeamMatrix, TeamPermission};
 
 use crate::model::TeamRole;
 
-/// What a role may do on the team's items.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, TS)]
-#[serde(rename_all = "snake_case")]
-#[ts(export)]
-pub enum ItemPermission {
-    View,
-    Edit,
-    Share,
-    Link,
-    Manage,
-    Delete,
-}
-
-impl ItemPermission {
-    pub const ALL: [Self; 6] = [
-        Self::View,
-        Self::Edit,
-        Self::Share,
-        Self::Link,
-        Self::Manage,
-        Self::Delete,
-    ];
-
-    const fn perms(self) -> Perms {
-        match self {
-            Self::View => Perms::VIEW,
-            Self::Edit => Perms::EDIT,
-            Self::Share => Perms::SHARE,
-            Self::Link => Perms::LINK,
-            Self::Manage => Perms::MANAGE,
-            Self::Delete => Perms::DELETE,
-        }
+const fn perms_for(permission: ItemPermission) -> Perms {
+    match permission {
+        ItemPermission::View => Perms::VIEW,
+        ItemPermission::Edit => Perms::EDIT,
+        ItemPermission::Share => Perms::SHARE,
+        ItemPermission::Link => Perms::LINK,
+        ItemPermission::Manage => Perms::MANAGE,
+        ItemPermission::Delete => Perms::DELETE,
+        // Refused by `set_matrix`.
+        ItemPermission::Unknown => Perms::NONE,
     }
 }
 
-/// What a role may do in the team itself (TK3).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, TS)]
-#[serde(rename_all = "snake_case")]
-#[ts(export)]
-pub enum TeamPermission {
-    CreateItems,
-    Assign,
-    InviteMembers,
-    ManageTags,
-    CreateNotebooks,
-    ViewActivity,
-}
-
-impl TeamPermission {
-    pub const ALL: [Self; 6] = [
-        Self::CreateItems,
-        Self::Assign,
-        Self::InviteMembers,
-        Self::ManageTags,
-        Self::CreateNotebooks,
-        Self::ViewActivity,
-    ];
-
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::CreateItems => "create_items",
-            Self::Assign => "assign",
-            Self::InviteMembers => "invite_members",
-            Self::ManageTags => "manage_tags",
-            Self::CreateNotebooks => "create_notebooks",
-            Self::ViewActivity => "view_activity",
-        }
-    }
-
-    #[must_use]
-    pub fn parse(value: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|p| p.as_str() == value)
-    }
-
-    /// The built-in matrix (TK3): managers run the team, members work in it, guests look.
-    #[must_use]
-    pub fn defaults(role: TeamRole) -> Vec<Self> {
-        match role {
-            TeamRole::Admin | TeamRole::Manager => Self::ALL.to_vec(),
-            TeamRole::Member => vec![Self::CreateItems, Self::CreateNotebooks, Self::ViewActivity],
-            TeamRole::Guest => Vec::new(),
-        }
+/// The built-in matrix (TK3): managers run the team, members work in it, guests look.
+#[must_use]
+pub(crate) fn default_permissions(role: TeamRole) -> Vec<TeamPermission> {
+    match role {
+        TeamRole::Admin | TeamRole::Manager => TeamPermission::ALL.to_vec(),
+        TeamRole::Member => vec![
+            TeamPermission::CreateItems,
+            TeamPermission::CreateNotebooks,
+            TeamPermission::ViewActivity,
+        ],
+        TeamRole::Guest => Vec::new(),
     }
 }
 
-/// One role's row of the matrix.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(deny_unknown_fields)]
-#[ts(export)]
-pub struct RoleRights {
-    pub role: TeamRole,
-    pub item: Vec<ItemPermission>,
-    pub team: Vec<TeamPermission>,
-}
-
-/// `GET`/`PUT /teams/{id}/matrix`: every role's rights, strongest role first. On `PUT` the admin
-/// row is ignored (admins keep everything).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(deny_unknown_fields)]
-#[ts(export)]
-pub struct TeamMatrix {
-    pub roles: Vec<RoleRights>,
+/// Whether the matrix names a right only a newer server knows. Clients read such a right as
+/// `Unknown`; nobody may set it here.
+pub(crate) fn has_unknown(matrix: &TeamMatrix) -> bool {
+    matrix.roles.iter().any(|role| {
+        role.item.contains(&ItemPermission::Unknown) || role.team.contains(&TeamPermission::Unknown)
+    })
 }
 
 /// The item permissions in `perms`.
@@ -125,7 +55,7 @@ pub struct TeamMatrix {
 pub(crate) fn item_permissions(perms: Perms) -> Vec<ItemPermission> {
     ItemPermission::ALL
         .into_iter()
-        .filter(|p| perms.contains(p.perms()))
+        .filter(|p| perms.contains(perms_for(*p)))
         .collect()
 }
 
@@ -133,7 +63,7 @@ pub(crate) fn item_permissions(perms: Perms) -> Vec<ItemPermission> {
 /// one cannot see).
 #[must_use]
 pub(crate) fn perms_of(list: &[ItemPermission]) -> Perms {
-    let perms = list.iter().fold(Perms::NONE, |acc, p| acc | p.perms());
+    let perms = list.iter().fold(Perms::NONE, |acc, p| acc | perms_for(*p));
     if perms == Perms::NONE {
         perms
     } else {
@@ -212,6 +142,29 @@ mod tests {
     }
 
     #[test]
+    fn unknown_rights_are_noticed() {
+        let matrix = |item, team| TeamMatrix {
+            roles: vec![RoleRights {
+                role: TeamRole::Member,
+                item: vec![item],
+                team: vec![team],
+            }],
+        };
+        assert!(!has_unknown(&matrix(
+            ItemPermission::View,
+            TeamPermission::Assign
+        )));
+        assert!(has_unknown(&matrix(
+            ItemPermission::Unknown,
+            TeamPermission::Assign
+        )));
+        assert!(has_unknown(&matrix(
+            ItemPermission::View,
+            TeamPermission::Unknown
+        )));
+    }
+
+    #[test]
     fn permissions_round_trip() {
         for p in TeamPermission::ALL {
             assert_eq!(TeamPermission::parse(p.as_str()), Some(p));
@@ -220,12 +173,8 @@ mod tests {
             item_permissions(Perms::VIEW | Perms::SHARE),
             [ItemPermission::View, ItemPermission::Share]
         );
-        assert!(TeamPermission::defaults(TeamRole::Guest).is_empty());
-        assert!(
-            TeamPermission::defaults(TeamRole::Manager).contains(&TeamPermission::InviteMembers)
-        );
-        assert!(
-            !TeamPermission::defaults(TeamRole::Member).contains(&TeamPermission::InviteMembers)
-        );
+        assert!(default_permissions(TeamRole::Guest).is_empty());
+        assert!(default_permissions(TeamRole::Manager).contains(&TeamPermission::InviteMembers));
+        assert!(!default_permissions(TeamRole::Member).contains(&TeamPermission::InviteMembers));
     }
 }

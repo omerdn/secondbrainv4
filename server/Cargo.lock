@@ -194,7 +194,6 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "tracking",
- "ts-rs",
  "updates",
  "uuid",
 ]
@@ -1347,6 +1346,7 @@ dependencies = [
  "axum",
  "chrono",
  "chrono-tz",
+ "contracts",
  "db",
  "http-body-util",
  "identity",
@@ -1363,7 +1363,6 @@ dependencies = [
  "tower",
  "tracing",
  "tracking",
- "ts-rs",
  "uuid",
 ]
 
@@ -2545,18 +2544,17 @@ dependencies = [
  "access",
  "axum",
  "chrono",
+ "contracts",
  "db",
  "http-body-util",
  "identity",
  "items",
  "kernel",
  "rust_decimal",
- "serde",
  "serde_json",
  "tokio",
  "tower",
  "tracking",
- "ts-rs",
  "uuid",
 ]
 
@@ -2709,6 +2707,7 @@ dependencies = [
  "axum",
  "base64 0.23.1",
  "chrono",
+ "contracts",
  "db",
  "futures-util",
  "identity",
@@ -2725,7 +2724,6 @@ dependencies = [
  "tokio-tungstenite 0.30.0",
  "tracing",
  "tracking",
- "ts-rs",
  "uuid",
  "yrs",
 ]
@@ -2738,6 +2736,7 @@ dependencies = [
  "axum",
  "base64 0.23.1",
  "chrono",
+ "contracts",
  "db",
  "finance",
  "goals",
@@ -2761,7 +2760,6 @@ dependencies = [
  "tokio",
  "tracing",
  "tracking",
- "ts-rs",
  "uuid",
  "web-push-native",
 ]
@@ -4165,15 +4163,14 @@ dependencies = [
  "access",
  "axum",
  "chrono",
+ "contracts",
  "db",
  "identity",
  "items",
  "kernel",
  "notebooks",
- "serde",
  "sqlx",
  "tokio",
- "ts-rs",
  "uuid",
 ]
 
@@ -4459,6 +4456,7 @@ dependencies = [
  "axum",
  "chrono",
  "chrono-tz",
+ "contracts",
  "db",
  "identity",
  "items",
@@ -4471,7 +4469,6 @@ dependencies = [
  "tasks",
  "thiserror 2.0.21",
  "tokio",
- "ts-rs",
  "uuid",
 ]
 
@@ -4629,6 +4626,7 @@ dependencies = [
  "axum",
  "chrono",
  "chrono-tz",
+ "contracts",
  "db",
  "identity",
  "items",
@@ -4637,7 +4635,6 @@ dependencies = [
  "serde",
  "sqlx",
  "tokio",
- "ts-rs",
  "uuid",
 ]
 
@@ -5016,6 +5013,7 @@ dependencies = [
  "access",
  "axum",
  "chrono",
+ "contracts",
  "db",
  "identity",
  "items",
@@ -5023,7 +5021,6 @@ dependencies = [
  "serde",
  "sqlx",
  "tokio",
- "ts-rs",
  "uuid",
 ]
 
@@ -5048,6 +5045,7 @@ dependencies = [
  "axum",
  "chrono",
  "chrono-tz",
+ "contracts",
  "db",
  "goals",
  "identity",
@@ -5057,13 +5055,11 @@ dependencies = [
  "proptest",
  "routines",
  "rust_decimal",
- "serde",
  "serde_json",
  "social",
  "sqlx",
  "tasks",
  "tracking",
- "ts-rs",
  "uuid",
 ]
 
@@ -5209,6 +5205,7 @@ dependencies = [
  "access",
  "axum",
  "chrono",
+ "contracts",
  "db",
  "goals",
  "identity",
@@ -5218,14 +5215,12 @@ dependencies = [
  "realtime",
  "routines",
  "rust_decimal",
- "serde",
  "serde_json",
  "sessions",
  "sqlx",
  "tasks",
  "tokio",
  "tracking",
- "ts-rs",
  "uuid",
 ]
 

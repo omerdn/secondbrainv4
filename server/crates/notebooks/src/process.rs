@@ -19,18 +19,18 @@ use identity::IdentityService;
 use identity::model::UserId;
 use items::{ItemsAccessContext, ItemsService, Owner};
 use kernel::AppError;
-use serde::Serialize;
 use sqlx::PgPool;
 use tracking::{EntryNoted, NoteSource, NotesFuture, TrackerEntries};
-use ts_rs::TS;
 use uuid::Uuid;
 use yrs::types::xml::{Xml, XmlFragment, XmlOut};
 use yrs::{
     Any, Doc, GetString, Out, ReadTxn, Transact, XmlElementPrelim, XmlElementRef, XmlTextPrelim,
 };
 
+pub use contracts::notebooks::{ItemStatusLine, ProcessLinesQuery, ProcessPage, StatusLine};
+
 use crate::collab::Collab;
-use crate::model::{Page, default_title};
+use crate::model::default_title;
 use crate::repo;
 use crate::service::NotebooksService;
 use crate::snapshots::{self, PROSEMIRROR_ROOT};
@@ -40,34 +40,8 @@ pub const BLOCK_ID: &str = "blockId";
 /// Attribute holding a server-written line's day (`YYYY-MM-DD`).
 pub const LINE_DATE: &str = "date";
 
-/// The latest line of a process page (S3): "Barre'da kaldım · 3 gün önce".
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
-pub struct StatusLine {
-    pub text: String,
-    /// The day of the entry the line came from; none for a line someone wrote.
-    #[ts(type = "string | null")]
-    pub date: Option<NaiveDate>,
-}
-
-/// The latest line of one item's process page, for cards (S3).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
-pub struct ItemStatusLine {
-    pub item_id: Uuid,
-    pub line: StatusLine,
-}
-
 /// Items one status line request may ask for.
 pub const MAX_STATUS_LINE_ITEMS: usize = 100;
-
-/// An item's process page with its latest line.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
-pub struct ProcessPage {
-    pub page: Page,
-    pub latest: Option<StatusLine>,
-}
 
 /// What the server writes before a note: the day, so the page reads as a log.
 #[must_use]

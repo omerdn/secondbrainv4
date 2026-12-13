@@ -15,14 +15,26 @@
 pub mod access;
 pub mod client;
 pub mod error;
+pub mod exports;
+pub mod finance;
 pub mod goals;
 pub mod id;
 pub mod identity;
 pub mod items;
+pub mod lifestyle;
+pub mod notebooks;
+pub mod notifications;
 pub mod page;
 pub mod routines;
+pub mod search;
+pub mod sessions;
+pub mod social;
 pub mod tasks;
+pub mod teams;
+pub mod templates;
+pub mod today;
 pub mod tracking;
+pub mod wrapped;
 pub mod ws;
 
 pub use id::Id;

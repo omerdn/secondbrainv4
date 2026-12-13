@@ -28,10 +28,13 @@ use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use kernel::validation::{FieldError, FieldErrorCode, ValidationErrors};
 use serde::{Deserialize, Serialize};
-use ts_rs::TS;
 use uuid::Uuid;
 use web_push_native::jwt_simple::algorithms::{ECDSAP256PublicKeyLike, ES256KeyPair};
 use web_push_native::{Auth, WebPushBuilder, p256};
+
+pub use contracts::notifications::{
+    PushPublicKey, PushSubscriptionKeys, PushSubscriptionRequest, RemovePushSubscriptionRequest,
+};
 
 use crate::model::NotificationPayload;
 use crate::service::Notifications;
@@ -51,40 +54,6 @@ pub const PUSH_SERVICE_HOSTS: &[&str] = &[
 
 /// Longest endpoint we keep (the column allows the same).
 pub const MAX_ENDPOINT_LEN: usize = 2048;
-
-/// `GET /notifications/push/key`: the VAPID public key for `applicationServerKey`; `null` when
-/// Web Push is not configured on this server.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
-pub struct PushPublicKey {
-    pub public_key: Option<String>,
-}
-
-/// The browser's keys of a subscription (base64url, as `PushSubscription.toJSON()` gives them).
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, TS)]
-#[serde(deny_unknown_fields)]
-#[ts(export)]
-pub struct PushSubscriptionKeys {
-    pub p256dh: String,
-    pub auth: String,
-}
-
-/// `PUT /notifications/push/subscriptions` body.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, TS)]
-#[serde(deny_unknown_fields)]
-#[ts(export)]
-pub struct PushSubscriptionRequest {
-    pub endpoint: String,
-    pub keys: PushSubscriptionKeys,
-}
-
-/// `POST /notifications/push/subscriptions/remove` body.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, TS)]
-#[serde(deny_unknown_fields)]
-#[ts(export)]
-pub struct RemovePushSubscriptionRequest {
-    pub endpoint: String,
-}
 
 fn invalid(field: &str, message: &str) -> FieldError {
     FieldError::new(field, FieldErrorCode::Invalid, message)
@@ -132,24 +101,24 @@ fn decode(field: &str, value: &str, len: usize) -> Result<Vec<u8>, FieldError> {
     }
 }
 
-impl PushSubscriptionRequest {
-    /// Validates the endpoint and the keys (a P-256 point and a 16-byte secret).
-    ///
-    /// # Errors
-    /// [`kernel::AppError::Validation`] naming the bad fields.
-    pub fn validate(&self) -> Result<(), kernel::AppError> {
-        let mut errors = ValidationErrors::new();
-        errors.check(check_endpoint(&self.endpoint));
-        errors.check(
-            decode("keys.p256dh", &self.keys.p256dh, 65).and_then(|bytes| {
-                p256::PublicKey::from_sec1_bytes(&bytes)
-                    .map(|_| ())
-                    .map_err(|_| invalid("keys.p256dh", "not a P-256 public key"))
-            }),
-        );
-        errors.check(decode("keys.auth", &self.keys.auth, 16).map(|_| ()));
-        errors.into_result()
-    }
+/// Validates the endpoint and the keys (a P-256 point and a 16-byte secret).
+///
+/// # Errors
+/// [`kernel::AppError::Validation`] naming the bad fields.
+pub(crate) fn check_subscription(
+    request: &PushSubscriptionRequest,
+) -> Result<(), kernel::AppError> {
+    let mut errors = ValidationErrors::new();
+    errors.check(check_endpoint(&request.endpoint));
+    errors.check(
+        decode("keys.p256dh", &request.keys.p256dh, 65).and_then(|bytes| {
+            p256::PublicKey::from_sec1_bytes(&bytes)
+                .map(|_| ())
+                .map_err(|_| invalid("keys.p256dh", "not a P-256 public key"))
+        }),
+    );
+    errors.check(decode("keys.auth", &request.keys.auth, 16).map(|_| ()));
+    errors.into_result()
 }
 
 /// The server's VAPID key pair (from `VAPID_PRIVATE_KEY`) and contact (`VAPID_SUBJECT`).
@@ -418,6 +387,13 @@ fn kind_dative(kind: &str) -> &'static str {
 #[must_use]
 pub fn message_of(payload: &NotificationPayload) -> PushMessage {
     match payload {
+        // Never made by this server.
+        NotificationPayload::Unknown => PushMessage {
+            title: "Yeni bildirim".into(),
+            body: String::new(),
+            url: "/notifications".into(),
+            tag: "unknown".into(),
+        },
         NotificationPayload::Invitation {
             invitation_id,
             item_kind,
@@ -514,6 +490,8 @@ pub fn message_of(payload: &NotificationPayload) -> PushMessage {
                     format!("{from_name} seni bir paylaşımdan çıkardı")
                 }
                 crate::model::SharingChangeKind::BecameOwner => "Artık sahibisin".to_owned(),
+                // Never made by this server.
+                crate::model::SharingChangeKind::Unknown => "Paylaşım değişti".to_owned(),
             },
             body: item_title.clone(),
             url: "/notifications".into(),
@@ -709,11 +687,11 @@ mod tests {
     #[test]
     fn keys_must_be_a_point_and_a_secret() {
         let (_, _, good) = browser();
-        assert!(good.validate().is_ok());
+        assert!(check_subscription(&good).is_ok());
         let mut bad = good.clone();
         bad.keys.p256dh = URL_SAFE_NO_PAD.encode([4u8; 65]);
         bad.keys.auth = "short".into();
-        let Err(kernel::AppError::Validation(errors)) = bad.validate() else {
+        let Err(kernel::AppError::Validation(errors)) = check_subscription(&bad) else {
             panic!("expected a validation error");
         };
         let fields: Vec<_> = errors.errors().iter().map(|e| e.field.clone()).collect();

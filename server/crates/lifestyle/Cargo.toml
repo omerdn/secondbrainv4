@@ -11,14 +11,13 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+contracts = { path = "../contracts" }
 axum.workspace = true
 identity = { path = "../identity" }
 items = { path = "../items" }
 kernel = { path = "../kernel" }
 rust_decimal.workspace = true
-serde.workspace = true
 tracking = { path = "../tracking" }
-ts-rs.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]

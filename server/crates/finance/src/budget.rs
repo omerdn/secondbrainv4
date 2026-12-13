@@ -4,17 +4,14 @@
 //! (`/trackers/{id}/entries`); renaming and deleting a category through the item routes.
 
 use identity::IdentityService;
-use items::{ItemFilter, ItemsService, ModuleManifest, TeamPlacementRequest};
+use items::{ItemFilter, ItemsService, ModuleManifest};
 use kernel::{AppError, PageParams, PageRequest};
 use rust_decimal::Decimal;
-use serde::{Deserialize, Serialize};
-use ts_rs::TS;
 use uuid::Uuid;
 
-use tracking::{
-    Aggregation, CreateTrackerRequest, Direction, Period, TrackerEntries, TrackerSummary,
-    TrackerView,
-};
+use tracking::{Aggregation, CreateTrackerRequest, Direction, Period, TrackerEntries};
+
+pub use contracts::finance::{BudgetCategory, BudgetOverview, CreateBudgetCategoryRequest};
 
 /// The budget module's item kind.
 pub const BUDGET_KIND: &str = "module:budget";
@@ -30,49 +27,6 @@ pub const BUDGET: ModuleManifest = ModuleManifest {
 
 /// The most categories one overview lists.
 pub const CATEGORY_LIMIT: u32 = kernel::pagination::MAX_LIMIT;
-
-/// `POST /budget/categories` body.
-#[derive(Debug, Clone, Deserialize, TS)]
-#[serde(deny_unknown_fields)]
-#[ts(export)]
-pub struct CreateBudgetCategoryRequest {
-    pub name: String,
-    /// Decimal string, in [`BUDGET_UNIT`].
-    #[serde(with = "rust_decimal::serde::str")]
-    #[ts(type = "string")]
-    pub monthly_limit: Decimal,
-    /// A team's budget; personal when absent (V12).
-    #[serde(default)]
-    #[ts(optional)]
-    pub team: Option<TeamPlacementRequest>,
-}
-
-/// A category with this month's spending (K2).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
-pub struct BudgetCategory {
-    pub tracker: TrackerView,
-    pub month: TrackerSummary,
-}
-
-/// `GET /budget`: the caller's visible categories and this month's totals (K2).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
-pub struct BudgetOverview {
-    pub categories: Vec<BudgetCategory>,
-    #[serde(with = "rust_decimal::serde::str")]
-    #[ts(type = "string")]
-    pub total_limit: Decimal,
-    #[serde(with = "rust_decimal::serde::str")]
-    #[ts(type = "string")]
-    pub total_spent: Decimal,
-    /// What is left of the total limit; never negative.
-    #[serde(with = "rust_decimal::serde::str")]
-    #[ts(type = "string")]
-    pub total_remaining: Decimal,
-    /// Categories past their limit.
-    pub over_limit: u32,
-}
 
 /// Totals of `categories`, in their order.
 #[must_use]

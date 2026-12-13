@@ -2,13 +2,10 @@
 //! calendar days, from the modules that own them (ADR-0007). Only what the caller can view.
 
 use chrono::NaiveDate;
-use goals::GoalSpan;
 use kernel::{AppError, FieldError, FieldErrorCode, ValidationErrors};
-use routines::RoutineOccurrences;
-use serde::{Deserialize, Serialize};
-use tasks::DatedTask;
-use ts_rs::TS;
 use uuid::Uuid;
+
+pub use contracts::today::{Calendar, CalendarQuery};
 
 use crate::service::TodayService;
 
@@ -16,29 +13,6 @@ use crate::service::TodayService;
 pub const MAX_CALENDAR_DAYS: i64 = 62;
 /// Most entries of one kind in a range.
 pub const CALENDAR_LIMIT: usize = 500;
-
-/// `GET /calendar` query: calendar days, both ends included.
-#[derive(Debug, Clone, Copy, Deserialize)]
-pub struct CalendarQuery {
-    pub from: NaiveDate,
-    pub to: NaiveDate,
-}
-
-/// What a range of calendar days holds (C1).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
-pub struct Calendar {
-    #[ts(type = "string")]
-    pub from: NaiveDate,
-    #[ts(type = "string")]
-    pub to: NaiveDate,
-    /// Tasks whose start or due date, or the days between, touch the range.
-    pub tasks: Vec<DatedTask>,
-    /// Routines with their occurrences in the range, as dates of their own time zone.
-    pub routines: Vec<RoutineOccurrences>,
-    /// Goals whose range overlaps it.
-    pub goals: Vec<GoalSpan>,
-}
 
 /// # Errors
 /// [`AppError::Validation`] for `to` before `from` or a range over [`MAX_CALENDAR_DAYS`].
