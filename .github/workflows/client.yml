@@ -1,19 +1,15 @@
-# The Slint client (T8.2.1, ADR-0032): checks, and packages for hand testing.
-# Not a required check yet; T8.2.9 adds the remaining targets and decides that.
+# The Slint client (T8.2.1, T8.2.9, ADR-0032): checks, builds for all four platforms, and packages for
+# hand testing. Runs on every PR, but `changes` skips what the PR cannot affect; `Client` is the one
+# result that stands for all of them.
+#
+# Caches are written on main only and read by every PR. A cache written by a PR is invisible to other
+# PRs and pushes the useful ones out (10 GB per repository).
 name: Client
 
 on:
   pull_request:
-    paths:
-      - "client/**"
-      - "rust-toolchain.toml"
-      # The client's settings must equal the server's (workspace_layout test).
-      - "server/*.toml"
-      # The end-to-end test signs in on the real server.
-      - "server/crates/contracts/**"
-      - "server/crates/identity/**"
-      - "server/crates/realtime/**"
-      - ".github/workflows/client.yml"
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -29,8 +25,37 @@ defaults:
     shell: bash
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      client: ${{ steps.filter.outputs.client }}
+      end-to-end: ${{ steps.filter.outputs.end-to-end }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # A PR is checked out merged into main, so the first parent is main in both cases.
+          fetch-depth: 2
+      - id: filter
+        working-directory: .
+        run: |
+          changed=$(git diff --name-only HEAD^1 HEAD | grep -v '\.md$' || true)
+          echo "$changed"
+          affects() {
+            if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || grep -qE "$2" <<<"$changed"; then
+              echo "$1=true" >>"$GITHUB_OUTPUT"
+            fi
+          }
+          # The client's settings must equal the server's (workspace_layout test).
+          client='^client/|^rust-toolchain\.toml$|^server/[^/]*\.toml$|^server/crates/contracts/|^\.github/workflows/client\.yml$'
+          affects client "$client"
+          # The server must keep working with this client.
+          affects end-to-end "$client|^server/|^compose\.yaml$|^infra/postgres/"
+
   checks:
-    # macOS: a platform the client supports, unlike Linux.
+    needs: changes
+    if: needs.changes.outputs.client == 'true'
+    # macOS: a platform the client supports, unlike Linux. The tests build the application for it.
     runs-on: macos-latest
     timeout-minutes: 30
     steps:
@@ -39,6 +64,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: client
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
       # Includes the interface tests and screenshots; they need no screen.
@@ -54,6 +80,8 @@ jobs:
 
   # The client against the real server and database (T8.2.8).
   end-to-end:
+    needs: changes
+    if: needs.changes.outputs.end-to-end == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -64,9 +92,12 @@ jobs:
           workspaces: |
             client
             server
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: ./scripts/end-to-end.sh
 
   windows:
+    needs: changes
+    if: needs.changes.outputs.client == 'true'
     runs-on: windows-latest
     timeout-minutes: 60
     steps:
@@ -75,10 +106,11 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: client
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       # No `+crt-static`: there is no prebuilt Skia for it and building Skia here fails.
       - run: cargo build --release --locked
-      # Against the real Credential Manager.
-      - run: cargo test --locked -p client-platform
+      # Against the real Credential Manager. `--release` uses what the build above compiled.
+      - run: cargo test --release --locked -p client-platform
       - uses: actions/upload-artifact@v5
         with:
           name: routune-windows
@@ -86,6 +118,8 @@ jobs:
           retention-days: 7
 
   android:
+    needs: changes
+    if: needs.changes.outputs.client == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -95,6 +129,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: client
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Choose NDK r30
         run: |
           ls "$ANDROID_HOME/ndk"
@@ -111,3 +146,33 @@ jobs:
           name: routune-android
           path: client/target/routune-debug.apk
           retention-days: 7
+
+  ios:
+    needs: changes
+    if: needs.changes.outputs.client == 'true'
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install && rustup target add aarch64-apple-ios-sim
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: client
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      # For the simulator and unsigned: iOS is kept ready to build, not distributed.
+      - run: ./scripts/ios-sim.sh
+
+  client:
+    name: Client
+    needs: [changes, checks, end-to-end, windows, android, ios]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - working-directory: .
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        # A skipped job is fine: the PR does not affect it. Without `changes` nothing is known.
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<<"$RESULTS"
+          jq -e '.changes.result == "success" and all(.[]; .result == "success" or .result == "skipped")' <<<"$RESULTS"

@@ -111,4 +111,6 @@ Komutlar `client/` içinde çalıştırılır. Rust sürümü kökteki `rust-too
 - Windows'ta `+crt-static` kullanılmaz: o ayar için hazır Skia ikilisi yoktur (ADR-0033).
 - Android'de NDK r30'dan eskisiyle Skia derlemesi kırılır (ADR-0033).
 - Buradaki Android ve iOS kimliği (`dev.routune.client`) yalnız geliştirme içindir; gerçek kimlik, simge ve imza T8.8.5 ile T8.8.9'dadır.
-- `.github/workflows/client.yml`, istemciye dokunan PR'larda kontrolleri çalıştırır, Windows ve Android paketlerini derler. Paketler çalışmanın "Artifacts" bölümündedir. Zorunlu check değildir; kapsamı T8.2.9'da tamamlanır.
+- CI (`.github/workflows/client.yml`) her PR'da başlar ve PR'ın etkilemediği işleri atlar: kontroller ve testler macOS'ta, Windows ve Android paketleri, iOS simülatör derlemesi, gerçek sunucuyla giriş testi. Sunucu değişiklikleri de giriş testini çalıştırır. Hepsinin sonucu tek satırda, `Client` kontrolündedir.
+- Önbelleği yalnız `main` yazar, PR'lar okur. `Cargo.lock` değiştiren bir PR bu yüzden daha uzun sürer.
+- Windows ve Android paketleri çalışmanın "Artifacts" bölümündedir; 7 gün durur.

@@ -38,6 +38,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: server
+          # See client.yml: only caches of main are shared.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       # `cargo test` rewrites the ts-rs bindings; clearing first also catches removed types.
       - name: Clear generated API types
@@ -83,6 +85,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: server
+          # See client.yml: only caches of main are shared.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
           key: access-perf
 
       - name: Measure
