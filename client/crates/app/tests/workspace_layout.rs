@@ -366,8 +366,8 @@ fn screens_do_not_import_other_features() {
     for file in files("crates/ui/slint", "slint") {
         let from = relative(&file);
         for import in slint_imports(&read(&file)) {
-            // Built-in widgets and libraries.
-            if import.starts_with("std-") || import.starts_with('@') {
+            // Built-in widgets, libraries, and the file the build writes.
+            if import.starts_with("std-") || import.starts_with('@') || import == "theme.slint" {
                 continue;
             }
             let target = file.parent().unwrap().join(&import).canonicalize();

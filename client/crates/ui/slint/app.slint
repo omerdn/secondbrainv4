@@ -1,7 +1,9 @@
+import { Appearance, Look } from "appearance.slint";
 import { Texts } from "texts.slint";
+import { Theme } from "theme.slint";
 import { TasksScreen, TasksModel } from "features/tasks/tasks.slint";
 
-export { TasksModel, Texts }
+export { Appearance, Look, TasksModel, Texts }
 
 export component AppWindow inherits Window {
     in property <string> version;
@@ -9,15 +11,18 @@ export component AppWindow inherits Window {
     title: "Routune";
     preferred-width: 1100px;
     preferred-height: 720px;
+    background: Theme.bg;
 
     VerticalLayout {
-        padding: 24px;
-        padding-top: 24px + root.safe-area-insets.top;
-        padding-bottom: 24px + root.safe-area-insets.bottom;
-        spacing: 16px;
+        padding: Theme.space-6;
+        padding-top: Theme.space-6 + root.safe-area-insets.top;
+        padding-bottom: Theme.space-6 + root.safe-area-insets.bottom;
+        spacing: Theme.space-4;
 
         Text {
             text: "Routune \{root.version}";
+            color: Theme.ink;
+            font-size: Theme.text-body;
             accessible-role: text;
         }
 

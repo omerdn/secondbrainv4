@@ -1,0 +1,17 @@
+// Gündüz or Akşam (PRD `UX8`). Rust chooses the look; the colors are in `theme.slint`.
+
+import { Palette } from "std-widgets.slint";
+
+export enum Look {
+    // The operating system's, also when it changes later.
+    system,
+    day,
+    evening,
+}
+
+export global Appearance {
+    in property <Look> look: Look.system;
+    // The palette of Slint's own widgets is never changed, so it always tells the system's look.
+    out property <bool> evening: root.look == Look.evening
+        || (root.look == Look.system && Palette.color-scheme == ColorScheme.dark);
+}

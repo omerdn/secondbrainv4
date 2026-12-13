@@ -7,7 +7,7 @@ macOS, Windows, Android ve iOS için tek kod tabanı (ADR-0032). Sunucudan ayrı
 | Klasör | Paket | İçerik | Kullanabildiği crate'ler |
 |---|---|---|---|
 | `crates/core` | `client-core` | Oturum, HTTP, `/ws`, durum, dil, tercihler; Slint'e bağlanmaz | sunucunun `contracts` crate'i |
-| `crates/ui` | `client-ui` | Tasarım sistemi ve **bütün** `.slint` dosyaları | yok |
+| `crates/ui` | `client-ui` | Tasarım sistemi ve **bütün** `.slint` dosyaları; tema `design/tokens`'tan üretilir | yok |
 | `crates/platform` | `client-platform` | İşletim sistemi hizmetleri | `core` |
 | `crates/testing` | `client-testing` | Test araçları; yalnız `dev-dependencies` içinde, her crate kullanabilir | `core` |
 | `crates/editor` | `client-editor` | Zengin metin editörü | `core`, `ui` |
@@ -62,7 +62,7 @@ slint::spawn_local(async move {
 
 ## İşletim sistemi olayları (`client_platform::system`)
 
-- Kabuk bağlantıyı başlattıktan sonra ana iş parçacığında bir kez `system::follow(&connection)` çağırır. Ağ değişimi, uykudan uyanma (masaüstü) ve ön plana dönüş (mobil) bağlantıya iletilir; bağlantı hemen doğrulanır.
+- Kabuk bağlantıyı başlattıktan sonra ana iş parçacığında bir kez `system::follow(&connection)` çağırır. Başka dinleyiciler `system::listen` ile eklenir (tema gibi). Ağ değişimi, uykudan uyanma (masaüstü) ve ön plana dönüş (mobil) bağlantıya iletilir; bağlantı hemen doğrulanır.
 - Olayları sistem bildirir; yoklama ve zamanlayıcı yoktur (`BP5`). Kayıt başarısız olursa uygulama çalışmaya devam eder, kopmayı ping ile fark eder.
 - Android bunun için `ACCESS_NETWORK_STATE` izni ister; kullanıcıya soru gösterilmez. Dinleyici `java/SystemEvents.java`'dır: `build.rs` derler, kütüphanenin içinden yüklenir. `client-platform`'u Android için derlemek bu yüzden JDK ve SDK ister (Slint de ister).
 - Windows'ta "ağ var" demek, dışarı giden bir rota var demektir; sanal makine ağları sayılmaz.
@@ -75,6 +75,13 @@ slint::spawn_local(async move {
 - Hiçbir çağrı sistem penceresi açmaz. Çağrılar yavaş olabilir; arayüz iş parçacığında yapılmaz.
 - **macOS:** kayıt, onu yazan derlemenin imzasına bağlıdır. Ücretli Apple kimliği olmadan her yeni sürüm "başka uygulama" sayılır: eski sürümün ve eski masaüstü uygulamasının kaydını okuyamaz, kullanıcı bir kez yeniden giriş yapar. Karar T8.8.4'te.
 - **Windows:** eski masaüstü uygulamasının oturumu devralınır.
+
+## Tasarım değerleri ve tema (`Theme`, `client_core::theme`)
+
+- Renk, yazı boyutu, aralık, köşe, gölge ve süreler tek yerdedir: [`design/tokens/tokens.css`](../design/tokens/tokens.css). Derleme (`crates/ui/build_theme.rs`) bunlardan `Theme`'i üretir; adlar aynıdır. Yeni değer oraya eklenir, ekrana sayı veya renk yazılmaz. Tanınmayan bir değer derlemeyi durdurur.
+- `.slint` içinde `import { Theme } from "theme.slint";`, sonra `Theme.ink`, `Theme.space-4`, `Theme.shadow-card.blur`. İki katmanlı gölge ve odak halkaları `-1` ve `-2` diye ayrılır. Üretilen dosya `target` içindedir; editörün Slint eklentisi onu bulamayabilir.
+- `Theme.bg` gibi renkler tema değişince kendiliğinden değişir. Slint'in hazır bileşenleri (`std-widgets`) bu renkleri bilmez ve seçilen temayı değil sistemi izler; ekranlarda kullanılmaz.
+- `ThemeSwitch` (`crates/app`) tercihe ve saate göre `Appearance.look`'u seçer. Otomatik tema bir sonraki 07:00 veya 19:00 için tek bir zamanlayıcı kurar; cihaz uykudan uyanınca ve uygulama öne gelince saate yeniden bakar.
 
 ## Cihaz tercihleri (`client_core::preferences`)
 

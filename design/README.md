@@ -4,6 +4,8 @@ Bu klasör Routune'un yeni arayüz tasarımını içerir. Amaç: uygulamanın me
 
 Görsel önizleme (tasarım tuvali): https://claude.ai/code/artifact/c4b33592-34a8-46d9-9a5b-154ca8241841
 
+> **Tek kaynak:** yeni istemcinin teması derlemede `tokens/tokens.css`'ten üretilir; değer orada değişir. Dosyanın "Bileşen durumları" bölümü pakete sonradan, `EtkilesimDurumlari` ekranından eklendi (T8.3.1).
+>
 > **Uygulama hedefi (ADR-0032):** tasarım Slint bileşenleri olarak kurulur (E8.3). Aşağıdaki CSS, Tailwind ve HTML notlarından yalnız değerler ve davranış alınır; `<button>`, `aria-label`, `lang="tr"` gibi web karşılıkları Slint'in erişilebilirlik rolleri, etiketleri ve dil ayarıyla sağlanır.
 
 ---
