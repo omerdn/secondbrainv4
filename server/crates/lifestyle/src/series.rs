@@ -5,14 +5,14 @@
 //! side (`TrackerSummary::people`). Progress is entered through the tracker routes
 //! (`/trackers/{id}/entries`); renaming, sharing and deleting through the item routes.
 
-use items::{ModuleManifest, TeamPlacementRequest};
+use items::ModuleManifest;
 use kernel::AppError;
 use kernel::validation::{FieldError, FieldErrorCode, ValidationErrors};
 use rust_decimal::Decimal;
-use serde::{Deserialize, Serialize};
-use tracking::{TrackerSummary, TrackerView};
-use ts_rs::TS;
+use tracking::TrackerView;
 use uuid::Uuid;
+
+pub use contracts::lifestyle::{CreateShowRequest, Show, ShowKind};
 
 use crate::progress::{NewProgress, ProgressItems};
 
@@ -30,41 +30,6 @@ pub const SERIES: ModuleManifest = ModuleManifest {
 
 /// The most episodes a series can have.
 pub const MAX_EPISODES: u32 = 10_000;
-
-/// Whether it is a series or a film.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "snake_case")]
-#[ts(export)]
-pub enum ShowKind {
-    Series,
-    Film,
-}
-
-/// `POST /series` body.
-#[derive(Debug, Clone, Deserialize, TS)]
-#[serde(deny_unknown_fields)]
-#[ts(export)]
-pub struct CreateShowRequest {
-    pub name: String,
-    pub kind: ShowKind,
-    /// A series' episode count (1–10,000); not given for a film.
-    #[serde(default)]
-    #[ts(optional)]
-    pub episodes: Option<u32>,
-    /// A team's series; personal when absent (V12).
-    #[serde(default)]
-    #[ts(optional)]
-    pub team: Option<TeamPlacementRequest>,
-}
-
-/// A series or film with everyone's progress (AK5).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
-pub struct Show {
-    pub kind: ShowKind,
-    pub tracker: TrackerView,
-    pub progress: TrackerSummary,
-}
 
 fn check(request: &CreateShowRequest) -> Result<Decimal, AppError> {
     let mut errors = ValidationErrors::new();

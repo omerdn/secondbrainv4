@@ -11,6 +11,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+contracts = { path = "../contracts" }
 access = { path = "../access" }
 db = { path = "../db" }
 axum = { workspace = true, features = ["ws"] }
@@ -28,7 +29,6 @@ thiserror.workspace = true
 tracking = { path = "../tracking" }
 tokio.workspace = true
 tracing.workspace = true
-ts-rs.workspace = true
 uuid.workspace = true
 yrs.workspace = true
 

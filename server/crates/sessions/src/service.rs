@@ -120,7 +120,7 @@ impl WorkSessions {
     /// [`AppError::Internal`].
     pub async fn open(&self, actor: Uuid, request: OpenRequest) -> Result<WorkSession, AppError> {
         let pomodoro = request.pomodoro.unwrap_or_default();
-        if !pomodoro.is_valid() {
+        if !crate::model::is_valid(&pomodoro) {
             return Err(ValidationErrors::from(FieldError::new(
                 "pomodoro",
                 FieldErrorCode::OutOfRange,
@@ -258,7 +258,7 @@ impl WorkSessions {
         request: UpdateRequest,
     ) -> Result<WorkSession, AppError> {
         let pomodoro = request.pomodoro;
-        if !pomodoro.is_valid() {
+        if !crate::model::is_valid(&pomodoro) {
             return Err(ValidationErrors::from(FieldError::new(
                 "pomodoro",
                 FieldErrorCode::OutOfRange,
@@ -575,7 +575,7 @@ impl WorkSessions {
         request: OpenRequest,
     ) -> Result<WorkSession, AppError> {
         let pomodoro = request.pomodoro.unwrap_or_default();
-        if !pomodoro.is_valid() {
+        if !crate::model::is_valid(&pomodoro) {
             return Err(ValidationErrors::from(FieldError::new(
                 "pomodoro",
                 FieldErrorCode::OutOfRange,

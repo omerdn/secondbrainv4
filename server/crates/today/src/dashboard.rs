@@ -4,13 +4,10 @@
 //! gets empty lists, the same as for a team that does not exist.
 
 use chrono::NaiveDate;
-use goals::ActiveGoal;
 use kernel::AppError;
-use routines::RoutineAdherence;
-use serde::Serialize;
-use tasks::DueTask;
-use ts_rs::TS;
 use uuid::Uuid;
+
+pub use contracts::today::TeamDashboard;
 
 use crate::service::TodayService;
 
@@ -19,19 +16,6 @@ pub const ADHERENCE_DAYS: u32 = 7;
 
 /// How far each list is read before it is narrowed to the team.
 const SCAN_LIMIT: usize = 500;
-
-/// `GET /teams/{id}/dashboard`.
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
-#[ts(export)]
-pub struct TeamDashboard {
-    #[ts(type = "string")]
-    pub today: NaiveDate,
-    pub goals: Vec<ActiveGoal>,
-    pub routines: Vec<RoutineAdherence>,
-    /// Days the adherence covers.
-    pub adherence_days: u32,
-    pub overdue: Vec<DueTask>,
-}
 
 impl TodayService {
     /// The dashboard of `team` as `actor` sees it on their day `today` (TK6, V9).

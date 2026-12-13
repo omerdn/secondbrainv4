@@ -3,8 +3,11 @@
 use chrono::{DateTime, Duration, Utc};
 use kernel::{AppError, ValidationErrors};
 use serde::{Deserialize, Serialize};
-use ts_rs::TS;
 use uuid::Uuid;
+
+pub use contracts::social::{
+    BlockedUser, Friend, IncomingRequest, OutgoingRequest, SendFriendRequest,
+};
 
 /// Friend requests one person may send in 24 hours (AK2).
 pub const REQUESTS_PER_DAY: i64 = 20;
@@ -62,56 +65,6 @@ pub fn addressee(raw: &str) -> Result<Addressee, AppError> {
         name: name.to_owned(),
         key: identity::username::key(name),
     })
-}
-
-/// `POST /friend-requests` body.
-#[derive(Debug, Clone, Deserialize, TS)]
-#[serde(deny_unknown_fields)]
-#[ts(export, rename = "SendFriendRequestRequest")]
-pub struct SendFriendRequest {
-    pub username: String,
-}
-
-/// A request the caller sent; whether the name has an account is not said (AK2).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export, rename = "OutgoingFriendRequest")]
-pub struct OutgoingRequest {
-    pub id: Uuid,
-    /// The username as the sender typed it; an e-mail address for requests sent before AK6.
-    pub to: String,
-    #[ts(type = "string")]
-    pub created_at: DateTime<Utc>,
-}
-
-/// A request the caller received.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export, rename = "IncomingFriendRequest")]
-pub struct IncomingRequest {
-    pub id: Uuid,
-    pub from_user: Uuid,
-    pub from_name: String,
-    #[ts(type = "string")]
-    pub created_at: DateTime<Utc>,
-}
-
-/// One of the caller's friends.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
-pub struct Friend {
-    pub user_id: Uuid,
-    pub display_name: String,
-    #[ts(type = "string")]
-    pub since: DateTime<Utc>,
-}
-
-/// Someone the caller blocked.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
-pub struct BlockedUser {
-    pub user_id: Uuid,
-    pub display_name: String,
-    #[ts(type = "string")]
-    pub since: DateTime<Utc>,
 }
 
 /// The pair in friendship order (`user_a < user_b`).

@@ -5,14 +5,14 @@
 //! Progress is entered through the tracker routes (`/trackers/{id}/entries`); renaming, sharing
 //! and deleting through the item routes.
 
-use items::{ModuleManifest, TeamPlacementRequest};
+use items::ModuleManifest;
 use kernel::AppError;
 use kernel::validation::{FieldError, FieldErrorCode, ValidationErrors};
 use rust_decimal::Decimal;
-use serde::{Deserialize, Serialize};
-use tracking::{TrackerSummary, TrackerView};
-use ts_rs::TS;
+use tracking::TrackerView;
 use uuid::Uuid;
+
+pub use contracts::lifestyle::{Book, BookKind, CreateBookRequest};
 
 use crate::progress::{NewProgress, ProgressItems};
 
@@ -30,39 +30,6 @@ pub const BOOKS: ModuleManifest = ModuleManifest {
 
 /// The most pages or lessons one book or course can have.
 pub const MAX_PARTS: u32 = 100_000;
-
-/// Whether it is a book or a course.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "snake_case")]
-#[ts(export)]
-pub enum BookKind {
-    Book,
-    Course,
-}
-
-/// `POST /books` body.
-#[derive(Debug, Clone, Deserialize, TS)]
-#[serde(deny_unknown_fields)]
-#[ts(export)]
-pub struct CreateBookRequest {
-    pub name: String,
-    pub kind: BookKind,
-    /// The page count of a book or the lesson count of a course (1–100,000).
-    pub total: u32,
-    /// A team's book; personal when absent (V12).
-    #[serde(default)]
-    #[ts(optional)]
-    pub team: Option<TeamPlacementRequest>,
-}
-
-/// A book or course with everyone's progress (AK5).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
-pub struct Book {
-    pub kind: BookKind,
-    pub tracker: TrackerView,
-    pub progress: TrackerSummary,
-}
 
 fn check(request: &CreateBookRequest) -> Result<Decimal, AppError> {
     let mut errors = ValidationErrors::new();

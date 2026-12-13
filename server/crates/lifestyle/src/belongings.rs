@@ -6,15 +6,12 @@
 
 use identity::IdentityService;
 use items::Validate as _;
-use items::{
-    CreateItemRequest, CreateTeamItemRequest, Item, ItemFilter, ItemsService, ModuleManifest,
-    TeamPlacementRequest,
-};
+use items::{CreateItemRequest, CreateTeamItemRequest, ItemFilter, ItemsService, ModuleManifest};
 use kernel::validation::{FieldError, FieldErrorCode, ValidationErrors};
 use kernel::{AppError, PageParams, PageRequest};
-use serde::{Deserialize, Serialize};
-use ts_rs::TS;
 use uuid::Uuid;
+
+pub use contracts::lifestyle::{Belonging, CreateBelongingRequest};
 
 use crate::progress::LIST_LIMIT;
 
@@ -29,39 +26,6 @@ pub const BELONGINGS: ModuleManifest = ModuleManifest {
 
 /// The longest place, in characters.
 pub const MAX_PLACE: usize = 200;
-
-/// `POST /belongings` body.
-#[derive(Debug, Clone, Deserialize, TS)]
-#[serde(deny_unknown_fields)]
-#[ts(export)]
-pub struct CreateBelongingRequest {
-    /// The thing, e.g. "Pasaport".
-    pub name: String,
-    /// Where it is, e.g. "Yatak odası, çekmece" (1–200 characters).
-    pub place: String,
-    /// A team's belonging (a shared home); personal when absent (V12).
-    #[serde(default)]
-    #[ts(optional)]
-    pub team: Option<TeamPlacementRequest>,
-}
-
-/// A belonging and its place.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
-pub struct Belonging {
-    pub item: Item,
-    /// The item's description; empty if someone cleared it through the item routes.
-    pub place: String,
-}
-
-impl From<Item> for Belonging {
-    fn from(item: Item) -> Self {
-        Self {
-            place: item.description.clone().unwrap_or_default(),
-            item,
-        }
-    }
-}
 
 fn check_place(place: &str) -> Result<String, AppError> {
     let place = place.trim();

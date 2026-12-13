@@ -60,7 +60,10 @@ async fn download(
     let body = state.exports.download(&token, file).await?;
     Ok((
         [
-            (header::CONTENT_TYPE, file.content_type().to_owned()),
+            (
+                header::CONTENT_TYPE,
+                super::service::content_type(file).to_owned(),
+            ),
             (
                 header::CONTENT_DISPOSITION,
                 format!("attachment; filename=\"{}\"", file.name()),

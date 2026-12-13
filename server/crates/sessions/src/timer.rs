@@ -8,86 +8,9 @@
 //! so retries are safe.
 
 use chrono::{DateTime, Utc};
-use serde::{Deserialize, Serialize};
-use ts_rs::TS;
 use uuid::Uuid;
 
-/// What a segment measures (W2).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
-#[serde(rename_all = "snake_case")]
-#[ts(export, rename = "SessionMode")]
-pub enum Mode {
-    /// Counts down from the planned time.
-    Pomodoro,
-    /// Counts up.
-    Stopwatch,
-    /// A break, counting down if a time is planned.
-    Break,
-}
-
-impl Mode {
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Pomodoro => "pomodoro",
-            Self::Stopwatch => "stopwatch",
-            Self::Break => "break",
-        }
-    }
-
-    #[must_use]
-    pub fn parse(value: &str) -> Option<Self> {
-        match value {
-            "pomodoro" => Some(Self::Pomodoro),
-            "stopwatch" => Some(Self::Stopwatch),
-            "break" => Some(Self::Break),
-            _ => None,
-        }
-    }
-}
-
-/// Whether the timer runs.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "snake_case")]
-#[ts(export, rename = "TimerState")]
-pub enum State {
-    Running,
-    Paused,
-    Stopped,
-}
-
-impl State {
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Running => "running",
-            Self::Paused => "paused",
-            Self::Stopped => "stopped",
-        }
-    }
-
-    #[must_use]
-    pub fn parse(value: &str) -> Option<Self> {
-        match value {
-            "running" => Some(Self::Running),
-            "paused" => Some(Self::Paused),
-            "stopped" => Some(Self::Stopped),
-            _ => None,
-        }
-    }
-}
-
-/// What a countdown does when it reaches zero (W8), a setting of the session.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "snake_case")]
-#[ts(export, rename = "CountdownEnd")]
-pub enum OnEnd {
-    /// The segment stops at zero and its planned time is logged.
-    #[default]
-    Stop,
-    /// The timer keeps counting; the time past zero shows as overtime.
-    Continue,
-}
+pub use contracts::sessions::{Command, Mode, OnEnd, State};
 
 /// The instant a running countdown reached zero, if it did by `now` and stops there (W8).
 /// Settling it is a [`Command::Stop`] at that instant, so exactly the planned time is logged.
@@ -136,35 +59,6 @@ impl Timer {
             .map_or(0, |started| (now - started).num_milliseconds().max(0));
         self.accumulated_ms.saturating_add(running)
     }
-}
-
-/// A command sent to a session's timer.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(tag = "command", rename_all = "snake_case")]
-#[ts(export, rename = "TimerCommand")]
-pub enum Command {
-    /// Starts a new segment (from stopped).
-    Start {
-        mode: Mode,
-        /// The item the time goes to (W3).
-        #[serde(default)]
-        #[ts(optional)]
-        item_id: Option<Uuid>,
-        /// Countdown length; pomodoro defaults to the session's work length.
-        #[serde(default)]
-        #[ts(optional, type = "number")]
-        planned_ms: Option<i64>,
-    },
-    Pause,
-    Resume,
-    /// Ends the current segment.
-    Stop,
-    /// Another item (or none): a new segment while paused, the next start's item while stopped.
-    SwitchItem {
-        #[serde(default)]
-        #[ts(optional)]
-        item_id: Option<Uuid>,
-    },
 }
 
 /// What happens to the segment log.

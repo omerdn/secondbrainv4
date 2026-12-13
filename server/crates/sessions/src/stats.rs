@@ -8,9 +8,11 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use chrono::{DateTime, NaiveDate, Utc};
 use chrono_tz::Tz;
-use serde::{Deserialize, Serialize};
-use ts_rs::TS;
 use uuid::Uuid;
+
+pub use contracts::sessions::{
+    DayStats, ItemScope, ItemStats, ItemStatsList, ItemTotals, SessionStats,
+};
 
 use crate::timer::Mode;
 
@@ -23,60 +25,6 @@ pub struct Counted {
     pub started_at: DateTime<Utc>,
     /// Active time, up to now for the segment still going.
     pub active_ms: i64,
-}
-
-/// One local day.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export, rename = "SessionDayStats")]
-pub struct DayStats {
-    #[ts(type = "string")]
-    pub date: NaiveDate,
-    #[ts(type = "number")]
-    pub work_ms: i64,
-    #[ts(type = "number")]
-    pub break_ms: i64,
-}
-
-/// Work time on one item; `item_id` none for time on no item.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export, rename = "SessionItemStats")]
-pub struct ItemStats {
-    pub item_id: Option<Uuid>,
-    #[ts(type = "number")]
-    pub work_ms: i64,
-}
-
-/// Which days the per-item totals cover (W5): today, this week (from Monday) or all time.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
-#[serde(rename_all = "snake_case")]
-#[ts(export, rename = "SessionItemScope")]
-pub enum ItemScope {
-    Today,
-    #[default]
-    Week,
-    All,
-}
-
-/// Work on one item over a scope (W5): total, the sessions it was worked on in and the
-/// average per session. `item_id` none for time on no item.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export, rename = "SessionItemTotals")]
-pub struct ItemTotals {
-    pub item_id: Option<Uuid>,
-    #[ts(type = "number")]
-    pub work_ms: i64,
-    #[ts(type = "number")]
-    pub sessions: i64,
-    #[ts(type = "number")]
-    pub average_ms: i64,
-}
-
-/// `GET /sessions/stats/items`: the per-item totals of a scope, most work first.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export, rename = "SessionItemStatsList")]
-pub struct ItemStatsList {
-    pub scope: ItemScope,
-    pub items: Vec<ItemTotals>,
 }
 
 /// Work time per item of `segments` (breaks left out): a session counts once per item however
@@ -107,24 +55,6 @@ pub fn per_item(segments: &[Counted]) -> Vec<ItemTotals> {
         .collect();
     items.sort_by(|a, b| b.work_ms.cmp(&a.work_ms).then(a.item_id.cmp(&b.item_id)));
     items
-}
-
-/// Statistics of a range of local days.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
-pub struct SessionStats {
-    #[ts(type = "string")]
-    pub from: NaiveDate,
-    #[ts(type = "string")]
-    pub to: NaiveDate,
-    /// Every day of the range, oldest first, zero when nothing happened.
-    pub days: Vec<DayStats>,
-    /// Items by work time, most first.
-    pub items: Vec<ItemStats>,
-    #[ts(type = "number")]
-    pub work_ms: i64,
-    #[ts(type = "number")]
-    pub break_ms: i64,
 }
 
 /// The statistics of `segments` for the local days `from..=to` in `timezone`.

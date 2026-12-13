@@ -26,9 +26,7 @@ use chrono::{DateTime, Datelike, Duration, Months, NaiveDate, NaiveTime, TimeZon
 use chrono_tz::Tz;
 use identity::{IdentityService, UserId};
 use items::Validate as _;
-use items::{
-    CreateItemRequest, Item, ItemFilter, ItemsAccessContext, ItemsService, TeamPlacementRequest,
-};
+use items::{CreateItemRequest, Item, ItemFilter, ItemsAccessContext, ItemsService};
 use kernel::event::DomainEvent;
 use kernel::validation::{FieldError, FieldErrorCode, ValidationErrors};
 use kernel::{AppError, PageParams, PageRequest, SharedClock};
@@ -36,8 +34,9 @@ use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
 use tracking::{CreateEntryRequest, TrackerEntries};
-use ts_rs::TS;
 use uuid::Uuid;
+
+pub use contracts::finance::{CreateSubscriptionRequest, Every, Subscription};
 
 use crate::budget::BUDGET_KIND;
 
@@ -54,49 +53,23 @@ pub const MAX_REMIND_DAYS: u8 = 30;
 /// The most subscriptions one list returns.
 pub const SUBSCRIPTION_LIMIT: u32 = kernel::pagination::MAX_LIMIT;
 
-/// How often a subscription renews.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "snake_case")]
-#[ts(export, rename = "SubscriptionEvery")]
-pub enum Every {
-    Month,
-    Year,
-}
-
-impl Every {
-    const fn as_str(self) -> &'static str {
-        match self {
-            Self::Month => "month",
-            Self::Year => "year",
-        }
-    }
-
-    fn parse(value: &str) -> Option<Self> {
-        match value {
-            "month" => Some(Self::Month),
-            "year" => Some(Self::Year),
-            _ => None,
-        }
-    }
-
-    const fn months(self) -> u32 {
-        match self {
-            Self::Month => 1,
-            Self::Year => 12,
-        }
+const fn months(every: Every) -> u32 {
+    match every {
+        Every::Month => 1,
+        Every::Year => 12,
     }
 }
 
 /// The `n`-th renewal after `first` (`n = 0` is `first`); `None` past the calendar's end.
 #[must_use]
 pub fn renewal(first: NaiveDate, every: Every, n: u32) -> Option<NaiveDate> {
-    first.checked_add_months(Months::new(n.checked_mul(every.months())?))
+    first.checked_add_months(Months::new(n.checked_mul(months(every))?))
 }
 
 /// Renewals before `date` are at most this many: the count to skip before looking.
 fn renewals_before(first: NaiveDate, every: Every, date: NaiveDate) -> u32 {
     let index = |day: NaiveDate| i64::from(day.year()) * 12 + i64::from(day.month0());
-    let whole = (index(date) - index(first)) / i64::from(every.months());
+    let whole = (index(date) - index(first)) / i64::from(months(every));
     u32::try_from(whole - 1).unwrap_or(0)
 }
 
@@ -133,49 +106,6 @@ pub fn next_renewal(first: NaiveDate, every: Every, date: NaiveDate) -> Option<N
         }
         n += 1;
     }
-}
-
-/// `POST /budget/subscriptions` body.
-#[derive(Debug, Clone, Deserialize, TS)]
-#[serde(deny_unknown_fields)]
-#[ts(export)]
-pub struct CreateSubscriptionRequest {
-    pub name: String,
-    /// The fee, a decimal string in TL.
-    #[serde(with = "rust_decimal::serde::str")]
-    #[ts(type = "string")]
-    pub amount: Decimal,
-    pub every: Every,
-    /// The first renewal day; later ones follow it (`YYYY-MM-DD`).
-    #[ts(type = "string")]
-    pub first_renewal: NaiveDate,
-    /// The budget category the fee is written to.
-    pub category_id: Uuid,
-    /// Days before a renewal to remind (0–30, 0 is the day itself); no reminder when absent.
-    #[serde(default)]
-    #[ts(optional)]
-    pub remind_days: Option<u8>,
-    /// A team's subscription; personal when absent (V12).
-    #[serde(default)]
-    #[ts(optional)]
-    pub team: Option<TeamPlacementRequest>,
-}
-
-/// A subscription with its next renewal, in the caller's calendar.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
-pub struct Subscription {
-    pub item: Item,
-    #[serde(with = "rust_decimal::serde::str")]
-    #[ts(type = "string")]
-    pub amount: Decimal,
-    pub every: Every,
-    #[ts(type = "string")]
-    pub first_renewal: NaiveDate,
-    #[ts(type = "string | null")]
-    pub next_renewal: Option<NaiveDate>,
-    pub category_id: Uuid,
-    pub remind_days: Option<u8>,
 }
 
 /// A subscription's renewal is coming (published in the sweep's transaction).
