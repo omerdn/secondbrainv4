@@ -6,6 +6,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use access::{GoalLinkRule, PermissionService, Perms};
+use items::Validate as _;
 use items::{CreateItemRequest, ItemsAccessContext, ItemsService, LinkDirection, TouchAction};
 use kernel::{AppError, FieldErrorCode, SharedClock};
 use sqlx::PgPool;

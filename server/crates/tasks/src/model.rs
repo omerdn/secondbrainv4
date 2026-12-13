@@ -1,12 +1,15 @@
 //! Task DTOs, validation and the pure rules of G2 and G4.
 
-use chrono::{DateTime, NaiveDate, Utc};
-use items::{Item, ItemLink, TITLE_MAX_CHARS, Tag};
+use chrono::NaiveDate;
+use items::TITLE_MAX_CHARS;
 use kernel::validation::{max_chars, non_blank};
 use kernel::{AppError, FieldError, FieldErrorCode, ValidationErrors};
-use serde::{Deserialize, Deserializer, Serialize};
-use ts_rs::TS;
 use uuid::Uuid;
+
+pub use contracts::tasks::{
+    CreateSubtaskRequest, CreateTaskRequest, SubtaskView, TaskView, UpdateSubtaskRequest,
+    UpdateTaskRequest,
+};
 
 /// Most subtasks one task may have.
 pub const SUBTASK_LIMIT: usize = 200;
@@ -15,94 +18,6 @@ pub const SUBTASK_LIMIT: usize = 200;
 pub const STATUS_OPEN: &str = "open";
 /// A task's item status once every subtask is done (G3).
 pub const STATUS_DONE: &str = "done";
-
-/// `POST /tasks` body. A task is created with at least one subtask (G2).
-#[derive(Debug, Clone, Deserialize, TS)]
-#[ts(export)]
-pub struct CreateTaskRequest {
-    pub title: String,
-    #[serde(default)]
-    #[ts(optional)]
-    pub description: Option<String>,
-    #[serde(default)]
-    #[ts(optional, type = "string")]
-    pub start_date: Option<NaiveDate>,
-    #[serde(default)]
-    #[ts(optional, type = "string")]
-    pub due_date: Option<NaiveDate>,
-    #[serde(default)]
-    #[ts(optional)]
-    pub subtasks: Option<Vec<CreateSubtaskRequest>>,
-    /// The team that owns it, with its visibility and people (V12, TK4, T5.1.8); personal
-    /// when absent.
-    #[serde(default)]
-    #[ts(optional)]
-    pub team: Option<items::TeamPlacementRequest>,
-}
-
-/// `POST /tasks/{id}/subtasks` body.
-#[derive(Debug, Clone, Deserialize, TS)]
-#[ts(export)]
-pub struct CreateSubtaskRequest {
-    pub title: String,
-}
-
-/// `PATCH /tasks/{id}/subtasks/{subtask_id}` body.
-#[derive(Debug, Clone, Deserialize, TS)]
-#[ts(export)]
-pub struct UpdateSubtaskRequest {
-    pub title: String,
-}
-
-/// `PATCH /tasks/{id}` body: only the fields present change, and `null` clears a date. The title
-/// and description belong to the item (`PATCH /items/{id}`).
-#[derive(Debug, Clone, Default, Deserialize, TS)]
-#[ts(export)]
-pub struct UpdateTaskRequest {
-    #[serde(default, deserialize_with = "present")]
-    #[ts(optional, type = "string | null")]
-    pub start_date: Option<Option<NaiveDate>>,
-    #[serde(default, deserialize_with = "present")]
-    #[ts(optional, type = "string | null")]
-    pub due_date: Option<Option<NaiveDate>>,
-}
-
-/// Tells a field set to `null` (`Some(None)`) from an absent one (`None`).
-fn present<'de, D: Deserializer<'de>>(de: D) -> Result<Option<Option<NaiveDate>>, D::Error> {
-    Option::<NaiveDate>::deserialize(de).map(Some)
-}
-
-/// A subtask as the API returns it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export, rename = "Subtask")]
-pub struct SubtaskView {
-    pub id: Uuid,
-    pub task_id: Uuid,
-    pub title: String,
-    pub position: i32,
-    pub done_at: Option<DateTime<Utc>>,
-    pub done_by: Option<Uuid>,
-    pub assignee_ids: Vec<Uuid>,
-}
-
-/// A task as the API returns it, with every G1 field.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export, rename = "Task")]
-pub struct TaskView {
-    /// Title and description live on the item.
-    pub item: Item,
-    #[ts(type = "string | null")]
-    pub start_date: Option<NaiveDate>,
-    #[ts(type = "string | null")]
-    pub due_date: Option<NaiveDate>,
-    pub subtasks: Vec<SubtaskView>,
-    /// The caller's own tags (E2).
-    pub tags: Vec<Tag>,
-    /// Linked pages the caller can see (V9).
-    pub pages: Vec<ItemLink>,
-    /// The owner and the subtask assignees.
-    pub member_ids: Vec<Uuid>,
-}
 
 /// The subtasks a new task starts with (G2): the given ones, trimmed. [`CreateTaskRequest`]
 /// is checked first, so there is at least one.
@@ -144,31 +59,29 @@ pub(crate) fn check_dates(
     errors.into_result()
 }
 
-impl CreateTaskRequest {
-    pub(crate) fn check(&self) -> Result<(), AppError> {
-        check_dates(self.start_date, self.due_date)?;
-        let mut errors = ValidationErrors::new();
-        let subtasks = self.subtasks.as_deref().unwrap_or_default();
-        if subtasks.is_empty() {
-            // G2 (2026-12-06): a task is created with its subtasks; none is made from the title.
-            errors.push(FieldError::new(
-                "subtasks",
-                FieldErrorCode::Required,
-                "add at least one subtask",
-            ));
-        }
-        if subtasks.len() > SUBTASK_LIMIT {
-            errors.push(FieldError::new(
-                "subtasks",
-                FieldErrorCode::OutOfRange,
-                format!("at most {SUBTASK_LIMIT} subtasks"),
-            ));
-        }
-        for subtask in subtasks {
-            check_subtask_title(&mut errors, "subtasks", subtask.title.trim());
-        }
-        errors.into_result()
+pub(crate) fn check_create(request: &CreateTaskRequest) -> Result<(), AppError> {
+    check_dates(request.start_date, request.due_date)?;
+    let mut errors = ValidationErrors::new();
+    let subtasks = request.subtasks.as_deref().unwrap_or_default();
+    if subtasks.is_empty() {
+        // G2 (2026-12-06): a task is created with its subtasks; none is made from the title.
+        errors.push(FieldError::new(
+            "subtasks",
+            FieldErrorCode::Required,
+            "add at least one subtask",
+        ));
     }
+    if subtasks.len() > SUBTASK_LIMIT {
+        errors.push(FieldError::new(
+            "subtasks",
+            FieldErrorCode::OutOfRange,
+            format!("at most {SUBTASK_LIMIT} subtasks"),
+        ));
+    }
+    for subtask in subtasks {
+        check_subtask_title(&mut errors, "subtasks", subtask.title.trim());
+    }
+    errors.into_result()
 }
 
 #[cfg(test)]
@@ -200,13 +113,13 @@ mod tests {
     #[test]
     fn g2_a_task_is_not_created_without_subtasks() {
         for none in [None, Some(vec![])] {
-            let Err(AppError::Validation(errors)) = request(none).check() else {
+            let Err(AppError::Validation(errors)) = check_create(&request(none)) else {
                 panic!("a task without subtasks must be rejected");
             };
             assert_eq!(errors.errors()[0].field, "subtasks");
             assert_eq!(errors.errors()[0].code, FieldErrorCode::Required);
         }
-        assert!(request(Some(vec![sub("a")])).check().is_ok());
+        assert!(check_create(&request(Some(vec![sub("a")]))).is_ok());
         assert_eq!(subtask_titles(Some(&[sub(" a "), sub("b")])), ["a", "b"]);
     }
 

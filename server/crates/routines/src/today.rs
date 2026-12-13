@@ -6,24 +6,14 @@ use access::Perms;
 use items::Item;
 use kernel::AppError;
 use recurrence::local_date;
-use serde::Serialize;
-use ts_rs::TS;
 use uuid::Uuid;
 
-use crate::completions::{RoutineDay, routine_day, schedule_of};
+pub use contracts::routines::{RoutineAdherence, RoutineOccurrences, RoutineToday};
+
+use crate::completions::{routine_day, schedule_of};
 use crate::model::{parse_timezone, target_on};
 use crate::repo;
 use crate::service::RoutinesService;
-
-/// A routine with today's occurrence (H1); it is marked with the completion endpoint.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
-pub struct RoutineToday {
-    pub item: Item,
-    pub timezone: String,
-    /// Today in the routine's time zone.
-    pub day: RoutineDay,
-}
 
 fn internal(err: impl std::error::Error + Send + Sync + 'static) -> AppError {
     AppError::Internal(Box::new(err))
@@ -97,16 +87,6 @@ impl RoutinesService {
     }
 }
 
-/// A routine's occurrences in a calendar range (PRD C1), as dates of its own time zone.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
-pub struct RoutineOccurrences {
-    pub item: Item,
-    pub timezone: String,
-    #[ts(type = "Array<string>")]
-    pub dates: Vec<chrono::NaiveDate>,
-}
-
 impl RoutinesService {
     /// Active routines `actor` can view with their occurrences on the calendar days
     /// `from..=to`, computed by `recurrence` from the plan versions (ARCHITECTURE §8). A
@@ -174,18 +154,6 @@ impl RoutinesService {
         }
         Ok(found)
     }
-}
-
-/// How well a team kept a routine lately (PRD TK6, T5.2.7): scheduled days of the window and
-/// how many of them were complete.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
-pub struct RoutineAdherence {
-    pub item: Item,
-    /// Days of the window with an occurrence.
-    pub scheduled: i32,
-    /// Of those, days whose target was reached.
-    pub complete: i32,
 }
 
 impl RoutinesService {

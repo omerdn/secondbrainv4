@@ -8,6 +8,7 @@ version = "0.0.0"
 dependencies = [
  "axum",
  "chrono",
+ "contracts",
  "db",
  "http-body-util",
  "identity",
@@ -20,7 +21,6 @@ dependencies = [
  "tokio",
  "tower",
  "tracing",
- "ts-rs",
  "uuid",
 ]
 
@@ -775,6 +775,7 @@ version = "0.0.0"
 dependencies = [
  "chrono",
  "proptest",
+ "rust_decimal",
  "serde",
  "serde_json",
  "ts-rs",
@@ -1609,6 +1610,7 @@ dependencies = [
  "access",
  "axum",
  "chrono",
+ "contracts",
  "db",
  "http-body-util",
  "identity",
@@ -1621,7 +1623,6 @@ dependencies = [
  "tokio",
  "tower",
  "tracking",
- "ts-rs",
  "uuid",
 ]
 
@@ -2204,6 +2205,7 @@ dependencies = [
  "access",
  "axum",
  "chrono",
+ "contracts",
  "db",
  "http-body-util",
  "identity",
@@ -2217,7 +2219,6 @@ dependencies = [
  "tokio",
  "tower",
  "tracing",
- "ts-rs",
  "uuid",
 ]
 
@@ -3919,6 +3920,7 @@ dependencies = [
  "axum",
  "chrono",
  "chrono-tz",
+ "contracts",
  "db",
  "identity",
  "items",
@@ -3932,7 +3934,6 @@ dependencies = [
  "sqlx",
  "tokio",
  "tracking",
- "ts-rs",
  "uuid",
 ]
 
@@ -4994,6 +4995,7 @@ dependencies = [
  "access",
  "axum",
  "chrono",
+ "contracts",
  "db",
  "identity",
  "items",
@@ -5004,7 +5006,6 @@ dependencies = [
  "sqlx",
  "tokio",
  "tracking",
- "ts-rs",
  "uuid",
 ]
 
@@ -5552,6 +5553,7 @@ dependencies = [
  "axum",
  "chrono",
  "chrono-tz",
+ "contracts",
  "db",
  "identity",
  "items",
@@ -5563,7 +5565,6 @@ dependencies = [
  "serde_json",
  "sqlx",
  "tokio",
- "ts-rs",
  "uuid",
 ]
 

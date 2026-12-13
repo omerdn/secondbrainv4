@@ -40,7 +40,7 @@ pub use links::{ItemLink, LinkDirection, link_allowed, register_link_cleanup};
 pub use members::{ItemMember, ItemMembers, MemberRemoved, MemberRole, PendingMember};
 pub use model::{
     CreateItemRequest, DESCRIPTION_MAX_CHARS, Item, ItemChanges, ListQuery, ListState, NewItem,
-    Owner, TITLE_MAX_CHARS, UpdateItemRequest, valid_kind,
+    Owner, TITLE_MAX_CHARS, UpdateItemRequest, Validate, valid_kind,
 };
 pub use modules::{
     ModuleGate, ModuleManifest, ModuleRegistry, ModuleState, RegistryError, SetModuleRequest,

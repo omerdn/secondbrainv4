@@ -2,6 +2,7 @@
 //! creator, assignees and managers and above see the item.
 
 use items::TeamVisibilityMode;
+use items::Validate as _;
 use kernel::AppError;
 use teams::TeamRole;
 use uuid::Uuid;

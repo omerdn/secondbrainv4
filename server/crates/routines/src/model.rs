@@ -4,12 +4,12 @@ use std::str::FromStr;
 
 use chrono::{NaiveDate, NaiveTime};
 use chrono_tz::Tz;
-use items::Item;
 use kernel::{AppError, FieldError, FieldErrorCode, ValidationErrors};
 use recurrence::RuleSet;
-use serde::{Deserialize, Deserializer, Serialize};
-use ts_rs::TS;
-use uuid::Uuid;
+
+pub use contracts::routines::{
+    ChangePlanRequest, CreateRoutineRequest, PlanVersionView, RoutineView, UpdateRoutineRequest,
+};
 
 /// Highest daily target (R3).
 pub const DAILY_TARGET_MAX: i32 = 100;
@@ -17,134 +17,6 @@ pub const DAILY_TARGET_MAX: i32 = 100;
 pub const REMINDER_LIMIT: usize = 24;
 /// Longest stored plan text; "yearly on selected dates" takes one line per date (R1).
 const RRULE_MAX_CHARS: usize = 20_000;
-
-/// `POST /routines` body.
-#[derive(Debug, Clone, Deserialize, TS)]
-#[ts(export)]
-pub struct CreateRoutineRequest {
-    pub title: String,
-    #[serde(default)]
-    #[ts(optional)]
-    pub description: Option<String>,
-    /// IANA time zone; the routine's days end in this zone (R2).
-    pub timezone: String,
-    /// One RRULE per line (R1).
-    pub rrule: String,
-    /// 1 when absent (R3).
-    #[serde(default)]
-    #[ts(optional)]
-    pub daily_target: Option<i32>,
-    /// Today in the routine's zone when absent.
-    #[serde(default)]
-    #[ts(optional, type = "string")]
-    pub start_date: Option<NaiveDate>,
-    #[serde(default)]
-    #[ts(optional, type = "string")]
-    pub end_date: Option<NaiveDate>,
-    /// `HH:MM` local times (R13).
-    #[serde(default)]
-    #[ts(optional)]
-    pub reminder_times: Option<Vec<String>>,
-    /// How a shared routine's day is completed; a shared pool when absent (R5).
-    #[serde(default)]
-    #[ts(optional)]
-    pub completion_mode: Option<crate::counts::CompletionMode>,
-    /// Who is responsible rotates between the members (R6); fixed assignees when absent.
-    #[serde(default)]
-    #[ts(optional)]
-    pub rotation: Option<crate::rotation::RoutineRotation>,
-    /// The team that owns it, with its visibility and people (V12, TK4, T5.1.8); personal
-    /// when absent.
-    #[serde(default)]
-    #[ts(optional)]
-    pub team: Option<items::TeamPlacementRequest>,
-}
-
-/// `PATCH /routines/{id}` body: only the fields present change, and a `null` end date clears it.
-/// The title and description belong to the item (`PATCH /items/{id}`); the plan and daily target
-/// change through `POST /routines/{id}/plan` (R11).
-#[derive(Debug, Clone, Default, Deserialize, TS)]
-#[ts(export)]
-pub struct UpdateRoutineRequest {
-    #[serde(default)]
-    #[ts(optional)]
-    pub timezone: Option<String>,
-    #[serde(default, deserialize_with = "present")]
-    #[ts(optional, type = "string | null")]
-    pub end_date: Option<Option<NaiveDate>>,
-    #[serde(default)]
-    #[ts(optional)]
-    pub reminder_times: Option<Vec<String>>,
-    /// R5; past days are read under the new mode too.
-    #[serde(default)]
-    #[ts(optional)]
-    pub completion_mode: Option<crate::counts::CompletionMode>,
-    /// R6; `null` goes back to fixed assignees and drops the swaps.
-    #[serde(default, deserialize_with = "present")]
-    #[ts(optional = nullable, as = "Option<crate::rotation::RoutineRotation>")]
-    pub rotation: Option<Option<crate::rotation::RoutineRotation>>,
-    /// The turn order: current members, each once. Members left out join at the end.
-    #[serde(default)]
-    #[ts(optional)]
-    pub rotation_order: Option<Vec<Uuid>>,
-}
-
-/// `POST /routines/{id}/plan` body: opens a new plan version (R11).
-#[derive(Debug, Clone, Deserialize, TS)]
-#[ts(export)]
-pub struct ChangePlanRequest {
-    /// One RRULE per line (R1).
-    pub rrule: String,
-    /// The current target when absent.
-    #[serde(default)]
-    #[ts(optional)]
-    pub daily_target: Option<i32>,
-    /// Today (or the routine's first day, if later) when absent. Never in the past (R11).
-    #[serde(default)]
-    #[ts(optional, type = "string")]
-    pub valid_from: Option<NaiveDate>,
-}
-
-/// Tells a field set to `null` (`Some(None)`) from an absent one (`None`).
-fn present<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
-    de: D,
-) -> Result<Option<Option<T>>, D::Error> {
-    Option::<T>::deserialize(de).map(Some)
-}
-
-/// One plan version as the API returns it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export, rename = "RoutinePlanVersion")]
-pub struct PlanVersionView {
-    pub id: Uuid,
-    pub rrule: String,
-    pub daily_target: i32,
-    #[ts(type = "string")]
-    pub valid_from: NaiveDate,
-    #[ts(type = "string | null")]
-    pub valid_to: Option<NaiveDate>,
-}
-
-/// A routine as the API returns it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export, rename = "Routine")]
-pub struct RoutineView {
-    pub item: Item,
-    pub timezone: String,
-    /// The target of the version in force today (the latest one if none is).
-    pub daily_target: i32,
-    #[ts(type = "string")]
-    pub start_date: NaiveDate,
-    #[ts(type = "string | null")]
-    pub end_date: Option<NaiveDate>,
-    /// `HH:MM` local times, in order.
-    pub reminder_times: Vec<String>,
-    pub completion_mode: crate::counts::CompletionMode,
-    /// `null` for fixed assignees (R6).
-    pub rotation: Option<crate::rotation::RoutineRotation>,
-    /// Plan history, oldest first (R11).
-    pub versions: Vec<PlanVersionView>,
-}
 
 pub(crate) fn invalid(field: &str, message: impl Into<String>) -> AppError {
     let mut errors = ValidationErrors::new();
@@ -233,6 +105,7 @@ mod tests {
     use proptest::prelude::*;
 
     use super::*;
+    use uuid::Uuid;
 
     fn day(d: u32) -> NaiveDate {
         NaiveDate::from_ymd_opt(2026, 11, d).unwrap()

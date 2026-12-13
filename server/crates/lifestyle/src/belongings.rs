@@ -5,6 +5,7 @@
 //! item routes too. No photos: there are no file uploads (PRD §17).
 
 use identity::IdentityService;
+use items::Validate as _;
 use items::{
     CreateItemRequest, CreateTeamItemRequest, Item, ItemFilter, ItemsService, ModuleManifest,
     TeamPlacementRequest,

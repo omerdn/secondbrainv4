@@ -17,10 +17,12 @@ use axum::{Json, Router};
 use identity::IdentityService;
 use identity::http::Authenticated;
 use kernel::{AppError, FieldError, ValidationErrors};
-use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
-use ts_rs::TS;
 use uuid::Uuid;
+
+pub use contracts::access::{
+    AccessPreview, MemberRole, PreviewObject, PreviewPerson, PreviewRequest, PreviewVisibility,
+};
 
 use crate::compute::TeamVisibility;
 use crate::model::ObjectType;
@@ -70,118 +72,20 @@ impl<C> FromRef<AccessHttpState<C>> for IdentityService {
     }
 }
 
-/// Role a previewed new member would get.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, TS)]
-#[serde(rename_all = "snake_case")]
-#[ts(export, rename = "AccessMemberRole")]
-pub enum MemberRole {
-    Assignee,
-    Watcher,
-    /// Notebook member who edits its pages.
-    Editor,
-    /// Notebook member who views its pages.
-    Viewer,
-}
-
-impl MemberRole {
-    const fn relation(self) -> Relation {
-        match self {
-            Self::Assignee => Relation::Assignee,
-            Self::Watcher => Relation::Watcher,
-            Self::Editor => Relation::Editor,
-            Self::Viewer => Relation::Viewer,
-        }
+const fn relation_of(role: MemberRole) -> Relation {
+    match role {
+        MemberRole::Assignee => Relation::Assignee,
+        MemberRole::Watcher => Relation::Watcher,
+        MemberRole::Editor => Relation::Editor,
+        MemberRole::Viewer => Relation::Viewer,
     }
 }
 
-/// The action to preview (V7).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, TS)]
-#[serde(tag = "action", rename_all = "snake_case")]
-#[ts(export, rename = "AccessPreviewRequest")]
-pub enum PreviewRequest {
-    /// Link page `page_id` to item `item_id`.
-    Link { page_id: Uuid, item_id: Uuid },
-    /// Link task, routine or tracker `item_id` to goal `goal_id` (D8, D9). A link D8 refuses
-    /// answers 422 with the reason as the `item_id` field's code.
-    GoalLink { goal_id: Uuid, item_id: Uuid },
-    /// Add `user_id` to item `item_id` with `role`.
-    AddMember {
-        item_id: Uuid,
-        user_id: Uuid,
-        role: MemberRole,
-    },
-    /// Set the team visibility mode of item `item_id` (V12, T5.2.5).
-    SetVisibility {
-        item_id: Uuid,
-        visibility: PreviewVisibility,
-    },
-    /// Move page `page_id` to notebook `notebook_id` (Y8). Only the page's owner's move changes
-    /// access; anyone else only moves their own placement (Y7), which opens nothing.
-    MovePage { page_id: Uuid, notebook_id: Uuid },
-}
-
-/// A team item's visibility mode, as `PUT /items/{id}/visibility` takes it (V12).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, TS)]
-#[serde(rename_all = "snake_case")]
-#[ts(export, rename = "AccessPreviewVisibility")]
-pub enum PreviewVisibility {
-    All,
-    Assignees,
-}
-
-impl PreviewVisibility {
-    const fn mode(self) -> TeamVisibility {
-        match self {
-            Self::All => TeamVisibility::All,
-            Self::Assignees => TeamVisibility::Assignees,
-        }
+const fn mode_of(visibility: PreviewVisibility) -> TeamVisibility {
+    match visibility {
+        PreviewVisibility::All => TeamVisibility::All,
+        PreviewVisibility::Assignees => TeamVisibility::Assignees,
     }
-}
-
-/// Items whose viewers would grow, with the new viewers; empty if nobody gains access. When a
-/// member is added, the item itself is not listed: only what else they would see (T7.7.4).
-/// Empty means no warning is needed.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
-pub struct AccessPreview {
-    pub items: Vec<PreviewObject>,
-    /// Everyone in `items`, once, by name: what the confirmation dialog lists (V7).
-    pub people: Vec<PreviewPerson>,
-    /// Items whose viewers would shrink, with those who would lose access (Y8: moving a page
-    /// out of a shared notebook). Left out when nobody loses anything.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    #[ts(as = "Option<Vec<PreviewObject>>", optional)]
-    pub losing: Vec<PreviewObject>,
-    /// Everyone in `losing`, once, by name.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    #[ts(as = "Option<Vec<PreviewPerson>>", optional)]
-    pub losing_people: Vec<PreviewPerson>,
-    /// Linking a page only: people who would see the page but still not the linked item (V3).
-    /// The person linking is told so, and may add them to the item. Left out when there are none.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    #[ts(as = "Option<Vec<PreviewPerson>>", optional)]
-    pub not_seeing: Vec<PreviewPerson>,
-}
-
-/// An item whose viewers would grow, named as the caller sees it (V7, V9).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export, rename = "AccessPreviewObject")]
-pub struct PreviewObject {
-    pub item_id: Uuid,
-    pub kind: String,
-    pub title: String,
-    /// Users who cannot view the item now and could afterwards, sorted.
-    pub new_viewers: Vec<Uuid>,
-}
-
-/// Someone who would gain access.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export, rename = "AccessPreviewPerson")]
-pub struct PreviewPerson {
-    pub id: Uuid,
-    /// `None` if the account no longer exists, or for the person being added: the server does
-    /// not reveal a name for an id the caller supplied.
-    pub display_name: Option<String>,
 }
 
 /// `ids` by name, sorted as [`preview_people`] sorts them.
@@ -303,7 +207,7 @@ async fn preview<C: AccessContext>(
                 .require(&state.pool, actor, item_id, Perms::MANAGE)
                 .await?;
             let items = permissions
-                .preview_visibility(&mut conn, item_id, visibility.mode())
+                .preview_visibility(&mut conn, item_id, mode_of(visibility))
                 .await
                 .map_err(internal)?;
             return answer(&state, actor, items, None, invited).await;
@@ -359,7 +263,7 @@ async fn preview<C: AccessContext>(
             permissions
                 .require(&state.pool, actor, item_id, Perms::SHARE)
                 .await?;
-            RelationTuple::new(item_id, role.relation(), user_id)
+            RelationTuple::new(item_id, relation_of(role), user_id)
         }
     };
     let items = permissions

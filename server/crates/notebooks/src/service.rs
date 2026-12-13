@@ -4,6 +4,7 @@
 //! can see the notebook, plus any links later (V2).
 
 use access::{AccessEngine, PermissionService, Perms, Relation, RelationTuple};
+use items::Validate as _;
 use items::{CreateItemRequest, ItemsAccessContext, ItemsService, Owner};
 use kernel::{AppError, SharedClock};
 use sqlx::PgPool;

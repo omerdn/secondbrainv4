@@ -12,11 +12,17 @@
 // Moved docs name server items (`AppError::code`), and the generated TypeScript repeats them.
 #![allow(rustdoc::broken_intra_doc_links)]
 
+pub mod access;
 pub mod client;
 pub mod error;
+pub mod goals;
 pub mod id;
 pub mod identity;
+pub mod items;
 pub mod page;
+pub mod routines;
+pub mod tasks;
+pub mod tracking;
 pub mod ws;
 
 pub use id::Id;

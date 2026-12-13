@@ -3,41 +3,28 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use serde::{Deserialize, Serialize};
-use ts_rs::TS;
 use uuid::Uuid;
+
+pub use contracts::access::{Reason, TeamRole};
 
 use crate::model::{ObjectType, Perms, Relation, RelationTuple};
 
-/// A team role, highest first.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, TS)]
-#[ts(export)]
-#[serde(rename_all = "snake_case")]
-pub enum TeamRole {
-    Admin,
-    Manager,
-    Member,
-    Guest,
+/// The role a team relation stands for; `None` for non-team relations.
+#[must_use]
+const fn team_role(relation: Relation) -> Option<TeamRole> {
+    match relation {
+        Relation::TeamAdmin => Some(TeamRole::Admin),
+        Relation::TeamManager => Some(TeamRole::Manager),
+        Relation::TeamMember => Some(TeamRole::Member),
+        Relation::TeamGuest => Some(TeamRole::Guest),
+        _ => None,
+    }
 }
 
-impl TeamRole {
-    /// The role a team relation stands for; `None` for non-team relations.
-    #[must_use]
-    pub const fn from_relation(relation: Relation) -> Option<Self> {
-        match relation {
-            Relation::TeamAdmin => Some(Self::Admin),
-            Relation::TeamManager => Some(Self::Manager),
-            Relation::TeamMember => Some(Self::Member),
-            Relation::TeamGuest => Some(Self::Guest),
-            _ => None,
-        }
-    }
-
-    /// Manager and above always see team items, whatever their visibility mode (V12).
-    #[must_use]
-    pub const fn is_manager_or_above(self) -> bool {
-        matches!(self, Self::Admin | Self::Manager)
-    }
+/// Manager and above always see team items, whatever their visibility mode (V12).
+#[must_use]
+const fn is_manager_or_above(role: TeamRole) -> bool {
+    matches!(role, TeamRole::Admin | TeamRole::Manager)
 }
 
 /// What each role may do on the team's items: the item-level part of the role × permission matrix
@@ -94,43 +81,6 @@ pub struct ItemAttrs {
     /// The item belongs to an add-on module that is turned off for its owner (M1): nobody has
     /// access to it until the module is turned on again.
     pub switched_off: bool,
-}
-
-/// Why a user has access ("Why am I seeing this?", V11). Stored in `item_access.reasons`,
-/// sorted in declaration order: direct relations first, inherited ones last.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, TS)]
-#[ts(export, rename = "AccessReason")]
-#[serde(tag = "kind", rename_all = "snake_case")]
-pub enum Reason {
-    /// Personal owner.
-    Owner,
-    Assignee,
-    Watcher,
-    /// Notebook member (on the notebook itself).
-    Editor,
-    Viewer,
-    /// Role in the team that owns the item.
-    TeamRole {
-        team_id: Uuid,
-        role: TeamRole,
-    },
-    /// Access to the notebook that contains this page.
-    Notebook {
-        notebook_id: Uuid,
-    },
-    /// The page is linked to an item the user can view (V3).
-    Linked {
-        item_id: Uuid,
-    },
-}
-
-impl Reason {
-    /// Whether this reason may grant more than view and edit. Everything inherited (notebook,
-    /// link) and every membership role is capped at view + edit (V3, N2).
-    #[must_use]
-    pub const fn can_exceed_edit(self) -> bool {
-        matches!(self, Self::Owner | Self::TeamRole { .. })
-    }
 }
 
 /// A user's derived access to one item.
@@ -316,11 +266,11 @@ fn compute(
                         })
                 };
                 for &(team_relation, user) in graph.edges(ObjectType::Team, subject) {
-                    let Some(role) = TeamRole::from_relation(team_relation) else {
+                    let Some(role) = team_role(team_relation) else {
                         continue;
                     };
                     let visible = attrs.team_visibility == TeamVisibility::All
-                        || role.is_manager_or_above()
+                        || is_manager_or_above(role)
                         || involved(user);
                     if visible {
                         grant(

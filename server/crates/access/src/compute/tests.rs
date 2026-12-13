@@ -317,11 +317,11 @@ fn team_policy_overrides_defaults() {
 
 #[test]
 fn team_role_helpers() {
-    assert_eq!(TeamRole::from_relation(R::TeamGuest), Some(TeamRole::Guest));
-    assert_eq!(TeamRole::from_relation(R::Owner), None);
-    assert!(TeamRole::Admin.is_manager_or_above());
-    assert!(!TeamRole::Member.is_manager_or_above());
-    assert!(!TeamRole::Guest.is_manager_or_above());
+    assert_eq!(team_role(R::TeamGuest), Some(TeamRole::Guest));
+    assert_eq!(team_role(R::Owner), None);
+    assert!(is_manager_or_above(TeamRole::Admin));
+    assert!(!is_manager_or_above(TeamRole::Member));
+    assert!(!is_manager_or_above(TeamRole::Guest));
 }
 
 #[test]
@@ -416,7 +416,7 @@ proptest! {
             for (u, access) in compute_access(&g, item(n)) {
                 prop_assert!(!access.perms.is_empty());
                 prop_assert!(!access.reasons.is_empty());
-                if !access.reasons.iter().any(|r| r.can_exceed_edit()) {
+                if !access.reasons.iter().any(can_exceed_edit) {
                     prop_assert_eq!(access.perms & ABOVE_EDIT, Perms::NONE, "user {} on item {}", u, n);
                 }
             }
@@ -569,4 +569,10 @@ fn m1_a_switched_off_module_item_is_seen_by_nobody_nor_through_its_pages() {
     assert_eq!(perms(&page, CAN), Perms::ALL);
     assert_eq!(perms(&page, ALI), Perms::NONE);
     assert_eq!(perms(&page, AYSE), Perms::NONE);
+}
+
+/// Whether a reason may grant more than view and edit. Everything inherited (notebook, link) and
+/// every membership role is capped at view + edit (V3, N2).
+fn can_exceed_edit(reason: &Reason) -> bool {
+    matches!(reason, Reason::Owner | Reason::TeamRole { .. })
 }

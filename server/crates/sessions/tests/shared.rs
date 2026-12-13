@@ -14,6 +14,7 @@ use db::testing::TestDb;
 use identity::Validate as _;
 use identity::model::{ClientKind, RegisterRequest};
 use identity::{EmailSettings, IdentityService, SessionId, UserId};
+use items::Validate as _;
 use items::{CreateItemRequest, ItemsAccessContext, ItemsService};
 use kernel::email::RecordingEmailSender;
 use kernel::{AppError, FixedClock};

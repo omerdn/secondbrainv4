@@ -5,14 +5,14 @@
 use chrono::{DateTime, Utc};
 use kernel::validation::{max_chars, non_blank};
 use kernel::{AppError, FieldError, FieldErrorCode, Page, PageRequest, ValidationErrors};
-use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
 use sqlx::types::Json;
-use ts_rs::TS;
 use uuid::Uuid;
 
+pub use contracts::items::{CreateSavedViewRequest, SavedView, UpdateSavedViewRequest};
+
 use crate::filters::ItemFilter;
-use crate::model::Item;
+use crate::model::{Item, Validate};
 use crate::service::ItemsService;
 
 pub const VIEW_NAME_MAX_CHARS: usize = 60;
@@ -21,53 +21,6 @@ pub const VIEW_LIMIT: i64 = 100;
 const POSITION_MAX: i32 = 10_000;
 
 const VIEW_COLUMNS: &str = "id, name, filter, pinned, position, created_at, updated_at";
-
-/// A saved view as the API returns it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
-pub struct SavedView {
-    pub id: Uuid,
-    pub name: String,
-    pub filter: ItemFilter,
-    /// Shown in the sidebar (F2).
-    pub pinned: bool,
-    /// Order among the views; lower comes first.
-    pub position: i32,
-    pub created_at: DateTime<Utc>,
-    pub updated_at: DateTime<Utc>,
-}
-
-/// `POST /saved-views` body.
-#[derive(Debug, Clone, Deserialize, TS)]
-#[ts(export)]
-pub struct CreateSavedViewRequest {
-    pub name: String,
-    pub filter: ItemFilter,
-    #[serde(default)]
-    #[ts(optional)]
-    pub pinned: Option<bool>,
-    #[serde(default)]
-    #[ts(optional)]
-    pub position: Option<i32>,
-}
-
-/// `PATCH /saved-views/{id}` body: only the fields present change.
-#[derive(Debug, Clone, Default, Deserialize, TS)]
-#[ts(export)]
-pub struct UpdateSavedViewRequest {
-    #[serde(default)]
-    #[ts(optional)]
-    pub name: Option<String>,
-    #[serde(default)]
-    #[ts(optional)]
-    pub filter: Option<ItemFilter>,
-    #[serde(default)]
-    #[ts(optional)]
-    pub pinned: Option<bool>,
-    #[serde(default)]
-    #[ts(optional)]
-    pub position: Option<i32>,
-}
 
 fn check_name(errors: &mut ValidationErrors, name: &str) {
     errors.check(non_blank("name", name));
@@ -84,10 +37,12 @@ fn check_position(errors: &mut ValidationErrors, position: Option<i32>) {
     }
 }
 
-impl CreateSavedViewRequest {
+impl Validate for CreateSavedViewRequest {
+    type Valid = CreateSavedViewRequest;
+
     /// # Errors
     /// [`AppError::Validation`] for a bad name, position or filter.
-    pub fn validate(mut self) -> Result<Self, AppError> {
+    fn validate(mut self) -> Result<Self::Valid, AppError> {
         self.name = self.name.trim().to_owned();
         let mut errors = ValidationErrors::new();
         check_name(&mut errors, &self.name);
@@ -98,10 +53,12 @@ impl CreateSavedViewRequest {
     }
 }
 
-impl UpdateSavedViewRequest {
+impl Validate for UpdateSavedViewRequest {
+    type Valid = UpdateSavedViewRequest;
+
     /// # Errors
     /// [`AppError::Validation`] for a bad name, position or filter, or no field.
-    pub fn validate(mut self) -> Result<Self, AppError> {
+    fn validate(mut self) -> Result<Self::Valid, AppError> {
         self.name = self.name.map(|name| name.trim().to_owned());
         let mut errors = ValidationErrors::new();
         if let Some(name) = &self.name {

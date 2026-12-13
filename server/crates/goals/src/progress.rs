@@ -6,12 +6,11 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use chrono::{Days, NaiveDate};
-use items::Item;
 use kernel::{AppError, FieldErrorCode};
-use serde::{Deserialize, Serialize};
 use tracking::{DateRange, Progress, ProgressProvider};
-use ts_rs::TS;
 use uuid::Uuid;
+
+pub use contracts::goals::{GoalItemProgress, GoalProgress, GoalProgressQuery};
 
 use crate::calc::{Part, goal_progress};
 use crate::model::invalid;
@@ -19,51 +18,6 @@ use crate::service::GoalsService;
 
 /// Providers by item kind (`task`, `routine`, `tracker`).
 pub type Providers = HashMap<String, Arc<dyn ProgressProvider>>;
-
-/// `GET /goals/{id}/progress` query.
-#[derive(Debug, Clone, Copy, Default, Deserialize)]
-pub struct GoalProgressQuery {
-    /// The caller's local day; the server's UTC day when absent. At most one day away from it,
-    /// so every time zone fits.
-    pub today: Option<NaiveDate>,
-}
-
-/// One linked item's part of the goal (D6).
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
-#[ts(export)]
-pub struct GoalItemProgress {
-    pub item: Item,
-    /// The item's own figures over the goal's range (ARCHITECTURE §7.2).
-    pub done: f64,
-    pub total: f64,
-    pub expected_to_date: f64,
-    /// `done / total` and `expected_to_date / total`, 0 to 1.
-    pub actual: f64,
-    pub expected: f64,
-    /// `1 / n` over the `n` items that count, 0 to 1 (D3).
-    pub share: f64,
-    /// What it adds to the goal's actual: `share × actual`.
-    pub contribution: f64,
-    /// Nothing to do in the range yet: left out and shown as "not started" (§7.3).
-    pub not_started: bool,
-}
-
-/// A goal's progress: two indicators (D4) and the breakdown (D6). Only items the caller can see
-/// take part (V9).
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
-#[ts(export)]
-pub struct GoalProgress {
-    #[ts(type = "string")]
-    pub today: NaiveDate,
-    /// Average actual over the whole range, 0 to 1 ("%30").
-    pub actual: f64,
-    /// Average share expected by today, 0 to 1.
-    pub expected: f64,
-    /// `actual / expected`; 1 is on plan ("Planın %95'indesin").
-    pub pace: f64,
-    /// Linked items that count, oldest link first; pages are left out (D2).
-    pub items: Vec<GoalItemProgress>,
-}
 
 /// `today` if it is within a day of `utc_today`, so no time zone is turned away.
 ///

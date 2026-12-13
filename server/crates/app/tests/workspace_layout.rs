@@ -130,6 +130,13 @@ fn contracts_depend_on_value_types_only() {
         .collect();
     assert_eq!(
         dependencies,
-        BTreeSet::from(["chrono", "serde", "serde_json", "ts-rs", "uuid"])
+        BTreeSet::from([
+            "chrono",
+            "rust_decimal",
+            "serde",
+            "serde_json",
+            "ts-rs",
+            "uuid"
+        ])
     );
 }

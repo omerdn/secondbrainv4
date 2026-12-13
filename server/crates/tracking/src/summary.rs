@@ -9,59 +9,14 @@ use chrono_tz::Tz;
 use identity::model::UserId;
 use kernel::AppError;
 use rust_decimal::Decimal;
-use serde::Serialize;
-use ts_rs::TS;
 use uuid::Uuid;
+
+pub use contracts::tracking::{PersonValue, TrackerSummary};
 
 use crate::aggregate::{aggregate, window_for};
 use crate::model::{Direction, Tracker, TrackerEntry};
 use crate::repo;
 use crate::service::TrackerEntries;
-
-/// `GET /trackers/{id}/summary`. Amounts are decimal strings without trailing zeros.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
-pub struct TrackerSummary {
-    /// The caller's local day the period was chosen for.
-    #[ts(type = "string")]
-    pub today: NaiveDate,
-    /// First day of the period; `null` for a total.
-    #[ts(type = "string | null")]
-    pub period_start: Option<NaiveDate>,
-    /// Last day of the period; `null` for a total.
-    #[ts(type = "string | null")]
-    pub period_end: Option<NaiveDate>,
-    /// The period's value; `null` when a "last" or "highest" tracker has no entry yet.
-    #[serde(with = "rust_decimal::serde::str_option")]
-    #[ts(type = "string | null")]
-    pub value: Option<Decimal>,
-    #[serde(with = "rust_decimal::serde::str")]
-    #[ts(type = "string")]
-    pub target_value: Decimal,
-    /// How much is left up to the target; never negative.
-    #[serde(with = "rust_decimal::serde::str")]
-    #[ts(type = "string")]
-    pub remaining: Decimal,
-    /// How far the value went past the target; never negative.
-    #[serde(with = "rust_decimal::serde::str")]
-    #[ts(type = "string")]
-    pub exceeded_by: Decimal,
-    /// A limit tracker that went past its limit (K2).
-    pub over_limit: bool,
-    /// Each person's value in the period, for a tracker shared with friends (AK5); people
-    /// without an entry are left out.
-    pub people: Vec<PersonValue>,
-}
-
-/// One person's value in a summary's period (AK5).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export, rename = "TrackerPersonValue")]
-pub struct PersonValue {
-    pub user_id: Uuid,
-    #[serde(with = "rust_decimal::serde::str")]
-    #[ts(type = "string")]
-    pub value: Decimal,
-}
 
 /// Each person's value under the tracker's aggregation, in user id order.
 #[must_use]

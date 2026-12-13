@@ -9,8 +9,9 @@ use db::outbox::Dispatcher;
 use items::{InvitationAnswered, InvitationStatus, LinkDirection};
 use kernel::{AppError, DomainEvent};
 use serde::{Deserialize, Serialize};
-use ts_rs::TS;
 use uuid::Uuid;
+
+pub use contracts::goals::PendingAccess;
 
 use crate::model::contributes;
 use crate::service::GoalsService;
@@ -47,15 +48,6 @@ pub struct GoalAccessAnswered {
 
 impl DomainEvent for GoalAccessAnswered {
     const EVENT_TYPE: &'static str = "goal.access_answered";
-}
-
-/// Someone on the goal who waits for the owner of a linked item (D10). Listed only for items the
-/// caller can see, so nothing about a hidden item leaks (V9).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export, rename = "GoalPendingAccess")]
-pub struct PendingAccess {
-    pub user_id: Uuid,
-    pub item_id: Uuid,
 }
 
 /// A request as its owner reads it.

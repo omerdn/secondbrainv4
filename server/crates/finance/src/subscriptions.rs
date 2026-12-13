@@ -25,6 +25,7 @@ use access::{PermissionService, Perms};
 use chrono::{DateTime, Datelike, Duration, Months, NaiveDate, NaiveTime, TimeZone, Timelike, Utc};
 use chrono_tz::Tz;
 use identity::{IdentityService, UserId};
+use items::Validate as _;
 use items::{
     CreateItemRequest, Item, ItemFilter, ItemsAccessContext, ItemsService, TeamPlacementRequest,
 };

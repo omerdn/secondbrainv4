@@ -5,25 +5,12 @@ use access::Perms;
 use chrono::NaiveDate;
 use items::Item;
 use kernel::AppError;
-use serde::Serialize;
 use sqlx::FromRow;
-use ts_rs::TS;
 use uuid::Uuid;
 
-use crate::service::TasksService;
+pub use contracts::tasks::{DatedTask, DueTask};
 
-/// An unfinished task with a due date (H2).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
-pub struct DueTask {
-    pub item: Item,
-    #[ts(type = "string")]
-    pub due_date: NaiveDate,
-    #[ts(type = "number")]
-    pub done: i64,
-    #[ts(type = "number")]
-    pub total: i64,
-}
+use crate::service::TasksService;
 
 #[derive(FromRow)]
 struct DueRow {
@@ -100,19 +87,6 @@ impl TasksService {
             .take(usize::try_from(limit).unwrap_or(0))
             .collect())
     }
-}
-
-/// A task with a date in a calendar range (PRD C1): it starts, ends or runs through it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
-pub struct DatedTask {
-    pub item: Item,
-    #[ts(type = "string | null")]
-    pub start_date: Option<NaiveDate>,
-    #[ts(type = "string | null")]
-    pub due_date: Option<NaiveDate>,
-    /// Every subtask is done (A1).
-    pub done: bool,
 }
 
 #[derive(FromRow)]

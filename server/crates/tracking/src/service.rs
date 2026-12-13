@@ -17,10 +17,10 @@ use kernel::{
     AppError, FieldError, FieldErrorCode, Page, PageRequest, SharedClock, ValidationErrors,
 };
 use rust_decimal::Decimal;
-use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
-use ts_rs::TS;
 use uuid::Uuid;
+
+pub use contracts::tracking::{CreateEntryRequest, EntryView, ListEntriesQuery};
 
 use crate::model::{NewEntry, OwnerKind, TrackerEntry};
 use crate::repo;
@@ -46,62 +46,15 @@ pub(crate) const VALUE_LIMIT: Decimal = Decimal::from_parts(1_874_919_424, 2_328
 /// How far ahead of the server clock a device's `occurred_at` may be.
 const CLOCK_SKEW: Duration = Duration::minutes(5);
 
-/// `POST /trackers/{id}/entries` body. The value is a decimal string, so it never passes through
-/// a float.
-#[derive(Debug, Clone, Deserialize, TS)]
-#[ts(export, rename = "CreateTrackerEntryRequest")]
-pub struct CreateEntryRequest {
-    #[serde(with = "rust_decimal::serde::str")]
-    #[ts(type = "string")]
-    pub value: Decimal,
-    /// Now when absent.
-    #[serde(default)]
-    #[ts(optional)]
-    pub occurred_at: Option<DateTime<Utc>>,
-    #[serde(default)]
-    #[ts(optional)]
-    pub note: Option<String>,
-}
-
-/// `GET /trackers/{id}/entries` query: local days, both ends included.
-#[derive(Debug, Clone, Default, Deserialize)]
-pub struct ListEntriesQuery {
-    pub from: Option<NaiveDate>,
-    pub to: Option<NaiveDate>,
-    pub limit: Option<u32>,
-    pub cursor: Option<String>,
-}
-
-/// An entry as the API returns it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export, rename = "TrackerEntry")]
-pub struct EntryView {
-    pub id: Uuid,
-    pub tracker_item_id: Uuid,
-    pub user_id: Uuid,
-    /// Decimal string without trailing zeros.
-    #[serde(with = "rust_decimal::serde::str")]
-    #[ts(type = "string")]
-    pub value: Decimal,
-    pub occurred_at: DateTime<Utc>,
-    /// The day it counts for, in the time zone of the person who entered it.
-    #[ts(type = "string")]
-    pub local_date: NaiveDate,
-    pub note: Option<String>,
-    pub created_at: DateTime<Utc>,
-}
-
-impl EntryView {
-    /// The view of `entry`; a linked note comes from its line in `notes` (T3).
-    fn with_notes(entry: TrackerEntry, notes: &HashMap<Uuid, String>) -> Self {
-        let note = match entry.note_block_id {
-            Some(block) => notes.get(&block).cloned(),
-            None => entry.note.clone(),
-        };
-        Self {
-            note,
-            ..Self::from(entry)
-        }
+/// The view of `entry`; a linked note comes from its line in `notes` (T3).
+fn view_with_notes(entry: TrackerEntry, notes: &HashMap<Uuid, String>) -> EntryView {
+    let note = match entry.note_block_id {
+        Some(block) => notes.get(&block).cloned(),
+        None => entry.note.clone(),
+    };
+    EntryView {
+        note,
+        ..EntryView::from(entry)
     }
 }
 
@@ -331,7 +284,7 @@ impl TrackerEntries {
         let notes = self.linked_notes(tracker, &entries).await?;
         let views = entries
             .into_iter()
-            .map(|entry| EntryView::with_notes(entry, &notes))
+            .map(|entry| view_with_notes(entry, &notes))
             .collect();
         Ok(kernel::pagination::page_from_overfetch(
             views,

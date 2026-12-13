@@ -6,31 +6,25 @@
 //!   person can see are ever read or written (E2, E3).
 
 use kernel::{AppError, FieldError, FieldErrorCode, ValidationErrors};
-use serde::Deserialize;
-use ts_rs::TS;
 use uuid::Uuid;
 
+pub use contracts::items::SetTagOrderRequest;
+
+use crate::model::Validate;
 use crate::service::ItemsService;
 use crate::tags::{TAG_LIST_LIMIT, Tag, visible_tag_sql};
 
 /// The `ORDER BY` of the tag list; `u` is the caller's `tag_usage` row, `t` the tag.
 const OWN_ORDER_SQL: &str = "u.position ASC NULLS LAST, t.created_at, t.id";
 
-/// `PUT /tags/order` body: the person's own order of tag ids.
-#[derive(Debug, Clone, Deserialize, TS)]
-#[ts(export)]
-pub struct SetTagOrderRequest {
-    /// The whole own order, first to last. Ids the caller cannot see are ignored; visible tags
-    /// left out go back to "not placed" (last).
-    pub tag_ids: Vec<Uuid>,
-}
+impl Validate for &SetTagOrderRequest {
+    type Valid = ();
 
-impl SetTagOrderRequest {
     /// Checks the list: at most [`TAG_LIST_LIMIT`] ids, none twice.
     ///
     /// # Errors
     /// [`AppError::Validation`] for a list that is too long or repeats an id.
-    pub fn validate(&self) -> Result<(), AppError> {
+    fn validate(self) -> Result<Self::Valid, AppError> {
         let ids = &self.tag_ids;
         let too_long = i64::try_from(ids.len()).map_or(true, |n| n > TAG_LIST_LIMIT);
         let mut seen = std::collections::HashSet::new();
@@ -95,7 +89,7 @@ impl ItemsService {
         let teams = self.tag_teams(actor).await?;
         let visible = visible_tag_sql("$1", "$3");
         let order = OWN_ORDER_SQL;
-        sqlx::query_as::<_, Tag>(sqlx::AssertSqlSafe(format!(
+        sqlx::query_as::<_, crate::tags::TagRow>(sqlx::AssertSqlSafe(format!(
             "SELECT t.id, t.owner_team_id AS team_id, t.name, t.color, t.created_at, t.updated_at
              FROM tags t
              LEFT JOIN tag_usage u ON u.tag_id = t.id AND u.user_id = $1
@@ -107,6 +101,7 @@ impl ItemsService {
         .bind(&teams)
         .fetch_all(&self.pool)
         .await
+        .map(|rows| rows.into_iter().map(Tag::from).collect())
         .map_err(internal)
     }
 }

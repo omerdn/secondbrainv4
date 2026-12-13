@@ -11,11 +11,11 @@ use std::collections::HashSet;
 use access::Perms;
 use chrono::{DateTime, Duration, Utc};
 use kernel::{AppError, FieldError, FieldErrorCode, Page, PageRequest, ValidationErrors};
-use serde::{Deserialize, Serialize};
-use ts_rs::TS;
 use uuid::Uuid;
 
-use crate::model::{Item, ListState, valid_kind};
+pub use contracts::items::{DateField, DateFilter, ItemFilter};
+
+use crate::model::{Item, Validate, valid_kind};
 use crate::service::{COLUMNS, ItemRow, ItemsService, state_filter};
 
 /// Most values in one filter dimension.
@@ -26,90 +26,24 @@ const STATUS_MAX_CHARS: usize = 40;
 /// Longest relative date range, in days.
 pub const FILTER_MAX_LAST_DAYS: u16 = 366;
 
-/// Which timestamp a date filter looks at.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "snake_case")]
-#[ts(export, rename = "ItemFilterDateField")]
-pub enum DateField {
-    Created,
-    Updated,
-    LastTouched,
-}
-
-impl DateField {
-    const fn column(self) -> &'static str {
-        match self {
-            Self::Created => "created_at",
-            Self::Updated => "updated_at",
-            Self::LastTouched => "last_touched_at",
-        }
+const fn column_of(field: DateField) -> &'static str {
+    match field {
+        DateField::Created => "created_at",
+        DateField::Updated => "updated_at",
+        DateField::LastTouched => "last_touched_at",
     }
 }
 
-/// A time range: `from` is included, `to` is not. `last_days` is a range relative to when the
-/// filter runs, so a saved view such as "the last 7 days" keeps moving (T1.5.7); it cannot be
-/// combined with `from` or `to`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(deny_unknown_fields)]
-#[ts(export, rename = "ItemFilterDate")]
-pub struct DateFilter {
-    pub field: DateField,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
-    pub from: Option<DateTime<Utc>>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
-    pub to: Option<DateTime<Utc>>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
-    pub last_days: Option<u16>,
-}
-
-impl DateFilter {
-    /// The absolute range at `now`: `last_days` becomes `[now - days, now + ∞)`.
-    #[must_use]
-    pub fn bounds(&self, now: DateTime<Utc>) -> (Option<DateTime<Utc>>, Option<DateTime<Utc>>) {
-        match self.last_days {
-            Some(days) => (Some(now - Duration::days(i64::from(days))), None),
-            None => (self.from, self.to),
-        }
+/// The absolute range at `now`: `last_days` becomes `[now - days, now + ∞)`.
+#[must_use]
+pub(crate) fn bounds(
+    date: &DateFilter,
+    now: DateTime<Utc>,
+) -> (Option<DateTime<Utc>>, Option<DateTime<Utc>>) {
+    match date.last_days {
+        Some(days) => (Some(now - Duration::days(i64::from(days))), None),
+        None => (date.from, date.to),
     }
-}
-
-/// What to show. An absent or empty dimension does not filter.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(deny_unknown_fields)]
-#[ts(export)]
-pub struct ItemFilter {
-    /// The caller's own tags.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
-    pub tag_ids: Option<Vec<Uuid>>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
-    pub kinds: Option<Vec<String>>,
-    /// Items shared with any of these friends (F1, F3).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
-    pub people: Option<Vec<Uuid>>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
-    pub team_ids: Option<Vec<Uuid>>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
-    pub date: Option<DateFilter>,
-    /// Kind-specific status values.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
-    pub statuses: Option<Vec<String>>,
-    /// Active when absent.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
-    pub state: Option<ListState>,
-    /// Only items nobody but the caller can see: what a goal of theirs alone may take (D8).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
-    pub unshared: Option<bool>,
 }
 
 fn too_many(errors: &mut ValidationErrors, field: &str, len: usize, max: usize) {
@@ -126,11 +60,13 @@ fn non_empty<T>(values: Option<&Vec<T>>) -> Option<&[T]> {
     values.map(Vec::as_slice).filter(|v| !v.is_empty())
 }
 
-impl ItemFilter {
+impl Validate for &ItemFilter {
+    type Valid = ();
+
     /// # Errors
     /// [`AppError::Validation`] for too many values, an unknown kind, a long status or an
     /// inverted date range.
-    pub fn validate(&self) -> Result<(), AppError> {
+    fn validate(self) -> Result<Self::Valid, AppError> {
         let mut errors = ValidationErrors::new();
         let len = |v: Option<usize>| v.unwrap_or(0);
         too_many(
@@ -261,11 +197,8 @@ impl ItemsService {
         }
         let (date_from, date_to) = filter
             .date
-            .map_or((None, None), |date| date.bounds(self.clock.now()));
-        let date_column = filter
-            .date
-            .map_or(DateField::Created, |date| date.field)
-            .column();
+            .map_or((None, None), |date| bounds(&date, self.clock.now()));
+        let date_column = column_of(filter.date.map_or(DateField::Created, |date| date.field));
         // Only tags the caller can see filter (E2, E3).
         let teams = self.tag_teams(actor).await?;
         let visible_tag = crate::tags::visible_tag_sql("$6", "$12");
@@ -446,16 +379,19 @@ mod tests {
             to: None,
             last_days: Some(7),
         };
-        assert_eq!(date.bounds(at), (Some(at - Duration::days(7)), None));
+        assert_eq!(bounds(&date, at), (Some(at - Duration::days(7)), None));
         let later = at + Duration::days(3);
-        assert_eq!(date.bounds(later), (Some(later - Duration::days(7)), None));
+        assert_eq!(
+            bounds(&date, later),
+            (Some(later - Duration::days(7)), None)
+        );
         let absolute = DateFilter {
             from: Some(at),
             to: Some(later),
             last_days: None,
             ..date
         };
-        assert_eq!(absolute.bounds(later), (Some(at), Some(later)));
+        assert_eq!(bounds(&absolute, later), (Some(at), Some(later)));
     }
 
     #[test]
@@ -468,7 +404,7 @@ mod tests {
     fn round_trips_without_empty_fields() {
         let filter = ItemFilter {
             kinds: Some(vec!["task".into()]),
-            state: Some(ListState::Archived),
+            state: Some(crate::model::ListState::Archived),
             ..ItemFilter::default()
         };
         let json = serde_json::to_string(&filter).unwrap_or_default();

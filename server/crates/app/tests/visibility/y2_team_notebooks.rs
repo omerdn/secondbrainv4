@@ -3,6 +3,7 @@
 //! are seen through the notebook (V2).
 
 use items::TeamVisibilityMode;
+use items::Validate as _;
 use kernel::AppError;
 use notebooks::{CreatePageRequest, CreateTeamNotebookRequest};
 use teams::TeamRole;

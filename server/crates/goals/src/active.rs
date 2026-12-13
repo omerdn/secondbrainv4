@@ -3,32 +3,14 @@
 
 use access::Perms;
 use chrono::NaiveDate;
-use items::Item;
 use kernel::AppError;
-use serde::Serialize;
-use ts_rs::TS;
 use uuid::Uuid;
+
+pub use contracts::goals::{ActiveGoal, GoalSpan};
 
 use crate::progress::GoalProgressQuery;
 use crate::repo;
 use crate::service::GoalsService;
-
-/// A goal running today, with its actual progress and pace (H3).
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
-#[ts(export)]
-pub struct ActiveGoal {
-    pub item: Item,
-    #[ts(type = "string")]
-    pub start_date: NaiveDate,
-    #[ts(type = "string")]
-    pub end_date: NaiveDate,
-    /// 0 to 1 over the whole range.
-    pub actual: f64,
-    /// Share expected by today, 0 to 1.
-    pub expected: f64,
-    /// `actual / expected`; 1 is on plan.
-    pub pace: f64,
-}
 
 fn internal(err: impl std::error::Error + Send + Sync + 'static) -> AppError {
     AppError::Internal(Box::new(err))
@@ -84,17 +66,6 @@ impl GoalsService {
         }
         Ok(goals)
     }
-}
-
-/// A goal whose range touches a calendar range (PRD C1).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
-pub struct GoalSpan {
-    pub item: Item,
-    #[ts(type = "string")]
-    pub start_date: NaiveDate,
-    #[ts(type = "string")]
-    pub end_date: NaiveDate,
 }
 
 impl GoalsService {

@@ -12,9 +12,11 @@ use access::Perms;
 use chrono::{Days, NaiveDate};
 use kernel::AppError;
 use recurrence::{Rotation, RotationCadence, RotationError, Schedule, local_date};
-use serde::{Deserialize, Serialize};
-use ts_rs::TS;
 use uuid::Uuid;
+
+pub use contracts::routines::{
+    AssignmentView, RotationQuery, RotationView, RoutineRotation, SwapRequest,
+};
 
 use crate::completions::{DAYS_MAX, internal, schedule_of};
 use crate::model::{invalid, parse_timezone};
@@ -24,43 +26,12 @@ use crate::service::RoutinesService;
 /// Days returned when the range is left out.
 const DEFAULT_DAYS: u64 = 28;
 
-/// When a shared routine's responsible person changes (R6).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "snake_case")]
-#[ts(export)]
-pub enum RoutineRotation {
-    /// The next person takes the next occurrence.
-    EveryOccurrence,
-    /// Everyone keeps all occurrences of their calendar week (Monday first).
-    Weekly,
-}
-
-impl RoutineRotation {
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::EveryOccurrence => "every_occurrence",
-            Self::Weekly => "weekly",
-        }
-    }
-
-    #[must_use]
-    pub fn parse(value: &str) -> Option<Self> {
-        match value {
-            "every_occurrence" => Some(Self::EveryOccurrence),
-            "weekly" => Some(Self::Weekly),
-            _ => None,
-        }
-    }
-
-    const fn cadence(self) -> RotationCadence {
-        match self {
-            Self::EveryOccurrence => RotationCadence::EveryOccurrence,
-            Self::Weekly => RotationCadence::Weekly,
-        }
+const fn cadence(rotation: RoutineRotation) -> RotationCadence {
+    match rotation {
+        RoutineRotation::EveryOccurrence => RotationCadence::EveryOccurrence,
+        RoutineRotation::Weekly => RotationCadence::Weekly,
     }
 }
-
 /// The order the current members take turns in: the stored order without former members, then
 /// anyone not in it yet, sorted so the result does not depend on how they were listed.
 #[must_use]
@@ -80,48 +51,6 @@ pub fn turn_order(stored: &[Uuid], members: &[Uuid]) -> Vec<Uuid> {
     newcomers.dedup();
     order.extend(newcomers);
     order
-}
-
-/// `GET /routines/{id}/rotation` query; the next four weeks from today when absent.
-#[derive(Debug, Clone, Copy, Default, Deserialize, TS)]
-#[ts(export, rename = "RoutineRotationQuery")]
-pub struct RotationQuery {
-    #[serde(default)]
-    #[ts(optional, type = "string")]
-    pub from: Option<NaiveDate>,
-    #[serde(default)]
-    #[ts(optional, type = "string")]
-    pub to: Option<NaiveDate>,
-}
-
-/// `POST /routines/{id}/rotation/swaps` body: the people on the two occurrences trade places.
-#[derive(Debug, Clone, Copy, Deserialize, TS)]
-#[ts(export, rename = "RoutineSwapRequest")]
-pub struct SwapRequest {
-    #[ts(type = "string")]
-    pub first: NaiveDate,
-    #[ts(type = "string")]
-    pub second: NaiveDate,
-}
-
-/// One occurrence and who is responsible for it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
-#[ts(export, rename = "RoutineAssignment")]
-pub struct AssignmentView {
-    #[ts(type = "string")]
-    pub date: NaiveDate,
-    pub user_id: Uuid,
-}
-
-/// A routine's rotation over a range of days.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export, rename = "RoutineRotationSchedule")]
-pub struct RotationView {
-    pub rotation: RoutineRotation,
-    /// The people taking turns, first turn first.
-    pub members: Vec<Uuid>,
-    /// The occurrences in the range, in order, with their responsible person.
-    pub assignments: Vec<AssignmentView>,
 }
 
 fn rotation_error(field: &str, err: RotationError) -> AppError {
@@ -164,7 +93,7 @@ impl RoutinesService {
         let overrides = repo::rotation_overrides(&self.pool, row.item_id, &members)
             .await
             .map_err(internal)?;
-        let rotation = Rotation::new(members.clone(), kind.cadence(), row.start_date)
+        let rotation = Rotation::new(members.clone(), cadence(kind), row.start_date)
             .and_then(|rotation| rotation.with_overrides(overrides))
             .map_err(internal)?;
         Ok(Loaded {

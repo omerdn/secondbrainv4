@@ -6,9 +6,9 @@
 
 use access::{Perms, Relation, RelationTuple};
 use kernel::{AppError, FieldError, FieldErrorCode, ValidationErrors};
-use serde::Serialize;
-use ts_rs::TS;
 use uuid::Uuid;
+
+pub use contracts::items::{ItemMember, ItemMembers, MemberRole, PendingMember};
 
 use crate::service::ItemsService;
 
@@ -31,64 +31,15 @@ impl kernel::DomainEvent for MemberRemoved {
     const EVENT_TYPE: &'static str = "item.member_removed";
 }
 
-/// What a member is to the item (N2).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, TS)]
-#[serde(rename_all = "snake_case")]
-#[ts(export)]
-pub enum MemberRole {
-    Owner,
-    Assignee,
-    Editor,
-    Watcher,
-    Viewer,
-}
-
-impl MemberRole {
-    const fn of(relation: Relation) -> Option<Self> {
-        match relation {
-            Relation::Owner => Some(Self::Owner),
-            Relation::Assignee => Some(Self::Assignee),
-            Relation::Watcher => Some(Self::Watcher),
-            Relation::Editor => Some(Self::Editor),
-            Relation::Viewer => Some(Self::Viewer),
-            _ => None,
-        }
+const fn role_of(relation: Relation) -> Option<MemberRole> {
+    match relation {
+        Relation::Owner => Some(MemberRole::Owner),
+        Relation::Assignee => Some(MemberRole::Assignee),
+        Relation::Watcher => Some(MemberRole::Watcher),
+        Relation::Editor => Some(MemberRole::Editor),
+        Relation::Viewer => Some(MemberRole::Viewer),
+        _ => None,
     }
-}
-
-/// One person and their roles on the item, strongest first.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
-pub struct ItemMember {
-    pub user_id: Uuid,
-    pub display_name: String,
-    pub roles: Vec<MemberRole>,
-    /// On the item only through a goal it is linked to (D9): nobody can remove them, and they
-    /// cannot leave, while they stay on the goal.
-    pub via_goal: bool,
-}
-
-/// An invitation not answered yet; only the owner sees these.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
-pub struct PendingMember {
-    pub invitation_id: Uuid,
-    pub user_id: Uuid,
-    pub display_name: String,
-    pub role: crate::invitations::InvitationRole,
-}
-
-/// `GET /items/{id}/members`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
-pub struct ItemMembers {
-    pub members: Vec<ItemMember>,
-    pub pending: Vec<PendingMember>,
-    /// Whether the caller may invite and remove others (V5).
-    pub can_manage: bool,
-    /// Items whose members follow this one (R14): whoever is added or removed here is added to
-    /// or removed from these too. Only those the caller can view.
-    pub synced_with: Vec<crate::synced::SyncedItem>,
 }
 
 impl ItemsService {
@@ -105,7 +56,7 @@ impl ItemsService {
             .map_err(internal)?;
         Ok(tuples
             .iter()
-            .any(|t| t.relation() != Relation::Owner && MemberRole::of(t.relation()).is_some()))
+            .any(|t| t.relation() != Relation::Owner && role_of(t.relation()).is_some()))
     }
 
     /// The item's owner (a person) and assignees, with no caller: for background reads that act
@@ -171,7 +122,7 @@ impl ItemsService {
             .map_err(internal)?;
         let mut members: Vec<(Uuid, Vec<MemberRole>)> = Vec::new();
         for tuple in tuples {
-            let Some(role) = MemberRole::of(tuple.relation()) else {
+            let Some(role) = role_of(tuple.relation()) else {
                 continue;
             };
             match members
@@ -269,7 +220,7 @@ impl ItemsService {
                 ..crate::activity::NewActivity::new(
                     Some(actor),
                     item,
-                    crate::activity::ActivityKind::for_role(role),
+                    crate::activity::kind_for_role(role),
                 )
             };
             crate::activity::record(&mut tx, now, event)
