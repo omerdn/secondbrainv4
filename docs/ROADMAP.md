@@ -949,6 +949,8 @@ Arayüzden bağımsız istemci katmanı: API, gerçek zamanlı kanal, durum, otu
   - Bağımlılık: T8.2.2
 - **T8.2.15** · İşletim sistemi olayları: ağ değişimi, uyku ve ön plana dönüş · client · M (#768)
   - Bağımlılık: T8.2.4
+- **T8.2.16** · Oturum token'ının Windows'ta güvenilir silinmesi · client · S (#777)
+  - Bağımlılık: T8.2.6
 
 ### E8.3 · Slint tasarım sistemi (#666)
 Routune tasarım dili 1.0'ın (`design/`, `UX14`) Slint bileşenleri olarak kurulması.
