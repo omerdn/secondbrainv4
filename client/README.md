@@ -44,6 +44,26 @@ Kurallar `crates/app/tests/workspace_layout.rs` ile korunur: bağımlılık yön
 - **macOS:** kayıt, onu yazan derlemenin imzasına bağlıdır. Ücretli Apple kimliği olmadan her yeni sürüm "başka uygulama" sayılır: eski sürümün ve eski masaüstü uygulamasının kaydını okuyamaz, kullanıcı bir kez yeniden giriş yapar. Karar T8.8.4'te.
 - **Windows:** eski masaüstü uygulamasının oturumu devralınır.
 
+## Cihaz tercihleri (`client_core::preferences`)
+
+- Tema (`UX8`) ve kullanıcı başına seçili etiketler (`E7`) cihazda düz bir JSON dosyasında durur; sunucu bilmez. Yeni tercih, `Preferences` içinde yeni bir alandır.
+- Yalnız seçim ve kimlik (UUID) saklanır; kullanıcının yazdığı metin saklanmaz, çünkü dosya şifreli değildir. `crates/core/tests/preferences.rs` yeni alanda derlenmez ve bunu hatırlatır.
+- `DevicePreferences::update` dosyayı hemen yazar, `subscribe` değişikliği bildirir. Bozuk dosya ya da tanınmayan değer varsayılana döner, açılışı engellemez.
+
+## Günlük ve çökme kaydı (`client_platform::logs`)
+
+| Platform | Tercihler | Günlük |
+|---|---|---|
+| macOS | `~/Library/Application Support/Routune` | `~/Library/Logs/Routune` |
+| Windows | `%LOCALAPPDATA%\Routune` | `%LOCALAPPDATA%\Routune\logs` |
+| iOS, Android | uygulamanın özel klasörü | aynı yerde `logs` |
+
+- `routune.log` ile iki eski dosya tutulur, her biri en çok 1 MB. Hiçbir yere gönderilmez.
+- Yalnız kendi crate'lerimizin satırları yazılır; kütüphaneler adres ya da başlık yazabilir.
+- Değerler mesajın içine değil, alan olarak yazılır: `tracing::warn!(%error, "…")`. İzin verilen alanlar `crates/app/tests/log_lines.rs` içindedir; başlık, e-posta ve token için alan yoktur.
+- Çökmede zaman, sürüm ve kod satırı yazılır. Çalışırken oluşturulan panik mesajı yazılmaz, çünkü kullanıcının metnini içerebilir. Kayıt sonraki açılışta günlüğe "there was a panic in the last run" satırıyla eklenir.
+- Geliştirme derlemesinde aynı satırlar terminale de yazılır.
+
 ## Dil ve biçimler (`client_core::i18n`)
 
 - Metinler `crates/core/locales/tr.json` ve `en.json`'dadır, programa derlenir. Bir dilde eksik anahtar, boş metin ya da farklı `{{yer tutucu}}` derlemeyi durdurur. Çoğullar `<anahtar>_one` ve `<anahtar>_other` yazılır, son ek olmadan kullanılır.

@@ -48,6 +48,7 @@ i-slint-backend-testing = { version = "=1.19.1", default-features = false }
 i-slint-core = { version = "=1.19.1", default-features = false }
 png = "0.18"
 # The languages the user set in the system.
+tempfile = "3"
 sys-locale = "0.3.2"
 toml = "1"
 # Secure storage of the session token, behind `client_platform::secure_store`.
@@ -74,7 +75,8 @@ tokio = { version = "1.54.1", default-features = false }
 # `__rustls-tls`: TLS without its own choice of roots; `client-core` passes the same settings as for HTTP.
 tokio-tungstenite = { version = "0.30.0", default-features = false, features = ["__rustls-tls", "connect"] }
 tracing = "0.1.44"
-tracing-subscriber = "0.3.23"
+# Without `tracing-log`: what libraries write through `log` stays out of the log file.
+tracing-subscriber = { version = "0.3.23", default-features = false, features = ["fmt", "std"] }
 uuid = { version = "1.29.3", features = ["v4", "serde"] }
 
 [profile.release]

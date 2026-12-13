@@ -505,7 +505,7 @@ struct ModuleManifest {
 - Çıkışta ya da oturum geçersizleşince bellekteki veri ve token silinir.
 - Hız sınırları: giriş, arkadaşlık isteği, dürtme ve davet uç noktalarında (`tower-governor`).
 - Tüm yetki kontrolleri `PermissionService` üzerinden yapılır. Her uç nokta için hem yetkili hem yetkisiz senaryo test edilir.
-- Kişisel veriler loglara yazılmaz.
+- Kişisel veriler loglara yazılmaz. Yeni istemcinin günlüğü yalnız cihazdadır; alanları bir izin listesiyle sınırlıdır (T8.2.10).
 
 ## 16. Test stratejisi
 | Seviye | Ne test edilir | Araç |

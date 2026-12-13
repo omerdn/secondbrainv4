@@ -6,6 +6,7 @@ pub mod api;
 pub mod clock;
 pub mod connection;
 pub mod i18n;
+pub mod preferences;
 pub mod session;
 
 /// Requests, responses and `/ws` messages, shared with the server. Other crates reach them here.
