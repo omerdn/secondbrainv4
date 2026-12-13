@@ -2,6 +2,8 @@
 
 #[cfg(target_os = "android")]
 mod android;
+#[cfg(any(target_os = "macos", target_os = "ios"))]
+mod motion;
 mod texts;
 mod theme;
 
@@ -41,6 +43,8 @@ fn open(folders: Option<Folders>) -> Result<(), slint::PlatformError> {
     let window = window(localization.current())?;
     follow(&window, &localization)?;
     ThemeSwitch::new(&window, preferences, Arc::new(SystemClock)).follow()?;
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
+    motion::follow();
     window.run()
 }
 

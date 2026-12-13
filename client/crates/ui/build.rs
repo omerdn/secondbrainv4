@@ -9,7 +9,8 @@ use std::{env, fs};
 mod theme;
 
 const TOKENS: &str = "../../../design/tokens/tokens.css";
-const COMPONENTS: &str = "tests/components.slint";
+/// The windows of `tests/<name>.rs`.
+const SAMPLES: [&str; 2] = ["components", "layers"];
 
 fn main() -> Result<(), slint_build::CompileError> {
     println!("cargo::rerun-if-changed={TOKENS}");
@@ -30,11 +31,13 @@ fn main() -> Result<(), slint_build::CompileError> {
             .embed_resources(slint_build::EmbedResourcesKind::EmbedFiles)
     };
     if debug {
-        // The window of `tests/components.rs`.
-        println!("cargo::rerun-if-changed={COMPONENTS}");
         println!("cargo::rerun-if-changed=slint");
-        let code = out.join("components.rs");
-        slint_build::compile_with_output_path(manifest_dir.join(COMPONENTS), code, config())?;
+        for name in SAMPLES {
+            let source = format!("tests/{name}.slint");
+            println!("cargo::rerun-if-changed={source}");
+            let code = out.join(format!("{name}.rs"));
+            slint_build::compile_with_output_path(manifest_dir.join(source), code, config())?;
+        }
     }
     slint_build::compile_with_config("slint/app.slint", config())
 }

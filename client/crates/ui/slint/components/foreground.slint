@@ -1,0 +1,62 @@
+import { HintBubble } from "hint.slint";
+import { Screen } from "screen.slint";
+import { ToastList } from "toasts.slint";
+
+// Hints and toasts, above everything else in their window. A layer covers those of its window, so it
+// draws them again, at the same place.
+export component LayerForeground {
+    in property <length> lift <=> toasts.lift;
+
+    toasts := ToastList {
+        width: 100%;
+        height: 100%;
+        silent: true;
+    }
+
+    HintBubble {
+        width: 100%;
+        height: 100%;
+    }
+}
+
+component ScreenSource {
+    in-out property <length> screen-width <=> Screen.width;
+    in-out property <length> screen-height <=> Screen.height;
+    in-out property <length> inset-top <=> Screen.inset-top;
+    in-out property <length> inset-bottom <=> Screen.inset-bottom;
+    in-out property <length> inset-left <=> Screen.inset-left;
+    in-out property <length> inset-right <=> Screen.inset-right;
+    in-out property <length> keyboard <=> Screen.keyboard;
+}
+
+// The last child of the window, as large as it. Also tells the layers what the window is like.
+export component Foreground {
+    in property <length> inset-top;
+    in property <length> inset-bottom;
+    in property <length> inset-left;
+    in property <length> inset-right;
+    // Where the on-screen keyboard is. iOS moves a hidden one below the window and keeps its size.
+    in property <length> keyboard-top;
+    in property <length> keyboard-height;
+
+    ScreenSource {
+        screen-width: root.width;
+        screen-height: root.height;
+        inset-top: root.inset-top;
+        inset-bottom: root.inset-bottom;
+        inset-left: root.inset-left;
+        inset-right: root.inset-right;
+        // One at the side has its top at the top of the window; it covers nothing from below.
+        keyboard: root.keyboard-top <= 0 ? 0 : clamp(root.height - root.keyboard-top, 0, root.keyboard-height);
+    }
+
+    ToastList {
+        width: 100%;
+        height: 100%;
+    }
+
+    HintBubble {
+        width: 100%;
+        height: 100%;
+    }
+}

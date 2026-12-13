@@ -378,14 +378,17 @@ fn a_warning_comes_and_goes() {
     assert!(!seen());
 }
 
-/// `IconButton`s in a source that have no label of their own.
+/// Icon buttons in a source that have no label of their own.
 fn without_label(source: &str) -> usize {
     let code: String = source
         .lines()
         .map(|line| line.split("//").next().unwrap_or_default())
         .collect::<Vec<_>>()
         .join("\n");
-    let buttons = code.split("IconButton {").skip(1);
+    // `MenuButton` is one, too; "inherits IconButton {" is where it is made.
+    let code = code.replace("inherits IconButton {", "");
+    let buttons = ["IconButton {", "MenuButton {"];
+    let buttons = buttons.iter().flat_map(|it| code.split(it).skip(1));
     buttons
         .filter(|rest| {
             let mut depth = 0;

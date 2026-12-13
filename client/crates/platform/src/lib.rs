@@ -5,6 +5,8 @@
 
 pub mod folders;
 pub mod logs;
+#[cfg(any(target_os = "macos", target_os = "ios"))]
+pub mod motion;
 pub mod secure_store;
 pub mod session;
 pub mod system;

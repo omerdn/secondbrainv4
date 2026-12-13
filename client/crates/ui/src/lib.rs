@@ -19,6 +19,7 @@ mod generated {
 }
 
 pub mod rows;
+pub mod toasts;
 
 /// The window that holds the whole application.
 pub mod shell {

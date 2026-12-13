@@ -1,0 +1,19 @@
+// What the window is like now. A layer is a tree of its own and cannot ask its window; whoever is
+// the root of the program writes it here, with `Foreground`.
+export global Screen {
+    in-out property <length> width;
+    in-out property <length> height;
+    // Covered by a notch, the status bar or the home indicator.
+    in-out property <length> inset-top;
+    in-out property <length> inset-bottom;
+    in-out property <length> inset-left;
+    in-out property <length> inset-right;
+    // Covered by the on-screen keyboard, from below.
+    in-out property <length> keyboard;
+
+    // Room for something beside or over the page; below it, details and forms fill the screen
+    // (PRD `UX3`, `UX4`).
+    out property <bool> wide: root.width >= 768px;
+    // Nothing important below this.
+    out property <length> bottom: root.height - max(root.inset-bottom, root.keyboard);
+}

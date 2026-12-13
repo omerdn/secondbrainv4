@@ -1,4 +1,5 @@
 import { Icon, IconShape } from "../icons.slint";
+import { HintOf } from "hint.slint";
 import { Pressable } from "pressable.slint";
 import { Lines } from "text.slint";
 import { Theme } from "theme.slint";
@@ -183,13 +184,15 @@ export component IconButton inherits Pressable {
     in property <bool> selected;
     in property <bool> loading;
     in property <bool> disabled;
+    // Shown with the label, like "T".
+    in property <string> shortcut;
 
     property <color> ink: root.selected ? Theme.primary
         : root.danger ? Theme.danger-ink
         : root.has-hover || root.held ? Theme.ink
         : Theme.ink-muted;
 
-    enabled: !root.disabled && !root.loading;
+    enabled: !root.disabled && !root.loading && !hint.reading;
     radius: root.size == IconButtonSize.large ? Theme.radius-md : Theme.radius-sm;
     width: root.size == IconButtonSize.small ? 32px : root.size == IconButtonSize.large ? 48px : 40px;
     height: self.width;
@@ -201,7 +204,7 @@ export component IconButton inherits Pressable {
             : root.has-hover ? (root.selected ? Theme.primary-soft-hover : root.danger ? Theme.danger-soft : Theme.surface-2)
             : root.selected ? Theme.primary-soft
             : transparent;
-        opacity: root.enabled ? 1 : 0.4;
+        opacity: root.disabled || root.loading ? 0.4 : 1;
         animate background {
             duration: Theme.dur-fast;
             easing: Theme.ease-out;
@@ -218,5 +221,15 @@ export component IconButton inherits Pressable {
             size: root.size == IconButtonSize.small ? 16px : root.size == IconButtonSize.large ? 24px : 20px;
             color: root.ink;
         }
+    }
+
+    hint := HintOf {
+        width: 100%;
+        height: 100%;
+        text: root.label;
+        shortcut: root.shortcut;
+        hovered: root.has-hover;
+        held: root.held;
+        focused: root.focused;
     }
 }

@@ -1,4 +1,7 @@
 import { Icon, Icons } from "../icons.slint";
+import { Anchor } from "hint.slint";
+import { Menu } from "menu.slint";
+import { Texts } from "../texts.slint";
 import { AppText, Lines, TextStep, TextTone } from "text.slint";
 import { Theme } from "theme.slint";
 
@@ -32,6 +35,8 @@ export component TextField {
     property <bool> thick: root.invalid || root.has-focus;
     property <string> message: root.invalid ? root.error : root.hint;
     property <length> scroll;
+    property <Anchor> pointed;
+    property <bool> secret: root.input-type == InputType.password;
 
     forward-focus: input;
     vertical-stretch: 0;
@@ -55,6 +60,29 @@ export component TextField {
         return reject;
     }
 
+    menu := Menu {
+        label: root.label;
+        menu-width: 180px;
+        anchor: root.pointed;
+        entries: [
+            { text: Texts.t("common.cut"), disabled: root.read-only || root.secret || !input.has-selection },
+            { text: Texts.t("common.copy"), disabled: root.secret || !input.has-selection },
+            { text: Texts.t("common.paste"), disabled: root.read-only },
+            { text: Texts.t("common.selectAll"), disabled: root.text == "" },
+        ];
+        chosen(index) => {
+            if index == 0 {
+                input.cut();
+            } else if index == 1 {
+                input.copy();
+            } else if index == 2 {
+                input.paste();
+            } else {
+                input.select-all();
+            }
+        }
+    }
+
     VerticalLayout {
         spacing: 6px;
 
@@ -75,6 +103,17 @@ export component TextField {
             vertical-stretch: 0;
             clicked => {
                 input.focus();
+            }
+            // On a phone the system has its own menu.
+            pointer-event(event) => {
+                if event.button == PointerEventButton.right && event.kind == PointerEventKind.down {
+                    input.focus();
+                    root.pointed = {
+                        x: self.absolute-position.x + self.mouse-x,
+                        y: self.absolute-position.y + self.mouse-y,
+                    };
+                    menu.show();
+                }
             }
 
             if root.has-focus && !root.invalid: Rectangle {
