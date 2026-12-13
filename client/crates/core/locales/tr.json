@@ -6,6 +6,8 @@
     "copy": "Kopyala",
     "paste": "Yapıştır",
     "selectAll": "Tümünü seç",
+    "searchList": "Listede ara",
+    "noOption": "Aramaya uyan seçenek yok.",
     "tagline": "Görevlerin, rutinlerin ve notların tek yerde.",
     "comingSoon": {
       "title": "Yakında",
@@ -562,6 +564,8 @@
   },
   "dates": {
     "invalid": "Böyle bir tarih yok.",
+    "unfinished": "Tarihi tamamla.",
+    "invalidTime": "Böyle bir saat yok.",
     "openCalendar": "Takvimden seç: {{field}}",
     "previousMonth": "Önceki ay",
     "nextMonth": "Sonraki ay",

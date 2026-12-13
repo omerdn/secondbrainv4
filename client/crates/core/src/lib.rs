@@ -4,6 +4,7 @@
 
 pub mod api;
 pub mod clock;
+pub mod colors;
 pub mod connection;
 pub mod i18n;
 pub mod preferences;

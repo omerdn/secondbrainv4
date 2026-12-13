@@ -6,6 +6,7 @@ mod android;
 mod motion;
 mod texts;
 mod theme;
+mod values;
 
 use std::sync::Arc;
 
@@ -52,6 +53,7 @@ fn open(folders: Option<Folders>) -> Result<(), slint::PlatformError> {
 pub fn window(locale: Locale) -> Result<AppWindow, slint::PlatformError> {
     let window = AppWindow::new()?;
     texts::connect(&window, locale);
+    values::connect(&window, Arc::new(SystemClock));
     window.set_version(client_core::VERSION.into());
     feature_tasks::attach(&window.global::<TasksModel<'_>>());
     Ok(window)

@@ -8,6 +8,7 @@ mod casing;
 mod dates;
 mod numbers;
 mod texts;
+mod times;
 
 use std::sync::Arc;
 
@@ -15,9 +16,10 @@ use contracts::identity::{CurrentUser, DateFormat};
 use tokio::sync::watch;
 
 pub use casing::contains;
-pub use dates::{DayStyle, Width, is_complete_day};
+pub use dates::{DayStyle, Width, is_complete_day, month_grid, shift_day};
 pub use numbers::parse_decimal;
 pub use texts::Key;
+pub use times::{hour_digits, minute_digits, step as step_time, time_of};
 
 /// A language the interface is written in, in the order of the tables in `texts`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]

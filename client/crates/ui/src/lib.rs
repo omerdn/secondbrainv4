@@ -24,6 +24,12 @@ pub mod toasts;
 /// The window that holds the whole application.
 pub mod shell {
     pub use crate::generated::{AppWindow, Appearance, Look, TextValue, Texts};
+    /// What the pickers ask `client-core` for (`slint/values.slint`).
+    pub mod values {
+        pub use crate::generated::{
+            Choice, Choices, Colors, Dates, Day, MaskedDay, Swatch, TimeOfDay, Times, TypedHour,
+        };
+    }
 }
 
 /// View model of the tasks feature (`slint/features/tasks`).

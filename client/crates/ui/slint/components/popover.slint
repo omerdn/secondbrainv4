@@ -1,0 +1,51 @@
+import { Anchor } from "hint.slint";
+import { Screen } from "screen.slint";
+import { Theme } from "theme.slint";
+
+// A surface next to what opened it. It fills a `PopupWindow` as large as the window; the keyboard and
+// closing are up to that. A press beside the surface is `left`.
+export component Popover {
+    in property <Anchor> anchor;
+    in property <length> surface-width;
+    // It gets less when there is no room.
+    in property <length> wanted-height;
+    // For what is inside; `parent` there is the whole window.
+    out property <length> inner-width: surface.width;
+    out property <length> inner-height: surface.height;
+    callback left();
+
+    width: 100%;
+    height: 100%;
+
+    TouchArea {
+        pointer-event(event) => {
+            if event.kind == PointerEventKind.down {
+                root.left();
+            }
+        }
+    }
+
+    surface := Rectangle {
+        property <length> room-below: Screen.bottom - root.anchor.y - root.anchor.height - 12px;
+        property <length> room: Screen.bottom - Screen.inset-top - 16px;
+
+        x: clamp(root.anchor.x, Screen.inset-left + 8px, max(Screen.inset-left + 8px, Screen.width - Screen.inset-right - self.width - 8px));
+        // Above when it does not fit below.
+        y: self.height <= self.room-below ? root.anchor.y + root.anchor.height + 4px
+            : max(Screen.inset-top + 8px, min(root.anchor.y - 4px, Screen.bottom - 8px) - self.height);
+        width: min(root.surface-width, Screen.width - 16px);
+        height: min(root.wanted-height, self.room);
+        border-radius: Theme.radius-card-sm;
+        background: Theme.surface;
+        border-width: 1px;
+        border-color: Theme.shadow-popover-2.color;
+        drop-shadow-offset-y: Theme.shadow-popover-1.y;
+        drop-shadow-blur: Theme.shadow-popover-1.blur;
+        drop-shadow-color: Theme.shadow-popover-1.color;
+
+        // A press on it is not one beside it.
+        TouchArea { }
+
+        @children
+    }
+}

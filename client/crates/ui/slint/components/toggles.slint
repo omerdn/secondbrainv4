@@ -10,6 +10,49 @@ export enum CheckState {
     partly,
 }
 
+// The square of a checkbox, also in a list.
+export component CheckMark {
+    in property <CheckState> state;
+    in property <bool> hovered;
+    in property <bool> held;
+    in property <bool> enabled: true;
+
+    property <bool> filled: root.state != CheckState.off;
+
+    width: 20px;
+    height: 20px;
+
+    Rectangle {
+        width: 20px;
+        height: 20px;
+        border-radius: 6px;
+        border-width: root.filled ? 0px : 2px;
+        border-color: root.hovered ? Theme.primary : Theme.ink-disabled;
+        background: root.filled ? (root.held ? Theme.primary-active : root.hovered ? Theme.primary-hover : Theme.primary)
+            : root.held ? Theme.primary-soft
+            : transparent;
+        opacity: root.enabled ? 1 : 0.5;
+        animate background, border-color {
+            duration: Theme.dur-fast;
+            easing: Theme.ease-out;
+        }
+
+        if root.state == CheckState.on: Icon {
+            icon: Icons.confirm;
+            size: 14px;
+            weight: 3;
+            color: Theme.on-primary;
+        }
+
+        if root.state == CheckState.partly: Rectangle {
+            width: 10px;
+            height: 2.5px;
+            border-radius: 1.25px;
+            background: Theme.on-primary;
+        }
+    }
+}
+
 // These components do not change themselves: `toggled` says what is wanted, and the owner of the
 // value sets it. So a value that comes from the server is never out of step.
 export component Checkbox inherits Pressable {
@@ -18,8 +61,6 @@ export component Checkbox inherits Pressable {
     in property <bool> hide-text;
     in property <CheckState> state;
     callback toggled(on: bool);
-
-    property <bool> filled: root.state != CheckState.off;
 
     label: root.text;
     radius: 6px;
@@ -41,34 +82,11 @@ export component Checkbox inherits Pressable {
         VerticalLayout {
             alignment: center;
 
-            Rectangle {
-                width: 20px;
-                height: 20px;
-                border-radius: 6px;
-                border-width: root.filled ? 0px : 2px;
-                border-color: root.has-hover ? Theme.primary : Theme.ink-disabled;
-                background: root.filled ? (root.held ? Theme.primary-active : root.has-hover ? Theme.primary-hover : Theme.primary)
-                    : root.held ? Theme.primary-soft
-                    : transparent;
-                opacity: root.enabled ? 1 : 0.5;
-                animate background, border-color {
-                    duration: Theme.dur-fast;
-                    easing: Theme.ease-out;
-                }
-
-                if root.state == CheckState.on: Icon {
-                    icon: Icons.confirm;
-                    size: 14px;
-                    weight: 3;
-                    color: Theme.on-primary;
-                }
-
-                if root.state == CheckState.partly: Rectangle {
-                    width: 10px;
-                    height: 2.5px;
-                    border-radius: 1.25px;
-                    background: Theme.on-primary;
-                }
+            CheckMark {
+                state: root.state;
+                hovered: root.has-hover;
+                held: root.held;
+                enabled: root.enabled;
             }
         }
 

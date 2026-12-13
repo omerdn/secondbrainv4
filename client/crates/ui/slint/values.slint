@@ -1,0 +1,132 @@
+// Calculations of `client-core` that the pickers ask for while the user types. The shell connects them
+// (`crates/app/src/values.rs`). Like the texts, the pure ones are asked again when the language or the
+// account's date format changes.
+
+import { Texts } from "texts.slint";
+
+// A day; without a `year` there is none.
+export struct Day {
+    year: int,
+    month: int,
+    day: int,
+}
+
+export struct MaskedDay {
+    text: string,
+    // In bytes, as `TextInput` counts.
+    cursor: int,
+}
+
+// Days as the account writes them (PRD `UX9`).
+export global Dates {
+    // `dd.mm.yyyy`, as in the profile.
+    in property <string> format;
+
+    pure callback pattern-of(language: string, format: string) -> string;
+    pure callback write-as(format: string, day: Day) -> string;
+    pure callback read-as(format: string, typed: string) -> Day;
+    pure callback mask-as(format: string, typed: string, cursor: int) -> MaskedDay;
+    // Eight digits are there, so it can be judged.
+    pure callback complete(typed: string) -> bool;
+
+    pure callback heading-in(language: string, day: Day) -> string;
+    pure callback weekdays-in(language: string) -> [string];
+    pure callback words-in(language: string, day: Day) -> string;
+    // Six weeks from Monday on. A day nobody can write is empty.
+    pure callback weeks(day: Day) -> [Day];
+    pure callback moved(day: Day, months: int, days: int) -> Day;
+    pure callback weekday-of(day: Day) -> int;
+    // Ask when it is needed: it changes at midnight.
+    callback today() -> Day;
+
+    // What an empty field shows: "GG.AA.YYYY".
+    public pure function pattern() -> string {
+        return root.pattern-of(Texts.language, root.format);
+    }
+
+    public pure function write(day: Day) -> string {
+        return day.year == 0 ? "" : root.write-as(root.format, day);
+    }
+
+    public pure function read(typed: string) -> Day {
+        return root.read-as(root.format, typed);
+    }
+
+    // Puts the separators into what is typed.
+    public pure function mask(typed: string, cursor: int) -> MaskedDay {
+        return root.mask-as(root.format, typed, cursor);
+    }
+
+    // "Aralık 2026"
+    public pure function heading(day: Day) -> string {
+        return root.heading-in(Texts.language, day);
+    }
+
+    // "Pzt", "Sal"…
+    public pure function weekdays() -> [string] {
+        return root.weekdays-in(Texts.language);
+    }
+
+    // "14 Aralık Pazartesi", for a screen reader.
+    public pure function words(day: Day) -> string {
+        return root.words-in(Texts.language, day);
+    }
+}
+
+// A time of day; `given` is false when there is none.
+export struct TimeOfDay {
+    given: bool,
+    hour: int,
+    minute: int,
+}
+
+export struct TypedHour {
+    hour: string,
+    // Typed on, into the minute; empty if not.
+    minute: string,
+}
+
+export global Times {
+    pure callback hour(typed: string) -> TypedHour;
+    pure callback minute(typed: string) -> string;
+    // One more or less, around the end.
+    pure callback step(typed: string, by: int, largest: int) -> string;
+    pure callback read(hour: string, minute: string) -> TimeOfDay;
+    // "07"
+    pure callback two-digits(number: int) -> string;
+}
+
+// Something that can be chosen from a list: an option or a person.
+export struct Choice {
+    text: string,
+    // Below the text of a person, like the e-mail address. Also searched.
+    detail: string,
+    picture: image,
+    // Where several can be chosen.
+    chosen: bool,
+}
+
+export global Choices {
+    // The places of those that contain what was typed. `count` is only there to ask again when there are
+    // more or fewer.
+    pure callback matching(choices: [Choice], count: int, typed: string) -> [int];
+}
+
+export struct Swatch {
+    // `#rrggbb`; empty is no color.
+    code: string,
+    color: color,
+    name: string,
+}
+
+export global Colors {
+    // For personal tags and board columns (PRD `G6a`).
+    in property <[string]> for-tags;
+    in property <[string]> for-teams;
+    pure callback swatches-in(language: string, offered: [string], chosen: string, none: bool) -> [Swatch];
+
+    // The offered colors, also `chosen` when it is another one, and no color in front if that is possible.
+    public pure function swatches(offered: [string], chosen: string, none: bool) -> [Swatch] {
+        return root.swatches-in(Texts.language, offered, chosen, none);
+    }
+}

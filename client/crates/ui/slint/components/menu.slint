@@ -1,6 +1,7 @@
 import { Icon, IconShape } from "../icons.slint";
 import { IconButton } from "button.slint";
 import { Anchor, Hint } from "hint.slint";
+import { Popover } from "popover.slint";
 import { Touch } from "pressable.slint";
 import { Screen } from "screen.slint";
 import { AppText, TextStep, TextTone } from "text.slint";
@@ -84,35 +85,13 @@ export component Menu inherits PopupWindow {
             return reject;
         }
 
-        // Everything outside.
-        TouchArea {
-            pointer-event(event) => {
-                if event.kind == PointerEventKind.down {
-                    root.close();
-                }
+        Popover {
+            anchor: root.anchor;
+            surface-width: root.menu-width;
+            wanted-height: list.preferred-height;
+            left => {
+                root.close();
             }
-        }
-
-        surface := Rectangle {
-            property <length> room-below: Screen.bottom - root.anchor.y - root.anchor.height - 12px;
-            property <length> room: Screen.bottom - Screen.inset-top - 16px;
-
-            x: clamp(root.anchor.x, Screen.inset-left + 8px, max(Screen.inset-left + 8px, Screen.width - Screen.inset-right - self.width - 8px));
-            // Above when it does not fit below.
-            y: self.height <= self.room-below ? root.anchor.y + root.anchor.height + 4px
-                : max(Screen.inset-top + 8px, min(root.anchor.y - 4px, Screen.bottom - 8px) - self.height);
-            width: min(root.menu-width, Screen.width - 16px);
-            height: min(list.preferred-height, self.room);
-            border-radius: Theme.radius-card-sm;
-            background: Theme.surface;
-            border-width: 1px;
-            border-color: Theme.shadow-popover-2.color;
-            drop-shadow-offset-y: Theme.shadow-popover-1.y;
-            drop-shadow-blur: Theme.shadow-popover-1.blur;
-            drop-shadow-color: Theme.shadow-popover-1.color;
-
-            // Between the entries.
-            TouchArea { }
 
             Flickable {
                 content-height: list.preferred-height;

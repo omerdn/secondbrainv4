@@ -7,6 +7,7 @@ use std::path::Path;
 
 use client_core::contracts::identity::CurrentUser;
 use client_core::i18n::{Key, Localization};
+use client_ui::shell::values::Dates;
 use client_ui::shell::{AppWindow, TextValue, Texts};
 use i_slint_backend_testing::ElementHandle;
 use slint::{ComponentHandle, ModelRc, VecModel};
@@ -17,6 +18,8 @@ fn uses(source: &str) -> Vec<(&str, &str)> {
         .split("Texts.")
         .skip(1)
         .filter_map(|rest| rest.split_once('('))
+        // `Texts.language` is no function.
+        .filter(|(function, _)| function.chars().all(|c| c.is_ascii_alphabetic() || c == '-'))
         .map(|(function, rest)| {
             let end = rest.find([',', ')']).unwrap_or(rest.len());
             (function.trim(), rest[..end].trim())
@@ -88,7 +91,7 @@ fn account(locale: &str) -> CurrentUser {
         "avatar_url": null,
         "timezone": "Europe/Istanbul",
         "locale": locale,
-        "date_format": "dd.mm.yyyy",
+        "date_format": "yyyy-mm-dd",
         "created_at": "2026-12-01T00:00:00Z",
         "email_verified": true,
     }))
@@ -117,6 +120,7 @@ fn the_language_changes_while_the_window_is_open() {
     .unwrap();
     slint::run_event_loop_until_quit().unwrap();
     assert!(shows(&window, "Tasks"));
+    assert_eq!(window.global::<Dates<'_>>().get_format(), "yyyy-mm-dd");
 
     // Placeholders and plurals work from a screen as well.
     let texts = window.global::<Texts<'_>>();
