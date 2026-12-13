@@ -60,6 +60,13 @@ slint::spawn_local(async move {
 - Listeler `Rows` ile gösterilir: yeni listenin tamamı verilir, Slint'e yalnız farklar iletilir. Anahtar nesnenin kimliğidir, sırası değil.
 - Kendi durumunu taşıyan `session.timer` olayı sorguları tazeletmez; oturum özelliği onu `Connection::notices`'tan alır.
 
+## İşletim sistemi olayları (`client_platform::system`)
+
+- Kabuk bağlantıyı başlattıktan sonra ana iş parçacığında bir kez `system::follow(&connection)` çağırır. Ağ değişimi, uykudan uyanma (masaüstü) ve ön plana dönüş (mobil) bağlantıya iletilir; bağlantı hemen doğrulanır.
+- Olayları sistem bildirir; yoklama ve zamanlayıcı yoktur (`BP5`). Kayıt başarısız olursa uygulama çalışmaya devam eder, kopmayı ping ile fark eder.
+- Android bunun için `ACCESS_NETWORK_STATE` izni ister; kullanıcıya soru gösterilmez. Dinleyici `java/SystemEvents.java`'dır: `build.rs` derler, kütüphanenin içinden yüklenir. `client-platform`'u Android için derlemek bu yüzden JDK ve SDK ister (Slint de ister).
+- Windows'ta "ağ var" demek, dışarı giden bir rota var demektir; sanal makine ağları sayılmaz.
+
 ## Oturumun saklanması (`client_platform::session`)
 
 - Kabuk açılışta bir kez `keep(session, TokenStore::default())` çağırır: son oturumu geri getirir, sonra her girişi saklar, oturum bitince siler. Döndüğünde ilk ekran seçilebilir.

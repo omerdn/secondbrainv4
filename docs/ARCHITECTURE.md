@@ -431,6 +431,7 @@ RECONNECTING ──(ok)──▶ ONLINE (+ tüm sorgular geçersiz kılınır ve
 
 - **Yazma işlemleri (mutasyonlar):** Her mutasyon istemcide üretilen bir `idempotency_key` taşır, böylece aynı işlem iki kez kaydedilmez. İşlem başarısız olursa hata gösterilir ve form içeriği korunur. **Otomatik çevrimdışı kuyruk yoktur.**
 - **Yeni istemcide** (`client_core::connection`) kararları saf bir durum makinesi verir; tek bir arka plan görevi uygular. Oturum açıkken 25 saniyede bir ping dışında trafik ve zamanlayıcı yoktur, oturum kapalıyken hiçbiri çalışmaz.
+  - İşletim sisteminin bildirimleri `client_platform::system`'den gelir (T8.2.15): ağ değişimi dört platformda, uykudan uyanma masaüstünde, ön plana dönüş mobilde. Android'de `ACCESS_NETWORK_STATE` izni gerekir.
   - Ön plana veya uykudan dönüşte, ağ değişince ve bir istek yanıtsız kalınca bağlantı hemen doğrulanır; yanıt 10 saniyede gelmezse kopmuş sayılır.
   - HTTP çalışıp soket açılamıyorsa (araya giren proxy) uygulama canlı güncelleme olmadan çalışır; soket artan aralıklarla yeniden denenir ve açılınca veriler tazelenir.
   - Açık nesnenin kanalı izlenir. Erişim bağlantı açıkken ya da kopukken kalkarsa `AccessLost` bildirilir ve ekran kapanır (`V10`).

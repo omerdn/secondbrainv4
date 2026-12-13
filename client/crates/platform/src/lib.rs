@@ -7,6 +7,7 @@ pub mod folders;
 pub mod logs;
 pub mod secure_store;
 pub mod session;
+pub mod system;
 
 use client_core::api::Platform;
 
