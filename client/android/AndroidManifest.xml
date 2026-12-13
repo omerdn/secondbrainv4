@@ -3,6 +3,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="dev.routune.client" android:versionCode="1" android:versionName="0.1.0">
   <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36" />
   <uses-permission android:name="android.permission.INTERNET" />
+  <!-- To hear at once that the network is gone or another one; the user is not asked (BP5). -->
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
   <application android:label="Routune" android:hasCode="false" android:allowBackup="false" android:debuggable="true" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
     <activity android:name="android.app.NativeActivity" android:exported="true" android:launchMode="singleTask"
       android:windowSoftInputMode="adjustResize"

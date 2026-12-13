@@ -56,6 +56,17 @@ android-native-keyring-store = "2.0.0"
 keyring-core = "1.1.0"
 security-framework = "3.7.0"
 windows-native-keyring-store = { version = "1.1.0", default-features = false }
+# The system's reports about network and sleep, behind `client_platform::system`. All but the
+# features are already there because of Slint.
+android-build = "0.1.4"
+block2 = "0.6.2"
+dispatch2 = { version = "0.3.1", default-features = false, features = ["std"] }
+jni = "0.22.4"
+ndk-context = "0.1.1"
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["NSWorkspace", "std"] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["block2", "NSNotification", "NSOperation", "NSString", "std"] }
+objc2-ui-kit = { version = "0.3.2", default-features = false, features = ["UIApplication", "UIResponder", "std"] }
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis", "Win32_Networking_WinSock", "Win32_System_Power", "Win32_UI_WindowsAndMessaging"] }
 chrono = { version = "0.4.45", default-features = false, features = ["clock", "serde", "std"] }
 fastrand = "2.5.0"
 futures-util = { version = "0.3.34", default-features = false, features = ["sink", "std"] }
