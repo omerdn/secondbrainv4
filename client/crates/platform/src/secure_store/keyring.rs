@@ -1,6 +1,7 @@
 //! Windows Credential Manager and Android Keystore, both through `keyring-core`.
 
 use std::collections::HashMap;
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use keyring_core::api::CredentialStoreApi;
 use keyring_core::{Entry, Error};
@@ -17,23 +18,59 @@ impl From<Error> for StoreError {
     }
 }
 
+/// Windows loses changes: while the same entry is being read, it can report a write or a removal as
+/// done although the old state stays (T8.2.16; measured in CI, never without a reader). So this app
+/// makes one call at a time, and because another program may be reading, every change is checked and
+/// made again, this many times at most.
+const CHANGES: usize = 5;
+
+static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
+
+fn one_at_a_time() -> MutexGuard<'static, ()> {
+    ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
 pub(super) fn load(service: &str, account: &str) -> Result<Option<String>, StoreError> {
-    match entry(service, account)?.get_password() {
+    let _turn = one_at_a_time();
+    read(&entry(service, account)?)
+}
+
+pub(super) fn save(service: &str, account: &str, secret: &str) -> Result<(), StoreError> {
+    let _turn = one_at_a_time();
+    let entry = entry(service, account)?;
+    change(&entry, Some(secret), || entry.set_password(secret))
+}
+
+pub(super) fn clear(service: &str, account: &str) -> Result<(), StoreError> {
+    let _turn = one_at_a_time();
+    let entry = entry(service, account)?;
+    change(&entry, None, || match entry.delete_credential() {
+        Err(Error::NoEntry) => Ok(()),
+        result => result,
+    })
+}
+
+fn read(entry: &Entry) -> Result<Option<String>, StoreError> {
+    match entry.get_password() {
         Ok(secret) => Ok(Some(secret)),
         Err(Error::NoEntry) => Ok(None),
         Err(error) => Err(error.into()),
     }
 }
 
-pub(super) fn save(service: &str, account: &str, secret: &str) -> Result<(), StoreError> {
-    Ok(entry(service, account)?.set_password(secret)?)
-}
-
-pub(super) fn clear(service: &str, account: &str) -> Result<(), StoreError> {
-    match entry(service, account)?.delete_credential() {
-        Ok(()) | Err(Error::NoEntry) => Ok(()),
-        Err(error) => Err(error.into()),
+/// Makes the change until the entry holds `expected`.
+fn change(
+    entry: &Entry,
+    expected: Option<&str>,
+    make: impl Fn() -> Result<(), Error>,
+) -> Result<(), StoreError> {
+    for _ in 0..CHANGES {
+        make()?;
+        if cfg!(not(target_os = "windows")) || read(entry)?.as_deref() == expected {
+            return Ok(());
+        }
     }
+    Err(StoreError("the change was lost".to_owned()))
 }
 
 /// Named `account.service`, like the entries of the old desktop app. Stays on this computer instead
