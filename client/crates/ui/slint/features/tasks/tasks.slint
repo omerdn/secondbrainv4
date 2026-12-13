@@ -16,14 +16,12 @@ export component TasksScreen inherits VerticalLayout {
     Text {
         text: Texts.t("nav.tasks");
         color: Theme.ink;
-        font-size: Theme.text-page;
         accessible-role: text;
     }
 
     for row in TasksModel.rows: Text {
         text: row.title;
         color: Theme.ink;
-        font-size: Theme.text-body;
         overflow: elide;
     }
 }
