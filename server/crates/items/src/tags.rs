@@ -14,12 +14,12 @@ use access::Perms;
 use chrono::{DateTime, Utc};
 use kernel::validation::{max_chars, non_blank};
 use kernel::{AppError, FieldError, FieldErrorCode, ValidationErrors};
-use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
-use ts_rs::TS;
 use uuid::Uuid;
 
-use crate::model::{Item, ListState};
+pub use contracts::items::{CreateTagRequest, Tag, TaggedItemIds, UpdateTagRequest};
+
+use crate::model::{Item, ListState, Validate};
 use crate::service::{ItemsService, state_filter};
 use crate::team_items::TeamAction;
 
@@ -41,50 +41,28 @@ pub(crate) fn visible_tag_sql(user: &str, teams: &str) -> String {
     format!("(t.owner_user_id = {user} OR t.owner_team_id = ANY({teams}))")
 }
 
-/// A tag as the API returns it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, FromRow, TS)]
-#[ts(export)]
-pub struct Tag {
-    pub id: Uuid,
-    /// The owning team for a team tag, shown in the team's color (E3); `null` for a personal tag.
-    pub team_id: Option<Uuid>,
-    pub name: String,
-    /// `#rrggbb`, lowercase.
-    pub color: Option<String>,
-    pub created_at: DateTime<Utc>,
-    pub updated_at: DateTime<Utc>,
+/// A tag as [`TAG_COLUMNS`] returns it.
+#[derive(FromRow)]
+pub(crate) struct TagRow {
+    id: Uuid,
+    team_id: Option<Uuid>,
+    name: String,
+    color: Option<String>,
+    created_at: DateTime<Utc>,
+    updated_at: DateTime<Utc>,
 }
 
-/// `GET /tags/item-ids`: the active items the caller can see that carry at least one of the chosen
-/// tags, for the app-wide tag filter (E6, ADR-0027).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
-pub struct TaggedItemIds {
-    pub item_ids: Vec<Uuid>,
-    /// More items matched than [`TAGGED_IDS_LIMIT`]; only that many are listed.
-    pub truncated: bool,
-}
-
-/// `POST /tags` body.
-#[derive(Debug, Clone, Deserialize, TS)]
-#[ts(export)]
-pub struct CreateTagRequest {
-    pub name: String,
-    #[serde(default)]
-    #[ts(optional)]
-    pub color: Option<String>,
-}
-
-/// `PATCH /tags/{id}` body: only the fields present change. An empty `color` clears it.
-#[derive(Debug, Clone, Default, Deserialize, TS)]
-#[ts(export)]
-pub struct UpdateTagRequest {
-    #[serde(default)]
-    #[ts(optional)]
-    pub name: Option<String>,
-    #[serde(default)]
-    #[ts(optional)]
-    pub color: Option<String>,
+impl From<TagRow> for Tag {
+    fn from(row: TagRow) -> Self {
+        Self {
+            id: row.id,
+            team_id: row.team_id,
+            name: row.name,
+            color: row.color,
+            created_at: row.created_at,
+            updated_at: row.updated_at,
+        }
+    }
 }
 
 /// A validated new tag.
@@ -125,10 +103,12 @@ fn check_color(errors: &mut ValidationErrors, color: &str) -> Option<String> {
     normalized
 }
 
-impl CreateTagRequest {
+impl Validate for CreateTagRequest {
+    type Valid = NewTag;
+
     /// # Errors
     /// [`AppError::Validation`] for a blank or long name or an invalid color.
-    pub fn validate(self) -> Result<NewTag, AppError> {
+    fn validate(self) -> Result<Self::Valid, AppError> {
         let mut errors = ValidationErrors::new();
         let name = self.name.trim().to_owned();
         check_name(&mut errors, &name);
@@ -138,10 +118,12 @@ impl CreateTagRequest {
     }
 }
 
-impl UpdateTagRequest {
+impl Validate for UpdateTagRequest {
+    type Valid = TagChanges;
+
     /// # Errors
     /// [`AppError::Validation`] for a blank or long name, an invalid color, or no field.
-    pub fn validate(self) -> Result<TagChanges, AppError> {
+    fn validate(self) -> Result<Self::Valid, AppError> {
         let mut errors = ValidationErrors::new();
         let name = self.name.map(|n| n.trim().to_owned());
         if let Some(name) = &name {
@@ -227,7 +209,7 @@ impl ItemsService {
     ) -> Result<Tag, AppError> {
         let now = self.clock.now();
         let id = kernel::Id::<()>::new_at(now).as_uuid();
-        sqlx::query_as::<_, Tag>(sqlx::AssertSqlSafe(format!(
+        sqlx::query_as::<_, TagRow>(sqlx::AssertSqlSafe(format!(
             "INSERT INTO tags (id, owner_user_id, owner_team_id, name, color, created_at, updated_at)
              VALUES ($1, $2, $3, $4, $5, $6, $6)
              RETURNING {TAG_COLUMNS}"
@@ -240,6 +222,7 @@ impl ItemsService {
         .bind(now)
         .fetch_one(&self.pool)
         .await
+        .map(Tag::from)
         .map_err(name_conflict)
     }
 
@@ -270,7 +253,7 @@ impl ItemsService {
             Some(c) => (true, c),
             None => (false, None),
         };
-        sqlx::query_as::<_, Tag>(sqlx::AssertSqlSafe(format!(
+        sqlx::query_as::<_, TagRow>(sqlx::AssertSqlSafe(format!(
             "UPDATE tags SET name = COALESCE($2, name),
                              color = CASE WHEN $3 THEN $4 ELSE color END,
                              updated_at = $5
@@ -285,6 +268,7 @@ impl ItemsService {
         .fetch_optional(&self.pool)
         .await
         .map_err(name_conflict)?
+        .map(Tag::from)
         .ok_or(AppError::NotFound)
     }
 
@@ -316,7 +300,7 @@ impl ItemsService {
         self.require(actor, item_id, Perms::VIEW).await?;
         let teams = self.tag_teams(actor).await?;
         let visible = visible_tag_sql("$2", "$3");
-        sqlx::query_as::<_, Tag>(sqlx::AssertSqlSafe(format!(
+        sqlx::query_as::<_, TagRow>(sqlx::AssertSqlSafe(format!(
             "SELECT t.id, t.owner_team_id AS team_id, t.name, t.color, t.created_at, t.updated_at
              FROM item_tags it JOIN tags t ON t.id = it.tag_id
              WHERE it.item_id = $1 AND {visible}
@@ -327,6 +311,7 @@ impl ItemsService {
         .bind(&teams)
         .fetch_all(&self.pool)
         .await
+        .map(|rows| rows.into_iter().map(Tag::from).collect())
         .map_err(internal)
     }
 

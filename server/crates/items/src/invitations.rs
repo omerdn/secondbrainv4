@@ -11,10 +11,11 @@ use chrono::{DateTime, Duration, Utc};
 use kernel::{AppError, DomainEvent, FieldError, FieldErrorCode, ValidationErrors};
 use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
-use ts_rs::TS;
 use uuid::Uuid;
 
-use crate::activity::{self, ActivityKind, NewActivity};
+pub use contracts::items::{CreateInvitationRequest, Invitation, InvitationRole, InvitationStatus};
+
+use crate::activity::{self, NewActivity};
 use crate::service::{ItemsService, LIST_LIMIT};
 use crate::touch::TouchAction;
 
@@ -111,100 +112,14 @@ impl DomainEvent for InvitationAnswered {
     const EVENT_TYPE: &'static str = "invitation.answered";
 }
 
-/// The membership an invitation offers.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "snake_case")]
-#[ts(export)]
-pub enum InvitationRole {
-    Assignee,
-    Watcher,
-    /// Notebook member who edits its pages.
-    Editor,
-    /// Notebook member who views its pages.
-    Viewer,
-}
-
-impl InvitationRole {
-    /// The role's stable name, as the API writes it.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Assignee => "assignee",
-            Self::Watcher => "watcher",
-            Self::Editor => "editor",
-            Self::Viewer => "viewer",
-        }
-    }
-
-    pub(crate) fn parse(value: &str) -> Option<Self> {
-        match value {
-            "assignee" => Some(Self::Assignee),
-            "watcher" => Some(Self::Watcher),
-            "editor" => Some(Self::Editor),
-            "viewer" => Some(Self::Viewer),
-            _ => None,
-        }
-    }
-
-    const fn relation(self) -> Relation {
-        match self {
-            Self::Assignee => Relation::Assignee,
-            Self::Watcher => Relation::Watcher,
-            Self::Editor => Relation::Editor,
-            Self::Viewer => Relation::Viewer,
-        }
+const fn relation_of(role: InvitationRole) -> Relation {
+    match role {
+        InvitationRole::Assignee => Relation::Assignee,
+        InvitationRole::Watcher => Relation::Watcher,
+        InvitationRole::Editor => Relation::Editor,
+        InvitationRole::Viewer => Relation::Viewer,
     }
 }
-
-/// Where an invitation stands.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "snake_case")]
-#[ts(export)]
-pub enum InvitationStatus {
-    Pending,
-    Accepted,
-    Declined,
-    /// No longer valid when answered: the inviter lost the right to share, V1 stopped holding,
-    /// or the item went to the trash.
-    Expired,
-}
-
-impl InvitationStatus {
-    fn parse(value: &str) -> Option<Self> {
-        match value {
-            "pending" => Some(Self::Pending),
-            "accepted" => Some(Self::Accepted),
-            "declined" => Some(Self::Declined),
-            "expired" => Some(Self::Expired),
-            _ => None,
-        }
-    }
-}
-
-/// An invitation as the API returns it. The title is what the invitee decides on.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
-pub struct Invitation {
-    pub id: Uuid,
-    pub item_id: Uuid,
-    pub item_kind: String,
-    pub item_title: String,
-    pub from_user: Uuid,
-    pub to_user: Uuid,
-    pub role: InvitationRole,
-    pub status: InvitationStatus,
-    pub created_at: DateTime<Utc>,
-    pub responded_at: Option<DateTime<Utc>>,
-}
-
-/// `POST /items/{id}/invitations` body.
-#[derive(Debug, Clone, Copy, Deserialize, TS)]
-#[ts(export)]
-pub struct CreateInvitationRequest {
-    pub to_user: Uuid,
-    pub role: InvitationRole,
-}
-
 /// Whether an item of `kind` can have a member with `role`. Notebooks and pages have editors and
 /// viewers: a page's own members see it besides its notebook's (V2, Y7).
 #[must_use]
@@ -445,17 +360,24 @@ impl ItemsService {
         .map_err(internal)?;
         if valid {
             self.access
-                .grant(&mut tx, RelationTuple::new(item_id, role.relation(), actor))
+                .grant(
+                    &mut tx,
+                    RelationTuple::new(item_id, relation_of(role), actor),
+                )
                 .await
                 .map_err(internal)?;
             // R14: joining a routine joins its linked trackers too, and the other way round.
-            self.grant_on_synced(&mut tx, item_id, role.relation(), actor)
+            self.grant_on_synced(&mut tx, item_id, relation_of(role), actor)
                 .await
                 .map_err(internal)?;
             let event = NewActivity {
                 member: Some((actor, role)),
                 new_owner: None,
-                ..NewActivity::new(Some(from_user), item_id, ActivityKind::for_role(role))
+                ..NewActivity::new(
+                    Some(from_user),
+                    item_id,
+                    crate::activity::kind_for_role(role),
+                )
             };
             activity::record(&mut tx, now, event)
                 .await

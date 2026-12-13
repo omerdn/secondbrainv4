@@ -3,48 +3,17 @@
 //! stay the same (`items`) and each completion can write an amount to every linked tracker.
 
 use access::Perms;
-use items::Item;
 use kernel::{AppError, FieldError, FieldErrorCode, ValidationErrors};
 use rust_decimal::Decimal;
-use serde::{Deserialize, Serialize};
-use tracking::{Aggregation, OwnerKind};
-use ts_rs::TS;
+use tracking::OwnerKind;
 use uuid::Uuid;
+
+pub use contracts::routines::{LinkedTracker, SetRoutineTrackersRequest, TrackerAmount};
 
 use crate::service::RoutinesService;
 
 /// Most trackers one routine writes to.
 pub const LINKED_TRACKERS_MAX: usize = 10;
-
-/// `PUT /routines/{id}/trackers` body: the trackers the routine writes to from now on.
-#[derive(Debug, Clone, Default, Deserialize, TS)]
-#[ts(export)]
-pub struct SetRoutineTrackersRequest {
-    pub tracker_ids: Vec<Uuid>,
-}
-
-/// A tracker the routine writes to, as the caller sees it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
-pub struct LinkedTracker {
-    pub item: Item,
-    pub unit: String,
-    pub aggregation: Aggregation,
-    /// The caller's latest value on it, offered again when they complete the routine (R14).
-    #[serde(with = "rust_decimal::serde::str_option")]
-    #[ts(type = "string | null")]
-    pub last_value: Option<Decimal>,
-}
-
-/// An amount for one linked tracker in `POST /routines/{id}/completions`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, TS)]
-#[ts(export)]
-pub struct TrackerAmount {
-    pub tracker_id: Uuid,
-    #[serde(with = "rust_decimal::serde::str")]
-    #[ts(type = "string")]
-    pub value: Decimal,
-}
 
 fn internal(err: impl std::error::Error + Send + Sync + 'static) -> AppError {
     AppError::Internal(Box::new(err))

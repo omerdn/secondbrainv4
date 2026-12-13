@@ -3,6 +3,7 @@
 //! (ADR-0007).
 
 use access::{PermissionService, Perms};
+use items::Validate as _;
 use items::{CreateItemRequest, Item, ItemsAccessContext, ItemsService, Owner, TouchAction};
 use kernel::{AppError, FieldError, FieldErrorCode, SharedClock, ValidationErrors};
 use sqlx::{PgConnection, PgPool, Postgres, Transaction};
@@ -75,7 +76,7 @@ impl TasksService {
         actor: Uuid,
         request: CreateTaskRequest,
     ) -> Result<TaskView, AppError> {
-        request.check()?;
+        crate::model::check_create(&request)?;
         let titles = subtask_titles(request.subtasks.as_deref());
         let new_item = CreateItemRequest {
             kind: "task".into(),

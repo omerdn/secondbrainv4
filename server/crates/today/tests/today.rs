@@ -13,6 +13,7 @@ use goals::{CreateGoalRequest, GoalsService};
 use identity::Validate as _;
 use identity::model::{ClientKind, RegisterRequest};
 use identity::{EmailSettings, IdentityService};
+use items::Validate as _;
 use items::{ItemsAccessContext, ItemsService, UpdateItemRequest};
 use kernel::email::RecordingEmailSender;
 use kernel::{AppError, FixedClock};

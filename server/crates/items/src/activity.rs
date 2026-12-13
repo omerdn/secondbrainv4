@@ -9,108 +9,35 @@ use kernel::{AppError, Page, PageRequest};
 use serde::{Deserialize, Serialize};
 use sqlx::types::Json;
 use sqlx::{FromRow, PgConnection};
-use ts_rs::TS;
 use uuid::Uuid;
 
+pub use contracts::items::{Activity, ActivityFilter, ActivityKind};
+
 use crate::invitations::InvitationRole;
+use crate::model::Validate;
 use crate::service::ItemsService;
 use crate::team_items::TeamAction;
 use crate::touch::TouchAction;
 
-/// What happened.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "snake_case")]
-#[ts(export)]
-pub enum ActivityKind {
-    Created,
-    Completed,
-    /// Someone became an assignee.
-    Assigned,
-    /// Someone became a watcher or a notebook member.
-    Shared,
-    Linked,
-    Unlinked,
-    /// Someone entered a value on a tracker (AK4, T3.5.4).
-    Recorded,
-    /// The owner handed the item to one of its members (N5, T7.7.22).
-    OwnerChanged,
-}
-
-impl ActivityKind {
-    pub(crate) const fn as_str(self) -> &'static str {
-        match self {
-            Self::Created => "created",
-            Self::Completed => "completed",
-            Self::Assigned => "assigned",
-            Self::Shared => "shared",
-            Self::Linked => "linked",
-            Self::Unlinked => "unlinked",
-            Self::Recorded => "recorded",
-            Self::OwnerChanged => "owner_changed",
-        }
-    }
-
-    fn parse(value: &str) -> Option<Self> {
-        match value {
-            "created" => Some(Self::Created),
-            "completed" => Some(Self::Completed),
-            "assigned" => Some(Self::Assigned),
-            "shared" => Some(Self::Shared),
-            "linked" => Some(Self::Linked),
-            "unlinked" => Some(Self::Unlinked),
-            "recorded" => Some(Self::Recorded),
-            "owner_changed" => Some(Self::OwnerChanged),
-            _ => None,
-        }
-    }
-
-    /// The event for someone joining an item with `role`.
-    pub(crate) const fn for_role(role: InvitationRole) -> Self {
-        match role {
-            InvitationRole::Assignee => Self::Assigned,
-            InvitationRole::Watcher | InvitationRole::Editor | InvitationRole::Viewer => {
-                Self::Shared
-            }
+/// The event for someone joining an item with `role`.
+pub(crate) const fn kind_for_role(role: InvitationRole) -> ActivityKind {
+    match role {
+        InvitationRole::Assignee => ActivityKind::Assigned,
+        InvitationRole::Watcher | InvitationRole::Editor | InvitationRole::Viewer => {
+            ActivityKind::Shared
         }
     }
 }
-
 /// Most values in one list of an [`ActivityFilter`].
 pub const ACTIVITY_FILTER_MAX_VALUES: usize = 50;
 
-/// Narrows the activity feed (A2, T5.2.7): the `filter` of `GET /activity`, as JSON. Rows
-/// narrow each other; values in a row are alternatives. It only ever narrows what the reader
-/// can see.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(deny_unknown_fields)]
-#[ts(export)]
-pub struct ActivityFilter {
-    /// Events on items owned by these teams (TK6).
-    #[serde(default)]
-    #[ts(optional)]
-    pub team_ids: Option<Vec<Uuid>>,
-    /// Events made by these people.
-    #[serde(default)]
-    #[ts(optional)]
-    pub people: Option<Vec<Uuid>>,
-    #[serde(default)]
-    #[ts(optional)]
-    pub kinds: Option<Vec<ActivityKind>>,
-    /// From this moment on (included).
-    #[serde(default)]
-    #[ts(optional)]
-    pub since: Option<DateTime<Utc>>,
-    /// Before this moment.
-    #[serde(default)]
-    #[ts(optional)]
-    pub until: Option<DateTime<Utc>>,
-}
+impl Validate for &ActivityFilter {
+    type Valid = ();
 
-impl ActivityFilter {
     /// # Errors
-    /// [`AppError::Validation`] for a list longer than [`ACTIVITY_FILTER_MAX_VALUES`] or a range
-    /// that ends before it starts.
-    pub fn validate(&self) -> Result<(), AppError> {
+    /// [`AppError::Validation`] for a list longer than [`ACTIVITY_FILTER_MAX_VALUES`], a kind this
+    /// server does not know, or a range that ends before it starts.
+    fn validate(self) -> Result<Self::Valid, AppError> {
         let mut errors = kernel::ValidationErrors::new();
         for (field, len) in [
             ("team_ids", self.team_ids.as_ref().map_or(0, Vec::len)),
@@ -124,6 +51,19 @@ impl ActivityFilter {
                     "too many values",
                 ));
             }
+        }
+        // Only readers may see a kind they do not know.
+        if self
+            .kinds
+            .iter()
+            .flatten()
+            .any(|kind| *kind == ActivityKind::Unknown)
+        {
+            errors.push(kernel::FieldError::new(
+                "kinds",
+                kernel::FieldErrorCode::Invalid,
+                "unknown kind",
+            ));
         }
         if let (Some(since), Some(until)) = (self.since, self.until)
             && until < since
@@ -141,29 +81,6 @@ impl ActivityFilter {
 /// An empty list filters nothing, like an absent one.
 fn non_empty<T: Clone>(values: Option<&Vec<T>>) -> Option<Vec<T>> {
     values.filter(|values| !values.is_empty()).cloned()
-}
-
-/// An activity event as the API returns it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
-pub struct Activity {
-    pub id: Uuid,
-    /// `None` when the system made the change (V13).
-    pub actor_id: Option<Uuid>,
-    pub item_id: Uuid,
-    /// The item's kind and title, which the reader can see (A2), for a feed (AK4).
-    pub item_kind: String,
-    pub item_title: String,
-    pub kind: ActivityKind,
-    /// The other end of a link; always an item the reader can view.
-    pub related_item_id: Option<Uuid>,
-    /// Who joined, for [`ActivityKind::Assigned`] and [`ActivityKind::Shared`]; the new owner
-    /// for [`ActivityKind::OwnerChanged`].
-    pub member_user_id: Option<Uuid>,
-    pub member_role: Option<InvitationRole>,
-    pub created_at: DateTime<Utc>,
-    /// Emoji reactions to a completion (AK4): counts and the reader's own, never names.
-    pub reactions: Vec<crate::reactions::ReactionCount>,
 }
 
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize)]
@@ -482,6 +399,17 @@ impl ItemsService {
 mod tests {
     use super::*;
 
+    /// Clients read new kinds as `Unknown`; asking the server for one stays an error.
+    #[test]
+    fn unknown_kinds_are_refused() {
+        let filter = |kind| ActivityFilter {
+            kinds: Some(vec![kind]),
+            ..ActivityFilter::default()
+        };
+        assert!(filter(ActivityKind::Created).validate().is_ok());
+        assert!(filter(ActivityKind::Unknown).validate().is_err());
+    }
+
     #[test]
     fn kind_round_trip() {
         for kind in [
@@ -501,7 +429,7 @@ mod tests {
     #[test]
     fn membership_kinds() {
         assert_eq!(
-            ActivityKind::for_role(InvitationRole::Assignee),
+            kind_for_role(InvitationRole::Assignee),
             ActivityKind::Assigned
         );
         for role in [
@@ -509,7 +437,7 @@ mod tests {
             InvitationRole::Editor,
             InvitationRole::Viewer,
         ] {
-            assert_eq!(ActivityKind::for_role(role), ActivityKind::Shared);
+            assert_eq!(kind_for_role(role), ActivityKind::Shared);
         }
     }
 }

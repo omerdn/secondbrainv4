@@ -9,6 +9,7 @@ use std::sync::Arc;
 use access::{AccessConfig, AccessEngine, Relation, RelationTuple};
 use chrono::{DateTime, NaiveDate, TimeZone, Utc};
 use db::testing::TestDb;
+use items::Validate as _;
 use items::{ActivityKind, ItemsAccessContext, ItemsService, NewItem};
 use kernel::{AppError, FixedClock, PageParams, PageRequest};
 use tasks::{

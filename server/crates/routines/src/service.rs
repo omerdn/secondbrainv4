@@ -4,6 +4,7 @@
 
 use access::{PermissionService, Perms};
 use chrono::NaiveDate;
+use items::Validate as _;
 use items::{CreateItemRequest, Item, ItemsAccessContext, ItemsService, TouchAction};
 use kernel::{AppError, SharedClock};
 use recurrence::{PlanVersion, Schedule, local_date};

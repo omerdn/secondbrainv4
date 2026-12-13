@@ -57,28 +57,20 @@ use identity::IdentityService;
 use identity::http::Authenticated;
 use kernel::ValidationErrors;
 use kernel::{AppError, FieldError, FieldErrorCode, Page, PageParams, PageRequest};
-use serde::Deserialize;
 use uuid::Uuid;
 
 use crate::activity::{Activity, ActivityFilter};
 use crate::filters::ItemFilter;
 use crate::invitations::{CreateInvitationRequest, Invitation};
 use crate::links::ItemLink;
-use crate::model::{CreateItemRequest, Item, ListQuery, UpdateItemRequest};
+use crate::model::{CreateItemRequest, Item, ListQuery, UpdateItemRequest, Validate};
 use crate::modules::{ModuleState, SetModuleRequest};
 use crate::service::ItemsService;
 use crate::tag_order::SetTagOrderRequest;
 use crate::tags::{CreateTagRequest, Tag, TaggedItemIds, UpdateTagRequest};
 use crate::team_items::{AddTeamMemberRequest, CreateTeamItemRequest, SetTeamVisibilityRequest};
 use crate::views::{CreateSavedViewRequest, SavedView, UpdateSavedViewRequest};
-
-/// `GET /items/filter` and `GET /activity` query. The filter is JSON because it holds lists.
-#[derive(Debug, Default, Deserialize)]
-struct FilterQuery {
-    filter: Option<String>,
-    limit: Option<u32>,
-    cursor: Option<String>,
-}
+use contracts::items::{FilterQuery, TaggedQuery};
 
 /// State of the item routes.
 #[derive(Clone)]
@@ -546,12 +538,6 @@ async fn delete_tag(
 ) -> Result<StatusCode, AppError> {
     state.items.delete_tag(auth.user_id.as_uuid(), id).await?;
     Ok(StatusCode::NO_CONTENT)
-}
-
-/// `GET /tags/item-ids` query: comma-separated tag ids.
-#[derive(Debug, Default, Deserialize)]
-struct TaggedQuery {
-    tag_ids: Option<String>,
 }
 
 async fn tagged_item_ids(

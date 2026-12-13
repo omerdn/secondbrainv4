@@ -1,90 +1,27 @@
 //! Item DTOs and validation (ARCHITECTURE §5.3, PRD N1–N4).
 
-use chrono::{DateTime, Utc};
 use kernel::validation::{max_chars, non_blank};
 use kernel::{AppError, FieldError, FieldErrorCode, ValidationErrors};
-use serde::{Deserialize, Serialize};
-use ts_rs::TS;
-use uuid::Uuid;
+
+pub use contracts::items::{
+    CreateItemRequest, Item, ListQuery, ListState, Owner, UpdateItemRequest,
+};
 
 pub const TITLE_MAX_CHARS: usize = 500;
 pub const DESCRIPTION_MAX_CHARS: usize = 20_000;
 
-/// Who owns an item (N1).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
-#[serde(tag = "type", rename_all = "snake_case")]
-#[ts(export, rename = "ItemOwner")]
-pub enum Owner {
-    User { user_id: Uuid },
-    Team { team_id: Uuid },
-}
+/// Checks a request and turns it into the input the service works with. The request types live in
+/// `contracts`, which knows no rules; the trait is local because both sides of the `impl` may not
+/// be foreign.
+pub trait Validate {
+    /// Trimmed, checked input; `()` when the request is only checked.
+    type Valid;
 
-/// An item as the API returns it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
-pub struct Item {
-    pub id: Uuid,
-    /// `task`, `routine`, `goal`, `tracker`, `notebook`, `page` or `module:<name>`.
-    pub kind: String,
-    pub title: String,
-    pub description: Option<String>,
-    pub owner: Owner,
-    /// Who of the team sees a team item (V12); `null` for personal items.
-    pub team_visibility: Option<crate::team_items::TeamVisibilityMode>,
-    pub created_by: Uuid,
-    pub created_at: DateTime<Utc>,
-    pub updated_at: DateTime<Utc>,
-    pub last_touched_at: DateTime<Utc>,
-    /// Set while archived (reversible, N4).
-    pub archived_at: Option<DateTime<Utc>>,
-    /// Set while in the trash; purged 30 days later (N4).
-    pub deleted_at: Option<DateTime<Utc>>,
-}
-
-/// Which items a list returns.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
-#[serde(rename_all = "snake_case")]
-#[ts(export, rename = "ItemListState")]
-pub enum ListState {
-    /// Neither archived nor in the trash.
-    #[default]
-    Active,
-    Archived,
-    /// In the trash; only items the caller may delete (restore).
-    Trash,
-}
-
-/// `GET /items` query.
-#[derive(Debug, Clone, Copy, Default, Deserialize, TS)]
-#[ts(export, rename = "ListItemsQuery")]
-pub struct ListQuery {
-    #[serde(default)]
-    #[ts(optional)]
-    pub state: Option<ListState>,
-}
-
-/// `POST /items` body: a personal item. Team items are created with
-/// [`crate::CreateTeamItemRequest`] (T5.1.3).
-#[derive(Debug, Clone, Deserialize, TS)]
-#[ts(export)]
-pub struct CreateItemRequest {
-    pub kind: String,
-    pub title: String,
-    #[serde(default)]
-    #[ts(optional)]
-    pub description: Option<String>,
-}
-
-/// `PATCH /items/{id}` body: only the fields present change. An empty `description` clears it.
-#[derive(Debug, Clone, Default, Deserialize, TS)]
-#[ts(export)]
-pub struct UpdateItemRequest {
-    #[serde(default)]
-    #[ts(optional)]
-    pub title: Option<String>,
-    #[serde(default)]
-    #[ts(optional)]
-    pub description: Option<String>,
+    /// Reports all invalid fields together.
+    ///
+    /// # Errors
+    /// [`AppError::Validation`] naming each invalid field.
+    fn validate(self) -> Result<Self::Valid, AppError>;
 }
 
 /// A validated new item.
@@ -138,10 +75,12 @@ fn normalize_description(description: Option<String>) -> Option<String> {
         .filter(|d| !d.is_empty())
 }
 
-impl CreateItemRequest {
+impl Validate for CreateItemRequest {
+    type Valid = NewItem;
+
     /// # Errors
     /// [`AppError::Validation`] for an unknown kind, a blank or long title or a long description.
-    pub fn validate(self) -> Result<NewItem, AppError> {
+    fn validate(self) -> Result<Self::Valid, AppError> {
         let mut errors = ValidationErrors::new();
         if !valid_kind(&self.kind) {
             errors.push(FieldError::new(
@@ -166,10 +105,12 @@ impl CreateItemRequest {
     }
 }
 
-impl UpdateItemRequest {
+impl Validate for UpdateItemRequest {
+    type Valid = ItemChanges;
+
     /// # Errors
     /// [`AppError::Validation`] for a blank or long title, a long description, or no field.
-    pub fn validate(self) -> Result<ItemChanges, AppError> {
+    fn validate(self) -> Result<Self::Valid, AppError> {
         let mut errors = ValidationErrors::new();
         if let Some(title) = &self.title {
             for result in check_title(title) {

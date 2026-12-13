@@ -10,8 +10,9 @@ use std::collections::{BTreeMap, HashMap};
 use access::Perms;
 use kernel::{AppError, DomainEvent, FieldError, FieldErrorCode, ValidationErrors};
 use serde::{Deserialize, Serialize};
-use ts_rs::TS;
 use uuid::Uuid;
+
+pub use contracts::items::{ReactRequest, ReactionCount};
 
 use crate::activity::ActivityKind;
 use crate::service::ItemsService;
@@ -19,23 +20,6 @@ use crate::team_items::TeamAction;
 
 /// The emoji one may react with.
 pub const REACTIONS: [&str; 6] = ["👏", "🔥", "💪", "🎉", "❤️", "👍"];
-
-/// `PUT /activity/{id}/reaction` body.
-#[derive(Debug, Clone, Deserialize, TS)]
-#[serde(deny_unknown_fields)]
-#[ts(export, rename = "ReactRequest")]
-pub struct ReactRequest {
-    pub emoji: String,
-}
-
-/// How many people reacted with one emoji, and whether the reader is one of them.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export, rename = "ActivityReaction")]
-pub struct ReactionCount {
-    pub emoji: String,
-    pub count: i64,
-    pub mine: bool,
-}
 
 /// Someone reacted to a completion; published in the reaction's transaction.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

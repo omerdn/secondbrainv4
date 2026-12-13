@@ -6,10 +6,10 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use kernel::AppError;
-use serde::Serialize;
 use sqlx::{PgConnection, PgExecutor};
-use ts_rs::TS;
 use uuid::Uuid;
+
+pub use contracts::access::{Explanation, Permission, PreviewItem};
 
 use crate::affected::Change;
 use crate::compute::{AccessGraph, ItemAttrs, Reason, TeamVisibility, compute_access};
@@ -18,56 +18,23 @@ use crate::model::{ObjectType, Perms, Relation, RelationTuple, SubjectType};
 use crate::recompute::{AccessContext, Loader};
 use crate::repo;
 
-/// One permission, as the API names it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
-#[serde(rename_all = "snake_case")]
-#[ts(export, rename = "AccessPermission")]
-pub enum Permission {
-    View,
-    Edit,
-    Share,
-    Link,
-    Manage,
-    Delete,
-}
+const NAMES: [(Permission, Perms); 6] = [
+    (Permission::View, Perms::VIEW),
+    (Permission::Edit, Perms::EDIT),
+    (Permission::Share, Perms::SHARE),
+    (Permission::Link, Perms::LINK),
+    (Permission::Manage, Perms::MANAGE),
+    (Permission::Delete, Perms::DELETE),
+];
 
-impl Permission {
-    const ALL: [(Self, Perms); 6] = [
-        (Self::View, Perms::VIEW),
-        (Self::Edit, Perms::EDIT),
-        (Self::Share, Perms::SHARE),
-        (Self::Link, Perms::LINK),
-        (Self::Manage, Perms::MANAGE),
-        (Self::Delete, Perms::DELETE),
-    ];
-
-    /// The permissions in `perms`, in a fixed order.
-    #[must_use]
-    pub fn list(perms: Perms) -> Vec<Self> {
-        Self::ALL
-            .iter()
-            .filter(|(_, p)| perms.contains(*p))
-            .map(|(name, _)| *name)
-            .collect()
-    }
-}
-
-/// "Why am I seeing this?" (V11): what the user may do on an item and every path that grants it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export, rename = "AccessExplanation")]
-pub struct Explanation {
-    pub permissions: Vec<Permission>,
-    /// Owner, member roles, team role, notebook or link (with the linked item).
-    pub reasons: Vec<Reason>,
-}
-
-/// Users who would gain access to one item if an action went ahead (V7).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export, rename = "AccessPreviewItem")]
-pub struct PreviewItem {
-    pub item_id: Uuid,
-    /// Users who cannot view the item now and could afterwards, sorted.
-    pub new_viewers: Vec<Uuid>,
+/// The permissions in `perms`, in a fixed order.
+#[must_use]
+fn named(perms: Perms) -> Vec<Permission> {
+    NAMES
+        .iter()
+        .filter(|(_, p)| perms.contains(*p))
+        .map(|(name, _)| *name)
+        .collect()
 }
 
 /// Read side of the access engine. Get one from [`crate::AccessEngine::permissions`].
@@ -203,7 +170,7 @@ impl<C: AccessContext> PermissionService<C> {
         let reasons: Vec<Reason> = serde_json::from_value(access.reasons)
             .map_err(|err| sqlx::Error::Decode(Box::new(err)))?;
         Ok(Some(Explanation {
-            permissions: Permission::list(access.perms),
+            permissions: named(access.perms),
             reasons,
         }))
     }
@@ -467,10 +434,10 @@ mod tests {
     #[test]
     fn permissions_are_listed_in_order() {
         assert_eq!(
-            Permission::list(Perms::DELETE | Perms::VIEW),
+            named(Perms::DELETE | Perms::VIEW),
             [Permission::View, Permission::Delete]
         );
-        assert!(Permission::list(Perms::NONE).is_empty());
-        assert_eq!(Permission::list(Perms::ALL).len(), 6);
+        assert!(named(Perms::NONE).is_empty());
+        assert_eq!(named(Perms::ALL).len(), 6);
     }
 }

@@ -6,6 +6,7 @@ use std::sync::Arc;
 use access::{AccessConfig, AccessEngine, PermissionService, Relation, RelationTuple};
 use db::testing::TestDb;
 use identity::Validate as _;
+use items::Validate as _;
 use items::{Item, ItemsAccessContext, ItemsService, NewItem};
 use uuid::Uuid;
 

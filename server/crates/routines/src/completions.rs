@@ -9,11 +9,14 @@ use items::TouchAction;
 use kernel::{AppError, FieldError, FieldErrorCode, ValidationErrors};
 use recurrence::{PlanVersion, Schedule, local_date};
 use rust_decimal::Decimal;
-use serde::{Deserialize, Serialize};
 use sqlx::PgConnection;
 use tracking::{Aggregation, Direction, NewEntry, NewTracker, OwnerKind, Period};
-use ts_rs::TS;
 use uuid::Uuid;
+
+pub use contracts::routines::{
+    CompleteRoutineRequest, PeopleDays, PersonDay, RoutineDay, RoutineDaysQuery,
+    UndoCompletionQuery,
+};
 
 use crate::model::{PlanVersionView, invalid, parse_timezone, target_on};
 use crate::repo;
@@ -28,73 +31,6 @@ pub const DAYS_MAX: i64 = 400;
 /// Days returned when the range is left out.
 const DEFAULT_DAYS: u64 = 30;
 const TRACKER_UNIT: &str = "count";
-
-/// `POST /routines/{id}/completions` body.
-#[derive(Debug, Clone, Default, Deserialize, TS)]
-#[ts(export)]
-pub struct CompleteRoutineRequest {
-    /// The routine's local day; today when absent. At most 3 days back (R7).
-    #[serde(default)]
-    #[ts(optional, type = "string")]
-    pub date: Option<NaiveDate>,
-    /// How many to add; 1 when absent (R3).
-    #[serde(default)]
-    #[ts(optional)]
-    pub count: Option<i32>,
-    /// Amounts for the routine's linked trackers (R14); a tracker left out gets nothing
-    /// ("Kaydetme").
-    #[serde(default)]
-    #[ts(optional)]
-    pub entries: Option<Vec<crate::linked::TrackerAmount>>,
-}
-
-/// `DELETE /routines/{id}/completions` query.
-#[derive(Debug, Clone, Copy, Default, Deserialize)]
-pub struct UndoCompletionQuery {
-    pub date: Option<NaiveDate>,
-}
-
-/// `GET /routines/{id}/completions` query: local days, both ends included.
-#[derive(Debug, Clone, Copy, Default, Deserialize)]
-pub struct RoutineDaysQuery {
-    pub from: Option<NaiveDate>,
-    pub to: Option<NaiveDate>,
-}
-
-/// One local day of a routine.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
-pub struct RoutineDay {
-    #[ts(type = "string")]
-    pub date: NaiveDate,
-    /// Whether the plan has an occurrence on this day.
-    pub scheduled: bool,
-    pub target: i32,
-    /// What was done; partial days count (R4), and it can pass the target.
-    pub done: i32,
-    /// `done` reached `target` on a scheduled day.
-    pub complete: bool,
-}
-
-/// What one person did on one day of a shared routine.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
-#[ts(export, rename = "RoutinePersonDay")]
-pub struct PersonDay {
-    #[ts(type = "string")]
-    pub date: NaiveDate,
-    pub user_id: Uuid,
-    pub done: i32,
-}
-
-/// `GET /routines/{id}/completions/people`: who did what in a range (R5, R6, T3.3.3).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export, rename = "RoutinePeopleDays")]
-pub struct PeopleDays {
-    /// The people responsible for the routine (the owner when nobody is assigned).
-    pub responsible: Vec<Uuid>,
-    /// Days someone did something, oldest first; within a day, ordered by person.
-    pub days: Vec<PersonDay>,
-}
 
 /// Each person's total per day from `entries`, oldest day first, without empty days.
 #[must_use]

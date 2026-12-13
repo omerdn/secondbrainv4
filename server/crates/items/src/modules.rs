@@ -20,9 +20,9 @@ use axum::response::Response;
 use identity::IdentityService;
 use identity::http::Authenticated;
 use kernel::{AppError, FieldError, FieldErrorCode, ValidationErrors};
-use serde::{Deserialize, Serialize};
-use ts_rs::TS;
 use uuid::Uuid;
+
+pub use contracts::items::{ModuleState, SetModuleRequest};
 
 use crate::model::valid_kind;
 use crate::service::ItemsService;
@@ -116,26 +116,6 @@ fn valid_key(key: &str) -> bool {
 pub fn module_key_of(kind: &str) -> Option<&str> {
     let name = kind.strip_prefix("module:")?;
     Some(name.split_once('-').map_or(name, |(key, _)| key))
-}
-
-/// A module and whether it is on (`GET /modules`, `GET /teams/{id}/modules`).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
-pub struct ModuleState {
-    pub key: String,
-    /// Turned on for this owner: the person themselves, or the team.
-    pub enabled: bool,
-    /// The person may use it: on for them or for one of their teams ([`gate`]). For a team, the
-    /// same as `enabled`.
-    pub available: bool,
-}
-
-/// `PUT /modules/{key}` and `PUT /teams/{id}/modules/{key}` body.
-#[derive(Debug, Clone, Copy, Deserialize, TS)]
-#[serde(deny_unknown_fields)]
-#[ts(export)]
-pub struct SetModuleRequest {
-    pub enabled: bool,
 }
 
 /// Who a module is turned on for.

@@ -2,82 +2,20 @@
 //! together with its item in one transaction, so neither can exist without the other.
 
 use access::Perms;
-use chrono::{DateTime, Utc};
+use items::Validate as _;
 use items::{CreateItemRequest, Item, TouchAction};
 use kernel::validation::{max_chars, non_blank};
 use kernel::{AppError, FieldError, FieldErrorCode, ValidationErrors};
 use rust_decimal::Decimal;
-use serde::{Deserialize, Serialize};
-use ts_rs::TS;
 use uuid::Uuid;
 
-use crate::model::{Aggregation, Direction, NewTracker, OwnerKind, Period, Tracker};
+pub use contracts::tracking::{CreateTrackerRequest, TrackerView, UpdateTrackerRequest};
+
+use crate::model::{NewTracker, OwnerKind, Period, Tracker};
 use crate::repo::{self, TrackerChanges};
 use crate::service::{TrackerEntries, VALUE_LIMIT, VALUE_MAX_SCALE};
 
 pub const UNIT_MAX_CHARS: usize = 30;
-
-/// `POST /trackers` body. The target is a decimal string, so it never passes through a float.
-#[derive(Debug, Clone, Deserialize, TS)]
-#[ts(export)]
-pub struct CreateTrackerRequest {
-    pub title: String,
-    #[serde(default)]
-    #[ts(optional)]
-    pub description: Option<String>,
-    pub unit: String,
-    #[serde(with = "rust_decimal::serde::str")]
-    #[ts(type = "string")]
-    pub target_value: Decimal,
-    pub period: Period,
-    pub aggregation: Aggregation,
-    pub direction: Direction,
-    /// The team that owns it, with its visibility and people (V12, TK4, T5.1.8); personal
-    /// when absent.
-    #[serde(default)]
-    #[ts(optional)]
-    pub team: Option<items::TeamPlacementRequest>,
-}
-
-/// `PATCH /trackers/{id}` body: only the fields present change. The title and description belong
-/// to the item (`PATCH /items/{id}`).
-#[derive(Debug, Clone, Default, Deserialize, TS)]
-#[ts(export)]
-pub struct UpdateTrackerRequest {
-    #[serde(default)]
-    #[ts(optional)]
-    pub unit: Option<String>,
-    #[serde(default, with = "rust_decimal::serde::str_option")]
-    #[ts(optional, type = "string")]
-    pub target_value: Option<Decimal>,
-    #[serde(default)]
-    #[ts(optional)]
-    pub period: Option<Period>,
-    #[serde(default)]
-    #[ts(optional)]
-    pub aggregation: Option<Aggregation>,
-    #[serde(default)]
-    #[ts(optional)]
-    pub direction: Option<Direction>,
-}
-
-/// A tracker as the API returns it, with its item.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export, rename = "Tracker")]
-pub struct TrackerView {
-    pub item: Item,
-    pub unit: String,
-    /// Decimal string without trailing zeros.
-    #[serde(with = "rust_decimal::serde::str")]
-    #[ts(type = "string")]
-    pub target_value: Decimal,
-    pub period: Period,
-    pub aggregation: Aggregation,
-    pub direction: Direction,
-    pub owner_kind: OwnerKind,
-    pub created_at: DateTime<Utc>,
-    pub updated_at: DateTime<Utc>,
-}
 
 fn view(item: Item, tracker: Tracker) -> TrackerView {
     TrackerView {
@@ -127,46 +65,42 @@ fn check_period(errors: &mut ValidationErrors, period: Period) {
     }
 }
 
-impl CreateTrackerRequest {
-    fn check(&self) -> Result<(), AppError> {
-        let mut errors = ValidationErrors::new();
-        check_unit(&mut errors, self.unit.trim());
-        check_target(&mut errors, self.target_value);
-        check_period(&mut errors, self.period);
-        errors.into_result()
-    }
+fn check_create(request: &CreateTrackerRequest) -> Result<(), AppError> {
+    let mut errors = ValidationErrors::new();
+    check_unit(&mut errors, request.unit.trim());
+    check_target(&mut errors, request.target_value);
+    check_period(&mut errors, request.period);
+    errors.into_result()
 }
 
-impl UpdateTrackerRequest {
-    fn validate(self) -> Result<TrackerChanges, AppError> {
-        let mut errors = ValidationErrors::new();
-        let unit = self.unit.map(|unit| unit.trim().to_owned());
-        if let Some(unit) = &unit {
-            check_unit(&mut errors, unit);
-        }
-        if let Some(target) = self.target_value {
-            check_target(&mut errors, target);
-        }
-        if let Some(period) = self.period {
-            check_period(&mut errors, period);
-        }
-        let changes = TrackerChanges {
-            unit,
-            target_value: self.target_value,
-            period: self.period,
-            aggregation: self.aggregation,
-            direction: self.direction,
-        };
-        if changes == TrackerChanges::default() {
-            errors.push(FieldError::new(
-                "unit",
-                FieldErrorCode::Required,
-                "nothing to change",
-            ));
-        }
-        errors.into_result()?;
-        Ok(changes)
+fn checked_changes(request: UpdateTrackerRequest) -> Result<TrackerChanges, AppError> {
+    let mut errors = ValidationErrors::new();
+    let unit = request.unit.map(|unit| unit.trim().to_owned());
+    if let Some(unit) = &unit {
+        check_unit(&mut errors, unit);
     }
+    if let Some(target) = request.target_value {
+        check_target(&mut errors, target);
+    }
+    if let Some(period) = request.period {
+        check_period(&mut errors, period);
+    }
+    let changes = TrackerChanges {
+        unit,
+        target_value: request.target_value,
+        period: request.period,
+        aggregation: request.aggregation,
+        direction: request.direction,
+    };
+    if changes == TrackerChanges::default() {
+        errors.push(FieldError::new(
+            "unit",
+            FieldErrorCode::Required,
+            "nothing to change",
+        ));
+    }
+    errors.into_result()?;
+    Ok(changes)
 }
 
 fn internal(err: impl std::error::Error + Send + Sync + 'static) -> AppError {
@@ -198,7 +132,7 @@ impl TrackerEntries {
         kind: &str,
         request: CreateTrackerRequest,
     ) -> Result<TrackerView, AppError> {
-        request.check()?;
+        check_create(&request)?;
         let new_item = CreateItemRequest {
             kind: kind.into(),
             title: request.title,
@@ -256,7 +190,7 @@ impl TrackerEntries {
             .require(&self.pool, actor, id, Perms::EDIT)
             .await?;
         self.require_live_tracker(actor, id).await?;
-        let changes = request.validate()?;
+        let changes = checked_changes(request)?;
         let mut tx = self.pool.begin().await.map_err(internal)?;
         let tracker = repo::update_tracker(&mut *tx, id, &changes, self.clock.now())
             .await
@@ -278,6 +212,7 @@ mod tests {
     use chrono::NaiveDate;
 
     use super::*;
+    use crate::model::{Aggregation, Direction};
 
     fn request() -> CreateTrackerRequest {
         CreateTrackerRequest {
@@ -298,7 +233,7 @@ mod tests {
 
     #[test]
     fn valid_definition() {
-        assert!(request().check().is_ok());
+        assert!(check_create(&request()).is_ok());
         let ranged = CreateTrackerRequest {
             team: None,
             period: Period::Range {
@@ -308,7 +243,7 @@ mod tests {
             target_value: Decimal::new(12_345, 4),
             ..request()
         };
-        assert!(ranged.check().is_ok());
+        assert!(check_create(&ranged).is_ok());
     }
 
     #[test]
@@ -354,24 +289,27 @@ mod tests {
             },
         ];
         for item in bad {
-            assert!(item.check().is_err(), "{item:?}");
+            assert!(check_create(&item).is_err(), "{item:?}");
         }
     }
 
     #[test]
     fn update_validation() {
-        assert!(UpdateTrackerRequest::default().validate().is_err());
+        assert!(checked_changes(UpdateTrackerRequest::default()).is_err());
         let trimmed = UpdateTrackerRequest {
             unit: Some(" dakika ".into()),
             ..UpdateTrackerRequest::default()
         };
-        assert_eq!(trimmed.validate().unwrap().unit.as_deref(), Some("dakika"));
+        assert_eq!(
+            checked_changes(trimmed).unwrap().unit.as_deref(),
+            Some("dakika")
+        );
         let changes = UpdateTrackerRequest {
             direction: Some(Direction::Limit),
             aggregation: Some(Aggregation::Max),
             ..UpdateTrackerRequest::default()
         };
-        assert!(changes.validate().is_ok());
+        assert!(checked_changes(changes).is_ok());
         for bad in [
             UpdateTrackerRequest {
                 unit: Some(" ".into()),
@@ -389,7 +327,7 @@ mod tests {
                 ..UpdateTrackerRequest::default()
             },
         ] {
-            assert!(bad.validate().is_err());
+            assert!(checked_changes(bad).is_err());
         }
     }
 

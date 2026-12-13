@@ -8,10 +8,10 @@ use access::{AccessRevoked, Perms, Relation, RelationTuple};
 use chrono::{DateTime, Utc};
 use db::outbox::Dispatcher;
 use kernel::{AppError, FieldError, FieldErrorCode, ValidationErrors};
-use serde::Serialize;
 use sqlx::FromRow;
-use ts_rs::TS;
 use uuid::Uuid;
+
+pub use contracts::items::{ItemLink, LinkDirection};
 
 use crate::activity::{self, ActivityKind};
 use crate::model::Item;
@@ -21,29 +21,6 @@ const PAGE: &str = "page";
 const GOAL: &str = "goal";
 const ROUTINE: &str = "routine";
 const TRACKER: &str = "tracker";
-
-/// Which end of the link the listed item is, seen from the item being read.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
-#[serde(rename_all = "snake_case")]
-#[ts(export)]
-pub enum LinkDirection {
-    /// The item being read links to `item`.
-    Outgoing,
-    /// `item` links to the item being read.
-    Incoming,
-}
-
-/// A link as the API returns it. Links whose other end the caller cannot see are never
-/// returned (V9).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
-pub struct ItemLink {
-    pub id: Uuid,
-    pub direction: LinkDirection,
-    /// The other end of the link.
-    pub item: Item,
-    pub created_at: DateTime<Utc>,
-}
 
 /// Whether B1 allows a link from `source` to `target`: pages to tasks, routines, goals and
 /// trackers; tasks, routines and trackers to goals; routines to trackers (R14).

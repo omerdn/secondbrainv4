@@ -13,6 +13,7 @@ use db::testing::TestDb;
 use identity::Validate as _;
 use identity::model::{ClientKind, RegisterRequest};
 use identity::{EmailSettings, IdentityService};
+use items::Validate as _;
 use items::{
     CreateInvitationRequest, InvitationRole, ItemsAccessContext, ItemsService, NewItem,
     SharingFuture, SharingPolicy,

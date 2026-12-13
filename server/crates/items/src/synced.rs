@@ -2,10 +2,10 @@
 //! who joins or leaves one joins or leaves the others, in the same transaction.
 
 use access::{Relation, RelationTuple};
-use serde::Serialize;
 use sqlx::PgConnection;
-use ts_rs::TS;
 use uuid::Uuid;
+
+pub use contracts::items::SyncedItem;
 
 use crate::service::ItemsService;
 
@@ -16,16 +16,6 @@ const SYNCED_RELATIONS: [Relation; 4] = [
     Relation::Editor,
     Relation::Viewer,
 ];
-
-/// An item whose members follow this one (R14), as `GET /items/{id}/members` lists it, so the
-/// person adding or removing someone is told first.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
-pub struct SyncedItem {
-    pub id: Uuid,
-    pub kind: String,
-    pub title: String,
-}
 
 /// The items linked to `item` by member-synced links, directly or through each other, without
 /// `item` itself. Items in the trash are left out.

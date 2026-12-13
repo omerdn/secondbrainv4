@@ -16,6 +16,7 @@ use chrono::{DateTime, Duration, TimeZone, Utc};
 use db::testing::TestDb;
 use http_body_util::BodyExt;
 use identity::{EmailSettings, IdentityService};
+use items::Validate as _;
 use items::http::{ItemsHttpState, router};
 use items::{
     ItemsAccessContext, ItemsService, ListState, ModuleRegistry as ItemsModules, NewItem,

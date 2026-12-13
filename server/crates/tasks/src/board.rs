@@ -10,10 +10,13 @@ use chrono::{DateTime, NaiveDate, Utc};
 use items::{Item, ItemFilter};
 use kernel::validation::{max_chars, non_blank};
 use kernel::{AppError, FieldError, FieldErrorCode, PageParams, PageRequest, ValidationErrors};
-use serde::{Deserialize, Serialize};
 use sqlx::{FromRow, PgConnection};
-use ts_rs::TS;
 use uuid::Uuid;
+
+pub use contracts::tasks::{
+    Board, BoardCard, BoardColumn, CreateBoardColumnRequest, MoveBoardTaskRequest,
+    UpdateBoardColumnRequest,
+};
 
 use crate::fractional::{MAX_KEY_LEN, even_keys, key_between};
 use crate::service::TasksService;
@@ -26,30 +29,6 @@ const INBOX_NAME: &str = "Inbox";
 const INBOX_KEY: &str = "V";
 /// Pages of 200 tasks a board reads.
 const BOARD_PAGES: usize = 25;
-
-/// `POST /board/columns` body.
-#[derive(Debug, Clone, Deserialize, TS)]
-#[ts(export)]
-pub struct CreateBoardColumnRequest {
-    pub name: String,
-}
-
-/// `PATCH /board/columns/{id}` body: only the fields present change.
-#[derive(Debug, Clone, Default, Deserialize, TS)]
-#[ts(export)]
-pub struct UpdateBoardColumnRequest {
-    #[serde(default)]
-    #[ts(optional)]
-    pub name: Option<String>,
-    /// Moves the column right after this one. The inbox stays first.
-    #[serde(default)]
-    #[ts(optional)]
-    pub after_column_id: Option<Uuid>,
-    /// A `#rrggbb` color for the column (G6a); an empty string removes it.
-    #[serde(default)]
-    #[ts(optional)]
-    pub color: Option<String>,
-}
 
 /// Lowercase `#rrggbb` for a color, `Some(None)` for an empty string (no color).
 ///
@@ -71,51 +50,6 @@ fn column_color(color: &str) -> Result<Option<String>, AppError> {
         ))
         .into()),
     }
-}
-
-/// `PUT /board/tasks/{task_id}` body.
-#[derive(Debug, Clone, Deserialize, TS)]
-#[ts(export)]
-pub struct MoveBoardTaskRequest {
-    pub column_id: Uuid,
-    /// The card to land after; the top of the column when absent.
-    #[serde(default)]
-    #[ts(optional)]
-    pub after_task_id: Option<Uuid>,
-}
-
-/// A task on the caller's board.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
-pub struct BoardCard {
-    pub task_id: Uuid,
-    pub title: String,
-    #[ts(type = "string | null")]
-    pub start_date: Option<NaiveDate>,
-    #[ts(type = "string | null")]
-    pub due_date: Option<NaiveDate>,
-    pub subtasks_done: i32,
-    pub subtasks_total: i32,
-}
-
-/// A column with its cards, in order.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
-pub struct BoardColumn {
-    pub id: Uuid,
-    pub name: String,
-    /// New tasks land here (G6). It is always first and cannot be deleted.
-    pub is_inbox: bool,
-    /// `#rrggbb`, or none (G6a).
-    pub color: Option<String>,
-    pub cards: Vec<BoardCard>,
-}
-
-/// The caller's board.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
-pub struct Board {
-    pub columns: Vec<BoardColumn>,
 }
 
 #[derive(FromRow)]

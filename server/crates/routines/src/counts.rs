@@ -18,39 +18,10 @@ use std::collections::HashMap;
 
 use chrono::NaiveDate;
 use rust_decimal::prelude::ToPrimitive;
-use serde::{Deserialize, Serialize};
 use tracking::TrackerEntry;
-use ts_rs::TS;
 use uuid::Uuid;
 
-/// How a shared routine's day is completed (R5).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "snake_case")]
-#[ts(export, rename = "RoutineCompletionMode")]
-pub enum CompletionMode {
-    #[default]
-    Pool,
-    Individual,
-}
-
-impl CompletionMode {
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Pool => "pool",
-            Self::Individual => "individual",
-        }
-    }
-
-    #[must_use]
-    pub fn parse(value: &str) -> Option<Self> {
-        match value {
-            "pool" => Some(Self::Pool),
-            "individual" => Some(Self::Individual),
-            _ => None,
-        }
-    }
-}
+pub use contracts::routines::CompletionMode;
 
 /// A day's (done, target) under `mode`, from what each person did that day. `people` are the
 /// responsible ones; in `individual` mode only they count, each up to `target`.

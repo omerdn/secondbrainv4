@@ -6,25 +6,14 @@ use access::Perms;
 use chrono::{DateTime, NaiveDate, Utc};
 use kernel::AppError;
 use recurrence::Schedule;
-use serde::Serialize;
-use ts_rs::TS;
 use uuid::Uuid;
+
+pub use contracts::routines::RoutineStreak;
 
 use crate::completions::{internal, schedule_of};
 use crate::model::{PlanVersionView, parse_timezone, target_on};
 use crate::repo;
 use crate::service::RoutinesService;
-
-/// `GET /routines/{id}/streak` response.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
-pub struct RoutineStreak {
-    /// Consecutive fully completed occurrences up to today (R9).
-    pub current: u32,
-    /// Today has an occurrence that is not complete yet; it does not break the streak until the
-    /// day ends.
-    pub today_pending: bool,
-}
 
 /// One day as the streak sees it: whether it is scheduled and whether it is complete.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

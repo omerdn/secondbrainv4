@@ -17,12 +17,16 @@ use std::pin::Pin;
 use access::{Change, Perms, Relation, RelationTuple};
 use kernel::{AppError, FieldError, FieldErrorCode, ValidationErrors};
 use serde::{Deserialize, Serialize};
-use ts_rs::TS;
 use uuid::Uuid;
+
+pub use contracts::items::{
+    AddTeamMemberRequest, CreateTeamItemRequest, SetTeamVisibilityRequest, TeamPlacementRequest,
+    TeamVisibilityMode,
+};
 
 use crate::activity::{self, ActivityKind, NewActivity};
 use crate::invitations::{InvitationRole, role_allowed};
-use crate::model::{CreateItemRequest, Item, NewItem};
+use crate::model::{CreateItemRequest, Item, NewItem, Validate};
 use crate::service::{COLUMNS, ItemRow, ItemsService};
 
 /// Most assignees plus watchers one team item is created with.
@@ -51,13 +55,6 @@ impl kernel::DomainEvent for TeamMemberAdded {
     const EVENT_TYPE: &'static str = "item.team_member_added";
 }
 
-/// `PUT /items/{id}/members/{user_id}` body: a team item's member, added directly (TK2).
-#[derive(Debug, Clone, Copy, Deserialize, TS)]
-#[ts(export)]
-pub struct AddTeamMemberRequest {
-    pub role: InvitationRole,
-}
-
 const fn role_of(relation: Relation) -> InvitationRole {
     match relation {
         Relation::Watcher => InvitationRole::Watcher,
@@ -73,38 +70,6 @@ const fn relation_of(role: InvitationRole) -> Relation {
         InvitationRole::Watcher => Relation::Watcher,
         InvitationRole::Editor => Relation::Editor,
         InvitationRole::Viewer => Relation::Viewer,
-    }
-}
-
-/// Who of the team sees a team item (V12).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
-#[serde(rename_all = "snake_case")]
-#[ts(export)]
-pub enum TeamVisibilityMode {
-    /// Every team member, according to their role.
-    #[default]
-    All,
-    /// Only the creator, the assignees, the watchers and managers and above.
-    Assignees,
-}
-
-impl TeamVisibilityMode {
-    /// The stored name (`items.team_visibility`).
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::All => "all",
-            Self::Assignees => "assignees",
-        }
-    }
-
-    #[must_use]
-    pub fn parse(value: &str) -> Option<Self> {
-        match value {
-            "all" => Some(Self::All),
-            "assignees" => Some(Self::Assignees),
-            _ => None,
-        }
     }
 }
 
@@ -156,47 +121,6 @@ impl TeamDirectory for NoTeams {
     }
 }
 
-/// `POST /teams/{team_id}/items` body.
-#[derive(Debug, Clone, Deserialize, TS)]
-#[ts(export)]
-pub struct CreateTeamItemRequest {
-    pub kind: String,
-    pub title: String,
-    #[serde(default)]
-    #[ts(optional)]
-    pub description: Option<String>,
-    /// `all` when absent (V12).
-    #[serde(default)]
-    #[ts(optional)]
-    pub visibility: Option<TeamVisibilityMode>,
-    /// Team members responsible for the item (TK4); the creator is not added (N3).
-    #[serde(default)]
-    #[ts(optional)]
-    pub assignees: Option<Vec<Uuid>>,
-    #[serde(default)]
-    #[ts(optional)]
-    pub watchers: Option<Vec<Uuid>>,
-}
-
-/// Where a new task, routine, goal or tracker goes when its team is chosen (T5.1.8): the
-/// `team` field of their create requests. Absent, the item is personal.
-#[derive(Debug, Clone, Deserialize, TS)]
-#[ts(export)]
-pub struct TeamPlacementRequest {
-    pub team_id: Uuid,
-    /// `all` when absent (V12).
-    #[serde(default)]
-    #[ts(optional)]
-    pub visibility: Option<TeamVisibilityMode>,
-    /// Team members responsible for the item (TK4); the creator is not added (N3).
-    #[serde(default)]
-    #[ts(optional)]
-    pub assignees: Option<Vec<Uuid>>,
-    #[serde(default)]
-    #[ts(optional)]
-    pub watchers: Option<Vec<Uuid>>,
-}
-
 /// A validated new team item: no person twice (an assignee is not also a watcher). Notebooks
 /// have editors and viewers instead (Y2, T5.1.5); other kinds leave those empty.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -230,13 +154,6 @@ pub fn unique_people(people: Option<Vec<Uuid>>, skip: &[Uuid]) -> Vec<Uuid> {
     unique(people, skip)
 }
 
-/// `PUT /items/{id}/visibility` body.
-#[derive(Debug, Clone, Copy, Deserialize, TS)]
-#[ts(export)]
-pub struct SetTeamVisibilityRequest {
-    pub visibility: TeamVisibilityMode,
-}
-
 /// The request field that names people of `relation`.
 const fn field_of(relation: Relation) -> &'static str {
     match relation {
@@ -257,12 +174,14 @@ fn unique(people: Option<Vec<Uuid>>, skip: &[Uuid]) -> Vec<Uuid> {
     out
 }
 
-impl CreateTeamItemRequest {
+impl Validate for CreateTeamItemRequest {
+    type Valid = NewTeamItem;
+
     /// # Errors
     /// [`AppError::Validation`] for an invalid item, a kind teams cannot own yet (notebooks and
     /// pages come with team notebooks, T5.1.5), people the kind has no role for, or too many
     /// people.
-    pub fn validate(self) -> Result<NewTeamItem, AppError> {
+    fn validate(self) -> Result<Self::Valid, AppError> {
         if matches!(self.kind.as_str(), "notebook" | "page") {
             return Err(invalid("kind", "teams cannot own this item kind yet"));
         }
@@ -470,7 +389,7 @@ impl ItemsService {
             let event = NewActivity {
                 member: Some((user, role)),
                 new_owner: None,
-                ..NewActivity::new(Some(actor), item, ActivityKind::for_role(role))
+                ..NewActivity::new(Some(actor), item, crate::activity::kind_for_role(role))
             };
             activity::record(&mut *conn, now, event)
                 .await

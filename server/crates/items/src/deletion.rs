@@ -19,8 +19,9 @@ use identity::deletion::{AccountDeletionHook, HookFuture};
 use kernel::{AppError, FieldError, FieldErrorCode, ValidationErrors};
 use serde::{Deserialize, Serialize};
 use sqlx::PgConnection;
-use ts_rs::TS;
 use uuid::Uuid;
+
+pub use contracts::items::{OwnedSharedItem, TransferOwnershipRequest};
 
 use crate::activity::{self, ActivityKind, NewActivity};
 use crate::service::ItemsService;
@@ -64,25 +65,6 @@ pub struct OwnershipTransferred {
 
 impl kernel::DomainEvent for OwnershipTransferred {
     const EVENT_TYPE: &'static str = "item.ownership_transferred";
-}
-
-/// One shared item the caller owns, and who gets it if they delete their account.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
-pub struct OwnedSharedItem {
-    pub item_id: Uuid,
-    pub kind: String,
-    pub title: String,
-    pub heir_id: Uuid,
-    pub heir_name: String,
-}
-
-/// `PUT /items/{id}/owner` body: the member who becomes the owner.
-#[derive(Debug, Clone, Deserialize, TS)]
-#[serde(deny_unknown_fields)]
-#[ts(export)]
-pub struct TransferOwnershipRequest {
-    pub user_id: Uuid,
 }
 
 impl ItemsService {

@@ -22,7 +22,7 @@ Crate listesi ARCHITECTURE §3 ile `crates/app/tests/workspace_layout.rs` testiy
 - Modül kendi tiplerini `pub use contracts::…` ile aynı adla dışarı verir. Doğrulama ve iş kuralı modülde kalır; `contracts` tipine metot eklenemediği için modül içindeki bir trait ile yazılır (örnek: `identity::Validate`).
 - Her tip `Serialize` ve `Deserialize` türetir. İsteklerdeki isteğe bağlı alanlar boşken hiç gönderilmez; "temizle" anlamındaki `null` için `contracts::present` kullanılır.
 - JSON değişmemelidir: her tipin örneği `crates/contracts/tests/wire_format.rs` içindedir. Sunucunun sonradan değer ekleyebileceği enum'larda istemci için `Unknown` varyantı bulunur; sunucu bunu hiç üretmez.
-- Henüz taşınmayan tipler modüllerindedir (T8.2.13, T8.2.14). Yeni bir tip doğrudan `contracts`'a yazılır.
+- Henüz taşınmayan tipler modüllerindedir (T8.2.14). Yeni bir tip doğrudan `contracts`'a yazılır.
 
 ## Veritabanı ve migration'lar
 - Migration'lar `server/migrations/` altında (klasördeki her değişiklik `db` crate'ini yeniden derletir, bkz. `crates/db/build.rs`), sqlx formatında: `<YYYYMMDDHHMMSS>_<açıklama>.sql`. Derleme sırasında binary'ye gömülür (`db::MIGRATOR`).
