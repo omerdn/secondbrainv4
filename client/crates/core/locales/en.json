@@ -6,6 +6,8 @@
     "copy": "Copy",
     "paste": "Paste",
     "selectAll": "Select all",
+    "searchList": "Search the list",
+    "noOption": "No option matches the search.",
     "tagline": "Your tasks, routines and notes in one place.",
     "comingSoon": {
       "title": "Coming soon",
@@ -562,6 +564,8 @@
   },
   "dates": {
     "invalid": "That date does not exist.",
+    "unfinished": "Complete the date.",
+    "invalidTime": "There is no such time.",
     "openCalendar": "Pick from the calendar: {{field}}",
     "previousMonth": "Previous month",
     "nextMonth": "Next month",

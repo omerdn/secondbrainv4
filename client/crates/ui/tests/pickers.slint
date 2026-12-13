@@ -1,0 +1,147 @@
+// Every picker for `pickers.rs`, filled by it.
+
+import { Button } from "../slint/components/button.slint";
+import { ColorMenu, ColorPicker } from "../slint/components/color-picker.slint";
+import { DateField } from "../slint/components/date-field.slint";
+import { Foreground } from "../slint/components/foreground.slint";
+import { PeoplePicker } from "../slint/components/people-picker.slint";
+import { Touch } from "../slint/components/pressable.slint";
+import { Select } from "../slint/components/select.slint";
+import { TimeField } from "../slint/components/time-field.slint";
+import { Texts } from "../slint/texts.slint";
+import { Choice, Choices, Colors, Dates, Day, MaskedDay, Swatch, TimeOfDay, Times, TypedHour } from "../slint/values.slint";
+import { Theme } from "theme.slint";
+
+export { Choice, Choices, Colors, Dates, Day, MaskedDay, Swatch, Texts, TimeOfDay, Times, Touch, TypedHour }
+
+export component Pickers inherits Window {
+    in property <[Choice]> zones;
+    in property <[Choice]> priorities;
+    in property <[Choice]> people;
+    in property <bool> disabled;
+    in property <length> inset;
+    in property <length> keyboard;
+    in-out property <Day> day;
+    in-out property <TimeOfDay> time;
+    in-out property <int> zone: -1;
+    in-out property <int> priority: 1;
+    in-out property <string> tint;
+    // What was told, in order.
+    in-out property <string> log;
+    out property <bool> unfinished: date.unfinished || time-field.unfinished;
+    out property <string> open: date.is-open ? "takvim" : zone-field.is-open ? "dilim" : priority-chip.is-open ? "öncelik" : column.is-open ? "renk" : "";
+    out property <string> focused: date.has-focus ? "Bitiş" : time-field.has-focus ? "Saat" : zone-field.focused ? "Saat dilimi" : priority-chip.focused ? "Öncelik" : "";
+    callback toggled(index: int, on: bool);
+
+    background: Theme.bg;
+    default-font-family: Theme.font-body;
+    preferred-width: 1100px;
+    preferred-height: 720px;
+
+    Flickable {
+        content-height: page.preferred-height;
+
+        page := VerticalLayout {
+            padding: 16px;
+            padding-top: 16px + root.inset;
+            spacing: 16px;
+            alignment: start;
+
+            date := DateField {
+                label: "Bitiş";
+                day <=> root.day;
+                enabled: !root.disabled;
+                edited(day) => {
+                    root.log += "gün \{day.day}.\{day.month}.\{day.year} ";
+                }
+            }
+
+            time-field := TimeField {
+                label: "Hatırlatma";
+                time <=> root.time;
+                enabled: !root.disabled;
+                edited(time) => {
+                    root.log += time.given ? "saat \{time.hour}:\{time.minute} " : "saat yok ";
+                }
+            }
+
+            zone-field := Select {
+                label: "Saat dilimi";
+                placeholder: "Seç";
+                choices: root.zones;
+                chosen: root.zone;
+                enabled: !root.disabled;
+                selected(index) => {
+                    root.zone = index;
+                }
+            }
+
+            HorizontalLayout {
+                alignment: start;
+                spacing: 16px;
+
+                priority-chip := Select {
+                    label: "Öncelik";
+                    chip: true;
+                    choices: root.priorities;
+                    chosen: root.priority;
+                    enabled: !root.disabled;
+                    selected(index) => {
+                        root.priority = index;
+                    }
+                }
+
+                column-button := Button {
+                    text: "Sütun rengi";
+                    size: small;
+                    kind: secondary;
+                    clicked => {
+                        column.show();
+                    }
+                }
+            }
+
+            ColorPicker {
+                label: "Renk";
+                colors: Colors.for-tags;
+                none: true;
+                chosen: root.tint;
+                enabled: !root.disabled;
+                selected(code) => {
+                    root.tint = code;
+                }
+            }
+
+            PeoplePicker {
+                label: "Arkadaşlar";
+                people: root.people;
+                toggled(index, on) => {
+                    root.toggled(index, on);
+                }
+            }
+        }
+    }
+
+    column := ColorMenu {
+        label: "Sütun rengi";
+        colors: Colors.for-tags;
+        chosen: root.tint;
+        anchor: {
+            x: column-button.absolute-position.x,
+            y: column-button.absolute-position.y,
+            width: column-button.width,
+            height: column-button.height,
+        };
+        selected(code) => {
+            root.tint = code;
+        }
+    }
+
+    Foreground {
+        width: 100%;
+        height: 100%;
+        inset-top: root.inset;
+        keyboard-top: root.height - root.keyboard;
+        keyboard-height: root.keyboard;
+    }
+}

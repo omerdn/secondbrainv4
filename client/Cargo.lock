@@ -935,6 +935,7 @@ dependencies = [
 name = "client-ui"
 version = "0.1.0"
 dependencies = [
+ "chrono",
  "client-testing",
  "i-slint-core",
  "kurbo",

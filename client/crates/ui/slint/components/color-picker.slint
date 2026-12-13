@@ -1,0 +1,205 @@
+import { Colors, Swatch } from "../values.slint";
+import { Anchor, Hint } from "hint.slint";
+import { Popover } from "popover.slint";
+import { FocusRing, Touch } from "pressable.slint";
+import { Screen } from "screen.slint";
+import { Theme } from "theme.slint";
+
+// One of a few colors, such as `Colors.for-tags`, as `#rrggbb`. It does not change itself: `selected`
+// says what is wanted. Tab goes to the chosen one, the arrow keys change it.
+export component ColorPicker {
+    in property <string> label;
+    in property <[string]> colors;
+    // Empty is no color.
+    in property <string> chosen;
+    // Whether "no color" can be chosen; it is the first one.
+    in property <bool> none;
+    in property <bool> enabled: true;
+    callback selected(code: string);
+
+    property <[Swatch]> swatches: Colors.swatches(root.colors, root.chosen, root.none);
+    property <length> cell: Touch.finger ? Touch.target : 38px;
+    property <int> columns: max(1, floor(root.width / root.cell));
+
+    // All in one row if there is room.
+    min-width: 4 * root.cell;
+    preferred-width: root.swatches.length * root.cell;
+    min-height: ceil(root.swatches.length / root.columns) * root.cell;
+    preferred-height: self.min-height;
+    vertical-stretch: 0;
+    forward-focus: keys;
+    accessible-role: radio-group;
+    accessible-label: root.label;
+    accessible-enabled: root.enabled;
+
+    function choose(code: string) {
+        if root.enabled && code != root.chosen {
+            root.selected(code);
+        }
+    }
+
+    keys := FocusScope {
+        // Where the chosen one is, -1 without.
+        property <int> place: -1;
+
+        enabled: root.enabled;
+        focus-on-click: false;
+        x: 0px;
+        width: 0px;
+
+        function go(to: int) {
+            root.choose(root.swatches[clamp(to, 0, root.swatches.length - 1)].code);
+        }
+
+        key-pressed(event) => {
+            if event.text == Key.LeftArrow {
+                self.go(self.place - 1);
+                return accept;
+            }
+            if event.text == Key.RightArrow {
+                self.go(self.place + 1);
+                return accept;
+            }
+            if event.text == Key.UpArrow {
+                if self.place >= root.columns {
+                    self.go(self.place - root.columns);
+                }
+                return accept;
+            }
+            if event.text == Key.DownArrow {
+                if self.place + root.columns < root.swatches.length {
+                    self.go(self.place + root.columns);
+                }
+                return accept;
+            }
+            if event.text == Key.Home {
+                self.go(0);
+                return accept;
+            }
+            if event.text == Key.End {
+                self.go(root.swatches.length - 1);
+                return accept;
+            }
+            return reject;
+        }
+    }
+
+    for swatch[index] in root.swatches: area := TouchArea {
+        property <bool> chosen: swatch.code == root.chosen && (swatch.code != "" || root.none);
+
+        x: mod(index, root.columns) * root.cell;
+        y: floor(index / root.columns) * root.cell;
+        width: root.cell;
+        height: root.cell;
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        accessible-role: radio-button;
+        accessible-label: swatch.name;
+        accessible-enabled: root.enabled;
+        accessible-checkable: true;
+        accessible-checked: self.chosen;
+        accessible-item-index: index;
+        accessible-item-count: root.swatches.length;
+        accessible-action-default => {
+            root.choose(swatch.code);
+        }
+        init => {
+            if self.chosen {
+                keys.place = index;
+            }
+        }
+        changed chosen => {
+            if self.chosen {
+                keys.place = index;
+            }
+        }
+        clicked => {
+            root.choose(swatch.code);
+        }
+
+        Rectangle {
+            width: 34px;
+            height: 34px;
+            border-radius: 17px;
+            border-width: 2px;
+            border-color: area.chosen ? Theme.ink : area.has-hover ? Theme.border-hover : transparent;
+            opacity: root.enabled ? 1 : 0.5;
+
+            Rectangle {
+                width: area.pressed ? 22px : 24px;
+                height: self.width;
+                border-radius: self.width / 2;
+                background: swatch.code == "" ? Theme.surface : swatch.color;
+                border-width: swatch.code == "" ? 1px : 0px;
+                border-color: Theme.border-strong;
+
+                // The usual sign for nothing: a line across.
+                if swatch.code == "": Rectangle {
+                    width: 22px;
+                    height: 1.5px;
+                    background: Theme.border-hover;
+                    transform-rotation: -45deg;
+                }
+            }
+
+            if keys.has-focus && area.chosen: FocusRing {
+                width: 100%;
+                height: 100%;
+                radius: 17px;
+            }
+        }
+    }
+}
+
+// The colors next to what opened them, as for a board column (PRD `G6a`).
+export component ColorMenu inherits PopupWindow {
+    in property <string> label;
+    in property <[string]> colors;
+    in property <string> chosen;
+    in property <bool> none: true;
+    in property <Anchor> anchor;
+    callback selected(code: string);
+
+    property <length> cell: Touch.finger ? Touch.target : 38px;
+
+    width: Screen.width;
+    height: Screen.height;
+    close-policy: close-on-click-outside;
+    forward-focus: picker;
+    init => {
+        Hint.hide();
+    }
+
+    FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Back || event.text == Key.Return || event.text == Key.Space {
+                root.close();
+                return accept;
+            }
+            return reject;
+        }
+
+        popover := Popover {
+            anchor: root.anchor;
+            surface-width: 5 * root.cell + 20px;
+            wanted-height: picker.min-height + 20px;
+            left => {
+                root.close();
+            }
+
+            picker := ColorPicker {
+                x: 10px;
+                y: 10px;
+                width: popover.inner-width - 20px;
+                height: self.min-height;
+                label: root.label;
+                colors: root.colors;
+                chosen: root.chosen;
+                none: root.none;
+                selected(code) => {
+                    root.selected(code);
+                }
+            }
+        }
+    }
+}

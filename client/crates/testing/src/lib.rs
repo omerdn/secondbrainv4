@@ -11,4 +11,7 @@ pub mod server;
 #[cfg(feature = "ui")]
 pub mod ui;
 
+/// For the sample windows of `client-ui`, which itself does not know it: they calculate as the
+/// application does.
+pub use client_core as core;
 pub use clock::TestClock;

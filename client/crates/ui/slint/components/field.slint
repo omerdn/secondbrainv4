@@ -1,0 +1,80 @@
+// What all fields have in common: the name above, the frame and the message below.
+
+import { Icon, Icons } from "../icons.slint";
+import { AppText, TextStep, TextTone } from "text.slint";
+import { Theme } from "theme.slint";
+
+export component FieldLabel inherits AppText {
+    step: TextStep.small;
+    font-weight: 600;
+    tone: TextTone.strong;
+    // The field itself says it.
+    accessible-role: none;
+}
+
+// The surface and the line around a field, and the ring while it is typed into.
+export component FieldFrame {
+    in property <bool> active;
+    in property <bool> invalid;
+    in property <bool> enabled: true;
+    in property <bool> hovered;
+
+    width: 100%;
+    height: 100%;
+
+    if root.active && !root.invalid: Rectangle {
+        x: -4px;
+        y: -4px;
+        width: parent.width + 8px;
+        height: parent.height + 8px;
+        border-radius: Theme.radius-md + 4px;
+        background: Theme.input-focus-ring.color;
+    }
+
+    Rectangle {
+        border-radius: Theme.radius-md;
+        border-width: root.invalid || root.active ? 2px : 1px;
+        border-color: root.invalid ? Theme.danger
+            : root.active ? Theme.primary
+            : !root.enabled ? Theme.segmented-bg
+            : root.hovered ? Theme.border-hover
+            : Theme.border;
+        background: !root.enabled ? Theme.bg
+            : root.hovered && !root.active ? Theme.surface-hover
+            : Theme.surface;
+        animate background, border-color {
+            duration: Theme.dur-fast;
+            easing: Theme.ease-out;
+        }
+    }
+}
+
+// A hint, or what is wrong.
+export component FieldMessage inherits HorizontalLayout {
+    in property <string> text;
+    in property <bool> invalid;
+
+    spacing: 6px;
+
+    if root.invalid: VerticalLayout {
+        padding-top: 2px;
+        alignment: start;
+
+        Icon {
+            icon: Icons.warning;
+            size: 16px;
+            color: Theme.danger-ink;
+        }
+    }
+
+    AppText {
+        text: root.text;
+        step: TextStep.meta;
+        font-weight: root.invalid ? 600 : 500;
+        tone: root.invalid ? TextTone.danger : TextTone.muted;
+        wrap: word-wrap;
+        horizontal-stretch: 1;
+        // Said when it appears.
+        accessible-live-region: polite;
+    }
+}

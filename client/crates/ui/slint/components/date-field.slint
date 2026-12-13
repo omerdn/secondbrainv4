@@ -1,0 +1,377 @@
+import { Icons } from "../icons.slint";
+import { Texts } from "../texts.slint";
+import { Dates, Day } from "../values.slint";
+import { Button, ButtonKind, ButtonSize, IconButton } from "button.slint";
+import { Anchor, Hint } from "hint.slint";
+import { Popover } from "popover.slint";
+import { FocusRing, Touch } from "pressable.slint";
+import { Screen } from "screen.slint";
+import { AppText, TextStep, TextTone } from "text.slint";
+import { TextField } from "text-field.slint";
+import { Theme } from "theme.slint";
+
+// One month. The arrow keys go through the days, Page Up and Page Down through the months.
+export component Calendar {
+    in property <string> label;
+    in property <Day> chosen;
+    // The day the keys are on is marked from the start.
+    in property <bool> by-keyboard;
+    callback picked(day: Day);
+
+    property <Day> today;
+    // Its month is the one that is shown.
+    property <Day> current;
+    property <bool> marked: root.by-keyboard;
+    property <length> cell: min(Touch.finger ? Touch.target : 38px, (Screen.width - 16px - 2 * root.side) / 7);
+    property <length> side: 12px;
+    property <[Day]> days: Dates.weeks(root.current);
+
+    preferred-width: 7 * root.cell + 2 * root.side;
+    preferred-height: content.preferred-height;
+    forward-focus: keys;
+    init => {
+        root.today = Dates.today();
+        root.current = root.chosen.year == 0 ? root.today : root.chosen;
+    }
+
+    function go(months: int, days: int) {
+        root.current = Dates.moved(root.current, months, days);
+    }
+
+    function go-by-key(months: int, days: int) {
+        root.marked = true;
+        root.go(months, days);
+    }
+
+    content := VerticalLayout {
+        padding: root.side;
+        spacing: 4px;
+
+        HorizontalLayout {
+            AppText {
+                text: Dates.heading(root.current);
+                step: TextStep.item;
+                horizontal-stretch: 1;
+                vertical-alignment: center;
+                overflow: elide;
+                // Said when it changes.
+                accessible-live-region: polite;
+            }
+
+            IconButton {
+                icon: Icons.back;
+                label: Texts.t("dates.previousMonth");
+                clicked => {
+                    root.go(-1, 0);
+                }
+            }
+
+            IconButton {
+                icon: Icons.forward;
+                label: Texts.t("dates.nextMonth");
+                clicked => {
+                    root.go(1, 0);
+                }
+            }
+        }
+
+        Rectangle {
+            height: 24px;
+
+            for name[index] in Dates.weekdays(): AppText {
+                x: index * root.cell;
+                width: root.cell;
+                height: 100%;
+                text: name;
+                step: TextStep.label;
+                tone: TextTone.subtle;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                // Each day says its own.
+                accessible-role: none;
+            }
+        }
+
+        keys := FocusScope {
+            height: 6 * root.cell;
+            accessible-role: AccessibleRole.list;
+            accessible-label: root.label;
+            key-pressed(event) => {
+                if event.text == Key.LeftArrow {
+                    root.go-by-key(0, -1);
+                    return accept;
+                }
+                if event.text == Key.RightArrow {
+                    root.go-by-key(0, 1);
+                    return accept;
+                }
+                if event.text == Key.UpArrow {
+                    root.go-by-key(0, -7);
+                    return accept;
+                }
+                if event.text == Key.DownArrow {
+                    root.go-by-key(0, 7);
+                    return accept;
+                }
+                if event.text == Key.PageUp {
+                    root.go-by-key(event.modifiers.shift ? -12 : -1, 0);
+                    return accept;
+                }
+                if event.text == Key.PageDown {
+                    root.go-by-key(event.modifiers.shift ? 12 : 1, 0);
+                    return accept;
+                }
+                if event.text == Key.Home {
+                    root.go-by-key(0, -Dates.weekday-of(root.current));
+                    return accept;
+                }
+                if event.text == Key.End {
+                    root.go-by-key(0, 6 - Dates.weekday-of(root.current));
+                    return accept;
+                }
+                if event.text == Key.Space || event.text == Key.Return {
+                    if !event.repeat {
+                        root.picked(root.current);
+                    }
+                    return accept;
+                }
+                return reject;
+            }
+
+            for day[index] in root.days: area := TouchArea {
+                property <bool> chosen: day == root.chosen;
+                property <bool> is-today: day == root.today;
+                property <bool> is-current: day == root.current;
+
+                x: mod(index, 7) * root.cell;
+                y: floor(index / 7) * root.cell;
+                width: root.cell;
+                height: root.cell;
+                visible: day.year != 0;
+                mouse-cursor: pointer;
+                accessible-role: list-item;
+                accessible-label: Dates.words(day);
+                accessible-item-index: index;
+                accessible-item-count: 42;
+                accessible-item-selectable: true;
+                accessible-item-selected: area.chosen;
+                accessible-action-default => {
+                    root.picked(day);
+                }
+                clicked => {
+                    root.picked(day);
+                }
+
+                Rectangle {
+                    x: 2px;
+                    y: 2px;
+                    width: parent.width - 4px;
+                    height: parent.height - 4px;
+                    border-radius: Theme.radius-sm;
+                    border-width: area.is-today && !area.chosen ? 1px : 0px;
+                    border-color: Theme.primary;
+                    background: area.chosen ? (area.pressed ? Theme.primary-active : area.has-hover ? Theme.primary-hover : Theme.primary)
+                        : area.pressed ? Theme.surface-pressed
+                        : area.has-hover ? Theme.surface-2
+                        : transparent;
+
+                    AppText {
+                        width: 100%;
+                        height: 100%;
+                        text: day.day;
+                        step: TextStep.small;
+                        font-weight: area.chosen || area.is-today ? 600 : 400;
+                        color: area.chosen ? Theme.on-primary
+                            : area.is-today ? Theme.primary-ink
+                            : day.month == root.current.month ? Theme.ink
+                            : Theme.ink-subtle;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                        accessible-role: none;
+                    }
+
+                    if root.marked && keys.has-focus && area.is-current: FocusRing {
+                        width: 100%;
+                        height: 100%;
+                        radius: Theme.radius-sm;
+                    }
+                }
+            }
+        }
+
+        HorizontalLayout {
+            padding-top: 4px;
+            alignment: start;
+
+            Button {
+                text: Texts.t("dates.today");
+                kind: ButtonKind.quiet;
+                size: ButtonSize.small;
+                clicked => {
+                    root.picked(root.today);
+                }
+            }
+        }
+    }
+}
+
+component CalendarPopup inherits PopupWindow {
+    in property <string> label;
+    in property <Day> chosen;
+    in property <bool> by-keyboard;
+    in property <Anchor> anchor;
+    callback picked(day: Day);
+
+    width: Screen.width;
+    height: Screen.height;
+    close-policy: close-on-click-outside;
+    forward-focus: calendar;
+    init => {
+        Hint.hide();
+    }
+
+    FocusScope {
+        // Android; Esc is Slint's.
+        key-pressed(event) => {
+            if event.text == Key.Back {
+                root.close();
+                return accept;
+            }
+            return reject;
+        }
+
+        Popover {
+            anchor: root.anchor;
+            surface-width: calendar.preferred-width;
+            wanted-height: calendar.preferred-height;
+            left => {
+                root.close();
+            }
+
+            // A low window shows it in parts.
+            Flickable {
+                content-height: calendar.preferred-height;
+
+                calendar := Calendar {
+                    y: 0px;
+                    width: 100%;
+                    height: self.preferred-height;
+                    label: root.label;
+                    chosen: root.chosen;
+                    by-keyboard: root.by-keyboard;
+                    picked(day) => {
+                        root.close();
+                        root.picked(day);
+                    }
+                }
+            }
+        }
+    }
+}
+
+// A day, typed in the account's format or picked from a calendar (PRD `UX9`). `day` is empty until what
+// is typed is a day.
+export component DateField {
+    in property <string> label;
+    in property <bool> hide-label;
+    in property <string> hint;
+    in property <string> error;
+    in property <bool> enabled: true;
+    in-out property <Day> day;
+    // Something is typed that is no day, so the form cannot be saved.
+    out property <bool> unfinished: field.text != "" && root.day.year == 0;
+    out property <bool> has-focus: field.has-focus;
+    out property <bool> is-open: popup.is-open;
+    // The user changed it, also to no day.
+    callback edited(day: Day);
+    callback accepted();
+
+    property <bool> impossible: root.unfinished && Dates.complete(field.text);
+
+    forward-focus: field;
+    vertical-stretch: 0;
+    min-width: field.min-width;
+    preferred-width: field.preferred-width;
+    min-height: field.min-height;
+    preferred-height: field.preferred-height;
+    init => {
+        field.text = Dates.write(root.day);
+    }
+
+    function change(day: Day) {
+        if day != root.day {
+            root.day = day;
+            root.edited(day);
+        }
+    }
+
+    // From outside; what the user is typing stays as it is.
+    changed day => {
+        if Dates.read(field.text) != root.day {
+            field.text = Dates.write(root.day);
+        }
+    }
+
+    property <string> format: Dates.format;
+    changed format => {
+        field.text = Dates.write(root.day);
+    }
+
+    field := TextField {
+        width: 100%;
+        height: 100%;
+        label: root.label;
+        hide-label: root.hide-label;
+        hint: root.hint;
+        error: root.error != "" ? root.error
+            : root.impossible ? Texts.t("dates.invalid")
+            : root.unfinished && !self.has-focus && !popup.is-open ? Texts.t("dates.unfinished")
+            : "";
+        placeholder: Dates.pattern();
+        enabled: root.enabled;
+        // The separators come by themselves.
+        input-type: Touch.finger ? InputType.number : InputType.text;
+        trailing: 40px;
+        edited(typed) => {
+            let masked = Dates.mask(typed, self.cursor);
+            if masked.text != typed {
+                self.text = masked.text;
+                self.set-cursor(masked.cursor);
+            }
+            root.change(Dates.read(self.text));
+        }
+        accepted => {
+            root.accepted();
+        }
+    }
+
+    // Beside the field, not in it: a screen reader takes a field as one thing.
+    open := IconButton {
+        x: root.width - self.width - 4px;
+        y: field.box-y + (field.box-height - self.height) / 2;
+        icon: Icons.calendar;
+        label: Texts.fill("dates.openCalendar", [{ name: "field", value: root.label }]);
+        disabled: !root.enabled;
+        accessible-expandable: true;
+        accessible-expanded: popup.is-open;
+        clicked => {
+            popup.show();
+        }
+    }
+
+    popup := CalendarPopup {
+        label: root.label;
+        chosen: root.day;
+        by-keyboard: open.focused;
+        anchor: {
+            x: root.absolute-position.x,
+            y: root.absolute-position.y + field.box-y,
+            width: root.width,
+            height: field.box-height,
+        };
+        picked(day) => {
+            field.text = Dates.write(day);
+            root.change(day);
+        }
+    }
+}

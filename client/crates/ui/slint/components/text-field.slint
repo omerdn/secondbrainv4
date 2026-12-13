@@ -1,8 +1,9 @@
-import { Icon, Icons } from "../icons.slint";
+import { Icon, IconShape } from "../icons.slint";
+import { FieldFrame, FieldLabel, FieldMessage } from "field.slint";
 import { Anchor } from "hint.slint";
 import { Menu } from "menu.slint";
 import { Texts } from "../texts.slint";
-import { AppText, Lines, TextStep, TextTone } from "text.slint";
+import { Lines } from "text.slint";
 import { Theme } from "theme.slint";
 
 // A field with its name above and a hint or the problem below. `text` follows what is typed.
@@ -22,6 +23,15 @@ export component TextField {
     in property <InputMethodHints> input-method-hints <=> input.input-method-hints;
     in-out property <string> text <=> input.text;
     out property <bool> has-focus: input.has-focus;
+    // In front of the text, like the glass of a search.
+    in property <IconShape> icon;
+    // Left free at the end, for a button that lies over it.
+    in property <length> trailing;
+    // Where the frame is, without the name and the message.
+    out property <length> box-y: box.y;
+    out property <length> box-height: box.height;
+    // In bytes.
+    out property <int> cursor: input.cursor-position-byte-offset;
     callback edited(text: string);
     // Enter, in a single line.
     callback accepted(text: string);
@@ -31,8 +41,12 @@ export component TextField {
         input.select-all();
     }
 
+    public function set-cursor(offset: int) {
+        input.set-selection-offsets(offset, offset);
+    }
+
     property <bool> invalid: root.error != "";
-    property <bool> thick: root.invalid || root.has-focus;
+    property <bool> leading: root.icon.line != "" || root.icon.dots != "";
     property <string> message: root.invalid ? root.error : root.hint;
     property <length> scroll;
     property <Anchor> pointed;
@@ -86,13 +100,8 @@ export component TextField {
     VerticalLayout {
         spacing: 6px;
 
-        if !root.hide-label: AppText {
+        if !root.hide-label: FieldLabel {
             text: root.label;
-            step: TextStep.small;
-            font-weight: 600;
-            tone: TextTone.strong;
-            // The field itself says it.
-            accessible-role: none;
         }
 
         box := TouchArea {
@@ -116,36 +125,24 @@ export component TextField {
                 }
             }
 
-            if root.has-focus && !root.invalid: Rectangle {
-                x: -4px;
-                y: -4px;
-                width: parent.width + 8px;
-                height: parent.height + 8px;
-                border-radius: Theme.radius-md + 4px;
-                background: Theme.input-focus-ring.color;
+            FieldFrame {
+                active: root.has-focus;
+                invalid: root.invalid;
+                enabled: root.enabled;
+                hovered: box.has-hover;
             }
 
-            Rectangle {
-                border-radius: Theme.radius-md;
-                border-width: root.thick ? 2px : 1px;
-                border-color: root.invalid ? Theme.danger
-                    : root.has-focus ? Theme.primary
-                    : !root.enabled ? Theme.segmented-bg
-                    : box.has-hover ? Theme.border-hover
-                    : Theme.border;
-                background: !root.enabled ? Theme.bg
-                    : box.has-hover && !root.has-focus ? Theme.surface-hover
-                    : Theme.surface;
-                animate background, border-color {
-                    duration: Theme.dur-fast;
-                    easing: Theme.ease-out;
-                }
+            if root.leading: Icon {
+                x: 14px;
+                icon: root.icon;
+                size: 18px;
+                color: Theme.ink-subtle;
             }
 
             view := Rectangle {
-                x: 14px;
+                x: root.leading ? 40px : 14px;
                 y: root.multiline ? 10px : 0px;
-                width: parent.width - 28px;
+                width: parent.width - self.x - 14px - root.trailing;
                 height: parent.height - 2 * self.y;
                 clip: true;
 
@@ -204,30 +201,9 @@ export component TextField {
             }
         }
 
-        if root.message != "": HorizontalLayout {
-            spacing: 6px;
-
-            if root.invalid: VerticalLayout {
-                padding-top: 2px;
-                alignment: start;
-
-                Icon {
-                    icon: Icons.warning;
-                    size: 16px;
-                    color: Theme.danger-ink;
-                }
-            }
-
-            AppText {
-                text: root.message;
-                step: TextStep.meta;
-                font-weight: root.invalid ? 600 : 500;
-                tone: root.invalid ? TextTone.danger : TextTone.muted;
-                wrap: word-wrap;
-                horizontal-stretch: 1;
-                // Said when it appears.
-                accessible-live-region: polite;
-            }
+        if root.message != "": FieldMessage {
+            text: root.message;
+            invalid: root.invalid;
         }
     }
 }

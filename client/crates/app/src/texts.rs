@@ -1,6 +1,7 @@
 //! Gives the texts of `client-core` to the `.slint` files and keeps their language current.
 
 use client_core::i18n::{Key, Language, Locale, Localization};
+use client_ui::shell::values::Dates;
 use client_ui::shell::{AppWindow, TextValue, Texts};
 use slint::{ComponentHandle, Model, ModelRc, SharedString};
 
@@ -19,10 +20,10 @@ pub(crate) fn connect(window: &AppWindow, locale: Locale) {
     });
     texts.on_uppercase(|language, text| language_of(&language).uppercase(&text).into());
     texts.on_initials_of(|language, name| language_of(&language).initials(&name).into());
-    set_language(window, locale.language);
+    set_locale(window, locale);
 }
 
-/// Changes the language of the window with the account's, without a restart. Needs an event loop.
+/// Changes the language and the date format of the window with the account's, without a restart. Needs an event loop.
 pub fn follow(window: &AppWindow, localization: &Localization) -> Result<(), slint::PlatformError> {
     let mut changes = localization.subscribe();
     let window = window.as_weak();
@@ -31,20 +32,22 @@ pub fn follow(window: &AppWindow, localization: &Localization) -> Result<(), sli
             let Some(window) = window.upgrade() else {
                 return;
             };
-            let language = changes.borrow_and_update().language;
-            set_language(&window, language);
+            let locale = *changes.borrow_and_update();
+            set_locale(&window, locale);
         }
     })
     .map_err(|error| slint::PlatformError::Other(error.to_string()))?;
     Ok(())
 }
 
-fn set_language(window: &AppWindow, language: Language) {
+fn set_locale(window: &AppWindow, locale: Locale) {
     let texts = window.global::<Texts<'_>>();
-    texts.set_language(language.tag().into());
+    texts.set_language(locale.language.tag().into());
+    let dates = window.global::<Dates<'_>>();
+    dates.set_format(locale.date_format_tag().into());
 }
 
-fn language_of(tag: &str) -> Language {
+pub(crate) fn language_of(tag: &str) -> Language {
     Language::from_tag(tag).unwrap_or_default()
 }
 

@@ -1,0 +1,219 @@
+import { Icon, Icons } from "../icons.slint";
+import { Texts } from "../texts.slint";
+import { Choice } from "../values.slint";
+import { ChoiceList } from "choice-list.slint";
+import { FieldFrame, FieldLabel, FieldMessage } from "field.slint";
+import { Anchor, Hint } from "hint.slint";
+import { Popover } from "popover.slint";
+import { Pressable, Touch } from "pressable.slint";
+import { Screen } from "screen.slint";
+import { AppText, TextStep } from "text.slint";
+import { TextField } from "text-field.slint";
+import { Theme } from "theme.slint";
+
+component ChoicePopup inherits PopupWindow {
+    in property <string> label;
+    in property <[Choice]> choices;
+    in property <int> chosen;
+    in property <bool> searchable;
+    in property <Anchor> anchor;
+    callback picked(index: int);
+
+    width: Screen.width;
+    height: Screen.height;
+    close-policy: close-on-click-outside;
+    forward-focus: keys;
+    init => {
+        Hint.hide();
+        list.reveal();
+    }
+
+    keys := FocusScope {
+        focus-gained => {
+            // On a phone the keyboard would cover what there is to choose from.
+            if root.searchable && !Touch.finger {
+                search.focus();
+            }
+        }
+        key-pressed(event) => {
+            // Android; Esc is Slint's.
+            if event.text == Key.Back {
+                root.close();
+                return accept;
+            }
+            return list.use-own-key(event);
+        }
+
+        popover := Popover {
+            anchor: root.anchor;
+            surface-width: max(root.anchor.width, 220px);
+            wanted-height: min(324px, list.y + list.wanted-height);
+            left => {
+                root.close();
+            }
+
+            search := TextField {
+                x: 6px;
+                y: 6px;
+                width: popover.inner-width - 12px;
+                height: 48px;
+                visible: root.searchable;
+                enabled: root.searchable;
+                label: Texts.t("common.searchList");
+                hide-label: true;
+                placeholder: Texts.t("common.searchList");
+                icon: Icons.search;
+                key-pressed(event) => {
+                    return list.use-key(event);
+                }
+            }
+
+            list := ChoiceList {
+                y: root.searchable ? 56px : 0px;
+                width: popover.inner-width;
+                height: popover.inner-height - self.y;
+                label: root.label;
+                choices: root.choices;
+                chosen: root.chosen;
+                query: search.text;
+                nothing: Texts.t("common.noOption");
+                picked(index) => {
+                    root.close();
+                    root.picked(index);
+                }
+            }
+        }
+    }
+}
+
+// One of a list. It does not change itself: `selected` says what is wanted.
+export component Select {
+    in property <string> label;
+    in property <string> placeholder;
+    in property <string> hint;
+    in property <string> error;
+    in property <[Choice]> choices;
+    // Its place; -1 is none.
+    in property <int> chosen: -1;
+    in property <bool> enabled: true;
+    in property <bool> searchable: root.choices.length > 10;
+    // A small one without a name above, like a filter.
+    in property <bool> chip;
+    out property <bool> focused: trigger.focused;
+    out property <bool> is-open: popup.is-open;
+    callback selected(index: int);
+
+    property <bool> given: root.chosen >= 0 && root.chosen < root.choices.length;
+    property <string> value: root.given ? root.choices[root.chosen].text : "";
+    property <string> message: root.error != "" ? root.error : root.hint;
+
+    forward-focus: trigger;
+    vertical-stretch: 0;
+    horizontal-stretch: root.chip ? 0 : 1;
+
+    VerticalLayout {
+        spacing: 6px;
+
+        if !root.chip: FieldLabel {
+            text: root.label;
+        }
+
+        trigger := Pressable {
+            label: root.label;
+            radius: root.chip ? Theme.radius-sm : Theme.radius-md;
+            enabled: root.enabled;
+            min-width: root.chip ? 0px : 120px;
+            preferred-width: content.preferred-width;
+            height: root.chip ? 36px : 48px;
+            accessible-role: combobox;
+            accessible-value: root.value;
+            accessible-placeholder-text: root.placeholder;
+            accessible-description: root.message;
+            accessible-expandable: true;
+            accessible-expanded: popup.is-open;
+            accessible-action-expand => {
+                if self.enabled {
+                    popup.show();
+                }
+            }
+            clicked => {
+                popup.show();
+            }
+            key-pressed(event) => {
+                if event.text == Key.DownArrow || event.text == Key.UpArrow {
+                    popup.show();
+                    return accept;
+                }
+                return reject;
+            }
+
+            if !root.chip: FieldFrame {
+                active: popup.is-open;
+                invalid: root.error != "";
+                enabled: root.enabled;
+                hovered: trigger.has-hover;
+            }
+
+            if root.chip: Rectangle {
+                border-radius: Theme.radius-sm;
+                border-width: 1px;
+                border-color: popup.is-open ? Theme.primary : trigger.has-hover ? Theme.border-strong : Theme.border;
+                background: trigger.held ? Theme.surface-pressed : trigger.has-hover ? Theme.surface-2 : Theme.surface;
+                animate background, border-color {
+                    duration: Theme.dur-fast;
+                    easing: Theme.ease-out;
+                }
+            }
+
+            content := HorizontalLayout {
+                padding-left: root.chip ? 12px : 14px;
+                padding-right: root.chip ? 10px : 14px;
+                spacing: 8px;
+
+                AppText {
+                    text: root.given ? root.value : root.placeholder;
+                    step: root.chip ? TextStep.small : TextStep.body;
+                    font-weight: root.chip ? 600 : 400;
+                    color: !root.enabled ? Theme.ink-inactive : root.given ? Theme.ink : Theme.ink-subtle;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    horizontal-stretch: 1;
+                    accessible-role: none;
+                }
+
+                VerticalLayout {
+                    alignment: center;
+
+                    Icon {
+                        icon: Icons.expand;
+                        size: 16px;
+                        color: root.enabled ? Theme.ink-muted : Theme.ink-inactive;
+                    }
+                }
+            }
+        }
+
+        if root.message != "": FieldMessage {
+            text: root.message;
+            invalid: root.error != "";
+        }
+    }
+
+    popup := ChoicePopup {
+        label: root.label;
+        choices: root.choices;
+        chosen: root.chosen;
+        searchable: root.searchable;
+        anchor: {
+            x: trigger.absolute-position.x,
+            y: trigger.absolute-position.y,
+            width: trigger.width,
+            height: trigger.height,
+        };
+        picked(index) => {
+            if index != root.chosen {
+                root.selected(index);
+            }
+        }
+    }
+}

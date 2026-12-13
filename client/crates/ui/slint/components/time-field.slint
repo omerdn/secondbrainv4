@@ -1,0 +1,289 @@
+import { Icons } from "../icons.slint";
+import { Texts } from "../texts.slint";
+import { TimeOfDay, Times } from "../values.slint";
+import { IconButton } from "button.slint";
+import { FieldFrame, FieldLabel, FieldMessage } from "field.slint";
+import { Touch } from "pressable.slint";
+import { AppText, Lines, TextStep, TextTone } from "text.slint";
+import { Theme } from "theme.slint";
+
+// Hour or minute: two digits, also moved with the arrow keys and, with a mouse, the two buttons.
+component TimePart {
+    in property <string> label;
+    in property <string> up;
+    in property <string> down;
+    in property <string> placeholder;
+    in property <int> largest;
+    in property <bool> invalid;
+    in property <bool> enabled;
+    in-out property <string> text <=> input.text;
+    out property <bool> has-focus: input.has-focus;
+    // `by-hand` is false for a step.
+    callback typed(text: string, by-hand: bool);
+    callback accepted();
+
+    function step(by: int) {
+        // From what an empty one shows.
+        root.typed(Times.step(root.text == "" ? root.placeholder : root.text, by, root.largest), false);
+    }
+
+    width: 56px + (Touch.finger ? 0px : 30px);
+    height: 48px;
+    forward-focus: input;
+
+    Rectangle {
+        x: 0px;
+        width: 56px;
+        accessible-role: spinbox;
+        accessible-label: root.label;
+        accessible-enabled: root.enabled;
+        accessible-value: root.text;
+        accessible-placeholder-text: root.placeholder;
+        accessible-value-minimum: 0;
+        accessible-value-maximum: root.largest;
+        accessible-value-step: 1;
+        accessible-action-increment => {
+            if root.enabled {
+                root.step(1);
+            }
+        }
+        accessible-action-decrement => {
+            if root.enabled {
+                root.step(-1);
+            }
+        }
+        accessible-action-set-value(value) => {
+            if root.enabled {
+                root.typed(value, false);
+            }
+        }
+
+        area := TouchArea {
+            enabled: root.enabled;
+            mouse-cursor: MouseCursor.text;
+            clicked => {
+                input.focus();
+            }
+        }
+
+        FieldFrame {
+            active: root.has-focus;
+            invalid: root.invalid;
+            enabled: root.enabled;
+            hovered: area.has-hover;
+        }
+
+        if root.text == "" && input.preedit-text == "": Text {
+            width: 100%;
+            height: 100%;
+            text: root.placeholder;
+            color: root.enabled ? Theme.ink-subtle : Theme.ink-inactive;
+            font-family: Theme.font-body;
+            font-size: Theme.text-body;
+            line-height-factor: input.line-height-factor;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+
+        input := TextInput {
+            x: 4px;
+            width: parent.width - 8px;
+            height: 100%;
+            enabled: root.enabled;
+            input-type: InputType.number;
+            text-cursor-width: 2px;
+            font-family: Theme.font-body;
+            font-size: Theme.text-body;
+            line-height-factor: Lines.factor(Theme.text-body, Theme.leading-body);
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            color: root.enabled ? Theme.ink : Theme.ink-inactive;
+            selection-background-color: Theme.primary.with-alpha(0.28);
+            selection-foreground-color: Theme.ink;
+            // The box around it speaks.
+            accessible-role: none;
+            // Typing replaces it.
+            changed has-focus => {
+                if self.has-focus {
+                    self.select-all();
+                }
+            }
+            edited => {
+                root.typed(self.text, true);
+            }
+            accepted => {
+                root.accepted();
+            }
+            key-pressed(event) => {
+                if event.text == Key.UpArrow {
+                    root.step(1);
+                    return accept;
+                }
+                if event.text == Key.DownArrow {
+                    root.step(-1);
+                    return accept;
+                }
+                return reject;
+            }
+        }
+    }
+
+    // A finger has the number pad, and these would be too small for it.
+    if !Touch.finger: IconButton {
+        x: 60px;
+        y: 0px;
+        width: 26px;
+        height: 24px;
+        size: small;
+        icon: Icons.collapse;
+        label: root.up;
+        disabled: !root.enabled;
+        clicked => {
+            root.step(1);
+        }
+    }
+
+    if !Touch.finger: IconButton {
+        x: 60px;
+        y: 24px;
+        width: 26px;
+        height: 24px;
+        size: small;
+        icon: Icons.expand;
+        label: root.down;
+        disabled: !root.enabled;
+        clicked => {
+            root.step(-1);
+        }
+    }
+}
+
+// A time of day in two fields (PRD `UX9`). No ":" is typed: the hour goes on to the minute after two
+// digits.
+export component TimeField {
+    in property <string> label;
+    in property <string> hint;
+    in property <string> error;
+    in property <bool> enabled: true;
+    in-out property <TimeOfDay> time;
+    // Something is typed that is no time, so the form cannot be saved.
+    out property <bool> unfinished: (hour.text != "" || minute.text != "") && !root.time.given;
+    out property <bool> has-focus: hour.has-focus || minute.has-focus;
+    // The user changed it, also to no time.
+    callback edited(time: TimeOfDay);
+    callback accepted();
+
+    // Not while the first digits are typed.
+    property <bool> impossible: root.unfinished && !root.has-focus;
+    property <string> problem: root.error != "" ? root.error : root.impossible ? Texts.t("dates.invalidTime") : "";
+
+    forward-focus: hour;
+    vertical-stretch: 0;
+    horizontal-stretch: 0;
+    accessible-role: groupbox;
+    accessible-label: root.label;
+    init => {
+        root.write();
+    }
+    changed time => {
+        if Times.read(hour.text, minute.text) != root.time {
+            root.write();
+        }
+    }
+    // "7" becomes "07".
+    changed has-focus => {
+        if !root.has-focus && root.time.given {
+            root.write();
+        }
+    }
+
+    function write() {
+        hour.text = root.time.given ? Times.two-digits(root.time.hour) : "";
+        minute.text = root.time.given ? Times.two-digits(root.time.minute) : "";
+    }
+
+    function read() {
+        let time = Times.read(hour.text, minute.text);
+        if time != root.time {
+            root.time = time;
+            root.edited(time);
+        }
+    }
+
+    VerticalLayout {
+        spacing: 6px;
+
+        FieldLabel {
+            text: root.label;
+        }
+
+        HorizontalLayout {
+            alignment: start;
+            spacing: 6px;
+
+            hour := TimePart {
+                label: Texts.t("routines.time.hour");
+                up: Texts.t("routines.time.hourUp");
+                down: Texts.t("routines.time.hourDown");
+                placeholder: "08";
+                largest: 23;
+                invalid: root.problem != "";
+                enabled: root.enabled;
+                typed(text, by-hand) => {
+                    let typed = Times.hour(text);
+                    if typed.hour != self.text {
+                        self.text = typed.hour;
+                    }
+                    if typed.minute != "" {
+                        minute.text = typed.minute;
+                    }
+                    root.read();
+                    if by-hand && typed.hour.character-count == 2 {
+                        minute.focus();
+                    }
+                }
+                accepted => {
+                    root.accepted();
+                }
+            }
+
+            AppText {
+                text: ":";
+                step: TextStep.item;
+                tone: TextTone.muted;
+                vertical-alignment: center;
+                accessible-role: none;
+            }
+
+            minute := TimePart {
+                label: Texts.t("routines.time.minute");
+                up: Texts.t("routines.time.minuteUp");
+                down: Texts.t("routines.time.minuteDown");
+                placeholder: "00";
+                largest: 59;
+                invalid: root.problem != "";
+                enabled: root.enabled;
+                typed(text, by-hand) => {
+                    let typed = Times.minute(text);
+                    // A step makes a time; whoever types may have the hour still to come.
+                    if !by-hand && hour.text == "" {
+                        hour.text = hour.placeholder;
+                    }
+                    if typed != self.text {
+                        self.text = typed;
+                    }
+                    root.read();
+                }
+                accepted => {
+                    root.accepted();
+                }
+            }
+        }
+
+        if root.problem != "" || root.hint != "": FieldMessage {
+            text: root.problem != "" ? root.problem : root.hint;
+            invalid: root.problem != "";
+        }
+    }
+}

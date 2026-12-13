@@ -1,0 +1,238 @@
+import { Icon, Icons } from "../icons.slint";
+import { Choice, Choices } from "../values.slint";
+import { Avatar } from "avatar.slint";
+import { Touch } from "pressable.slint";
+import { AppText, TextStep, TextTone } from "text.slint";
+import { Theme } from "theme.slint";
+import { CheckMark, CheckState } from "toggles.slint";
+
+// The rows of a choice. Only those in sight exist, however many there are. The keyboard belongs to the
+// owner, often a search field, which hands its keys to `use-key`.
+export component ChoiceList inherits Rectangle {
+    in property <string> label;
+    in property <[Choice]> choices;
+    // Shows those that contain it.
+    in property <string> query;
+    // What is said when none does.
+    in property <string> nothing;
+    // Each has a square, and `chosen` tells; otherwise `current` is the one.
+    in property <bool> several;
+    in property <bool> people;
+    in property <int> chosen: -1;
+    out property <length> wanted-height: root.shown.length == 0 ? 60px : root.shown.length * root.row-height + 2 * root.side;
+    callback picked(index: int);
+
+    property <[int]> shown: Choices.matching(root.choices, root.choices.length, root.query);
+    property <length> side: 6px;
+    property <length> row-height: root.people ? 52px : Touch.finger ? Touch.target : 36px;
+    // The row the arrow keys or the pointer are on, counted among those that are shown.
+    property <int> current: -1;
+
+    clip: true;
+    accessible-role: AccessibleRole.list;
+    accessible-label: root.label;
+    accessible-item-count: root.shown.length;
+    accessible-delegate-focus: root.current < 0 ? -1 : root.current - view.first;
+
+    // At the start, the chosen one is in the middle.
+    public function reveal() {
+        root.current = root.chosen;
+        view.content-y = -clamp(root.chosen * root.row-height + root.side - (view.height - root.row-height) / 2, 0px, max(0px, view.content-height - view.height));
+    }
+
+    function go(place: int) {
+        root.current = clamp(place, 0, max(0, root.shown.length - 1));
+        let top = root.side + root.current * root.row-height;
+        if top - root.side + view.content-y < 0px {
+            view.content-y = root.side - top;
+        } else if top + root.row-height + root.side + view.content-y > view.height {
+            view.content-y = view.height - top - root.row-height - root.side;
+        }
+    }
+
+    function pick(place: int) {
+        if place >= 0 && place < root.shown.length {
+            root.picked(root.shown[place]);
+        }
+    }
+
+    public function use-key(event: KeyEvent) -> EventResult {
+        let page = max(1, floor(view.height / root.row-height) - 1);
+        if event.text == Key.DownArrow {
+            root.go(root.current + 1 >= root.shown.length ? 0 : root.current + 1);
+            return accept;
+        }
+        if event.text == Key.UpArrow {
+            root.go(root.current <= 0 ? root.shown.length - 1 : root.current - 1);
+            return accept;
+        }
+        if event.text == Key.PageDown {
+            root.go(root.current + page);
+            return accept;
+        }
+        if event.text == Key.PageUp {
+            root.go(root.current - page);
+            return accept;
+        }
+        if event.text == Key.Return && root.current >= 0 {
+            if !event.repeat {
+                root.pick(root.current);
+            }
+            return accept;
+        }
+        return reject;
+    }
+
+    // Keys that a search field needs for itself.
+    public function use-own-key(event: KeyEvent) -> EventResult {
+        if event.text == Key.Home {
+            root.go(0);
+            return accept;
+        }
+        if event.text == Key.End {
+            root.go(root.shown.length - 1);
+            return accept;
+        }
+        if event.text == Key.Space {
+            if !event.repeat {
+                root.pick(root.current);
+            }
+            return accept;
+        }
+        return root.use-key(event);
+    }
+
+    // Enter takes the first one that was found.
+    changed query => {
+        view.content-y = 0px;
+        root.current = root.query == "" || root.shown.length == 0 ? -1 : 0;
+    }
+
+    view := Flickable {
+        property <int> first: max(0, floor((-self.content-y - root.side) / root.row-height));
+        // One more, as both the first and the last can be cut off.
+        property <int> room: ceil(self.height / root.row-height) + 1;
+
+        content-height: max(self.height, root.shown.length * root.row-height + 2 * root.side);
+
+        for step in clamp(root.shown.length - view.first, 0, view.room): area := TouchArea {
+            property <int> place: view.first + step;
+            property <int> index: root.shown[self.place];
+            property <Choice> choice: root.choices[self.index];
+            property <bool> chosen: root.several ? self.choice.chosen : self.index == root.chosen;
+
+            x: root.side;
+            y: root.side + self.place * root.row-height;
+            width: root.width - 2 * root.side;
+            height: root.row-height;
+            mouse-cursor: pointer;
+            accessible-role: list-item;
+            accessible-label: self.choice.detail == "" ? self.choice.text : "\{self.choice.text}, \{self.choice.detail}";
+            accessible-item-index: self.place;
+            accessible-item-selectable: true;
+            accessible-item-selected: self.chosen;
+            accessible-checkable: root.several;
+            accessible-checked: root.several && self.chosen;
+            accessible-action-default => {
+                root.pick(self.place);
+            }
+            pointer-event(event) => {
+                // Not when the rows move below a pointer that rests.
+                if event.kind == PointerEventKind.move && !Touch.finger {
+                    root.current = self.place;
+                }
+            }
+            clicked => {
+                root.pick(self.place);
+            }
+
+            Rectangle {
+                border-radius: Theme.radius-xs;
+                background: area.pressed ? Theme.surface-pressed : root.current == area.place ? Theme.surface-2 : transparent;
+
+                HorizontalLayout {
+                    padding-left: 10px;
+                    padding-right: 10px;
+                    spacing: 10px;
+
+                    if root.several: VerticalLayout {
+                        alignment: center;
+
+                        CheckMark {
+                            state: area.chosen ? CheckState.on : CheckState.off;
+                            hovered: area.has-hover;
+                            held: area.pressed;
+                        }
+                    }
+
+                    if root.people: VerticalLayout {
+                        alignment: center;
+
+                        Avatar {
+                            name: area.choice.text;
+                            picture: area.choice.picture;
+                            // The row says the name.
+                            accessible-role: none;
+                        }
+                    }
+
+                    VerticalLayout {
+                        alignment: center;
+                        horizontal-stretch: 1;
+
+                        AppText {
+                            text: area.choice.text;
+                            step: TextStep.small;
+                            font-weight: area.chosen ? 600 : 400;
+                            overflow: elide;
+                            accessible-role: none;
+                        }
+
+                        if area.choice.detail != "": AppText {
+                            text: area.choice.detail;
+                            step: TextStep.meta;
+                            tone: TextTone.muted;
+                            overflow: elide;
+                            accessible-role: none;
+                        }
+                    }
+
+                    if !root.several && area.chosen: VerticalLayout {
+                        alignment: center;
+
+                        Icon {
+                            icon: Icons.confirm;
+                            size: 16px;
+                            weight: 2.5;
+                            color: Theme.primary;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Tells that there is more; the wheel, the finger and the keys move it.
+    if view.content-height > view.height: Rectangle {
+        property <float> part: view.height / view.content-height;
+
+        x: parent.width - self.width - 2px;
+        y: 2px + (parent.height - 4px - self.height) * clamp(-view.content-y / (view.content-height - view.height), 0, 1);
+        width: 3px;
+        height: max(24px, (parent.height - 4px) * self.part);
+        border-radius: 1.5px;
+        background: Theme.border-strong;
+    }
+
+    if root.shown.length == 0: AppText {
+        x: 16px;
+        width: parent.width - 32px;
+        height: 100%;
+        text: root.nothing;
+        step: TextStep.small;
+        tone: TextTone.muted;
+        vertical-alignment: center;
+        wrap: word-wrap;
+        accessible-live-region: polite;
+    }
+}
