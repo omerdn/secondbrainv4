@@ -1,0 +1,219 @@
+// Windows, panels, menus, hints and toasts for `layers.rs`. Everything opens from a button called
+// after it, or with the function.
+
+import { Button, ButtonKind, IconButton } from "../slint/components/button.slint";
+import { Foreground } from "../slint/components/foreground.slint";
+import { ConfirmDialog, DetailPanel, Dialog, Drawer, NarrowDialog } from "../slint/components/layers.slint";
+import { Menu, MenuButton } from "../slint/components/menu.slint";
+import { Touch } from "../slint/components/pressable.slint";
+import { Screen } from "../slint/components/screen.slint";
+import { AppText, TextStep } from "../slint/components/text.slint";
+import { TextField } from "../slint/components/text-field.slint";
+import { ToastRow, Toasts, ToastTone } from "../slint/components/toasts.slint";
+import { Icons } from "../slint/icons.slint";
+import { Texts } from "../slint/texts.slint";
+import { Theme } from "theme.slint";
+
+export { Screen, Texts, ToastRow, Toasts, ToastTone, Touch }
+
+export component Layers inherits Window {
+    in property <length> inset;
+    in property <length> keyboard;
+    in property <length> keyboard-top: root.height - root.keyboard;
+    // More than any window has room for.
+    in property <bool> long;
+    in-out property <string> log;
+    in-out property <string> typed <=> field.text;
+    out property <string> open: dialog.is-open ? "pencere" : sheet.is-open ? "alt sayfa" : confirm.is-open ? "onay" : panel.is-open ? "panel" : drawer.is-open ? "çekmece" : more.accessible-expanded || last.accessible-expanded ? "menü" : "";
+    out property <string> focused: opener.focused ? "Aç" : more.focused ? "Diğer" : field.has-focus ? "Ad" : "";
+
+    public function show-dialog() {
+        dialog.show();
+    }
+
+    public function show-sheet() {
+        sheet.show();
+    }
+
+    public function show-confirm() {
+        confirm.show();
+    }
+
+    public function show-panel() {
+        panel.show();
+    }
+
+    public function show-drawer() {
+        drawer.show();
+    }
+
+    background: Theme.bg;
+    default-font-family: Theme.font-body;
+    preferred-width: 1100px;
+    preferred-height: 720px;
+
+    VerticalLayout {
+        padding: Theme.space-6;
+        padding-top: Theme.space-6 + root.inset;
+        spacing: Theme.space-4;
+        alignment: space-between;
+
+        HorizontalLayout {
+            alignment: space-between;
+
+            opener := Button {
+                text: "Aç";
+                clicked => {
+                    dialog.show();
+                }
+            }
+
+            more := MenuButton {
+                icon: Icons.more;
+                label: "Diğer";
+                entries: [
+                    { text: "Aç", shortcut: "Enter" },
+                    { text: "Sil…", icon: Icons.delete },
+                    { text: "Sütuna taşı", icon: Icons.move, disabled: true },
+                    { separator: true },
+                    { text: "Çöpe at", shortcut: "Del", danger: true },
+                ];
+                chosen(index) => {
+                    root.log += index;
+                    if index == 1 {
+                        confirm.show();
+                    }
+                }
+            }
+        }
+
+        field := TextField {
+            label: "Ad";
+        }
+
+        HorizontalLayout {
+            alignment: space-between;
+
+            IconButton {
+                icon: Icons.calendar;
+                label: "Takvim";
+                shortcut: "T";
+                clicked => {
+                    root.log += "takvim";
+                }
+            }
+
+            last := MenuButton {
+                icon: Icons.more;
+                label: "Son";
+                entries: [
+                    { text: "Bir" },
+                    { text: "İki" },
+                ];
+            }
+        }
+    }
+
+    dialog := Dialog {
+        title: "Yeni görev";
+        subtitle: "Gelen kutusuna eklenecek";
+        cancel: "Vazgeç";
+        action: "Görev oluştur";
+        confirmed => {
+            root.log += "tamam";
+        }
+
+        VerticalLayout {
+            spacing: Theme.space-4;
+
+            TextField {
+                label: "Başlık";
+                placeholder: "Ne yapılacak?";
+            }
+
+            HorizontalLayout {
+                alignment: start;
+
+                MenuButton {
+                    icon: Icons.add;
+                    label: "Alan ekle";
+                    entries: [
+                        { text: "Bitiş tarihi" },
+                        { text: "Etiket" },
+                    ];
+                    chosen(index) => {
+                        root.log += "alan" + index;
+                    }
+                }
+            }
+
+            for index in root.long ? 40 : 2: AppText {
+                text: "Alt görev \{index + 1}";
+            }
+        }
+    }
+
+    sheet := Dialog {
+        title: "Görünüm";
+        narrow: NarrowDialog.sheet;
+        dialog-width: 420px;
+
+        for text in ["Pano", "Liste", "Takvim"]: AppText {
+            text: text;
+            height: 44px;
+            vertical-alignment: center;
+        }
+    }
+
+    confirm := ConfirmDialog {
+        title: "“Sürüyor” sütunu silinsin mi?";
+        message: "İçindeki 1 görev Gelen kutusuna taşınır. Bu işlem geri alınamaz.";
+        cancel: "Vazgeç";
+        action: "Sütunu sil";
+        confirmed => {
+            root.log += "silindi";
+            self.close();
+        }
+    }
+
+    panel := DetailPanel {
+        title: "Görevler";
+        tools: [{ icon: Icons.members, label: "Üyeler" }, { icon: Icons.settings, label: "Ayarlar" }];
+        tool-clicked(index) => {
+            root.log += "araç" + index;
+        }
+
+        AppText {
+            text: "Sunum taslağını hazırla";
+            step: TextStep.section;
+            wrap: word-wrap;
+        }
+
+        for index in root.long ? 40 : 3: AppText {
+            text: "Alt görev \{index + 1}";
+        }
+    }
+
+    drawer := Drawer {
+        label: "Gezinme";
+
+        VerticalLayout {
+            padding: Theme.space-4;
+            alignment: start;
+
+            for text in ["Bugün", "Görevler", "Rutinler"]: Button {
+                text: text;
+                kind: ButtonKind.quiet;
+            }
+        }
+    }
+
+    Foreground {
+        width: 100%;
+        height: 100%;
+        inset-top: root.inset;
+        inset-bottom: root.inset;
+        keyboard-top: root.keyboard-top;
+        keyboard-height: root.keyboard;
+    }
+}

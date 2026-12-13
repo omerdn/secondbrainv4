@@ -1,6 +1,11 @@
 {
   "common": {
     "loading": "Loading",
+    "close": "Close",
+    "cut": "Cut",
+    "copy": "Copy",
+    "paste": "Paste",
+    "selectAll": "Select all",
     "tagline": "Your tasks, routines and notes in one place.",
     "comingSoon": {
       "title": "Coming soon",

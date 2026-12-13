@@ -1,0 +1,158 @@
+import { Touch } from "pressable.slint";
+import { Screen } from "screen.slint";
+import { Lines } from "text.slint";
+import { Theme } from "theme.slint";
+
+// A place in the window.
+export struct Anchor {
+    x: length,
+    y: length,
+    width: length,
+    height: length,
+}
+
+// The one name shown beside an icon. Screen readers have it from the button itself.
+export global Hint {
+    out property <string> text;
+    out property <string> shortcut;
+    out property <Anchor> anchor;
+
+    public function show(text: string, shortcut: string, anchor: Anchor) {
+        root.text = text;
+        root.shortcut = shortcut;
+        root.anchor = anchor;
+    }
+
+    public function hide() {
+        root.text = "";
+    }
+}
+
+// Shows the hint of the thing it fills: when the pointer rests on it, when the keyboard is on it, and
+// on a phone when the finger stays on it.
+export component HintOf {
+    in property <string> text;
+    in property <string> shortcut;
+    in property <bool> hovered;
+    in property <bool> held;
+    in property <bool> focused;
+    // The finger asked for the name; it lets go without pressing.
+    out property <bool> reading;
+
+    property <bool> wanted: Touch.finger ? root.held : root.focused || (root.hovered && !root.held && !root.used);
+    property <bool> shown;
+    // Pressed since the pointer came: the name is known.
+    property <bool> used;
+
+    changed held => {
+        if root.held {
+            root.used = true;
+        }
+    }
+    changed hovered => {
+        if !root.hovered {
+            root.used = false;
+        }
+    }
+    changed wanted => {
+        if !root.wanted && !root.reading {
+            if root.shown {
+                Hint.hide();
+            }
+            root.shown = false;
+        }
+    }
+
+    Timer {
+        interval: 400ms;
+        running: root.wanted && !root.shown && root.text != "";
+        triggered => {
+            root.shown = true;
+            root.reading = Touch.finger;
+            Hint.show(root.text, root.shortcut, {
+                x: root.absolute-position.x,
+                y: root.absolute-position.y,
+                width: root.width,
+                height: root.height,
+            });
+        }
+    }
+
+    // A finger covers nothing when it is away, so the name stays a moment.
+    Timer {
+        interval: 1.5s;
+        running: root.reading;
+        triggered => {
+            root.reading = false;
+            root.shown = false;
+            Hint.hide();
+        }
+    }
+}
+
+export component HintBubble {
+    property <Anchor> anchor: Hint.anchor;
+    property <length> space: 12px;
+    // Below, where the pointer is not in the way; above a finger, or when there is no room.
+    property <bool> above: Touch.finger ? root.anchor.y - bubble.height - root.space >= Screen.inset-top
+        : root.anchor.y + root.anchor.height + root.space + bubble.height > Screen.bottom;
+    property <length> middle: root.anchor.x + root.anchor.width / 2;
+
+    // Never for long, should the button have gone in the meantime.
+    Timer {
+        interval: 5s;
+        running: Hint.text != "";
+        triggered => {
+            Hint.hide();
+        }
+    }
+
+    if Hint.text != "": Path {
+        x: root.middle - 6px;
+        y: root.above ? root.anchor.y - root.space : root.anchor.y + root.anchor.height + 6px;
+        width: 12px;
+        height: 6px;
+        viewbox-width: 12;
+        viewbox-height: 6;
+        commands: root.above ? "M0 0h12l-6 6z" : "M0 6h12l-6-6z";
+        fill: Theme.inverse;
+    }
+
+    bubble := Rectangle {
+        visible: Hint.text != "";
+        x: clamp(root.middle - self.width / 2, 8px, max(8px, Screen.width - self.width - 8px));
+        y: root.above ? root.anchor.y - root.space - self.height : root.anchor.y + root.anchor.height + root.space;
+        width: min(content.preferred-width, Screen.width - 16px);
+        height: content.preferred-height;
+        border-radius: Theme.radius-xs;
+        background: Theme.inverse;
+
+        content := HorizontalLayout {
+            padding: 6px;
+            padding-left: 10px;
+            padding-right: 10px;
+            spacing: 8px;
+
+            Text {
+                text: Hint.text;
+                color: Theme.on-inverse;
+                font-family: Theme.font-body;
+                font-size: Theme.text-meta;
+                font-weight: 600;
+                line-height-factor: Lines.factor(Theme.text-meta, Theme.leading-meta);
+                overflow: elide;
+                horizontal-stretch: 1;
+                accessible-role: none;
+            }
+
+            if Hint.shortcut != "": Text {
+                text: Hint.shortcut;
+                color: Theme.on-inverse-muted;
+                font-family: Theme.font-body;
+                font-size: Theme.text-label;
+                vertical-alignment: center;
+                accessible-role: none;
+            }
+        }
+    }
+}

@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use i_slint_backend_testing::{TestingBackend, TestingBackendOptions, mock_elapsed_time};
+use i_slint_core::MotionPreference;
 use i_slint_core::items::ColorScheme;
 use slint::platform::{PointerEventButton, WindowEvent};
 use slint::{
@@ -62,6 +63,17 @@ pub fn set_look(look: Look) {
         Look::Evening => ColorScheme::Dark,
     };
     i_slint_core::with_existing_context(|context| context.set_color_scheme(scheme))
+        .expect("`start` was called");
+}
+
+/// What the system says about motion. Give it back at the end; tests may share a thread.
+pub fn set_less_motion(less: bool) {
+    let preference = if less {
+        MotionPreference::Reduced
+    } else {
+        MotionPreference::NoPreference
+    };
+    i_slint_core::with_existing_context(|context| context.set_motion_preference(preference))
         .expect("`start` was called");
 }
 

@@ -853,6 +853,7 @@ dependencies = [
  "client-ui",
  "feature-tasks",
  "i-slint-backend-testing",
+ "i-slint-core",
  "serde_json",
  "slint",
  "tokio",

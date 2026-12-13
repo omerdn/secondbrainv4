@@ -1,0 +1,232 @@
+import { Icon, IconShape } from "../icons.slint";
+import { IconButton } from "button.slint";
+import { Anchor, Hint } from "hint.slint";
+import { Touch } from "pressable.slint";
+import { Screen } from "screen.slint";
+import { AppText, TextStep, TextTone } from "text.slint";
+import { Theme } from "theme.slint";
+
+export struct MenuEntry {
+    text: string,
+    icon: IconShape,
+    // Shown at the end, like "⌫".
+    shortcut: string,
+    // Starts something dangerous, like "Çöpe at".
+    danger: bool,
+    disabled: bool,
+    // Only a line; not the first or the last, and never two.
+    separator: bool,
+}
+
+// A list of actions next to `anchor`. It closes before it tells what was `chosen`, so that can open
+// something else.
+export component Menu inherits PopupWindow {
+    in property <string> label;
+    in property <[MenuEntry]> entries;
+    in property <Anchor> anchor;
+    in property <length> menu-width: 240px;
+    callback chosen(index: int);
+
+    property <length> row-height: Touch.finger ? Touch.target : 36px;
+    // The entry the arrow keys or the pointer are on.
+    property <int> current: -1;
+
+    width: Screen.width;
+    height: Screen.height;
+    close-policy: close-on-click-outside;
+    forward-focus: keys;
+    init => {
+        Hint.hide();
+    }
+
+    function choose(index: int) {
+        if index >= 0 && index < root.entries.length && !root.entries[index].disabled && !root.entries[index].separator {
+            root.close();
+            root.chosen(index);
+        }
+    }
+
+    function go(index: int, step: int) {
+        root.current = root.entries[index].separator ? index + step : index;
+    }
+
+    keys := FocusScope {
+        accessible-role: AccessibleRole.list;
+        accessible-label: root.label;
+        accessible-delegate-focus: root.current;
+        key-pressed(event) => {
+            if event.text == Key.DownArrow {
+                root.go(root.current + 1 >= root.entries.length ? 0 : root.current + 1, 1);
+                return accept;
+            }
+            if event.text == Key.UpArrow {
+                root.go(root.current <= 0 ? root.entries.length - 1 : root.current - 1, -1);
+                return accept;
+            }
+            if event.text == Key.Home {
+                root.go(0, 1);
+                return accept;
+            }
+            if event.text == Key.End {
+                root.go(root.entries.length - 1, -1);
+                return accept;
+            }
+            if event.text == Key.Space || event.text == Key.Return {
+                if !event.repeat {
+                    root.choose(root.current);
+                }
+                return accept;
+            }
+            if event.text == Key.Back {
+                root.close();
+                return accept;
+            }
+            return reject;
+        }
+
+        // Everything outside.
+        TouchArea {
+            pointer-event(event) => {
+                if event.kind == PointerEventKind.down {
+                    root.close();
+                }
+            }
+        }
+
+        surface := Rectangle {
+            property <length> room-below: Screen.bottom - root.anchor.y - root.anchor.height - 12px;
+            property <length> room: Screen.bottom - Screen.inset-top - 16px;
+
+            x: clamp(root.anchor.x, Screen.inset-left + 8px, max(Screen.inset-left + 8px, Screen.width - Screen.inset-right - self.width - 8px));
+            // Above when it does not fit below.
+            y: self.height <= self.room-below ? root.anchor.y + root.anchor.height + 4px
+                : max(Screen.inset-top + 8px, min(root.anchor.y - 4px, Screen.bottom - 8px) - self.height);
+            width: min(root.menu-width, Screen.width - 16px);
+            height: min(list.preferred-height, self.room);
+            border-radius: Theme.radius-card-sm;
+            background: Theme.surface;
+            border-width: 1px;
+            border-color: Theme.shadow-popover-2.color;
+            drop-shadow-offset-y: Theme.shadow-popover-1.y;
+            drop-shadow-blur: Theme.shadow-popover-1.blur;
+            drop-shadow-color: Theme.shadow-popover-1.color;
+
+            // Between the entries.
+            TouchArea { }
+
+            Flickable {
+                content-height: list.preferred-height;
+
+                list := VerticalLayout {
+                    padding: 6px;
+
+                    for entry[index] in root.entries: VerticalLayout {
+                        if entry.separator: VerticalLayout {
+                            padding: 6px;
+                            padding-top: 4px;
+                            padding-bottom: 4px;
+
+                            Rectangle {
+                                height: 1px;
+                                background: Theme.divider;
+                            }
+                        }
+
+                        if !entry.separator: area := TouchArea {
+                            height: root.row-height;
+                            enabled: !entry.disabled;
+                            mouse-cursor: pointer;
+                            accessible-role: list-item;
+                            accessible-label: entry.text;
+                            accessible-enabled: self.enabled;
+                            accessible-item-index: index;
+                            accessible-item-selectable: true;
+                            accessible-item-selected: root.current == index;
+                            accessible-action-default => {
+                                root.choose(index);
+                            }
+                            changed has-hover => {
+                                if self.has-hover {
+                                    root.current = index;
+                                } else if root.current == index {
+                                    root.current = -1;
+                                }
+                            }
+                            clicked => {
+                                root.choose(index);
+                            }
+
+                            Rectangle {
+                                border-radius: Theme.radius-xs;
+                                background: area.pressed ? Theme.surface-pressed : root.current == index ? Theme.surface-2 : transparent;
+                                opacity: entry.disabled ? 0.5 : 1;
+
+                                HorizontalLayout {
+                                    padding-left: 10px;
+                                    padding-right: 10px;
+                                    spacing: 8px;
+
+                                    if entry.icon.line != "" || entry.icon.dots != "": VerticalLayout {
+                                        alignment: center;
+
+                                        Icon {
+                                            icon: entry.icon;
+                                            size: 18px;
+                                            color: entry.danger ? Theme.danger-ink : Theme.ink-muted;
+                                        }
+                                    }
+
+                                    AppText {
+                                        text: entry.text;
+                                        step: TextStep.small;
+                                        tone: entry.danger ? TextTone.danger : TextTone.normal;
+                                        font-weight: entry.danger ? 600 : 400;
+                                        vertical-alignment: center;
+                                        overflow: elide;
+                                        horizontal-stretch: 1;
+                                        accessible-role: none;
+                                    }
+
+                                    if entry.shortcut != "": AppText {
+                                        text: entry.shortcut;
+                                        step: TextStep.label;
+                                        tone: entry.danger ? TextTone.danger : TextTone.muted;
+                                        font-weight: 400;
+                                        vertical-alignment: center;
+                                        accessible-role: none;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// An icon button that opens a menu, like the "…" of a card.
+export component MenuButton inherits IconButton {
+    in property <[MenuEntry]> entries;
+    callback chosen(index: int);
+
+    accessible-expandable: true;
+    accessible-expanded: menu.is-open;
+    clicked => {
+        menu.show();
+    }
+
+    menu := Menu {
+        label: root.label;
+        entries: root.entries;
+        anchor: {
+            x: root.absolute-position.x,
+            y: root.absolute-position.y,
+            width: root.width,
+            height: root.height,
+        };
+        chosen(index) => {
+            root.chosen(index);
+        }
+    }
+}

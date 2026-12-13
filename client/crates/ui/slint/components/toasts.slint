@@ -1,0 +1,153 @@
+import { Icon, Icons } from "../icons.slint";
+import { Pressable } from "pressable.slint";
+import { Screen } from "screen.slint";
+import { AppText, TextStep } from "text.slint";
+import { Shadow, Theme } from "theme.slint";
+
+export enum ToastTone {
+    // Something to know, like a lost connection.
+    info,
+    done,
+    failed,
+}
+
+export struct ToastRow {
+    id: int,
+    tone: ToastTone,
+    message: string,
+    // "Geri al"; may be empty.
+    action: string,
+}
+
+// What is told for a moment at the bottom. Filled by `client_ui::toasts`, which also counts the time.
+export global Toasts {
+    in property <[ToastRow]> rows;
+    callback dismiss(id: int);
+    callback act(id: int);
+    // Someone is reading; the time stands still.
+    callback hold(on: bool);
+}
+
+component ToastCard inherits Rectangle {
+    in property <ToastRow> toast;
+    // The other copy of the same toast speaks.
+    in property <bool> silent;
+
+    // `info` is part of the page; results stand out from it.
+    property <bool> inverse: root.toast.tone != ToastTone.info;
+    property <Shadow> shadow: root.inverse ? Theme.shadow-toast : Theme.shadow-popover-1;
+    property <float> entered;
+
+    init => {
+        root.entered = 1;
+    }
+    animate entered {
+        duration: Theme.dur-base;
+        easing: Theme.ease-out;
+    }
+    opacity: root.entered;
+    border-radius: Theme.radius-card-sm;
+    border-width: root.inverse ? 0px : 1px;
+    border-color: Theme.shadow-popover-2.color;
+    background: root.inverse ? Theme.inverse : Theme.surface;
+    drop-shadow-offset-y: root.shadow.y;
+    drop-shadow-blur: root.shadow.blur;
+    drop-shadow-color: root.shadow.color;
+
+    over := TouchArea {
+        changed has-hover => {
+            Toasts.hold(self.has-hover);
+        }
+        clicked => {
+            Toasts.dismiss(root.toast.id);
+        }
+
+        HorizontalLayout {
+            padding: 10px;
+            padding-left: 14px;
+            padding-right: root.toast.action == "" ? 14px : 10px;
+            spacing: 10px;
+
+            VerticalLayout {
+                alignment: center;
+
+                Icon {
+                    icon: root.toast.tone == ToastTone.done ? Icons.confirm
+                        : root.toast.tone == ToastTone.failed ? Icons.warning
+                        : Icons.notifications;
+                    size: 18px;
+                    color: root.toast.tone == ToastTone.info ? Theme.ink-muted
+                        : root.toast.tone == ToastTone.done ? Theme.inverse-accent
+                        : Theme.on-inverse;
+                }
+            }
+
+            VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 1;
+                min-height: 32px;
+
+                AppText {
+                    text: root.toast.message;
+                    step: TextStep.small;
+                    color: root.inverse ? Theme.on-inverse : Theme.ink;
+                    wrap: word-wrap;
+                    accessible-live-region: root.silent ? off : root.toast.tone == ToastTone.failed ? assertive : polite;
+                }
+            }
+
+            if root.toast.action != "": VerticalLayout {
+                alignment: center;
+
+                action := Pressable {
+                    label: root.toast.action;
+                    radius: Theme.radius-xs;
+                    height: 32px;
+                    min-width: name.min-width;
+                    clicked => {
+                        Toasts.act(root.toast.id);
+                    }
+
+                    Rectangle {
+                        border-radius: action.radius;
+                        background: root.inverse ? Theme.inverse-2 : Theme.surface-2;
+                        opacity: action.held ? 0.7 : action.has-hover ? 0.85 : 1;
+                    }
+
+                    name := HorizontalLayout {
+                        padding-left: 10px;
+                        padding-right: 10px;
+
+                        AppText {
+                            text: root.toast.action;
+                            step: TextStep.meta;
+                            font-weight: 700;
+                            color: root.inverse ? Theme.inverse-accent : Theme.primary-ink;
+                            vertical-alignment: center;
+                            accessible-role: none;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component ToastList {
+    // Above a row of buttons.
+    in property <length> lift;
+    in property <bool> silent;
+
+    list := VerticalLayout {
+        x: (parent.width - self.width) / 2;
+        y: Screen.bottom - root.lift - self.preferred-height - Theme.space-4;
+        width: min(448px, Screen.width - Theme.space-8);
+        height: self.preferred-height;
+        spacing: Theme.space-2;
+
+        for row in Toasts.rows: ToastCard {
+            toast: row;
+            silent: root.silent;
+        }
+    }
+}

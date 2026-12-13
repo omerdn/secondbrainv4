@@ -1,6 +1,11 @@
 {
   "common": {
     "loading": "Yükleniyor",
+    "close": "Kapat",
+    "cut": "Kes",
+    "copy": "Kopyala",
+    "paste": "Yapıştır",
+    "selectAll": "Tümünü seç",
     "tagline": "Görevlerin, rutinlerin ve notların tek yerde.",
     "comingSoon": {
       "title": "Yakında",

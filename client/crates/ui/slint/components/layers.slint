@@ -1,0 +1,466 @@
+// Windows over the page (PRD `UX3`, `UX4`). Each is opened with `show()` and closed with `close()`,
+// Esc, the back key or a press beside it. The keyboard stays inside, and the focus goes back to where
+// it was. There is nothing of a layer while it is closed; `is-open` tells its owner.
+//
+// What moves here does so with `animate`, which Slint leaves out when the system asks for less
+// motion (`UX7`).
+
+import { Icons, IconShape } from "../icons.slint";
+import { Texts } from "../texts.slint";
+import { Button, ButtonKind, ButtonSize, IconButton } from "button.slint";
+import { LayerForeground } from "foreground.slint";
+import { Hint } from "hint.slint";
+import { Screen } from "screen.slint";
+import { AppText, Lines, TextStep, TextTone } from "text.slint";
+import { Shadow, Theme } from "theme.slint";
+
+component Layer inherits PopupWindow {
+    in property <string> label;
+    in property <brush> veil: Theme.overlay;
+    in property <duration> entrance: Theme.dur-base;
+    // Where the toasts are, above the bottom.
+    in property <length> lift;
+    // From 0 to 1 while it comes.
+    out property <float> entered;
+
+    width: Screen.width;
+    height: Screen.height;
+    close-policy: close-on-click-outside;
+    // No button, so none has a ring at the start; Tab goes to the first one.
+    forward-focus: keys;
+    init => {
+        Hint.hide();
+        root.entered = 1;
+    }
+    animate entered {
+        duration: root.entrance;
+        easing: Theme.ease-out;
+    }
+
+    keys := FocusScope {
+        accessible-role: region;
+        accessible-label: root.label;
+        capture-key-pressed(event) => {
+            Hint.hide();
+            return reject;
+        }
+        key-pressed(event) => {
+            // Android; Esc is Slint's.
+            if event.text == Key.Back {
+                root.close();
+                return accept;
+            }
+            return reject;
+        }
+
+        Rectangle {
+            background: root.veil;
+            opacity: root.entered;
+        }
+
+        TouchArea {
+            clicked => {
+                root.close();
+            }
+        }
+
+        @children
+
+        LayerForeground {
+            width: 100%;
+            height: 100%;
+            lift: root.lift;
+        }
+    }
+}
+
+component LayerSurface inherits Rectangle {
+    in property <Shadow> shadow;
+
+    background: Theme.surface;
+    drop-shadow-offset-x: root.shadow.x;
+    drop-shadow-offset-y: root.shadow.y;
+    drop-shadow-blur: root.shadow.blur;
+    drop-shadow-color: root.shadow.color;
+
+    // A press on it is not one beside it.
+    TouchArea { }
+
+    @children
+}
+
+// The buttons at the end of a form.
+component LayerFooter {
+    in property <string> cancel;
+    in property <string> action;
+    in property <ButtonKind> action-kind;
+    in property <bool> action-enabled;
+    in property <bool> busy;
+    in property <length> side;
+    in property <length> below;
+    in property <length> radius;
+    callback cancelled();
+    callback confirmed();
+
+    min-height: content.min-height;
+    preferred-height: content.preferred-height;
+    vertical-stretch: 0;
+
+    Rectangle {
+        background: Theme.surface-hover;
+        border-bottom-left-radius: root.radius;
+        border-bottom-right-radius: root.radius;
+
+        Rectangle {
+            y: 0px;
+            height: 1px;
+            background: Theme.border;
+        }
+    }
+
+    content := HorizontalLayout {
+        alignment: end;
+        spacing: Theme.space-2;
+        padding: Theme.space-4;
+        padding-left: root.side;
+        padding-right: root.side;
+        padding-bottom: Theme.space-4 + root.below;
+
+        if root.cancel != "": Button {
+            text: root.cancel;
+            kind: ButtonKind.quiet;
+            clicked => {
+                root.cancelled();
+            }
+        }
+
+        if root.action != "": Button {
+            text: root.action;
+            kind: root.action-kind;
+            disabled: !root.action-enabled;
+            loading: root.busy;
+            clicked => {
+                root.confirmed();
+            }
+        }
+    }
+}
+
+// What a dialog becomes on a narrow screen.
+export enum NarrowDialog {
+    full,
+    // From below, as high as it needs to be: a short choice.
+    sheet,
+}
+
+// A form or a choice in the middle of the screen.
+export component Dialog inherits Layer {
+    in property <string> title;
+    // Beside the title, like "Gelen kutusuna eklenecek".
+    in property <string> subtitle;
+    in property <NarrowDialog> narrow;
+    in property <length> dialog-width: 600px;
+    // The buttons below; without a text there is none. `confirmed` does not close it.
+    in property <string> cancel;
+    in property <string> action;
+    in property <ButtonKind> action-kind: ButtonKind.primary;
+    in property <bool> action-enabled: true;
+    in property <bool> busy;
+    callback confirmed();
+
+    property <bool> full: !Screen.wide && root.narrow == NarrowDialog.full;
+    property <bool> sheet: !Screen.wide && root.narrow == NarrowDialog.sheet;
+    property <bool> footed: root.cancel != "" || root.action != "";
+    property <length> side: Screen.wide ? 28px : Theme.space-5;
+    property <length> low: Screen.height - Screen.keyboard;
+    // Kept free below the last line, where the surface reaches the bottom.
+    property <length> below: Screen.wide || Screen.keyboard > 0px ? 0px : Screen.inset-bottom;
+    property <length> top: root.full ? 0px
+        : root.sheet ? max(Screen.inset-top + Theme.space-2, Screen.height * 0.1)
+        : root.low < 560px ? Theme.space-6
+        : 88px;
+    property <length> most: root.low - root.top - (Screen.wide ? Theme.space-6 : 0px);
+
+    label: root.title;
+    lift: root.footed && !Screen.wide ? 76px : 0px;
+
+    surface := LayerSurface {
+        property <length> needed: header.preferred-height + body.preferred-height + (root.footed ? footer.preferred-height : 0px);
+        property <length> radius: root.full ? 0px : Theme.radius-xl;
+
+        shadow: Theme.shadow-modal;
+        x: (parent.width - self.width) / 2;
+        y: root.sheet ? root.low - self.height + 32px * (1 - root.entered) : root.top;
+        width: Screen.wide ? min(root.dialog-width, Screen.width - Theme.space-12) : Screen.width;
+        height: root.full ? root.most : min(self.needed, root.most);
+        border-top-left-radius: self.radius;
+        border-top-right-radius: self.radius;
+        border-bottom-left-radius: root.sheet ? 0px : self.radius;
+        border-bottom-right-radius: root.sheet ? 0px : self.radius;
+        opacity: root.entered;
+        transform-scale: root.sheet ? 1 : 0.97 + 0.03 * root.entered;
+
+        VerticalLayout {
+            header := HorizontalLayout {
+                vertical-stretch: 0;
+                padding-top: Theme.space-5 + (root.full ? Screen.inset-top : 0px);
+                padding-left: root.side;
+                padding-right: Theme.space-5;
+                spacing: Theme.space-3;
+
+                AppText {
+                    text: root.title;
+                    step: TextStep.section;
+                    font-size: 22px;
+                    line-height-factor: Lines.factor(22px, 30px);
+                    vertical-alignment: center;
+                    overflow: elide;
+                    horizontal-stretch: root.subtitle == "" ? 1 : 0;
+                }
+
+                if root.subtitle != "": AppText {
+                    text: root.subtitle;
+                    step: TextStep.meta;
+                    tone: TextTone.muted;
+                    font-weight: 400;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    horizontal-stretch: 1;
+                }
+
+                IconButton {
+                    icon: Icons.close;
+                    label: Texts.t("common.close");
+                    clicked => {
+                        root.close();
+                    }
+                }
+            }
+
+            Flickable {
+                vertical-stretch: 1;
+                min-height: 0px;
+                content-height: body.preferred-height;
+
+                body := VerticalLayout {
+                    alignment: start;
+                    padding: Theme.space-4;
+                    padding-left: root.side;
+                    padding-right: root.side;
+                    padding-bottom: Theme.space-4 + (root.footed ? 0px : root.below);
+
+                    @children
+                }
+            }
+
+            footer := LayerFooter {
+                visible: root.footed;
+                max-height: root.footed ? 1000px : 0px;
+                cancel: root.cancel;
+                action: root.action;
+                action-kind: root.action-kind;
+                action-enabled: root.action-enabled;
+                busy: root.busy;
+                side: root.side;
+                below: root.below;
+                radius: root.full || root.sheet ? 0px : surface.radius;
+                cancelled => {
+                    root.close();
+                }
+                confirmed => {
+                    root.confirmed();
+                }
+            }
+        }
+    }
+}
+
+// Asks before what cannot be undone, and only then. The keyboard starts on "Vazgeç", so Enter
+// destroys nothing. `confirmed` does not close it; set `busy` while it happens.
+export component ConfirmDialog inherits Layer {
+    in property <string> title;
+    // What happens, and that it cannot be undone.
+    in property <string> message;
+    in property <string> cancel;
+    in property <string> action;
+    in property <ButtonKind> action-kind: ButtonKind.danger;
+    in property <bool> busy;
+    callback confirmed();
+
+    label: root.title;
+    forward-focus: cancel-button;
+
+    LayerSurface {
+        shadow: Theme.shadow-dialog-1;
+        width: min(400px, Screen.width - Theme.space-12);
+        height: content.preferred-height;
+        y: max(Screen.inset-top, (Screen.height - Screen.keyboard - self.height) / 2);
+        border-radius: Theme.radius-lg;
+        border-width: 1px;
+        border-color: Theme.shadow-dialog-2.color;
+        opacity: root.entered;
+        transform-scale: 0.97 + 0.03 * root.entered;
+
+        content := VerticalLayout {
+            padding: 18px;
+            spacing: Theme.space-2;
+
+            AppText {
+                text: root.title;
+                step: TextStep.section;
+                font-size: 17px;
+                line-height-factor: Lines.factor(17px, 24px);
+                letter-spacing: 0px;
+                wrap: word-wrap;
+            }
+
+            AppText {
+                text: root.message;
+                step: TextStep.meta;
+                tone: TextTone.muted;
+                font-weight: 400;
+                wrap: word-wrap;
+            }
+
+            HorizontalLayout {
+                alignment: end;
+                spacing: 6px;
+                padding-top: 6px;
+
+                cancel-button := Button {
+                    text: root.cancel;
+                    kind: ButtonKind.quiet;
+                    size: ButtonSize.small;
+                    clicked => {
+                        root.close();
+                    }
+                }
+
+                Button {
+                    text: root.action;
+                    kind: root.action-kind;
+                    size: ButtonSize.small;
+                    loading: root.busy;
+                    clicked => {
+                        root.confirmed();
+                    }
+                }
+            }
+        }
+    }
+}
+
+export struct PanelTool {
+    icon: IconShape,
+    label: string,
+}
+
+// The detail of an object (PRD `UX3`): from the right, with the page still visible; on a narrow
+// screen it fills it.
+export component DetailPanel inherits Layer {
+    in property <string> title;
+    in property <length> panel-width: 540px;
+    // Icon buttons before the close button, like members and settings (`UX5`).
+    in property <[PanelTool]> tools;
+    callback tool-clicked(index: int);
+
+    label: root.title;
+    veil: Theme.overlay-light;
+    entrance: Theme.dur-page;
+
+    LayerSurface {
+        shadow: Theme.shadow-drawer;
+        x: parent.width - self.width + 48px * (1 - root.entered);
+        y: 0px;
+        width: Screen.wide ? min(root.panel-width, Screen.width) : Screen.width;
+        height: Screen.height - Screen.keyboard;
+        opacity: root.entered;
+
+        VerticalLayout {
+            padding-top: Screen.inset-top;
+
+            HorizontalLayout {
+                height: 64px;
+                padding-left: Theme.space-6;
+                padding-right: Theme.space-4;
+                spacing: 6px;
+
+                AppText {
+                    text: root.title;
+                    step: TextStep.item;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    horizontal-stretch: 1;
+                }
+
+                for tool[index] in root.tools: VerticalLayout {
+                    alignment: center;
+
+                    IconButton {
+                        icon: tool.icon;
+                        label: tool.label;
+                        clicked => {
+                            root.tool-clicked(index);
+                        }
+                    }
+                }
+
+                VerticalLayout {
+                    alignment: center;
+
+                    IconButton {
+                        icon: Icons.close;
+                        label: Texts.t("common.close");
+                        clicked => {
+                            root.close();
+                        }
+                    }
+                }
+            }
+
+            Rectangle {
+                height: 1px;
+                background: Theme.divider;
+            }
+
+            Flickable {
+                vertical-stretch: 1;
+                content-height: body.preferred-height;
+
+                body := VerticalLayout {
+                    alignment: start;
+                    padding: Screen.wide ? 28px : Theme.space-5;
+                    padding-bottom: Theme.space-8 + (Screen.keyboard > 0px ? 0px : Screen.inset-bottom);
+
+                    @children
+                }
+            }
+        }
+    }
+}
+
+// The navigation of a narrow screen (PRD `UX6`): from the left, with a strip of the page left to
+// press on. It draws nothing of its own.
+export component Drawer inherits Layer {
+    in property <length> drawer-width: 280px;
+
+    veil: Theme.overlay-light;
+    entrance: Theme.dur-page;
+
+    LayerSurface {
+        shadow: { x: 12px, y: 0px, blur: Theme.shadow-drawer.blur, spread: 0px, color: Theme.shadow-drawer.color };
+        x: -48px * (1 - root.entered);
+        y: 0px;
+        width: min(root.drawer-width + Screen.inset-left, Screen.width - 56px);
+        height: Screen.height;
+        opacity: root.entered;
+
+        VerticalLayout {
+            padding-top: Screen.inset-top;
+            padding-bottom: Screen.inset-bottom;
+            padding-left: Screen.inset-left;
+
+            @children
+        }
+    }
+}
