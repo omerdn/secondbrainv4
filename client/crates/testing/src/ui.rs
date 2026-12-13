@@ -100,9 +100,13 @@ pub fn press(window: &impl ComponentHandle, key: impl Into<SharedString>) {
     window.dispatch_event(WindowEvent::KeyReleased { text });
 }
 
-/// How far a colour channel may be off before the pixel counts as different: the smoothing of letters
-/// is not the same in every version of the system.
+/// How far a colour channel may be off before the pixel counts as different.
 const CHANNEL_TOLERANCE: u8 = 24;
+/// The same on the edge of a letter or a shape, where every version of the system smooths a little
+/// differently. Only for a few pixels, at most one in [`EDGES_PER_ROUGH_ONE`]: a changed colour
+/// touches all of them.
+const EDGE_TOLERANCE: u8 = 64;
+const EDGES_PER_ROUGH_ONE: usize = 100;
 
 /// Compares the window with the reference pictures `tests/screenshots/<name>-<look>-<shape>.png`, in
 /// both looks and both shapes.
@@ -156,19 +160,23 @@ fn compare(reference: &Path, picture: &Picture) -> Result<(), String> {
     if size(&expected) != size(picture) {
         return Err(format!("{:?} became {:?}", size(&expected), size(picture)));
     }
-    let differs = |a: &Rgba8Pixel, b: &Rgba8Pixel| {
-        [(a.r, b.r), (a.g, b.g), (a.b, b.b), (a.a, b.a)]
-            .into_iter()
-            .any(|(a, b)| a.abs_diff(b) > CHANNEL_TOLERANCE)
-    };
     let mut map = Picture::new(picture.width(), picture.height());
-    let mut changed = 0;
-    let pixels = expected.as_slice().iter().zip(picture.as_slice());
-    for (mark, (a, b)) in map.make_mut_slice().iter_mut().zip(pixels) {
-        let different = differs(a, b);
-        changed += usize::from(different);
+    let (mut changed, mut rough, mut edges) = (0, 0, 0);
+    for (index, mark) in map.make_mut_slice().iter_mut().enumerate() {
+        let off = distance(expected.as_slice()[index], picture.as_slice()[index]);
+        let edge = on_edge(&expected, index);
+        edges += usize::from(edge);
+        let different = off > CHANNEL_TOLERANCE;
+        if different && edge && off <= EDGE_TOLERANCE {
+            rough += 1;
+        } else if different {
+            changed += 1;
+        }
         let shade = if different { 0 } else { 255 };
         *mark = Rgba8Pixel::new(255, shade, shade, 255);
+    }
+    if rough > edges / EDGES_PER_ROUGH_ONE {
+        changed += rough;
     }
     if changed == 0 {
         return Ok(());
@@ -180,6 +188,29 @@ fn compare(reference: &Path, picture: &Picture) -> Result<(), String> {
         &map,
     );
     Err(format!("{changed} pixels changed"))
+}
+
+/// The largest difference of a channel.
+fn distance(a: Rgba8Pixel, b: Rgba8Pixel) -> u8 {
+    let channels = [(a.r, b.r), (a.g, b.g), (a.b, b.b), (a.a, b.a)];
+    let off = channels.into_iter().map(|(a, b)| a.abs_diff(b));
+    off.max().unwrap_or_default()
+}
+
+/// Whether a neighbour has another colour.
+fn on_edge(picture: &Picture, index: usize) -> bool {
+    let (width, pixels) = (picture.width() as usize, picture.as_slice());
+    let column = index % width;
+    [
+        (column > 0).then(|| index - 1),
+        (column + 1 < width).then_some(index + 1),
+        index.checked_sub(width),
+        Some(index + width),
+    ]
+    .into_iter()
+    .flatten()
+    .filter_map(|neighbour| pixels.get(neighbour))
+    .any(|neighbour| distance(pixels[index], *neighbour) > CHANNEL_TOLERANCE)
 }
 
 fn write(path: &Path, picture: &Picture) {
@@ -203,4 +234,51 @@ fn read(path: &Path) -> Result<Picture, String> {
         .next_frame(picture.make_mut_bytes())
         .map_err(|error| error.to_string())?;
     Ok(picture)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Compares a picture with letters with itself after `change`, which gets position, edge and colour.
+    fn after(mut change: impl FnMut(usize, bool, Rgba8Pixel) -> Rgba8Pixel) -> Result<(), String> {
+        let name = "../app/tests/screenshots/shell-day-narrow.png";
+        let reference = Path::new(env!("CARGO_MANIFEST_DIR")).join(name);
+        let original = read(&reference).unwrap();
+        let mut picture = original.clone();
+        for (index, pixel) in picture.make_mut_slice().iter_mut().enumerate() {
+            *pixel = change(index, on_edge(&original, index), *pixel);
+        }
+        compare(&reference, &picture)
+    }
+
+    fn off_by(pixel: Rgba8Pixel, step: u8) -> Rgba8Pixel {
+        let green = pixel.g.checked_sub(step).unwrap_or_else(|| pixel.g + step);
+        Rgba8Pixel::new(pixel.r, green, pixel.b, pixel.a)
+    }
+
+    /// Every `nth` pixel on an edge is off by `step`.
+    fn rough(nth: usize, step: u8) -> Result<(), String> {
+        let mut edges = 0;
+        after(|_, edge, pixel| {
+            edges += usize::from(edge);
+            if edge && edges % nth == 0 {
+                off_by(pixel, step)
+            } else {
+                pixel
+            }
+        })
+    }
+
+    #[test]
+    fn only_a_few_rough_edges_are_forgiven() {
+        assert_eq!(after(|_, _, pixel| pixel), Ok(()));
+        assert_eq!(rough(120, EDGE_TOLERANCE), Ok(()));
+        assert!(rough(120, EDGE_TOLERANCE + 1).is_err(), "too far off");
+        assert!(rough(20, CHANNEL_TOLERANCE + 1).is_err(), "too many");
+        // One pixel in the middle of nothing.
+        assert!(
+            after(|index, _, pixel| if index == 0 { off_by(pixel, 25) } else { pixel }).is_err()
+        );
+    }
 }

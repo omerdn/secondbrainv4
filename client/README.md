@@ -151,7 +151,7 @@ fn saving_shows_the_new_title() {
 
 - Öğeler erişilebilirlik etiketiyle bulunur; bulunamayan bir düğme ekran okuyucu için de eksiktir (`UX1`).
 - Bir ekran bilerek değiştiyse referansları `UPDATE_SCREENSHOTS=1 cargo test -p client-app --test screens` ile yenileyin ve resimlere bakıp commit'leyin. Fark çıkınca yeni resim ve farkın haritası `target/screenshots`'a yazılır; CI'da "screenshots" adıyla indirilir.
-- Referanslar macOS'ta üretilir. Sürüm, tarih gibi değişen şeyler testte sabitlenir.
+- Referanslar macOS'ta üretilir. Harf kenarları her macOS sürümünde biraz farklı yumuşatılır; karşılaştırma kenar piksellerinin en çok %1'inde küçük farkı kabul eder, başka hiçbir farkı etmez. Sürüm, tarih gibi değişen şeyler testte sabitlenir.
 - Olay döngüsü isteyen kod (`slint::spawn_local`) için `crates/app/tests/texts.rs` örnektir; o türden bir dosyada tek test olabilir.
 
 ## Yerel kontroller
