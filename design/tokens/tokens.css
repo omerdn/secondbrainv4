@@ -9,6 +9,7 @@
   --font-display: "Bricolage Grotesque", system-ui, sans-serif;
   --font-body: "Figtree", system-ui, -apple-system, sans-serif;
   --font-editor: "Newsreader", Georgia, serif; /* yalnızca defter metni */
+  --font-code: "JetBrains Mono", ui-monospace, monospace; /* kod; pakette yoktu, sahip seçti (T8.3.2) */
 
   /* Yazı ölçeği: boyut / satır yüksekliği */
   --text-display: 40px;  --leading-display: 46px;   /* ekran başlığı (Bugün) */
