@@ -9,6 +9,7 @@ macOS, Windows, Android ve iOS için tek kod tabanı (ADR-0032). Sunucudan ayrı
 | `crates/core` | `client-core` | Oturum, HTTP, `/ws`, durum, dil, tercihler; Slint'e bağlanmaz | sunucunun `contracts` crate'i |
 | `crates/ui` | `client-ui` | Tasarım sistemi ve **bütün** `.slint` dosyaları | yok |
 | `crates/platform` | `client-platform` | İşletim sistemi hizmetleri | `core` |
+| `crates/testing` | `client-testing` | Test araçları; yalnız `dev-dependencies` içinde, her crate kullanabilir | `core` |
 | `crates/editor` | `client-editor` | Zengin metin editörü | `core`, `ui` |
 | `crates/features/*` | `feature-*` | Özellik başına bir crate | `core`, `ui` |
 | `crates/app` | `client-app` | Kabuk, gezinme, giriş noktaları (`routune`) | hepsi |
@@ -61,10 +62,39 @@ Kurallar `crates/app/tests/workspace_layout.rs` ile korunur: bağımlılık yön
 
 `.slint` dosyaları crate'lere bölünmez: Slint 1.19.1'de bu derleme biçimi deneyseldir ve ortak `Theme` her crate'te ayrı bir kopya olur; tema değişince özellik ekranları değişmez (T8.2.1'de denendi).
 
+## Testler
+
+Testler ekran, ağ ya da gerçek saat beklemez. Araçlar `client-testing` crate'indedir (T8.2.8).
+
+| Ne | Nasıl | Örnek |
+|---|---|---|
+| Sunucuyla konuşma | `server::serve(&[answer(200, "{}"), refusal(409, "conflict")])`: yanıtları yazılı yerel sunucu, gelen istekleri saklar | `crates/core/tests/api.rs` |
+| Saat | Saate bakan kod `client_core::clock::Clock` alır; testte `TestClock::at("2026-12-13T09:30:00+03:00")`, `advance` ile ilerler | `crates/testing/src/clock.rs` |
+| Arayüz | `ui::start()`, sonra `ui::element(&window, "Etiket")`, `click`, `type_text`, `press`; animasyon ve zamanlayıcı `ui::advance` ile ilerler | `crates/testing/tests/ui.rs` |
+| Ekran görüntüsü | `ui::assert_screenshots(&window, env!("CARGO_MANIFEST_DIR"), "ad")`: Gündüz ve Akşam, geniş ve dar | `crates/app/tests/screens.rs` |
+| Gerçek sunucu | `./scripts/end-to-end.sh` (Docker ister): boş bir veritabanıyla sunucuyu açar, giriş testini çalıştırır, hepsini siler | `crates/core/tests/end_to_end.rs` |
+
+```rust
+#[test]
+fn saving_shows_the_new_title() {
+    ui::start(); // her testte bir kez, ilk pencereden önce
+    let window = client_app::window(Locale::default()).unwrap();
+    ui::click(&ui::element(&window, "Yeni görev"));
+    ui::type_text(&window, "Rapor");
+    ui::press(&window, slint::platform::Key::Return);
+    ui::element(&window, "Rapor");
+}
+```
+
+- Öğeler erişilebilirlik etiketiyle bulunur; bulunamayan bir düğme ekran okuyucu için de eksiktir (`UX1`).
+- Bir ekran bilerek değiştiyse referansları `UPDATE_SCREENSHOTS=1 cargo test -p client-app --test screens` ile yenileyin ve resimlere bakıp commit'leyin. Fark çıkınca yeni resim ve farkın haritası `target/screenshots`'a yazılır; CI'da "screenshots" adıyla indirilir.
+- Referanslar macOS'ta üretilir. Sürüm, tarih gibi değişen şeyler testte sabitlenir.
+- Olay döngüsü isteyen kod (`slint::spawn_local`) için `crates/app/tests/texts.rs` örnektir; o türden bir dosyada tek test olabilir.
+
 ## Yerel kontroller
 
 ```bash
-cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace
+cargo fmt --all --check && cargo clippy --workspace --all-targets --all-features -- -D warnings && cargo test --workspace
 ```
 
 ## Derleme

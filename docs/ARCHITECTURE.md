@@ -148,6 +148,7 @@ Crate listesi, paket adları ve derleme komutları: [client/README.md](../client
 │  │  ├─ ui/             # tasarım sistemi ve bütün .slint dosyaları (özellik ekranları dahil)
 │  │  ├─ features/*      # özellik başına bir crate: tasks, routines, goals, notebooks…
 │  │  ├─ platform/       # güvenli depo, bildirim, tepsi, derin bağlantı, paylaşım, güncelleme
+│  │  ├─ testing/        # test araçları; pakete girmez
 │  │  └─ app/            # giriş noktaları: masaüstü, Android, iOS; kabuk ve gezinme
 │  ├─ android/           # manifest; gerekirse Kotlin köprüleri
 │  └─ ios/               # Info.plist; Xcode projesi T8.8.9'da
