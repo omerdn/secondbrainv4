@@ -1,13 +1,13 @@
 # @secondbrain/api-types
 
-> **Eski istemci (ADR-0032):** tipler yalnız eski istemci için üretilir. DTO'lar değiştikçe güncel tutulur, T8.9.7'de kaldırılır.
+> **Old client (ADR-0032):** the types are generated only for the old client. They are kept current as the DTOs change and are removed in T8.9.7.
 
-Rust DTO'larından [ts-rs](https://github.com/Aleph-Alpha/ts-rs) ile **üretilen** TypeScript tipleri (ADR-0002, T0.2.7).
+TypeScript types **generated** from the Rust DTOs with [ts-rs](https://github.com/Aleph-Alpha/ts-rs) (ADR-0002, T0.2.7).
 
-**Elle düzenlenmez.** `src/generated/` ve `src/index.ts` üretilir:
+**Never edited by hand.** `src/generated/` and `src/index.ts` are generated:
 
 ```bash
-pnpm api-types:generate   # kökten: cargo test (ts-rs export) + index.ts
+pnpm api-types:generate   # from the root: cargo test (ts-rs export) + index.ts
 ```
 
-Bir Rust tipini dışa aktarmak için: `#[derive(TS)]` ve `#[ts(export)]`. CI, üretilen dosyalar commit'lenenden farklıysa başarısız olur.
+To export a Rust type: `#[derive(TS)]` and `#[ts(export)]`. CI fails if the generated files differ from the committed ones.

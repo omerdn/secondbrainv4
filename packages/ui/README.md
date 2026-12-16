@@ -1,22 +1,22 @@
 # @secondbrain/ui
 
-> **Eski istemci (ADR-0032):** bu paket dondurulmuştur ve T8.9.7'de kaldırılır.
+> **Old client (ADR-0032):** this package is frozen and is removed in T8.9.7.
 
-Tasarım sistemi (ADR-0017): token'lar, temalar ve React Native bileşenleri.
+Design system (ADR-0017): tokens, themes and React Native components.
 
-- `src/tokens.ts`: renk paleti, anlamsal renkler (açık/koyu), tipografi, boşluk, köşe yarıçapı.
-- `src/theme.ts`: tema → CSS değişkenleri (`--color-*`, `R G B` kanalları). Takım rengi `--color-team` ve okunabilir metin rengi `--color-team-foreground` olarak verilir.
-- `src/tailwind-preset.ts`: NativeWind/Tailwind preset'i. Renk sınıfları değişkenlere bağlıdır (`bg-background`, `text-foreground`, `bg-team`…), bu yüzden tema değişince sınıflar değişmez; `dark:` varyantı gerekmez.
+- `src/tokens.ts`: color palette, semantic colors (light/dark), typography, spacing, corner radii.
+- `src/theme.ts`: theme → CSS variables (`--color-*`, `R G B` channels). The team color is `--color-team`, and a readable text color on it is `--color-team-foreground`.
+- `src/tailwind-preset.ts`: NativeWind/Tailwind preset. Color classes are bound to the variables (`bg-background`, `text-foreground`, `bg-team`…), so the classes stay the same when the theme changes; no `dark:` variant is needed.
 
-Uygulamada tema, `apps/client` içindeki `ThemeProvider` ile NativeWind'in `vars()` fonksiyonu üzerinden uygulanır.
+In the app the theme is applied by `ThemeProvider` in `apps/client`, through NativeWind's `vars()`.
 
-## Bileşenler (T0.4.3)
-`Text`, `Button`, `Input`, `Card`, `Sheet` (telefonda alttan açılan sayfa, geniş ekranda diyalog), `Toast` (`ToastProvider` + `useToast`), `Avatar`, `TagChip` (takım etiketleri takım rengiyle dolu, kişisel etiketler çerçeveli; PRD E3), `EmptyState`.
+## Components (T0.4.3)
+`Text`, `Button`, `Input`, `Card`, `Sheet` (a page from the bottom on a phone, a dialog on a wide screen), `Toast` (`ToastProvider` + `useToast`), `Avatar`, `TagChip` (team tags filled with the team color, personal tags outlined; PRD E3), `EmptyState`.
 
-- Yalnızca React Native bileşenleri; hover'a bağlı davranış yok (ADR-0012).
-- Erişilebilirlik rolleri ve etiketleri her bileşende tanımlı. Metinler (ör. "Close") prop olarak verilir; çeviriyi çağıran taraf yapar (`apps/client/src/lib/i18n`, T0.4.7).
-- Portallarda (web'de `Modal`) tema değişkenleri `ThemeScope` ile yeniden uygulanır.
-- Geliştirme galerisi: istemcide `/dev/components` (yalnızca `__DEV__`).
-- Testler: `jest-expo` + React Native Testing Library (`test/`).
+- React Native components only; no behaviour that depends on hover (ADR-0012).
+- Every component defines accessibility roles and labels. Texts (e.g. "Close") are props; the caller translates them (`apps/client/src/lib/i18n`, T0.4.7).
+- In portals (`Modal` on the web) `ThemeScope` applies the theme variables again.
+- Development gallery: `/dev/components` in the client (only in `__DEV__`).
+- Tests: `jest-expo` + React Native Testing Library (`test/`).
 
-Not (geliştirme): iOS'ta LogBox'un sarı uyarı şeridi ekranın altını kapatır ve sheet altbilgisi görünmüyormuş gibi olur. Uyarı NativeWind'in `ImageBackground` kullanımından gelir; şerit kapatılınca içerik görünür. Üretim build'inde bu şerit yoktur.
+Note (development): on iOS the yellow LogBox warning strip covers the bottom of the screen, so a sheet's footer seems missing. The warning comes from NativeWind's use of `ImageBackground`; dismissing the strip shows the content. Production builds have no strip.

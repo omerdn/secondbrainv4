@@ -1,77 +1,77 @@
-# Canlı ortam (routune.dev, ADR-0021)
+# Production (routune.dev, ADR-0021)
 
-Tek ortam vardır: `main`'e giren her değişiklik canlıya deploy edilir. Sunucu Türkiye'de bir VDS'tir (Debian 13). Yapı modülerdir: ortak bir edge proxy ve her uygulama için ayrı bir Compose klasörü.
+There is a single environment: every change that lands on `main` is deployed to production. The server is a VDS in Turkey (Debian 13). The layout is modular: one shared edge proxy and a separate Compose folder for each application.
 
 ```
-/opt/edge/          infra/edge          Caddy: 80/443'ü dinleyen tek container, tüm siteler için TLS.
-                                        sites/*.caddy dosyalarını okur. Ortak "edge" Docker ağı.
-/opt/routune/       infra/production    Uygulama: server + web + postgres.
-                                        Edge'e routune.caddy site dosyasını yazar.
-/opt/<başka-uygulama>/                  Örneğin n8n: kendi compose'u ve /opt/edge/sites/n8n.caddy.
+/opt/edge/          infra/edge          Caddy: the only container listening on 80/443, TLS for all sites.
+                                        Reads sites/*.caddy files. Shared "edge" Docker network.
+/opt/routune/       infra/production    Application: server + web + postgres.
+                                        Writes the routune.caddy site file to the edge.
+/opt/<other-app>/                       For example n8n: its own compose and /opt/edge/sites/n8n.caddy.
 ```
 
-| Servis     | İmaj                                       | Görev                                                                                     |
-| ---------- | ------------------------------------------ | ----------------------------------------------------------------------------------------- |
-| `postgres` | `postgres:17`                              | Sadece `internal` ağında. Port açmaz, edge'den erişilemez.                                |
-| `server`   | `server/Dockerfile` → `routune-server`     | Rust sunucu. Migration'lar binary'ye gömülüdür, açılışta uygulanır. Edge'deki adı `routune-server`. |
-| `web`      | `web.Dockerfile` → `routune-web`           | Eski web istemcisi (dondurulmuş, T8.9.6'da kalkar; TLS'siz Caddy, :80). Edge'deki adı `routune-web`. |
+| Service    | Image                                      | Role                                                                                                   |
+| ---------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| `postgres` | `postgres:17`                              | Only on the `internal` network. Opens no port, unreachable from the edge.                              |
+| `server`   | `server/Dockerfile` → `routune-server`     | Rust server. Migrations are embedded in the binary and applied at start. Its name on the edge is `routune-server`. |
+| `web`      | `web.Dockerfile` → `routune-web`           | Old web client (frozen, removed in T8.9.6; Caddy without TLS, :80). Its name on the edge is `routune-web`. |
 
-Alan adları: `app.routune.dev` (web) ve `api.routune.dev` (API ve `/ws`). Aynı site olduklarından oturum cookie'si (`SameSite=Lax`) gönderilir. CORS `PUBLIC_WEB_URL` origin'ine izin verir.
+Domains: `app.routune.dev` (web) and `api.routune.dev` (API and `/ws`). They are the same site, so the session cookie (`SameSite=Lax`) is sent. CORS allows the `PUBLIC_WEB_URL` origin.
 
-## Deploy (otomatik)
+## Deploy (automatic)
 
-`.github/workflows/deploy.yml`, `main`'e her push'ta şunları yapar:
+`.github/workflows/deploy.yml` does this on every push to `main`:
 
-1. İki imajı GitHub Actions'ta derler. Registry kullanılmaz.
-2. İmajları ve `infra/edge`, `infra/production` dosyalarını SSH ile `deploy` kullanıcısına kopyalar.
-3. `/opt/routune/deploy.sh <commit>` çalıştırır. Betik imajları yükler ve `current` olarak etiketler, edge'i ve uygulamayı başlatır, site dosyasını yazıp Caddy'yi yeniden yükler, `/health`'i kontrol eder ve son 3 sürüm dışındaki imajları siler.
-4. Dışarıdan `https://api.routune.dev/health` kontrolü yapar.
+1. Builds both images in GitHub Actions. No registry is used.
+2. Copies the images and the `infra/edge`, `infra/production` files over SSH to the `deploy` user.
+3. Runs `/opt/routune/deploy.sh <commit>`. The script loads the images and tags them `current`, starts the edge and the application, writes the site file and reloads Caddy, checks `/health` and deletes images other than the last 3 versions.
+4. Checks `https://api.routune.dev/health` from outside.
 
-Workflow'un ihtiyaç duyduğu GitHub secrets: `DEPLOY_HOST`, `DEPLOY_SSH_KEY` (`deploy` kullanıcısının özel anahtarı), `DEPLOY_KNOWN_HOSTS`. Elle tetiklemek için: Actions → Deploy → Run workflow.
+GitHub secrets the workflow needs: `DEPLOY_HOST`, `DEPLOY_SSH_KEY` (the `deploy` user's private key), `DEPLOY_KNOWN_HOSTS`. To run it by hand: Actions → Deploy → Run workflow.
 
-**Geri alma:** sunucuda `docker image ls routune-server` ile eski commit etiketini bulun, sonra:
+**Rollback:** on the server find the old commit tag with `docker image ls routune-server`, then:
 
 ```bash
 cd /opt/routune
-docker tag routune-server:<eski> routune-server:current
-docker tag routune-web:<eski> routune-web:current
+docker tag routune-server:<old> routune-server:current
+docker tag routune-web:<old> routune-web:current
 docker compose up -d --wait
 ```
 
-Migration'lar geri alınmaz. Bu yüzden migration'lar **geriye uyumlu** yazılır: önce kolon eklenir, eski kod kaldırıldıktan sonra silinir.
+Migrations are not rolled back. That is why migrations are written **backward compatible**: a column is added first and dropped only after the old code is gone.
 
-## Sunucu kurulumu (bir kez)
+## Server setup (once)
 
-1. `ssh root@<ip> 'sh -s' < infra/server/bootstrap.sh`. Betik şunları kurar ve ayarlar:
-   - paket güncellemeleri ve otomatik güvenlik güncellemeleri,
-   - Docker (resmi depo),
-   - güvenlik duvarı (ufw: 22, 80, 443) ve fail2ban,
-   - `deploy` kullanıcısı (docker grubunda),
-   - `/opt/edge` ve `/opt/routune` klasörleri.
+1. `ssh root@<ip> 'sh -s' < infra/server/bootstrap.sh`. The script installs and configures:
+   - package updates and automatic security updates,
+   - Docker (official repository),
+   - firewall (ufw: 22, 80, 443) and fail2ban,
+   - the `deploy` user (in the docker group),
+   - the `/opt/edge` and `/opt/routune` folders.
 
-   Ayrıca **şifreyle SSH girişini kapatır**. Bu yüzden betiği sadece anahtarla bağlanabildiğinizi doğruladıktan sonra çalıştırın.
-2. Deploy anahtarının açık kısmını `/home/deploy/.ssh/authorized_keys` dosyasına ekleyin.
-3. `/opt/routune/.env` dosyasını `.env.example`'dan oluşturun: alan adlarını girin, `POSTGRES_PASSWORD=$(openssl rand -hex 32)` ile şifre üretin. Dosya `deploy` kullanıcısına ait olmalı ve izni `600` olmalı.
-4. Cloudflare DNS'te `app` ve `api` için A kaydını sunucu IP'sine yönlendirin, **DNS only** (gri bulut). Caddy sertifikayı Let's Encrypt'ten kendisi alır.
+   It also **turns off SSH login with a password**, so run it only after you have checked that you can connect with a key.
+2. Add the public part of the deploy key to `/home/deploy/.ssh/authorized_keys`.
+3. Create `/opt/routune/.env` from `.env.example`: enter the domains and generate a password with `POSTGRES_PASSWORD=$(openssl rand -hex 32)`. The file must belong to the `deploy` user with mode `600`.
+4. In Cloudflare DNS point the A records of `app` and `api` at the server IP, **DNS only** (grey cloud). Caddy gets the certificate from Let's Encrypt itself.
 
-## Sunucuya başka bir uygulama eklemek (ör. n8n)
+## Adding another application to the server (e.g. n8n)
 
-1. `/opt/n8n/compose.yaml` oluşturun. Container'ı dış `edge` ağına benzersiz bir adla bağlayın (`networks: { edge: { aliases: [n8n] } }`, `networks: { edge: { external: true } }`). Kendi veritabanını kendi iç ağında tutun.
-2. `/opt/edge/sites/n8n.caddy` dosyasını yazın (örnek: `infra/edge/sites/example.caddy.txt`). Ardından `docker compose -f /opt/edge/compose.yaml exec caddy caddy reload --config /etc/caddy/Caddyfile` ile Caddy'yi yeniden yükleyin.
-3. DNS'e `n8n` A kaydını ekleyin.
+1. Create `/opt/n8n/compose.yaml`. Attach the container to the external `edge` network with a unique name (`networks: { edge: { aliases: [n8n] } }`, `networks: { edge: { external: true } }`). Keep its own database on its own internal network.
+2. Write `/opt/edge/sites/n8n.caddy` (example: `infra/edge/sites/example.caddy.txt`). Then reload Caddy with `docker compose -f /opt/edge/compose.yaml exec caddy caddy reload --config /etc/caddy/Caddyfile`.
+3. Add an `n8n` A record to DNS.
 
-`/opt/edge/sites/` altında routune'un deploy'u sadece `routune.caddy` dosyasına dokunur.
+Under `/opt/edge/sites/` routune's deploy touches only `routune.caddy`.
 
-## Notlar
+## Notes
 
-- `EXPO_PUBLIC_API_URL` web paketine derleme sırasında gömülür (workflow'daki `API_URL`).
-- `POSTGRES_PASSWORD` `DATABASE_URL`'in içine girer. Bu yüzden sadece harf ve rakam kullanın.
-- Gerçek bir e-posta sağlayıcısı gelene kadar `APP_ENV=staging` kullanılır. `EMAIL_DRIVER=log` `production`'da reddedilir. Bu sürede doğrulama ve sıfırlama bağlantıları sadece sunucu logunda görünür.
-- Loglar container başına 10 MB × 5 dosyayla sınırlıdır. Caddy sertifikaları `caddy_data` volume'undadır; bu volume'u silmeyin.
-- Mobil OTA güncellemeleri `/opt/routune/updates` klasöründe durur (sunucuda `UPDATES_DIR=/srv/updates`, salt okunur). Deploy her merge'de yeni paketleri buraya yükler ve her runtime için son 3 güncellemeyi bırakır (T4.2.6).
-- Yedekleme: T0.7.3 (#45).
+- `EXPO_PUBLIC_API_URL` is baked into the web bundle at build time (`API_URL` in the workflow).
+- `POSTGRES_PASSWORD` goes into `DATABASE_URL`, so use only letters and digits.
+- `EMAIL_DRIVER=log` is refused in `production`; production sends e-mail with `EMAIL_DRIVER=resend`.
+- Logs are limited to 10 MB × 5 files per container. Caddy's certificates are in the `caddy_data` volume; do not delete this volume.
+- Mobile OTA updates of the old client are in `/opt/routune/updates` (on the server `UPDATES_DIR=/srv/updates`, read-only). Each deploy uploads new bundles there and keeps the last 3 updates per runtime (T4.2.6).
+- Backups: T0.7.3 (#45).
 
-## Yerelde deneme
+## Trying it locally
 
 ```bash
 docker network create edge
@@ -81,4 +81,4 @@ cp infra/production/.env.example infra/production/.env   # WEB_DOMAIN=app.localh
 POSTGRES_INIT_DIR=../postgres/init docker compose -f infra/production/compose.yaml up -d --wait
 ```
 
-Edge için `infra/edge/sites/routune.caddy` dosyasını şablondan üretip `docker compose -f infra/edge/compose.yaml up -d` çalıştırın. `*.localhost` sertifikaları Caddy'nin yerel CA'sından gelir, bu yüzden `curl -k --resolve api.localhost:443:127.0.0.1 https://api.localhost/health` ile kontrol edin.
+For the edge, generate `infra/edge/sites/routune.caddy` from the template and run `docker compose -f infra/edge/compose.yaml up -d`. `*.localhost` certificates come from Caddy's local CA, so check with `curl -k --resolve api.localhost:443:127.0.0.1 https://api.localhost/health`.

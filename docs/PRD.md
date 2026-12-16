@@ -1,367 +1,368 @@
-# Ürün Gereksinimleri Dokümanı (PRD)
+# Product Requirements Document (PRD)
 
-> Proje: **secondbrainv4** (çalışma adı) · Sürüm: 1.1 · Tarih: 2026-12-12
-> Bu doküman ürünün **ne** yapacağını tanımlar. **Nasıl** yapılacağı [ARCHITECTURE.md](ARCHITECTURE.md)'de, alınan kararların gerekçeleri [DECISIONS.md](DECISIONS.md)'de, sıralama [ROADMAP.md](ROADMAP.md)'de.
-> Kurallar numaralıdır (ör. `G3`, `R5`). Issue'lar ve PR'lar bu numaralara atıf yapmalıdır.
+> Project: **secondbrainv4** (working name) · Version: 1.1 · Date: 2026-12-12
+> This document defines **what** the product does. **How** it is built is in [ARCHITECTURE.md](ARCHITECTURE.md), the reasons for decisions in [DECISIONS.md](DECISIONS.md), the order in [ROADMAP.md](ROADMAP.md).
+> Rules are numbered (e.g. `G3`, `R5`). Issues and PRs must refer to these numbers.
+> The product's interface language is Turkish. Where a rule quotes interface copy, the Turkish text is given in quotes with an English gloss.
 
 ---
 
-## 1. Vizyon ve problem
+## 1. Vision and problem
 
-İnsanlar hayatlarında aynı anda pek çok süreci yürütür: bir enstrüman öğrenmek, bir kursu takip etmek, ev işleri, iş görevleri, arkadaşla izlenen bir dizi. Ara verildiğinde **"nerede kalmıştım, kimle, hangi hedef için?"** sorusunun cevabı kaybolur.
+People run many processes in their lives at once: learning an instrument, following a course, housework, work tasks, a series watched with a friend. After a break, the answer to **"where was I, with whom, for which goal?"** is lost.
 
-- Rutin uygulamaları sadece rutinleri,
-- Görev uygulamaları sadece görevleri,
-- Not uygulamaları sadece notları takip eder.
+- Routine apps track only routines,
+- Task apps track only tasks,
+- Note apps track only notes.
 
-Hiçbiri birbirine bağlı değildir ve bu yüzden bağlam kopar.
+None of them is linked to the others, so context breaks.
 
-**Ürünün amacı:** Görevleri, rutinleri, hedefleri, sayısal takipleri ve notları **tek bir merkezde, birbirine bağlı** olarak yöneten; kişisel, arkadaşla ortak ve takım kullanımını **tek bir workspace** içinde destekleyen bir "hayat işletim sistemi" (Life OS).
+**The product's goal:** a "life operating system" (Life OS) that manages tasks, routines, goals, numeric trackers and notes **in one place, linked to each other**, and supports personal use, sharing with a friend and team use **within a single workspace**.
 
-## 2. Ürün ilkeleri
+## 2. Product principles
 
-1. **Tek workspace.** Kişisel, ortak ve takım alanları ayrı workspace'ler değildir. Ayrım etiketler ve filtrelerle yapılır.
-2. **Bağlam sürekliliği.** Her nesnenin son durumu ve süreç geçmişi tek bakışta görülebilir.
-3. **Mahremiyet önce gelir.** Kullanıcı, bir eylemin görünürlüğü genişleteceğini o eylemi **yapmadan önce** bilir.
-4. **Sayılar önemlidir.** İlerleme hesapları doğru, açıklanabilir ve tutarlıdır.
-5. **Modülerlik.** Yeni takip türleri (kalori, dizi, bütçe…) çekirdeği değiştirmeden eklenir.
-6. **Sadece çevrimiçi.** İnternet yoksa uygulama kullanılmaz (bkz. §14). Bu yüzden veri kaybı ve senkronizasyon çatışması yaşanmaz.
+1. **One workspace.** Personal, shared and team areas are not separate workspaces. They are separated with tags and filters.
+2. **Continuity of context.** The latest state and process history of every object can be seen at a glance.
+3. **Privacy comes first.** The user knows that an action will widen visibility **before** taking it.
+4. **Numbers matter.** Progress calculations are correct, explainable and consistent.
+5. **Modularity.** New tracker types (calories, series, budget…) are added without changing the core.
+6. **Online only.** Without internet the app is not used (see §14). Therefore there is no data loss and no sync conflict.
 
-### 2.1 Arayüz ilkeleri *(2026-12-04, sahip kararı, E7.6, ADR-0028)*
-- `UX1` İşlemler önce **ikonla** anlatılır (ekle, sil, temizle, düzenle, kalın, italik, kapat…). Tek bir ikon ailesi ve tek bir anlam sözlüğü kullanılır. Her ikonun erişilebilirlik etiketi vardır; anlamı hover'a bağlı değildir (ADR-0012). Birincil ve geri alınamaz eylemler (kaydet, silme onayı, oturumu kapat) metinli kalır. *(2026-12-11, sahip kararı, E7.8)* İkon ailesi, tasarım dilinin (`UX14`) kendi çizgi simge setidir; Ionicons'un yerini alır (ADR-0031).
-- `UX2` **Kritik olmayan** kural uyarıları yalnız kullanıcı kuralı çiğnemeye kalktığında, ilgili alanın yanında görünür ve ihlal kalkınca kaybolur (ör. `G2`: son alt kırılımı silmeye kalkınca). **Kritik** uyarılar her zaman ve eylemden önce görünür: veri kaybı, geri alınamaz silme ve görünürlüğün genişlemesi (ilke 3).
-- `UX3` Nesne detayları (görev, rutin, hedef, takip, modül nesneleri) ayrı sayfa yerine, açıldığı ekranın üstünde **açılır pencerede (modal)** açılır. Detayın adresi (URL) değişir ve paylaşılabilir; adresle gelindiğinde nesnenin modül ekranı arkada, modal üstte açılır. Geri, Esc ve dışarı dokunma modalı kapatır. Defter sayfaları bu kuralın dışındadır (`Y6`). *(2026-12-11, sahip kararı, E7.8)* Geniş ekranda detay, ortadaki pencere yerine **sağdan açılan bir panelde** (drawer) açılır; arkadaki ekran görünür kalır. Dar ekranda tam ekran açılır. Adres, geri ve Esc davranışı aynıdır. *(2026-12-12, ADR-0032)* Uygulamada tarayıcı adresi yoktur: paylaşılabilen adres `routune://` bağlantısıdır; kural aynıdır.
-- `UX4` Modallar ve form pencereleri kompakttır ve geniş ekranı kullanır: alanlar uzun tek bir sütun yerine gruplar halinde yan yana dizilir. Dar ekranda tam ekran pencere olarak açılır.
-- `UX5` Detayda üyeler bir **kişi** ikonundan, nesne ayarları bir **çark** ikonundan açılır. *(2026-12-06, sahip kararı, E7.7)* Bağlantılar ve etiketler detayın ana ekranındadır (`UX12`); çarkta ana ekrana taşınmayan ayarlar kalır, kalmadıysa çark gösterilmez.
-- `UX6` Geniş ekranda uygulamanın tepesinde bir **üst çubuk** bulunur: arama, takvim, arkadaşlar, bildirimler (okunmamış rozetiyle) ve kullanıcı menüsü (ayarlar, bildirim tercihleri, hesap, çıkış). *(2026-12-06, sahip kararı, E7.7)* Ayarlar ayrı bir sayfa değil, ortada açılan bir modaldır; dar ekranda tam ekran açılır. Kenar çubuğu yalnız modüller arası gezinmeye kalır. Dar ekranda alt sekmeler ve "Daha fazla" korunur; üst satırda arama, bildirimler ve kullanıcı menüsü ikonları durur. *(2026-12-11, sahip kararı, E7.8)* Üst çubukta arama (⌘K), takvim, bildirimler ve kullanıcı menüsü durur; etiket şeridi üst çubuktaki yerinde kalır ve tasarım diliyle renklendirilir. Arkadaşlar kenar çubuğuna geçer. Kenar çubuğu üç gruptur: **Odak** (Bugün, Görevler, Rutinler, Hedefler), **Takip** (Takipler, Çalışma oturumu, Defterler, ek modüller), **Düzen** (Takımlar, Arkadaşlar, Şablonlar, Etiketler, Görünümler ve sabitlenmiş görünümler); Arşiv ve Çöp kutusu en altta, sessiz durur. Dar ekranda kenar çubuğu çekmeceye dönüşür; alt sekmelerin ortasında "+" (yeni ekle) bulunur.
-- `UX7` Geçişler kısa ve anlamlıdır (açılma, kapanma, sıra değişimi, uyarının girişi); sistemin "hareketi azalt" ayarında kapanır.
-- `UX8` *(2026-12-04, sahip kararı)* Ayarlar'da tema seçilir: **Sistem** (varsayılan, işletim sisteminin temasını izler), **Açık**, **Koyu**. *(2026-12-11, sahip kararı, E7.8)* Temaların adı **Gündüz** (açık) ve **Akşam** (koyu) olur. Dördüncü seçenek **Otomatik**: cihazın saatine göre 19:00'da Akşam, 07:00'de Gündüz; geçiş uygulama açıkken de olur. Seçim cihaza özeldir; sunucuda tutulmaz ve uygulama yeniden açılınca korunur. Modallar dahil tüm arayüz seçilen temayı kullanır.
-- `UX9` *(2026-12-06, sahip kararı, E7.7)* **Tarih biçimi** bir hesap tercihidir: `GG.AA.YYYY` (varsayılan), `YYYY.AA.GG`, `AA/GG/YYYY`, `YYYY-AA-GG`. Tarih gösterilen ve girilen her yer bu biçimi kullanır. Tarih alanına rakam yazılır, ayraçlar kendiliğinden gelir; yanında takvimden seçmek için bir düğme bulunur. Saat alanlarında saat ve dakika ayrı alanlardır.
-- `UX10` *(2026-12-06, sahip kararı, E7.7)* Kaydırma çubukları ince ve temaya uygundur.
-- `UX11` *(2026-12-06, sahip kararı, E7.7)* Görev, rutin ve hedef **adım adım** oluşturulur; son adımda tüm alanlar tek ekranda görünür ve düzenlenebilir. Hedefte görev, rutin ve takip arayıp bağlama isteğe bağlı adımlardır. Takip oluşturma tek ekrandır (`K5`).
-- `UX12` *(2026-12-06, sahip kararı, E7.7)* Görev, rutin, hedef ve takip detayında **bağlı nesneler**, sağdaki etiketler kutusunun altında tür ikonu ve adıyla, tıklanabilir bir liste olarak görünür.
-- `UX13` *(2026-12-06, sahip kararı, E7.7)* Kişi ekleme yerlerinde arkadaş listesi aranabilir ve kutucuklarla birden çok kişi tek seferde seçilir.
-- `UX14` *(2026-12-11, sahip kararı, E7.8)* Arayüz **Routune tasarım dili 1.0**'ı izler (`design/`, ADR-0031): renk, yazı, aralık, köşe ve gölge değerleri birebir alınır; her etkileşimli öğenin üzerine gelince, basılı, klavye odağı ve devre dışı durumları vardır; geçişler 150 ms. Tasarım bu PRD ile çelişirse **PRD esastır**. Etkileşim yine hover'a bağlı olamaz (ADR-0012): üzerine gelince yalnız görünüş değişir, eylemler hover olmadan da görünür veya bir menüden açılır.
-- `UX15` *(2026-12-11, sahip kararı, E7.8)* Ses ve ton: arayüz tek dilde konuşur (Görev, Rutin, Hedef, Not), kullanıcıya "sen" diye hitap eder, suçlamaz ("1 gün gecikti" yerine "Dün bitecekti"), düğme fiille biter. Boş bir alan neden boş olduğunu ve sonraki adımı söyler. Bağlantı kopunca "Bağlantı koptu. Yeniden bağlanınca devam edebilirsin." yazar; çevrimdışı kayıt sözü verilmez (`BP1`, ADR-0003).
+### 2.1 Interface principles *(2026-12-04, owner decision, E7.6, ADR-0028)*
+- `UX1` Actions are conveyed first by an **icon** (add, delete, clear, edit, bold, italic, close…). A single icon family and a single vocabulary of meanings are used. Every icon has an accessibility label; its meaning does not depend on hover (ADR-0012). Primary and irreversible actions (save, delete confirmation, sign out) keep their text. *(2026-12-11, owner decision, E7.8)* The icon family is the design language's (`UX14`) own line icon set; it replaces Ionicons (ADR-0031).
+- `UX2` **Non-critical** rule warnings appear only when the user tries to break the rule, next to the related field, and disappear when the violation is gone (e.g. `G2`: when trying to delete the last sub-item). **Critical** warnings always appear, and before the action: data loss, irreversible deletion and widening visibility (principle 3).
+- `UX3` Object details (task, routine, goal, tracker, module objects) open not on a separate page but in a **modal** over the screen they were opened from. The detail's address (URL) changes and can be shared; when arriving through the address, the object's module screen opens behind and the modal on top. Back, Esc and tapping outside close the modal. Notebook pages are outside this rule (`Y6`). *(2026-12-11, owner decision, E7.8)* On a wide screen the detail opens in a **panel from the right** (drawer) instead of a centred window; the screen behind stays visible. On a narrow screen it opens full screen. Address, back and Esc behave the same. *(2026-12-12, ADR-0032)* The app has no browser address: the shareable address is a `routune://` link; the rule is the same.
+- `UX4` Modals and form windows are compact and use the wide screen: fields are laid out side by side in groups instead of one long column. On a narrow screen they open as full-screen windows.
+- `UX5` In a detail, members open from a **person** icon and object settings from a **gear** icon. *(2026-12-06, owner decision, E7.7)* Links and tags are on the detail's main screen (`UX12`); the gear keeps the settings not moved to the main screen, and is not shown if none are left.
+- `UX6` On a wide screen there is a **top bar** at the top of the app: search, calendar, friends, notifications (with an unread badge) and the user menu (settings, notification preferences, account, sign out). *(2026-12-06, owner decision, E7.7)* Settings is not a separate page but a centred modal; full screen on a narrow screen. The sidebar is left only for moving between modules. On a narrow screen the bottom tabs and "More" stay; the top row holds the search, notifications and user menu icons. *(2026-12-11, owner decision, E7.8)* The top bar holds search (⌘K), calendar, notifications and the user menu; the tag strip stays in its place on the top bar and is coloured with the design language. Friends move to the sidebar. The sidebar has three groups: **Focus** (Today, Tasks, Routines, Goals), **Tracking** (Trackers, Work session, Notebooks, extra modules), **Organize** (Teams, Friends, Templates, Tags, Views and pinned views); Archive and Trash sit quietly at the very bottom. On a narrow screen the sidebar becomes a drawer; the bottom tabs have a "+" (add new) in the middle.
+- `UX7` Transitions are short and meaningful (opening, closing, reordering, a warning coming in); they are off with the system's "reduce motion" setting.
+- `UX8` *(2026-12-04, owner decision)* The theme is chosen in Settings: **System** (default, follows the operating system's theme), **Light**, **Dark**. *(2026-12-11, owner decision, E7.8)* The themes are named **Day** (light, "Gündüz") and **Evening** (dark, "Akşam"). A fourth option is **Automatic**: Evening at 19:00 and Day at 07:00 by the device clock; the switch also happens while the app is open. The choice is per device; it is not kept on the server and survives restarting the app. The whole interface, modals included, uses the chosen theme.
+- `UX9` *(2026-12-06, owner decision, E7.7)* The **date format** is an account preference: `DD.MM.YYYY` (default), `YYYY.MM.DD`, `MM/DD/YYYY`, `YYYY-MM-DD`. Every place that shows or takes a date uses this format. Digits are typed into a date field and the separators come by themselves; next to it there is a button to pick from a calendar. In time fields the hour and the minute are separate fields.
+- `UX10` *(2026-12-06, owner decision, E7.7)* Scroll bars are thin and match the theme.
+- `UX11` *(2026-12-06, owner decision, E7.7)* Tasks, routines and goals are created **step by step**; in the last step all fields are visible and editable on one screen. For a goal, searching for and linking tasks, routines and trackers are optional steps. Creating a tracker is a single screen (`K5`).
+- `UX12` *(2026-12-06, owner decision, E7.7)* In the task, routine, goal and tracker detail, **linked objects** appear below the tags box on the right as a clickable list with type icon and name.
+- `UX13` *(2026-12-06, owner decision, E7.7)* Wherever people are added, the friend list is searchable and several people can be chosen at once with checkboxes.
+- `UX14` *(2026-12-11, owner decision, E7.8)* The interface follows **Routune design language 1.0** (`design/`, ADR-0031): color, type, spacing, corner and shadow values are taken exactly; every interactive element has hovered, pressed, keyboard focus and disabled states; transitions are 150 ms. If the design contradicts this PRD, **the PRD wins**. Interaction still cannot depend on hover (ADR-0012): hovering only changes the look; actions are visible without hover or open from a menu.
+- `UX15` *(2026-12-11, owner decision, E7.8)* Voice and tone: the interface speaks one language (Görev, Rutin, Hedef, Not — Task, Routine, Goal, Note), addresses the user informally ("sen"), does not blame ("Dün bitecekti", "was due yesterday", instead of "1 gün gecikti", "1 day overdue"), and buttons end with a verb. An empty area says why it is empty and what the next step is. When the connection drops it says "Bağlantı koptu. Yeniden bağlanınca devam edebilirsin." ("Connection lost. You can continue once reconnected."); no promise of offline saving is made (`BP1`, ADR-0003).
 
-## 3. Hedef kitle ve sıralama
+## 3. Target audience and order
 
-1. **Bireysel kullanıcılar ve arkadaşlar** (ilk hedef): hobiler, öğrenme, alışkanlıklar, ortak izlenen diziler.
-2. **Aile ve ev** (doğal genişleme): ev işi rotasyonu, ortak rutinler, ortak harcama.
-3. **Takımlar** (sonraki aşama): iş görevleri, periyodik iş rutinleri, efor takibi.
+1. **Individual users and friends** (first target): hobbies, learning, habits, series watched together.
+2. **Family and home** (natural expansion): chore rotation, shared routines, shared spending.
+3. **Teams** (later stage): work tasks, periodic work routines, effort tracking.
 
-## 4. Sözlük
+## 4. Glossary
 
-| Terim | Anlamı |
+| Term | Meaning |
 |---|---|
-| **Nesne** | Uygulamadaki her takip edilebilir şeyin ortak tabanı: görev, rutin, hedef, takip, defter, sayfa ve modül nesneleri. |
-| **Görev** | Başlangıç/bitiş tarihi olabilen, en az bir alt kırılımı olan iş. |
-| **Alt kırılım** | Görevin to-do maddesi. Görevin ilerlemesi alt kırılımlardan hesaplanır. Arayüzde **alt adım** olarak adlandırılır *(2026-12-11)*. |
-| **Rutin** | Tekrar kuralına göre tekrarlanan ve her tekrarı işaretlenen iş. |
-| **Tekrar** | Bir rutinin belirli bir güne düşen örneği (ör. "21 Kasım'daki çöp atma"). |
-| **Hedef** | Başlangıç ve bitiş tarihi zorunlu olan, bağlı nesnelerin ilerlemesinden oluşan amaç. |
-| **Takip** | Sayısal ilerleme tanımı: birim, hedef değer, dönem, toplama yöntemi, yön. |
-| **Kayıt** | Bir takibe girilen tek veri noktası (+1 bardak, +25 dk, −450 TL). |
-| **Defter** | Sayfaları gruplayan not defteri. Sahibi bir kişi veya bir takımdır. |
-| **Sayfa** | Defterdeki tek bir not. Birden fazla kişi gerçek zamanlı düzenleyebilir. |
-| **Süreç sayfası** | Bir nesnenin varsayılan sayfası. |
-| **Bağlantı** | Bir sayfanın veya nesnenin başka bir nesneye bağlanması (link). Ek bir işlevi yoktur, ancak görünürlüğü etkiler (bkz. §7). |
-| **Work Session** | Pomodoro ve kronometre dilimlerinden oluşan çalışma oturumu. |
-| **Etiket** | Filtreleme için nesnelere takılan işaret. Sahibi bir kişi veya bir takımdır. |
-| **Kayıtlı görünüm** | Kaydedilmiş filtre. Workspace'lerin yerini tutar. |
+| **Object** | The common base of everything trackable in the app: task, routine, goal, tracker, notebook, page and module objects. |
+| **Task** | Work that may have start/end dates and has at least one sub-item. |
+| **Sub-item** ("alt kırılım") | A to-do item of a task. The task's progress is calculated from its sub-items. Called **sub-step** ("alt adım") in the interface *(2026-12-11)*. |
+| **Routine** | Work that repeats by a recurrence rule, each occurrence of which is checked off. |
+| **Occurrence** | The instance of a routine that falls on a given day (e.g. "taking out the trash on 21 November"). |
+| **Goal** | An aim with mandatory start and end dates, made up of the progress of linked objects. |
+| **Tracker** | A numeric progress definition: unit, target value, period, aggregation, direction. |
+| **Entry** | A single data point entered into a tracker (+1 glass, +25 min, −450 TL). |
+| **Notebook** | A notebook grouping pages. Its owner is a person or a team. |
+| **Page** | A single note in a notebook. Several people can edit it in real time. |
+| **Process page** | The default page of an object. |
+| **Link** | Connecting a page or object to another object. It has no further function, but it affects visibility (see §7). |
+| **Work Session** | A work session made of pomodoro and stopwatch slices. |
+| **Tag** | A marker attached to objects for filtering. Its owner is a person or a team. |
+| **Saved view** | A saved filter. It takes the place of workspaces. |
 
-## 5. Çekirdek kavramlar
+## 5. Core concepts
 
-### 5.1 Nesne, sahiplik ve üyelik
-- `N1` Her nesnenin tek bir **sahibi** vardır: bir kişi ya da bir takım.
-- `N2` Bir nesneye kişiler şu rollerle bağlanabilir:
-  - **sahip / yönetici:** nesneyi paylaşabilir, silebilir, üye ekleyip çıkarabilir.
-  - **sorumlu (atanan):** işi yapması beklenen kişi.
-  - **izleyici:** görür ama işin sorumlusu değildir.
-- `N3` Bir nesneyi oluşturan kişi, otomatik olarak onun sorumlusu olmak zorunda değildir. Bu özellikle takımlarda önemli: yönetici bir rutin oluşturup başkalarını sorumlu yapabilir.
-- `N4` Silme işlemi önce çöp kutusuna gider (30 gün). Arşivleme ayrı bir durumdur.
-- `N5` *(2026-12-06, sahip kararı, E7.7)* **Sahiplik devri:** Sahip; görev, rutin, hedef, takip ve defterini o nesnenin mevcut bir üyesine doğrudan devredebilir. Devri alanın onayı istenmez, bildirim gider. Eski sahip sorumlu olarak kalır. Mahremiyetin dayanağı sahipliktir: bir nesneyi başkalarına yalnız sahibi açabilir (ADR-0029).
+### 5.1 Object, ownership and membership
+- `N1` Every object has a single **owner**: a person or a team.
+- `N2` People can be attached to an object with these roles:
+  - **owner / manager:** can share and delete the object, add and remove members.
+  - **assignee:** the person expected to do the work.
+  - **watcher:** sees it but is not responsible for the work.
+- `N3` The person who creates an object does not automatically have to be its assignee. This matters especially in teams: a manager can create a routine and make others the assignees.
+- `N4` Deletion goes to the trash first (30 days). Archiving is a separate state.
+- `N5` *(2026-12-06, owner decision, E7.7)* **Ownership transfer:** the owner can transfer a task, routine, goal, tracker or notebook directly to an existing member of that object. The receiver's approval is not asked; a notification is sent. The former owner stays as assignee. Privacy rests on ownership: only its owner can open an object to others (ADR-0029).
 
-### 5.2 Etiketler
-- `E1` Etiketin sahibi bir **kişi** (kişisel etiket) ya da bir **takım** (takım etiketi) olabilir.
-- `E2` Kişisel etiketleri sadece sahibi görür. Ortak bir nesneye kişisel etiket takılsa bile diğer üyeler o etiketi görmez.
-- `E3` Takım etiketlerini takım üyeleri görür. Takım etiketleri, takımın rengi ve ayırt edici bir stille gösterilir. Ayrım ayrı listelerle değil, UI ile yapılır.
-- `E4` Kenar çubuğundaki **Etiketler** ekranı etiket yönetimi içindir: kullanıcının görebildiği tüm etiketler listelenir; kişisel etiketler burada oluşturulur, yeniden adlandırılır, rengi değiştirilir ve silinir. Takım etiketlerini yalnız yetkisi olanlar yönetir (TK3), diğer üyeler salt okunur görür. *(2026-12-04: etikete göre nesne listeleme E5–E6'daki üst şeride taşındı.)*
-- `E5` Uygulamanın tepesinde, ortada, yatay kaydırılabilen bir **etiket şeridi** bulunur ve kullanıcının görebildiği tüm etiketleri gösterir. Dar ekranda (kenar çubuğu yokken) arama çubuğunun hemen altında durur. *(2026-12-04, E7.6:)* Geniş ekranda şerit, üst çubuğun (`UX6`) alt kenarına ortalanmış, yarısı üst çubuğa yarısı içeriğe taşan bir kutudadır. Taşan kenarlar solar; sol ve sağ oklar bir sayfa kaydırır, uçta pasifleşir; dokunarak kaydırma da çalışır.
-- `E5a` Şeridin sırası **kullanıcının kendi sırasıdır**; başka bir sıralama seçeneği yoktur (sahip kararı 2026-12-05). Kullanıcı sırayı Etiketler ekranında sürükle-bırak veya yukarı/aşağı düğmeleriyle dizer. Yeni etiketler sona eklenir. Sıra sunucuda, kullanıcı başına tutulur; takım etiketlerinin sırası da yalnız o kullanıcıyı etkiler.
-- `E6` Şeritte etiket seçilince uygulama geneli bir filtre açılır: görevler (kanban ve takvim), rutinler, hedefler, takipler, defterler, Bugün ve takvim yalnız seçili etiketlerden **en az birini** (VEYA) taşıyan nesneleri gösterir. Hiç etiket seçili değilse filtre yoktur. Filtre açıkken bu görünür ve tek dokunuşla temizlenebilir. Arama, bildirimler ve kayıtlı görünümler kendi filtreleriyle çalışır. *(2026-12-04, E7.6:)* Etiket arama kutusundan da seçilebilir: yazarken eşleşen etiketler sonuçların üstünde ayrı bir grupta önerilir (`#` ile başlayınca yalnız etiketler), seçilen etiket şeritteki seçimle aynı filtreye eklenir ve arama kutusunda kaldırılabilir bir çip olarak görünür. Yalnız kullanıcının görebildiği etiketler önerilir (`E2`, `E3`). Etiket seçmek nesne aramasının (`AR1`) sonuçlarını değiştirmez.
-- `E7` Şeritteki seçim cihazda hatırlanır. Silinen veya artık görünmeyen etiketler seçimden sessizce düşer.
-- `E8` Her nesne türü (görev, rutin, hedef, takip, defter) oluşturulurken ve düzenlenirken etiket eklenebilir.
+### 5.2 Tags
+- `E1` A tag's owner can be a **person** (personal tag) or a **team** (team tag).
+- `E2` Only the owner sees personal tags. Even if a personal tag is attached to a shared object, other members do not see it.
+- `E3` Team members see team tags. Team tags are shown in the team's color with a distinctive style. The distinction is made in the UI, not with separate lists.
+- `E4` The **Tags** screen in the sidebar is for managing tags: all tags the user can see are listed; personal tags are created, renamed, recoloured and deleted here. Only those with the permission manage team tags (TK3); other members see them read-only. *(2026-12-04: listing objects by tag moved to the top strip in E5–E6.)*
+- `E5` At the top centre of the app there is a horizontally scrollable **tag strip** showing all tags the user can see. On a narrow screen (without a sidebar) it sits right below the search bar. *(2026-12-04, E7.6:)* On a wide screen the strip is in a box centred on the bottom edge of the top bar (`UX6`), half over the top bar and half over the content. Overflowing edges fade; left and right arrows scroll one page and are disabled at the ends; scrolling by touch also works.
+- `E5a` The strip's order is **the user's own order**; there is no other sorting option (owner decision 2026-12-05). The user arranges the order on the Tags screen by drag and drop or with up/down buttons. New tags are added at the end. The order is kept on the server per user; the order of team tags also affects only that user.
+- `E6` Selecting a tag on the strip turns on an app-wide filter: tasks (kanban and calendar), routines, goals, trackers, notebooks, Today and the calendar show only objects carrying **at least one** (OR) of the selected tags. With no tag selected there is no filter. While the filter is on it is visible and can be cleared with one tap. Search, notifications and saved views work with their own filters. *(2026-12-04, E7.6:)* A tag can also be chosen from the search box: while typing, matching tags are suggested in a separate group above the results (only tags when starting with `#`), the chosen tag is added to the same filter as the strip selection and shown as a removable chip in the search box. Only tags the user can see are suggested (`E2`, `E3`). Choosing a tag does not change the results of object search (`AR1`).
+- `E7` The strip selection is remembered on the device. Deleted tags or tags no longer visible drop out of the selection silently.
+- `E8` Tags can be added to every object type (task, routine, goal, tracker, notebook) when creating and editing it.
 
-### 5.3 Filtreler ve kayıtlı görünümler
-- `F1` Uygulama genelinde filtreleme yapılabilir: etiket, nesne türü, kişi ("seçtiğim arkadaşlarla ortak olanlar"), takım, tarih, durum.
-- `F2` Filtreler **kayıtlı görünüm** olarak saklanabilir ve kenar çubuğuna sabitlenebilir.
-- `F3` Arkadaş filtresinde sadece arkadaş olunan kişiler seçilebilir.
+### 5.3 Filters and saved views
+- `F1` Filtering is available app-wide: tag, object type, person ("shared with the friends I choose"), team, date, status.
+- `F2` Filters can be stored as **saved views** and pinned to the sidebar.
+- `F3` In the friend filter only people one is friends with can be chosen.
 
-### 5.4 Bağlantılar
-- `B1` Sayfalar görevlere, rutinlere, hedeflere ve takiplere bağlanabilir. Görevler, rutinler ve takipler hedeflere bağlanabilir (`D8`). Rutinler takiplere bağlanabilir (`R14`).
-- `B2` Bağlantının kendisi bir işlev taşımaz. Görünürlüğe etkisi §7'de tanımlıdır.
-- `B3` Bir sayfanın metni içinde bir nesneye atıf yapmak (`@görev`) bağlantı **değildir** ve kimseye erişim vermez.
+### 5.4 Links
+- `B1` Pages can be linked to tasks, routines, goals and trackers. Tasks, routines and trackers can be linked to goals (`D8`). Routines can be linked to trackers (`R14`).
+- `B2` The link itself carries no function. Its effect on visibility is defined in §7.
+- `B3` Mentioning an object in a page's text (`@task`) is **not** a link and gives nobody access.
 
-### 5.5 Takip ve kayıt (çekirdek motor)
-- `T1` **Takip**, şu alanlardan oluşan bir tanımdır (ad ve isteğe bağlı açıklamayla birlikte):
-  - **birim:** adet, dakika, sayfa, bölüm, kalori, TL…
-  - **hedef değer**
-  - **dönem:** günlük, haftalık, aylık, toplam veya hedef aralığı
-  - **toplama yöntemi:** toplam, sayım, son değer, en yüksek değer
-  - **yön:** artmalı (kitap sayfası) ya da sınırın altında kalmalı (bütçe, kalori)
-- `T2` **Kayıt**, bir takibe girilen değerdir. İsteğe bağlı olarak kısa bir not taşıyabilir.
-- `T3` ~~Kayıt notu, nesnenin süreç sayfasına tarihli bir satır olarak eklenir.~~ *(2026-12-06, sahip kararı, E7.7)* Kayıt notu kayıtla birlikte saklanır ve yalnız takibin kayıtlar listesinde görünür; sayfa oluşturmaz.
-- `T4` Rutinler, görevler ve hedefler ilerleme hesabını bu motor üzerinden yapar. Ek modüller (kalori, dizi, bütçe…) da bu motorun özelleşmiş halleridir.
-- `T5` Kullanıcı genel amaçlı bir "Takip" nesnesi oluşturabilir. Ürün pazarlamada ise "kitap takibi", "kurs takibi", "kalori takibi" gibi modüller olarak sunulur.
+### 5.5 Tracker and entry (core engine)
+- `T1` A **tracker** is a definition made of these fields (with a name and an optional description):
+  - **unit:** pieces, minutes, pages, chapters, calories, TL…
+  - **target value**
+  - **period:** daily, weekly, monthly, total or the goal's range
+  - **aggregation:** sum, count, last value, highest value
+  - **direction:** should increase (book pages) or should stay below a limit (budget, calories)
+- `T2` An **entry** is a value entered into a tracker. It can optionally carry a short note.
+- `T3` ~~An entry note is added to the object's process page as a dated line.~~ *(2026-12-06, owner decision, E7.7)* An entry note is stored with the entry and appears only in the tracker's list of entries; it does not create a page.
+- `T4` Routines, tasks and goals calculate progress through this engine. Extra modules (calories, series, budget…) are specialised forms of this engine too.
+- `T5` The user can create a general-purpose "Tracker" object. In marketing the product is presented as modules such as "book tracking", "course tracking", "calorie tracking".
 
-### 5.6 Süreç sayfası
-- `S1` Her nesnenin isteğe bağlı bir süreç sayfası olabilir. İlk not yazıldığında otomatik oluşur. *(2026-12-06: kayıt notu artık süreç sayfası oluşturmaz, `T3`.)*
-- `S2` Süreç sayfası bir defterin içinde durur:
-  - kişisel nesnelerde kullanıcının varsayılan defterinde,
-  - takım nesnelerinde takımın varsayılan defterinde.
-- `S3` Nesne kartında ve detayında **son kayıt / son durum satırı** görünür ("Barre'da kaldım · 3 gün önce").
+### 5.6 Process page
+- `S1` Every object can have an optional process page. It is created automatically when the first note is written. *(2026-12-06: entry notes no longer create a process page, `T3`.)*
+- `S2` The process page lives inside a notebook:
+  - for personal objects, in the user's default notebook,
+  - for team objects, in the team's default notebook.
+- `S3` The **last entry / last state line** appears on the object card and in the detail ("Stopped at Barre · 3 days ago").
 
-### 5.7 Aktivite geçmişi
-- `A1` Nesneler üzerindeki her anlamlı değişiklik (oluşturma, tamamlama, atama, paylaşım, bağlama) aktivite olarak kaydedilir: kim, ne, ne zaman.
-- `A2` Kullanıcı, sadece görebildiği nesnelerin aktivitelerini görür.
+### 5.7 Activity history
+- `A1` Every meaningful change on objects (creation, completion, assignment, sharing, linking) is recorded as activity: who, what, when.
+- `A2` A user sees the activity only of objects they can see.
 
-## 6. Modüller (çekirdek ürün)
+## 6. Modules (core product)
 
-### 6.1 Ana sayfa: "Bugün"
-- `H1` Bugünün rutinleri; doğrudan buradan işaretlenebilir.
-- `H2` Yaklaşan ve geciken görevler.
-- `H3` Aktif hedefler: gerçekleşen ilerleme ve tempo.
-- `H4` **Unutulanlar:** X gündür dokunulmayan aktif nesneler (X ayarlanabilir, varsayılan 7).
-- `H5` Son durum satırlarıyla birlikte "Kaldığın yerden devam et" listesi.
-- `H6` Açık bir Work Session varsa onun kısa görünümü.
-- `H7` *(2026-12-11, sahip kararı, E7.8)* Bugün'ün üstünde bir **hızlı ekleme** alanı bulunur (N tuşu odaklar). Tek satırdan görev oluşturmaz (`G2`): Enter, yazılan metni başlık olarak taşıyan "Yeni görev" penceresini açar. Doğal dil ayrıştırma (`#etiket`, `@yarın`) yapılmaz (§17).
+### 6.1 Home: "Today"
+- `H1` Today's routines; they can be checked off directly from here.
+- `H2` Upcoming and overdue tasks.
+- `H3` Active goals: actual progress and pace.
+- `H4` **Forgotten:** active objects not touched for X days (X adjustable, default 7).
+- `H5` A "Continue where you left off" list with last state lines.
+- `H6` A short view of the open Work Session, if there is one.
+- `H7` *(2026-12-11, owner decision, E7.8)* Above Today there is a **quick add** field (the N key focuses it). It does not create a task from a single line (`G2`): Enter opens the "New task" window carrying the typed text as the title. No natural-language parsing (`#tag`, `@tomorrow`) is done (§17).
 
-### 6.2 Görevler
-- `G1` Bir görevde şunlar bulunur: başlık, açıklama, başlangıç ve bitiş tarihi (opsiyonel), etiketler, bağlı sayfalar, üyeler.
-- `G2` Her görevin **en az 1 alt kırılımı** vardır. *(2026-12-06, sahip kararı, E7.7)* Alt kırılım eklenmeden görev oluşturulamaz; kullanıcı denerse alanın yanında uyarı çıkar (`UX2`). Başlıktan otomatik alt kırılım oluşturulmaz.
-- `G3` Görevin tamamlanma yüzdesi = tamamlanan alt kırılım / toplam alt kırılım.
-- `G3a` *(2026-12-11, sahip kararı, E7.8)* Görev satırındaki daire ve klavyede **X**, görevin **tüm alt kırılımlarını** tamamlar. Ardından 5 saniyelik "Geri al" bildirimi çıkar; geri alınınca yalnız bu işlemle tamamlanan alt kırılımlar eski hâline döner.
-- `G4` Alt kırılımlara ayrıca bir veya birden fazla kişi atanabilir. Atanan kişilerden **biri** işaretlediğinde alt kırılım tamamlanmış olur.
-- `G5` Göreve ortak eklendiğinde ortağa bir davet bildirimi gider. Ortak kabul ederse eklenir, reddederse hiçbir şey olmaz.
-- `G6` **Kanban kişiseldir.**
-  - Her kullanıcının kendi sütunları vardır ve özelleştirilebilir.
-  - Bir görevin kullanıcının hangi sütununda durduğu sadece o kullanıcıyı ilgilendirir. Görevin gerçek ilerlemesini etkilemez (`G3`).
-  - Kullanıcıya yeni bir ortak görev geldiğinde, görev o kullanıcının ilk sütununa düşer.
-- `G6a` *(2026-12-06, sahip kararı, E7.7)* Kanban sütununun başlığında: sütunu renklendiren renk paleti, sütunu sola/sağa taşıyan oklar, ada dokununca açılan yeniden adlandırma alanı ve soluk ama hep görünen silme ikonu (ADR-0012). Silme onay ister; sütundaki görevler **Gelen kutusu**na taşınır. Gelen kutusu ilk sütundur; silinemez ve taşınamaz. Sütun için ayrı bir "seçenekler" menüsü yoktur.
-- `G7` Görünümler: kanban ve takvim. *(2026-12-04, E7.6: liste görünümü kaldırıldı.)* Kartlarda görünür bir "Taşı" düğmesi yoktur; kart sürükle-bırakla taşınır, ekran okuyucu ve klavye ile "sütuna taşı" menüsü açılabilir (ADR-0012).
+### 6.2 Tasks
+- `G1` A task has: title, description, start and end dates (optional), tags, linked pages, members.
+- `G2` Every task has **at least 1 sub-item**. *(2026-12-06, owner decision, E7.7)* A task cannot be created without adding a sub-item; if the user tries, a warning appears next to the field (`UX2`). No sub-item is created automatically from the title.
+- `G3` A task's completion percentage = completed sub-items / all sub-items.
+- `G3a` *(2026-12-11, owner decision, E7.8)* The circle on the task row and **X** on the keyboard complete **all sub-items** of the task. Then a 5-second "Undo" notification appears; undoing returns only the sub-items completed by this action to their previous state.
+- `G4` One or more people can also be assigned to sub-items. A sub-item is completed when **one** of the assigned people checks it.
+- `G5` When a partner is added to a task, the partner gets an invitation notification. If they accept they are added; if they decline nothing happens.
+- `G6` **The kanban is personal.**
+  - Every user has their own columns, which can be customised.
+  - Which of the user's columns a task sits in concerns only that user. It does not affect the task's real progress (`G3`).
+  - When a new shared task comes to a user, it lands in that user's first column.
+- `G6a` *(2026-12-06, owner decision, E7.7)* In a kanban column's header: a color palette that colours the column, arrows that move the column left/right, a rename field that opens when the name is tapped, and a faint but always visible delete icon (ADR-0012). Deletion asks for confirmation; the column's tasks move to the **Inbox**. The Inbox is the first column; it cannot be deleted or moved. There is no separate "options" menu for a column.
+- `G7` Views: kanban and calendar. *(2026-12-04, E7.6: the list view was removed.)* Cards have no visible "Move" button; a card is moved by drag and drop, and with a screen reader or keyboard a "move to column" menu can be opened (ADR-0012).
 
-### 6.3 Rutinler
-- `R1` Tekrar türleri:
-  - günlük,
-  - haftalık (seçili günler),
-  - aylık (seçili günler, ör. 15 ve 20; "ayın son günü" de seçilebilir),
-  - yıllık (seçili tarihler),
-  - "her N günde/haftada bir".
-- `R2` Başlangıç ve bitiş tarihi opsiyoneldir. Rutinin bir **saat dilimi** vardır; günün ne zaman bittiği bu saat dilimine göre belirlenir.
-- `R3` **Günlük hedef sayısı:** bir rutin günde birden fazla kez yapılabilir (ör. su iç 8/gün). Varsayılan 1.
-- `R4` **Kısmi tamamlama sayılır:** 8 hedefli bir günde 5 yapıldıysa, o gün 5 olarak sayılır (haftada 13/25 gibi).
-- `R5` Ortak rutinlerde tamamlanma modu seçilir:
-  - **Ortak sayaç** (`pool`): Kim yaparsa yapsın, ortak sayaca eklenir.
-  - **Herkes ayrı** (`individual`): Her sorumlu kendi hedefini tamamlamak zorundadır.
-  - *(2026-12-06, sahip kararı, E7.7)* Arayüzde modlar günlük hedefe göre cümleyle anlatılır. Hedef 1: "Biri yapsa yeter" / "Herkes yapmalı" / "Sırayla". Hedef N>1: "Toplam N kez (kim yaparsa)" / "Herkes N'er kez" / "Sırayla".
-- `R5a` *(2026-12-06, sahip kararı, E7.7)* Tamamlanma modu plan gibi **sürümlüdür** (`R11`). Mod değişikliği bugünden itibaren geçerlidir; geçmiş günler kendi zamanındaki modla hesaplanır, ısı haritası ve streak bozulmaz. Bugün yapılmış kayıtlar kişiye ait olarak yeni moda taşınır.
-- `R6` **Nöbet/rotasyon modu:** Her tekrarın sorumlusu, sıralı üye listesinden döner şekilde belirlenir (her tekrarda veya her hafta). Kişiler aralarında takas yapabilir.
-- `R7` **Geçmişe dönük işaretleme** en fazla **3 gün** geriye yapılabilir. Bu kural sunucu tarafında, rutinin saat diliminde uygulanır.
-- `R8` **Isı haritası:** GitHub katkı karelerine benzer bir görünüm. Kare rengi o günün tamamlanma oranına göre koyulaşır.
-- `R9` **Streak:** Ardışık **planlanmış** tekrarların **tam** tamamlanmasıdır. Planlanmamış günler seriyi bozmaz, kısmi günler ise seriyi devam ettirmez. Bugünün tekrarı, gün bitene kadar seriyi bozmaz.
-- `R10` Ortak rutinlerin streak'i ortaktır. Bunun için ayrı bir "ortak streak" özelliği yoktur.
-- `R11` Rutinin planı değiştirildiğinde geçmiş tekrarlar ve geçmiş ısı haritası korunur.
-- `R12` Bir rutine sayfa bağlanabilir ve kişiler (sorumlu, izleyici) eklenebilir. Rutinlerin alt kırılımı yoktur.
-- `R13` Rutinler için hatırlatma saatleri tanımlanabilir (bildirim gönderilir).
-- `R14` *(2026-12-06, sahip kararı, E7.7)* **Rutin–takip bağı:** Rutin oluşturulurken veya düzenlenirken "Takibe işle" seçilip bir veya birden çok takip bağlanabilir. Bağ yalnız rutinin ve takibin **sahibi aynı kişiyse** ve **üyeleri aynıysa** kurulur; karışık bağ yoktur (ortak rutin–kişisel takip gibi). Bağlıyken birine eklenen veya çıkarılan kişi diğerine de eklenir veya çıkarılır; işlemi yapan önceden uyarılır. Her tamamlamada tamamlayan kişiye miktar sorulur (son değer önceden dolu, "Kaydetme" seçilebilir) ve kayıt bağlı takiplere yazılır. Tamamlama geri alınınca kayıt silinir; kayıt silinince tamamlama kalır. Takibe kayıt girmek rutini tamamlamaz.
-- `R15` *(2026-12-12, sahip kararı, E7.8)* Rutinler ekranındaki kartta bugünle biten **son 7 günün şeridi** görünür. Tam tamamlanan, kısmen yapılan (`R4`), yapılmayan ve planlanmamış günler birbirinden yalnız renkle değil, şekille de ayrılır. Şerit yalnız gösterir; geçmişe dönük işaretleme rutinin detayından yapılır (`R7`).
+### 6.3 Routines
+- `R1` Recurrence types:
+  - daily,
+  - weekly (selected days),
+  - monthly (selected days, e.g. 15 and 20; "the last day of the month" can also be chosen),
+  - yearly (selected dates),
+  - "every N days/weeks".
+- `R2` Start and end dates are optional. A routine has a **time zone**; when the day ends is decided by this time zone.
+- `R3` **Daily target count:** a routine can be done more than once a day (e.g. drink water 8/day). Default 1.
+- `R4` **Partial completion counts:** if 5 were done on a day with a target of 8, that day counts as 5 (like 13/25 in a week).
+- `R5` For shared routines a completion mode is chosen:
+  - **Shared counter** (`pool`): whoever does it, it is added to the shared counter.
+  - **Everyone separately** (`individual`): every assignee must complete their own target.
+  - *(2026-12-06, owner decision, E7.7)* In the interface the modes are described with a sentence depending on the daily target. Target 1: "Biri yapsa yeter" (one person is enough) / "Herkes yapmalı" (everyone must) / "Sırayla" (in turns). Target N>1: "Toplam N kez (kim yaparsa)" (N times in total, whoever does it) / "Herkes N'er kez" (N times each) / "Sırayla" (in turns).
+- `R5a` *(2026-12-06, owner decision, E7.7)* The completion mode is **versioned** like the plan (`R11`). A mode change applies from today on; past days are calculated with the mode of their time, so the heat map and streak are not broken. Entries made today move to the new mode as belonging to their person.
+- `R6` **Duty/rotation mode:** the assignee of each occurrence rotates through an ordered member list (every occurrence or every week). People can swap among themselves.
+- `R7` **Checking off in the past** is possible at most **3 days** back. This rule is enforced on the server, in the routine's time zone.
+- `R8` **Heat map:** a view similar to GitHub's contribution squares. A square gets darker with that day's completion ratio.
+- `R9` **Streak:** the **full** completion of consecutive **planned** occurrences. Unplanned days do not break the streak; partial days do not continue it. Today's occurrence does not break the streak until the day ends.
+- `R10` The streak of a shared routine is shared. There is no separate "shared streak" feature for this.
+- `R11` When a routine's plan changes, past occurrences and the past heat map are kept.
+- `R12` A page can be linked to a routine and people (assignee, watcher) can be added. Routines have no sub-items.
+- `R13` Reminder times can be set for routines (a notification is sent).
+- `R14` *(2026-12-06, owner decision, E7.7)* **Routine–tracker link:** when creating or editing a routine, "Record to a tracker" can be chosen and one or more trackers linked. The link is made only if the routine and the tracker have **the same owner** and **the same members**; there are no mixed links (such as a shared routine with a personal tracker). While linked, a person added to or removed from one is added to or removed from the other too; whoever does it is warned beforehand. On every completion the completing person is asked for an amount (the last value prefilled, "Don't record" can be chosen) and the entry is written to the linked trackers. Undoing the completion deletes the entry; deleting the entry keeps the completion. Entering a tracker entry does not complete the routine.
+- `R15` *(2026-12-12, owner decision, E7.8)* The card on the Routines screen shows a **strip of the last 7 days** ending today. Fully completed, partly done (`R4`), not done and unplanned days differ not only by color but also by shape. The strip only shows; checking off in the past is done from the routine's detail (`R7`).
 
-### 6.4 Hedefler
-- `D1` Başlangıç ve bitiş tarihi **zorunludur**.
-- `D2` Hedefe görevler, rutinler, takipler ve (modüller aracılığıyla) modül nesneleri bağlanabilir. Sayfa da bağlanabilir, ancak sayfalar ilerlemeye etki etmez.
-- `D3` İlerleme, bağlı nesnelerin oranlarının **ortalamasıdır**; her nesne eşit ağırlıktadır. *(2026-12-06, sahip kararı, E7.7)* Elle ağırlık verilmez; büyük bir görev, alt kırılımlarıyla büyüklüğünü anlatır. Formüller [ARCHITECTURE.md §7](ARCHITECTURE.md)'de.
-- `D4` İki gösterge birlikte gösterilir:
-  - **Gerçekleşen:** tüm dönem üzerinden, ör. "%30".
-  - **Tempo:** bugüne kadar beklenen ilerlemeye göre, ör. "Planın %95'indesin".
-- `D5` Rutinler hedefe, sadece **hedef ve rutin tarih aralıklarının kesişimi** içindeki tekrarlarla katkı verir.
-- `D6` Hedef ekranında her bağlı nesnenin katkısı ayrı ayrı görünür. Hesap açıklanabilir olmalıdır.
-- `D7` *(2026-12-06, sahip kararı, E7.7)* Hedefin başlangıç ve bitiş tarihleri oluşturulduktan sonra da, tarihin yanındaki kalem ikonundan değiştirilebilir. İlerleme ve tempo yeniden hesaplanır.
-- `D8` *(2026-12-06, sahip kararı, E7.7)* **Hedefe nesne bağlama:** Yalnız hedefin sahibi ve sorumluları bağlayabilir. Şu koşullardan biri sağlanmalıdır:
-  - **K1:** Bağlayan hedefin sahibidir ve nesnenin de sahibidir.
-  - **K2:** Nesnenin üyeleri hedefin üyeleriyle aynıdır. Bağlayanın nesnenin sahibi olması gerekmez.
-  - **K3:** Bağlayan hedefin sahibi veya sorumlusudur; nesne kendisinindir ve kimseyle paylaşılmamıştır.
-  - Hedefte olmayan birini içeren nesne bağlanamaz. Koşul sağlanmazsa sebebi alanın yanında söylenir (`UX2`).
-- `D9` *(2026-12-06, sahip kararı, E7.7)* **Hedef yoluyla üyelik:** K1 ve K3 ile bağlanan nesneye hedefin üyeleri **izleyici** olarak, "hedef yoluyla" eklenir; bağlayan önceden uyarılır (`V7`). Hedefe yeni üye eklenince bu nesnelere de eklenir. Hedef yoluyla eklenen kişi hedefte kaldıkça nesneden çıkarılamaz. Hedeften çıkınca veya bağ kalkınca yalnız hedef yoluyla gelen üyelikleri düşer; doğrudan üyelikleri kalır.
-- `D10` *(2026-12-06, sahip kararı, E7.7)* **Bekleyen erişim:** Hedefe sonradan eklenen kişi, sahibi başkası olan (K2 ile bağlanmış) bir nesneyi göremiyorsa nesnenin sahibine "Bu kişiyi de ekle" isteği gider. Kabul edilene kadar kişi o nesneyi hedefte görmez (`V9`), hedefin toplam yüzdesini görür. Hedef ekranında kişinin avatarında sarı bir uyarı üçgeni görünür; dokununca veya üstüne gelince "X'i göremiyor, sahibinin onayını bekliyor" yazar.
-- `D11` *(2026-12-12, sahip kararı, E7.8)* **Tamamlandı durumu:** Hedefin sahibi ve sorumluları hedefi elle "tamamlandı" olarak işaretler ve yeniden açabilir. Hedef kendiliğinden tamamlanmaz; ilerleme ve tempo hesabı (`D3`, `D4`) ile bağlı nesneler bundan etkilenmez. Tamamlanan hedef Hedefler ekranında "Tamamlanan" sekmesinde durur, Bugün'ün aktif hedeflerinde (`H3`) görünmez. Tamamlama aktivite olarak kaydedilir (`A1`).
-- `D12` *(2026-12-12, sahip kararı, E7.8)* **Oluştururken hedef seçimi:** Yeni görev ve yeni rutin pencerelerinde isteğe bağlı bir "Hedef" alanı bulunur. Yalnız kullanıcının bağlayabileceği (`D8`), tamamlanmamış hedefler önerilir. Hedefin başka üyeleri varsa bağlamadan önce uyarılır (`D9`, `V7`). Bağlama başarısız olursa nesne yine oluşur ve kullanıcıya söylenir.
+### 6.4 Goals
+- `D1` Start and end dates are **mandatory**.
+- `D2` Tasks, routines, trackers and (through modules) module objects can be linked to a goal. Pages can be linked too, but pages do not affect progress.
+- `D3` Progress is the **average** of the ratios of the linked objects; every object has equal weight. *(2026-12-06, owner decision, E7.7)* No manual weights are given; a large task expresses its size through its sub-items. The formulas are in [ARCHITECTURE.md §7](ARCHITECTURE.md).
+- `D4` Two indicators are shown together:
+  - **Actual:** over the whole period, e.g. "30%".
+  - **Pace:** relative to the progress expected by today, e.g. "You are at 95% of the plan".
+- `D5` Routines contribute to a goal only with occurrences **within the intersection of the goal's and the routine's date ranges**.
+- `D6` On the goal screen the contribution of every linked object is visible separately. The calculation must be explainable.
+- `D7` *(2026-12-06, owner decision, E7.7)* A goal's start and end dates can be changed after creation too, from the pencil icon next to the date. Progress and pace are recalculated.
+- `D8` *(2026-12-06, owner decision, E7.7)* **Linking objects to a goal:** only the goal's owner and assignees can link. One of these conditions must hold:
+  - **K1:** the linker is the owner of the goal and also the owner of the object.
+  - **K2:** the object's members are the same as the goal's members. The linker need not own the object.
+  - **K3:** the linker is the goal's owner or an assignee; the object is theirs and shared with nobody.
+  - An object that includes someone not in the goal cannot be linked. If the condition fails, the reason is told next to the field (`UX2`).
+- `D9` *(2026-12-06, owner decision, E7.7)* **Membership through a goal:** to an object linked with K1 and K3, the goal's members are added as **watchers**, "through the goal"; the linker is warned beforehand (`V7`). When a new member is added to the goal, they are added to these objects too. A person added through the goal cannot be removed from the object while they stay in the goal. When they leave the goal or the link is removed, only memberships that came through the goal drop; direct memberships stay.
+- `D10` *(2026-12-06, owner decision, E7.7)* **Pending access:** if a person added to a goal later cannot see an object owned by someone else (linked with K2), the object's owner gets an "Add this person too" request. Until it is accepted the person does not see that object in the goal (`V9`) but sees the goal's total percentage. On the goal screen a yellow warning triangle appears on the person's avatar; tapping or hovering shows "Can't see X, waiting for the owner's approval".
+- `D11` *(2026-12-12, owner decision, E7.8)* **Completed state:** the goal's owner and assignees mark the goal "completed" by hand and can reopen it. A goal does not complete by itself; the progress and pace calculations (`D3`, `D4`) and the linked objects are not affected. A completed goal is in the "Completed" tab on the Goals screen and does not appear among Today's active goals (`H3`). Completion is recorded as activity (`A1`).
+- `D12` *(2026-12-12, owner decision, E7.8)* **Choosing a goal while creating:** the new task and new routine windows have an optional "Goal" field. Only goals the user can link to (`D8`) and that are not completed are suggested. If the goal has other members, the user is warned before linking (`D9`, `V7`). If linking fails, the object is still created and the user is told.
 
-### 6.5 Takipler
-- `K1` Kullanıcı genel bir takip oluşturabilir (`T1`). Kayıt girerken değeri ve isteğe bağlı bir notu yazar.
-- `K2` "Sınırın altında kalmalı" yönündeki takiplerde (bütçe, kalori) dönem içi kullanım ve kalan miktar gösterilir.
-- `K3` Takip geçmişi grafikle gösterilir.
-- `K4` *(2026-12-06, sahip kararı, E7.7)* Kayıt (kaydı giren veya takibin sahibi) ve takip (sahibi) silinebilir. Silinen takip çöp kutusuna gider (`N4`).
-- `K5` *(2026-12-06, sahip kararı, E7.7)* Takip tek ekranda oluşturulur. Önce hazır kalıplar sunulur: **Biriktir**, **Sınırda kal**, **Kaç kez yaptım**, **Son değeri izle**, **En iyi değerim**. Form "Her hafta en az 3 kez" gibi cümle şeklinde doldurulur, dönemler günlük dille anlatılır. Toplama yöntemi gibi teknik seçenekler kapalı bir "Gelişmiş" bölümündedir.
+### 6.5 Trackers
+- `K1` The user can create a general tracker (`T1`). When entering, they write the value and an optional note.
+- `K2` For trackers in the "should stay below a limit" direction (budget, calories) the usage within the period and the remaining amount are shown.
+- `K3` A tracker's history is shown with a chart.
+- `K4` *(2026-12-06, owner decision, E7.7)* An entry (by whoever entered it or the tracker's owner) and a tracker (by its owner) can be deleted. A deleted tracker goes to the trash (`N4`).
+- `K5` *(2026-12-06, owner decision, E7.7)* A tracker is created on a single screen. First, ready-made patterns are offered: **Accumulate** ("Biriktir"), **Stay within a limit** ("Sınırda kal"), **How many times I did it** ("Kaç kez yaptım"), **Follow the last value** ("Son değeri izle"), **My best value** ("En iyi değerim"). The form is filled in like a sentence, e.g. "At least 3 times every week"; periods are described in everyday language. Technical options such as aggregation are in a collapsed "Advanced" section.
 
-### 6.6 Defterler ve sayfalar
-- `Y1` Not modülünün yapısı **Defter → Sayfa** şeklindedir. Bir kullanıcının birden fazla defteri olabilir.
-- `Y2` İki sahiplik türü vardır:
-  - **Kişisel defter:** Sahibi kişidir. Varsayılan olarak sadece sahibi görür. Sahibi, arkadaşlarını deftere ekleyebilir; bu durumda defter UI'da "ortak" rozetiyle görünür. *(2026-12-06, sahip kararı, E7.7)* Sahip, deftere eklemeden **tek bir sayfaya** da kişi ekleyebilir (`Y7`).
-  - **Takım defteri:** Sahibi takımdır. Görünürlük defter bazında seçilir: tüm takım veya seçili kişiler.
-- `Y3` Sayfalar gerçek zamanlı olarak birden fazla kişi tarafından düzenlenebilir. **Hiçbir koşulda veri kaybı olmaz.** Canlı imleçler gösterilir ve sürüm geçmişinden eski bir sürüme dönülebilir.
-- `Y4` Zengin metin desteklenir: başlıklar, listeler, yapılacaklar listesi, kod, alıntı, tablo. *(2026-12-06, sahip kararı, E7.7)* Tabloda satır ve sütun eklenir ve silinir; tablo içinde tablo oluşturulamaz; hücredeki metin satır kaydırır, içerik alanından taşmaz. Araç çubuğunda imlecin bulunduğu biçim seçili görünür. Dış kaynak embed'leri de desteklenir: YouTube, Google Drive, Spotify, SoundCloud ve link önizlemesi. *(2026-12-12, sahip kararı, T8.1.6)* Yeni istemcide oynatıcılar uygulamanın içinde oynatılmaz: kapak, başlık ve kaynağı gösteren bir kart olur, dokununca içerik tarayıcıda ya da kendi uygulamasında açılır. **Dosya yükleme yoktur** (bkz. §17).
-- `Y5` Sayfa sahipliği: Sayfanın sahibi, bağlı olduğu defterin sahibidir. **Düzenleme yetkisi sahiplik değildir** (bkz. §7).
-- `Y6` *(2026-12-04, E7.6)* Yerleşim: geniş ekranda **defter → sayfa listesi → açık sayfa**. Ana kenar çubuğunun yanında bir iç sol menü bulunur: en üstte açık defterin adı ve defterler arası açılır geçiş (yeni defter ve defter ayarları dahil), altında o defterin sayfaları; açık sayfa sağda durur. Son açılan defter ve sayfa hatırlanır, adres (URL; uygulamada `routune://` bağlantısı, `UX3`) defteri ve sayfayı taşır. Dar ekranda defter → sayfalar → sayfa sırasıyla ilerlenir.
-- `Y7` *(2026-12-06, sahip kararı, E7.7)* **Varsayılan defter ve paylaşılan sayfa:** Her kullanıcının silinemeyen (yeniden adlandırılabilir) bir varsayılan defteri vardır. Bir kişiyle paylaşılan sayfa, o kişinin varsayılan defterinde görünür. Sahip olmayan kişi için sayfanın defterdeki yeri yalnız kendisine ait bir **yerleşimdir**; kimseye erişim vermez ve sahipliği değiştirmez (`Y5`).
-- `Y8` *(2026-12-06, sahip kararı, E7.7)* **Sayfa taşıma:** Sahip, sayfasını kendi defterleri arasında taşıyabilir. Ortak bir deftere taşıyınca o defterin üyeleri sayfaya erişim kazanır (önce `V7` uyarısı); ortak defterden çıkarınca erişimi kalkacak kişiler önceden gösterilir. Sahip olmayan kişi, yerleşimini yalnız kendi özel defterleri arasında taşıyabilir.
-- `Y9` *(2026-12-06, sahip kararı, E7.7)* Sayfanın üstünde sabit bir çubuk bulunur: bağlı nesneler küçük çipler halinde, eklenen kişiler avatarlarıyla, o an sayfayı açık tutanlar soldan sağa yeşil bir noktayla. Bağlama seçicisinde her sonucun türü (görev, rutin, hedef, takip) görünür.
+### 6.6 Notebooks and pages
+- `Y1` The note module's structure is **Notebook → Page**. A user can have several notebooks.
+- `Y2` There are two kinds of ownership:
+  - **Personal notebook:** owned by a person. By default only the owner sees it. The owner can add friends to the notebook; then it shows a "shared" badge in the UI. *(2026-12-06, owner decision, E7.7)* The owner can also add people to **a single page** without adding them to the notebook (`Y7`).
+  - **Team notebook:** owned by a team. Visibility is chosen per notebook: the whole team or selected people.
+- `Y3` Pages can be edited in real time by several people. **Under no condition is data lost.** Live cursors are shown and an older version can be restored from the version history.
+- `Y4` Rich text is supported: headings, lists, to-do lists, code, quotes, tables. *(2026-12-06, owner decision, E7.7)* Rows and columns can be added to and deleted from a table; a table cannot be created inside a table; text in a cell wraps and does not overflow the content area. The toolbar shows the format at the cursor as selected. External embeds are supported too: YouTube, Google Drive, Spotify, SoundCloud and link previews. *(2026-12-12, owner decision, T8.1.6)* In the new client players are not played inside the app: they become a card showing the cover, title and source, and tapping it opens the content in the browser or its own app. **There is no file upload** (see §17).
+- `Y5` Page ownership: a page's owner is the owner of the notebook it belongs to. **Editing permission is not ownership** (see §7).
+- `Y6` *(2026-12-04, E7.6)* Layout: on a wide screen **notebook → page list → open page**. Next to the main sidebar there is an inner left menu: at the top the open notebook's name and a drop-down switch between notebooks (including new notebook and notebook settings), below it that notebook's pages; the open page is on the right. The last opened notebook and page are remembered; the address (URL; in the app a `routune://` link, `UX3`) carries the notebook and page. On a narrow screen one goes notebook → pages → page.
+- `Y7` *(2026-12-06, owner decision, E7.7)* **Default notebook and shared page:** every user has a default notebook that cannot be deleted (it can be renamed). A page shared with a person appears in that person's default notebook. For someone who is not the owner, the page's place in a notebook is only a **placement** of their own; it gives nobody access and does not change ownership (`Y5`).
+- `Y8` *(2026-12-06, owner decision, E7.7)* **Moving a page:** the owner can move their page between their own notebooks. Moving it to a shared notebook gives that notebook's members access to the page (`V7` warning first); when taking it out of a shared notebook, the people who will lose access are shown beforehand. Someone who is not the owner can move their placement only between their own private notebooks.
+- `Y9` *(2026-12-06, owner decision, E7.7)* A fixed bar sits at the top of the page: linked objects as small chips, added people with their avatars, and those who have the page open right now with a green dot, from left to right. In the link picker the type of every result (task, routine, goal, tracker) is visible.
 
 ### 6.7 Work Session
-- `W1` Bir oturum, kullanıcı **"Oturumu kapat"** diyene kadar açık kalır. Oturum, ardışık **dilimlerden** oluşur.
-- `W2` Dilim modları:
-  - **pomodoro** (geri sayım; çalışma, kısa mola ve uzun mola süreleri ayarlanabilir ve *(2026-12-06)* oturum içinde sonradan da değiştirilebilir),
-  - **kronometre** (ileri sayım),
-  - **mola**.
-- `W3` Bir dilim oluşturulurken isteğe bağlı olarak bir nesne seçilir (görev, rutin, takip…). Duraklatıldığında veya durdurulduğunda bağlı nesne değiştirilebilir; bu değişiklik **yeni bir dilim** başlatır.
-- `W4` Oturumun altında dilimlerin log'u görünür ("45 dk · Gitar kursu → 5 dk mola → 25 dk · Rapor"). *(2026-12-06, sahip kararı, E7.7)* Duraklatma, devam ve durdurma saatleriyle birlikte loglanır; her dilimin çalışma ve mola süresi görünür.
-- `W5` Work Session **hiçbir şeyi kendiliğinden tamamlamaz**. Süreler istatistik olarak kaydedilir: günlük toplam, nesne bazında toplam, geçmiş oturumlar. *(2026-12-06)* Nesne bazında: toplam süre, oturum sayısı ve ortalama oturum süresi; bugün, bu hafta ve tümü.
-- `W6` **Ortak oturum:**
-  - Arkadaşlar veya aynı nesnenin üyeleri aynı timer'ı görür. Herkes duraklatabilir ve durdurabilir.
-  - Bağlı nesneyi her katılımcı **kendisi** seçer, herkesin log'u kendine aittir.
-- `W7` *(2026-12-04, E7.6)* Yerleşim: geniş ekranda oturum (zamanlayıcı, kontroller, dilim log'u) solda; bugünün toplamı, nesne bazında toplam ve geçmiş oturumlar (`W5`) sağda dar, daraltılabilir widget'lardadır. İstatistik için ayrı bir sayfa yoktur. Dar ekranda widget'lar oturumun altında katlanabilir bölümlerdir.
-- `W8` *(2026-12-06, sahip kararı, E7.7)* Pomodoro süresi bitince ne olacağı **oturumun** bir ayarıdır: "Durdur ve kaydet" (varsayılan) veya "Saymaya devam et" (aşan süre ayrıca gösterilir).
-- `W9` *(2026-12-06, sahip kararı, E7.7)* Pomodoro bitince bildirim gönderilir; isteğe bağlı olarak zil sesi çalar.
-- `W10` *(2026-12-06, sahip kararı, E7.7)* Work Session'a girince önce açık oturumların listesi görünür (kişisel ve ortak); oturum açma ve katılma buradan yapılır. Ortak oturum daveti bildirim merkezine düşer. Biri oturumu herkes için kapatınca diğerlerine "Oturum kapandı" ve "Oturumlara dön" gösterilir.
+- `W1` A session stays open until the user says **"Close session"**. A session is made of consecutive **slices**.
+- `W2` Slice modes:
+  - **pomodoro** (countdown; work, short break and long break durations are adjustable and *(2026-12-06)* can also be changed later within the session),
+  - **stopwatch** (counting up),
+  - **break**.
+- `W3` When a slice is created, an object can optionally be chosen (task, routine, tracker…). When paused or stopped, the linked object can be changed; this change starts **a new slice**.
+- `W4` Below the session the log of slices is shown ("45 min · Guitar course → 5 min break → 25 min · Report"). *(2026-12-06, owner decision, E7.7)* Pause, resume and stop are logged with their times; the work and break time of every slice is visible.
+- `W5` A Work Session **completes nothing by itself**. Durations are recorded as statistics: daily total, total per object, past sessions. *(2026-12-06)* Per object: total time, number of sessions and average session length; today, this week and all time.
+- `W6` **Shared session:**
+  - Friends or members of the same object see the same timer. Everyone can pause and stop.
+  - Every participant chooses the linked object **themselves**; everyone's log is their own.
+- `W7` *(2026-12-04, E7.6)* Layout: on a wide screen the session (timer, controls, slice log) is on the left; today's total, total per object and past sessions (`W5`) are in narrow, collapsible widgets on the right. There is no separate page for statistics. On a narrow screen the widgets are collapsible sections below the session.
+- `W8` *(2026-12-06, owner decision, E7.7)* What happens when the pomodoro time is up is a setting of the **session**: "Stop and save" (default) or "Keep counting" (the overtime is shown separately).
+- `W9` *(2026-12-06, owner decision, E7.7)* When a pomodoro ends a notification is sent; optionally a bell sound plays.
+- `W10` *(2026-12-06, owner decision, E7.7)* On entering Work Session, the list of open sessions (personal and shared) appears first; starting and joining a session are done from here. A shared session invitation lands in the notification centre. When someone closes the session for everyone, the others are shown "Session closed" and "Back to sessions".
 
-### 6.8 Takvim
-- `C1` Uygulamanın kendi takvim görünümü vardır: görevlerin başlangıç/bitiş tarihleri, rutin tekrarları ve hedef aralıkları (gün, hafta ve ay görünümleri).
-- `C2` Dış takvim entegrasyonu ilerideki bir fazda gelecek (bkz. ROADMAP): iCal feed, ardından Google ve Apple Takvim.
+### 6.8 Calendar
+- `C1` The app has its own calendar view: task start/end dates, routine occurrences and goal ranges (day, week and month views).
+- `C2` External calendar integration comes in a later phase (see ROADMAP): an iCal feed, then Google and Apple Calendar.
 
-### 6.9 Global arama
-- `AR1` Tüm nesne başlıkları, açıklamalar, sayfa içerikleri ve etiketler aranabilir. Türkçe dil desteği vardır.
-- `AR2` Sonuçlar **sadece kullanıcının görebildiği** nesnelerden gelir.
+### 6.9 Global search
+- `AR1` All object titles, descriptions, page contents and tags are searchable. Turkish is supported.
+- `AR2` Results come **only from objects the user can see**.
 
-### 6.10 Şablonlar *(2026-12-06, sahip kararı, E7.7)*
-- `ŞB1` Şablonlar yalnız **hedef şablonudur**. Görev, rutin, takip ve defter için ayrı şablon yoktur.
-- `ŞB2` Hedef şablonu, hedefi ve bağlı görevlerini (alt kırılımlarıyla), rutinlerini, takiplerini ve sayfa iskeletlerini, hedefin başlangıcına göre göreli tarihlerle taşır. "Bu hedefi şablon olarak kaydet" ile oluşturulur. Şablondan oluşturulan her şey kullanıcının sahipliğindedir ve birbirine bağlıdır.
-- `ŞB3` Şablon seçili arkadaşlarla veya tüm arkadaşlarla paylaşılır (`V1`). Şablon ekranında "Paylaştıklarım" ve "Benimle paylaşılanlar" bölümleri vardır. Herkese açık galeri sürüm işidir.
+### 6.10 Templates *(2026-12-06, owner decision, E7.7)*
+- `ŞB1` Templates are only **goal templates**. There are no separate templates for tasks, routines, trackers or notebooks.
+- `ŞB2` A goal template carries the goal and its linked tasks (with sub-items), routines, trackers and page skeletons, with dates relative to the goal's start. It is created with "Save this goal as a template". Everything created from a template is owned by the user and linked together.
+- `ŞB3` A template is shared with selected friends or all friends (`V1`). The template screen has "Shared by me" and "Shared with me" sections. A public gallery is release work.
 
-## 7. Paylaşım ve görünürlük kuralları
+## 7. Sharing and visibility rules
 
-Bu bölüm ürünün en kritik bölümüdür. Her kural, sunucu tarafında otomatik testlerle güvence altına alınmalıdır.
+This is the most critical section of the product. Every rule must be guaranteed by automated tests on the server.
 
-- `V1` **Paylaşım ön koşulu:** Bir kişiyle nesne paylaşmak için o kişiyle **arkadaş** olmak veya **aynı takımda** olmak gerekir.
-- `V2` **Sayfayı görebilenler** = defterin üyeleri ∪ sayfanın üyeleri *(2026-12-06, `Y7`)* ∪ sayfanın bağlı olduğu **her** nesneyi görebilenler.
-- `V3` Bağlantı yoluyla (miras) gelen erişim, kişinin bağlı nesnedeki rolünü izler: *(2026-12-06, sahip kararı, E7.7)* nesnenin sahibi ve sorumlusu sayfayı **görüntüler ve düzenler**, izleyicisi yalnız **görüntüler**. Miras erişim paylaşma, bağlama, üye yönetimi ve silme yetkisi **vermez**. Sayfaya bağlanan nesne, sayfayı gören diğer kişilere açılmaz; bağlarken bu bilgi gösterilir.
-- `V4` **Sayfayı bir nesneye bağlama** yetkisi sadece sayfanın sahibinde vardır. Takım sayfalarında bu yetki, yetkilendirilmiş rollere de verilebilir. Bağlayan kişinin hedef nesneyi de görebiliyor olması gerekir.
-- `V5` **Ortak bir nesneye üye ekleme** yetkisi sadece nesnenin sahibinde vardır. Takımlarda bu yetki rol matrisinden ayarlanır.
-- `V6` Bir sayfayı veya nesneyi **silme** yetkisi sadece sahipte vardır.
-- `V7` **Önceden uyarı:**
-  - Görünürlüğü genişletecek her eylemden önce, kimlerin yeni erişim kazanacağı açıkça gösterilir ve onay istenir. Örnek: *"Bu sayfayı bağlarsan Ayşe ve Mehmet de görebilecek."*
-  - Bu durum, bağlı sayfaları olan bir nesneye üye eklerken de geçerlidir. Örnek: *"Bu göreve bağlı 2 sayfa da bu kişiyle paylaşılacak."*
-  - *(2026-12-06)* Uyarı yeni erişim kazanılacak nesneleri adları ve türleriyle listeler; üye eklenen nesnenin kendisi sayılmaz. Kimse yeni erişim kazanmıyorsa uyarı gösterilmez.
-- `V8` **Otomatik yeniden hesaplama:** Şu durumlardan herhangi birinde erişim yeniden hesaplanır: bağlama ya da bağlantı kaldırma, üye ekleme ya da çıkarma, defter üyeliği değişikliği, takım rolü değişikliği, takım nesnesinin görünürlük modunun değişmesi. Kaldırılan bir bağlantıyla gelen erişim **otomatik olarak düşer**.
-- `V9` **Gizli bağlantılar görünmez:** Bir sayfayı görebilen ama bağlı olduğu nesneyi göremeyen kişi, o bağlantının **varlığından bile haberdar olmaz**. Başlık, sayı veya "erişiminiz olmayan bağlantı" gibi bir ibare gösterilmez.
-- `V10` **Erişim kaybı:** Erişimi kalkan bir kullanıcının açık oturumları anında kesilir. Örneğin açık bir sayfa düzenleme bağlantısı varsa sonlandırılır.
-- `V11` **"Bunu neden görüyorum?"** Kullanıcı bir nesneye hangi yoldan eriştiğini görebilir: sahip, üye, takım rolü veya bağlantı.
-- `V12` **Takım nesnelerinin görünürlük modu** oluşturulurken seçilir:
-  - **Tüm takım**,
-  - **Sadece atananlar.** Bu modda oluşturan kişi, atananlar ve yönetici ile üstündeki roller görür.
-- `V13` **Sahibin erişimi düşen bağlantı kalkar:** Sayfa sahibi, sayfasının bağlı olduğu bir nesneyi artık göremiyorsa o bağlantı otomatik olarak kaldırılır ve bağlantıyla gelen erişim düşer (V8). Böylece sahibin göremediği (V9) bir bağlantı, sayfayı başkalarına açık bırakmaz.
+- `V1` **Precondition for sharing:** to share an object with a person, one must be **friends** with them or **in the same team**.
+- `V2` **Who can see a page** = the notebook's members ∪ the page's members *(2026-12-06, `Y7`)* ∪ those who can see **every** object the page is linked to.
+- `V3` Access that comes through a link (inherited) follows the person's role on the linked object: *(2026-12-06, owner decision, E7.7)* the object's owner and assignee **view and edit** the page, a watcher only **views** it. Inherited access does **not** give the right to share, link, manage members or delete. An object linked to a page is not opened to the other people who see the page; this is shown when linking.
+- `V4` Only the page's owner has the right to **link a page to an object**. On team pages this right can also be given to authorised roles. The linker must also be able to see the target object.
+- `V5` Only the object's owner has the right to **add members to a shared object**. In teams this right is set in the role matrix.
+- `V6` Only the owner has the right to **delete** a page or an object.
+- `V7` **Warning beforehand:**
+  - Before every action that would widen visibility, who will gain new access is clearly shown and confirmation is asked. Example: *"If you link this page, Ayşe and Mehmet will be able to see it too."*
+  - This also applies when adding a member to an object that has linked pages. Example: *"The 2 pages linked to this task will also be shared with this person."*
+  - *(2026-12-06)* The warning lists the objects that will gain new access with their names and types; the object the member is added to is not counted. If nobody gains new access, no warning is shown.
+- `V8` **Automatic recalculation:** access is recalculated on any of these: linking or unlinking, adding or removing a member, a notebook membership change, a team role change, a change of a team object's visibility mode. Access that came through a removed link **drops automatically**.
+- `V9` **Hidden links are invisible:** a person who can see a page but not the object it is linked to does **not even know the link exists**. No title, count or wording such as "a link you have no access to" is shown.
+- `V10` **Losing access:** the open sessions of a user whose access is removed are cut at once. For example, an open page editing connection is ended.
+- `V11` **"Why am I seeing this?"** A user can see by which path they reach an object: owner, member, team role or link.
+- `V12` **The visibility mode of team objects** is chosen at creation:
+  - **Whole team**,
+  - **Assignees only.** In this mode the creator, the assignees and managers and the roles above them see it.
+- `V13` **A link whose owner lost access is removed:** if a page's owner can no longer see an object their page is linked to, that link is removed automatically and the access that came through it drops (V8). So a link the owner cannot see (V9) does not leave the page open to others.
 
-## 8. Arkadaşlık ve sosyal özellikler
+## 8. Friendship and social features
 
-- `AK1` Arkadaşlık isteği gönderilebilir, kabul veya reddedilebilir. Arkadaşlıktan çıkarma ve **engelleme** yapılabilir.
-- `AK2` İstek spamına karşı hız sınırı uygulanır. Reddedilen bir isteğin bekleme süresi dolmadan aynı kişiye tekrar istek gönderilemez. Engellenen kişi istek gönderemez, dürtemez ve paylaşım yapamaz.
-- `AK3` **Dürtme:** Bir kişi aynı kişiyi günde en fazla **1 kez** dürtebilir.
-- `AK4` **Emoji tepkisi:** Arkadaşların tamamladığı rutinlere, görevlere ve kayıtlara emoji ile tepki verilebilir.
-- `AK5` Arkadaşla ortak takip edilen nesnelerde (ör. dizi) iki tarafın ilerlemesi yan yana görünür.
-- `AK6` *(2026-12-06, sahip kararı, E7.7)* **Kullanıcı adı:** Kayıtta ad yerine kullanıcı adı alınır; ayrı bir görünen ad yoktur. Boşluk içermez; harf (Türkçe dahil), rakam, `.` ve `_` içerebilir. Büyük/küçük harfe ve Türkçe karakterlere duyarsız benzersizdir: `ı/i`, `ö/o`, `ü/u`, `ç/c`, `ş/s`, `ğ/g` aynı harf sayılır (`Ali`, `ALİ`, `alı`, `Çağrı`, `cagri` gibi adlar çakışır). Kullanıcı adı yazıldığı gibi gösterilir. Ayarlar'dan değiştirilebilir; bırakılan ad 30 gün başkasına verilmez. Arkadaş ekleme ve kişi arama yalnız kullanıcı adıyla yapılır; e-posta gizlidir ve hiçbir yerde başka kullanıcıya gösterilmez.
+- `AK1` Friend requests can be sent, accepted or declined. Unfriending and **blocking** are possible.
+- `AK2` A rate limit applies against request spam. A new request cannot be sent to the same person before the cooldown of a declined request ends. A blocked person cannot send requests, nudge or share.
+- `AK3` **Nudge:** a person can nudge the same person at most **once** a day.
+- `AK4` **Emoji reaction:** friends' completed routines, tasks and entries can get emoji reactions.
+- `AK5` For objects tracked together with a friend (e.g. a series) both sides' progress is shown side by side.
+- `AK6` *(2026-12-06, owner decision, E7.7)* **Username:** registration asks for a username instead of a name; there is no separate display name. It contains no spaces; it may contain letters (Turkish included), digits, `.` and `_`. It is unique regardless of case and Turkish characters: `ı/i`, `ö/o`, `ü/u`, `ç/c`, `ş/s`, `ğ/g` count as the same letter (names like `Ali`, `ALİ`, `alı`, `Çağrı`, `cagri` collide). The username is shown as written. It can be changed in Settings; a released name is not given to anyone else for 30 days. Adding friends and searching for people is done only by username; e-mail is hidden and never shown to another user anywhere.
 
-## 9. Takımlar
+## 9. Teams
 
-- `TK1` Takım oluşturulabilir. Takımın bir adı, rengi ve isteğe bağlı bir logosu olur.
-- `TK2` **Katılım:** Takıma eklenen kişiye bildirim gider. Kişi kabul ederse takıma katılır, reddederse katılmaz. Takım içi atamalar ise onaysız, doğrudan yapılır.
-- `TK3` Roller: **admin, yönetici, üye, misafir.** Admin, **rol × yetki matrisini** düzenler. Matristeki yetkilere örnekler: nesne oluşturma, atama yapma, üye davet etme, takım etiketi yönetme, takım defteri oluşturma, aktivite log'unu görme.
-- `TK4` Yöneticinin oluşturduğu nesnelerde sorumlular ayrıca seçilir. Oluşturan kişi sorumlu olmak zorunda değildir (`N3`). Yönetici ve üstündeki roller, tamamlanma durumunu her zaman görebilir.
-- `TK5` **Takım ayarları sayfası:** Admin ve yöneticiler üyeleri, rolleri, yetki matrisini, etiketleri ve defterleri buradan yönetir. Bu bir workspace değil, bir ayarlar ekranıdır.
-- `TK6` **Takım panosu:** Takım filtresiyle açılan bir görünüm. Takımın aktif hedefleri, rutin uyumu, geciken görevler ve aktivite log'u burada görünür.
-- `TK7` Bir kişi takımdan ayrıldığında takıma ait nesneler takımda kalır ve kişinin bu nesnelere erişimi düşer.
+- `TK1` A team can be created. A team has a name, a color and an optional logo.
+- `TK2` **Joining:** a person added to a team gets a notification. If they accept they join the team; if they decline they do not. Assignments within a team are made directly, without approval.
+- `TK3` Roles: **admin, manager, member, guest.** The admin edits the **role × permission matrix**. Examples of permissions in the matrix: creating objects, making assignments, inviting members, managing team tags, creating team notebooks, seeing the activity log.
+- `TK4` For objects a manager creates, assignees are chosen separately. The creator need not be an assignee (`N3`). Managers and the roles above always see the completion state.
+- `TK5` **Team settings page:** admins and managers manage members, roles, the permission matrix, tags and notebooks here. It is a settings screen, not a workspace.
+- `TK6` **Team dashboard:** a view opened with the team filter. The team's active goals, routine adherence, overdue tasks and activity log appear here.
+- `TK7` When a person leaves a team, the team's objects stay in the team and the person's access to them drops.
 
-## 10. Bildirimler
+## 10. Notifications
 
-- `BL1` Kanallar:
-  - uygulama içi bildirim merkezi,
-  - push (masaüstü ve mobil),
-  - e-posta (kritik bildirimler ve özetler için).
-- `BL2` Bildirim türleri: davetler (görev, rutin, hedef, defter, sayfa ve oturum ortaklığı, takım katılımı), daveti reddedilen kişiye red bildirimi (arkadaşlık istekleri hariç; *2026-12-06*), atamalar, rutin hatırlatmaları, dürtme, emoji tepkisi, paylaşım değişiklikleri, "unutulanlar" hatırlatması, haftalık özet.
-- `BL3` Kullanıcı her bildirim türü için kanal tercihini ayarlayabilir.
-- `BL4` *(2026-12-06, sahip kararı, E7.7)* Okunan bildirimler ana listeden çıkar ve "Okundu" sekmesinde görünür. Yanıtlanmış bir davetin bildiriminde Kabul/Reddet düğmeleri kalmaz, sonuç yazar.
+- `BL1` Channels:
+  - in-app notification centre,
+  - push (desktop and mobile),
+  - e-mail (for critical notifications and summaries).
+- `BL2` Notification types: invitations (sharing a task, routine, goal, notebook, page or session, joining a team), a decline notice to the inviter when an invitation is declined (except friend requests; *2026-12-06*), assignments, routine reminders, nudges, emoji reactions, sharing changes, the "forgotten" reminder, the weekly summary.
+- `BL3` The user can set the channel preference for every notification type.
+- `BL4` *(2026-12-06, owner decision, E7.7)* Read notifications leave the main list and appear in the "Read" tab. The notification of an answered invitation no longer has Accept/Decline buttons; it states the result.
 
-## 11. Özetler
+## 11. Summaries
 
-- `OZ1` **Haftalık özet:** Tamamlanan rutinler, streak'ler, hedeflerdeki ilerleme, nesne bazında Work Session süreleri ve unutulanlar.
-- `OZ2` **Wrapped:** Biten haftanın, ayın ve yılın görsel özeti. Paylaşılabilir bir görsel olarak dışa verilir (ADR-0026).
-- `OZ3` Wrapped, haftalık özetle (`OZ1`) aynı hesapları kullanır: tamamlanan görevler ve rutinler, en uzun streak, hedeflerdeki ilerleme, Work Session süreleri.
-- `OZ4` Wrapped yalnız kişinin kendi verisini ve görebildiği nesneleri içerir (`V1`–`V12`). Paylaşılan görselde yalnız toplamlar ve kişinin sahibi olduğu nesnelerin başlıkları yer alır; başkalarının nesne başlıkları görsele girmez.
-- `OZ5` Ana sayfada biten dönemin Wrapped kartı, sonraki dönem boyunca görünür.
-- `OZ6` Wrapped görseli cihazda üretilir; sunucuda görsel saklanmaz (`§17`, dosya yükleme yok).
+- `OZ1` **Weekly summary:** completed routines, streaks, progress on goals, Work Session time per object and forgotten items.
+- `OZ2` **Wrapped:** a visual summary of the past week, month and year. Exported as a shareable image (ADR-0026).
+- `OZ3` Wrapped uses the same calculations as the weekly summary (`OZ1`): completed tasks and routines, the longest streak, progress on goals, Work Session time.
+- `OZ4` Wrapped contains only the person's own data and objects they can see (`V1`–`V12`). The shared image contains only totals and the titles of objects the person owns; other people's object titles do not go into the image.
+- `OZ5` The Wrapped card of the past period is visible on the home screen throughout the next period.
+- `OZ6` The Wrapped image is generated on the device; no image is kept on the server (`§17`, no file upload).
 
-## 12. Ek modüller
+## 12. Extra modules
 
-- `M1` Ek modüller çekirdek motorun üzerine kurulur. Kullanıcı veya takım bazında açılıp kapatılabilir. İleride ücretli paketlere dahil edilebilir.
-- `M2` İlk modül paketi:
-  - **Abonelik takibi:** Yenileme tarihleri, aylık veya yıllık tekrar ve hatırlatma. Abonelik ücreti bütçeye otomatik kayıt olarak düşer.
-  - **Aylık bütçe takibi:** "Sınırın altında kalmalı" yönünde bir takip. Kategori bazlı olabilir.
-- `M3` Sonraki modüller: kalori takibi, dizi/film takibi (arkadaşla ortak ilerleme), kitap ve kurs takibi, eşya takibi ("evde neyi nereye koydum").
+- `M1` Extra modules are built on the core engine. They can be turned on and off per user or team. They may later be included in paid packages.
+- `M2` First module package:
+  - **Subscription tracking:** renewal dates, monthly or yearly recurrence and reminders. A subscription's fee lands in the budget as an automatic entry.
+  - **Monthly budget tracking:** a tracker in the "should stay below a limit" direction. Can be per category.
+- `M3` Later modules: calorie tracking, series/film tracking (shared progress with a friend), book and course tracking, belongings tracking ("where did I put what at home").
 
-## 13. Hesap, mahremiyet ve yasal
+## 13. Account, privacy and legal
 
-- `HS1` Kayıt yöntemleri: e-posta + şifre, Google ile giriş, Apple ile giriş.
-- `HS2` **Hesap silme akışı:**
-  1. Kullanıcıya, sahibi olduğu ortak nesnelerin sahipliğini devretmesi veya ortaklıklardan çıkması için rehberlik edilir.
-  2. Kullanıcı bunları yapmazsa, **30 gün** sonra sahiplik en eski ortağa otomatik devredilir ve hesap silinir (KVKK/GDPR silme hakkı).
-- `HS3` Kullanıcı verilerini dışa aktarabilir (JSON ve Markdown).
-- `HS4` Ürün tıbbi kayıt sistemi değildir ve o şekilde konumlandırılmaz.
-- `HS5` Gizlilik politikası ve KVKK aydınlatma metni, kapalı betadan önce hazır olmalıdır.
-- `HS6` *(2026-12-06, sahip kararı, E7.7)* Ayarlar'da kullanıcı adı (`AK6`) ve şifre değiştirilebilir. Şifre değişince diğer oturumlar kapanır.
+- `HS1` Sign-up methods: e-mail + password, sign in with Google, sign in with Apple.
+- `HS2` **Account deletion flow:**
+  1. The user is guided to transfer ownership of the shared objects they own or to leave the shares.
+  2. If the user does not do this, after **30 days** ownership is transferred automatically to the oldest partner and the account is deleted (KVKK/GDPR right to erasure).
+- `HS3` The user can export their data (JSON and Markdown).
+- `HS4` The product is not a medical record system and is not positioned as one.
+- `HS5` The privacy policy and the KVKK information notice must be ready before the closed beta.
+- `HS6` *(2026-12-06, owner decision, E7.7)* The username (`AK6`) and password can be changed in Settings. When the password changes, the other sessions are closed.
 
-## 14. Bağlantı politikası (sadece çevrimiçi)
+## 14. Connection policy (online only)
 
-- `BP1` Uygulama açılırken bağlantı yoksa içeriğe girilmez. "Bağlantı yok" ekranı ve "Tekrar dene" butonu gösterilir. Önbellekten de bir şey gösterilmez.
-- `BP2` Uygulama açıkken bağlantı koparsa, ekranı kapatan bir katman çıkar ("Bağlantı koptu, yeniden bağlanılıyor…") ve hiçbir işlem yapılamaz. Bağlantı geldiğinde katman kalkar ve veriler tazelenir.
-- `BP3` Kopma anında gönderilmekte olan bir işlem sessizce kaybolmaz: ya onaylanır ya da "kaydedilemedi" hatası gösterilir. Formda yazılanlar korunur.
-- `BP4` Bir sayfada kopmadan hemen önce yazılan değişiklikler, bağlantı gelince otomatik olarak gönderilir.
-- `BP5` Bağlantı kontrolü saniye başı yapılmaz. Kontrol, işletim sistemi olayları, WebSocket canlılık sinyali ve başarısız istekler üzerinden yapılır.
+- `BP1` If there is no connection when the app opens, the content is not entered. A "No connection" screen and a "Try again" button are shown. Nothing is shown from a cache either.
+- `BP2` If the connection drops while the app is open, a layer covering the screen appears ("Connection lost, reconnecting…") and no action can be taken. When the connection returns the layer goes away and the data is refreshed.
+- `BP3` An action being sent at the moment of the drop is not silently lost: it is either confirmed or a "could not be saved" error is shown. What was typed in the form is kept.
+- `BP4` Changes typed on a page just before the drop are sent automatically when the connection returns.
+- `BP5` The connection is not checked every second. It is checked through operating system events, the WebSocket liveness signal and failed requests.
 
-## 15. Platformlar ve dağıtım
+## 15. Platforms and distribution
 
-- `PL1` *(2026-12-12, sahip kararı, ADR-0032)* Platformlar: **macOS, Windows, Android ve iOS**. Hepsi tek bir Rust + Slint kod tabanından çıkar; WebView ve tarayıcı motoru kullanılmaz. iOS **dağıtılmaz**, derlemeye ve dağıtıma hazır tutulur. **Linux ve web kapsam dışıdır.**
-  - Web uygulamasına yeni geliştirme yapılmaz ve yeni sürüm yayınlanmaz. Canlıdaki son sürüm, yeni uygulama hazır olup kullanıcılar geçene kadar açık kalır (T8.9.6).
-- `PL2` *(2026-12-12, sahip kararı)* Arayüz baştan dört platform için yazılır ve dar ekran, dokunma, klavye ve ekran okuyucu her ekranda birlikte ele alınır. Yeni uygulama, eskisinin karşıladığı her kuralı karşılamadan onun yerini almaz (T8.9.2).
-- `PL3` **Kapalı beta** eş-dost çevresiyle yapılır. *(2026-12-12)* Dağıtım için `.dmg` (macOS), `.exe` (Windows) ve `.apk` (Android) üretilir. Güncellemeler yeni paketle gelir: masaüstü kendini günceller, Android yeni paketi bulup kurulumu başlatır.
-  - Masaüstü paketlerinde Apple ve Windows kod imzası yoktur (ADR-0026). İşletim sistemi uyarıları kurulum notlarında anlatılır.
-- `PL4` Mağaza yayını yoktur: App Store yayını askıda, Play Store yayını yapılmaz (ADR-0026).
+- `PL1` *(2026-12-12, owner decision, ADR-0032)* Platforms: **macOS, Windows, Android and iOS**. All come from a single Rust + Slint code base; no WebView or browser engine is used. iOS is **not distributed**; it is kept ready to build and distribute. **Linux and the web are out of scope.**
+  - The web app gets no new development and no new version is published. The last version in production stays open until the new app is ready and users have moved (T8.9.6).
+- `PL2` *(2026-12-12, owner decision)* The interface is written for the four platforms from the start, and narrow screens, touch, keyboard and screen readers are handled together on every screen. The new app does not replace the old one before it meets every rule the old one meets (T8.9.2).
+- `PL3` The **closed beta** is run with friends and family. *(2026-12-12)* For distribution `.dmg` (macOS), `.exe` (Windows) and `.apk` (Android) are built. Updates come as new packages: the desktop updates itself, Android finds the new package and starts the installation.
+  - Desktop packages have no Apple or Windows code signature (ADR-0026). The operating system warnings are explained in the installation notes.
+- `PL4` There is no store release: the App Store release is on hold, there is no Play Store release (ADR-0026).
 
-## 16. Gelir modeli (taslak)
+## 16. Revenue model (draft)
 
-- `GM1` Freemium + abonelik. Ücretli paket adayları: ek modül paketleri, takım özellikleri, gelişmiş özetler ve istatistikler, ileride dosya yükleme kotası.
-- `GM2` **Kısıt:** Apple ve Google, uygulama içinde satılan dijital aboneliklerde kendi ödeme sistemlerinin kullanılmasını şart koşar. Bu yüzden mobilde mağaza içi satın alma (IAP) gerekir; masaüstünde ödeme sağlayıcı (Stripe vb.) kullanılabilir. Detaylar monetizasyon fazında netleşecek.
-- `GM3` Paket içerikleri ve fiyatlar henüz belirlenmedi.
+- `GM1` Freemium + subscription. Candidates for paid packages: extra module packages, team features, advanced summaries and statistics, later a file upload quota.
+- `GM2` **Constraint:** Apple and Google require their own payment systems for digital subscriptions sold inside the app. So in-app purchase (IAP) is needed on mobile; on the desktop a payment provider (Stripe etc.) can be used. Details will be settled in the monetization phase.
+- `GM3` Package contents and prices are not decided yet.
 
-## 17. Kapsam dışı ve backlog
+## 17. Out of scope and backlog
 
-**Kapsam dışı (kararlaştırıldı):**
-- Çevrimdışı kullanım (`BP1`–`BP5`).
-- Yapay zekâ özellikleri: maliyet nedeniyle şimdilik yok.
-- Dosya, ses ve fotoğraf yükleme: embed ile çözülür.
-- Tıbbi kayıt kullanımı.
+**Out of scope (decided):**
+- Offline use (`BP1`–`BP5`).
+- AI features: not for now, because of cost.
+- File, audio and photo upload: solved with embeds.
+- Use as a medical record.
 
-**Backlog (sonraki fazlar):**
-- Notion'dan tek yönlü içe aktarma (Notion → uygulama).
-- Google ve Apple Takvim ile iki yönlü entegrasyon.
-- Doğal dille nesne oluşturma.
-- Kotalı dosya yükleme (ücretli).
-- Zanzibar tabanlı yetki servisine geçiş (sadece ölçek gerektirirse).
-- Todoist, Habitica ve benzeri uygulamalardan içe aktarma.
+**Backlog (later phases):**
+- One-way import from Notion (Notion → app).
+- Two-way integration with Google and Apple Calendar.
+- Creating objects with natural language.
+- File upload with a quota (paid).
+- Moving to a Zanzibar-based permission service (only if scale requires it).
+- Import from Todoist, Habitica and similar apps.

@@ -1,726 +1,726 @@
-# Mimari Karar Kayıtları (ADR)
+# Architecture Decision Records (ADR)
 
-> Her kararın kaydı burada tutulur. Bir karar değiştirilecekse eski kayıt silinmez: durumu **Geçersiz (yerine ADR-XXXX)** olarak işaretlenir ve yeni bir kayıt eklenir.
-> Format: Bağlam → Karar → Sonuçlar → Değerlendirilen alternatifler.
+> Every decision is recorded here. If a decision is to change, the old record is not deleted: its status is marked **Superseded (by ADR-XXXX)** and a new record is added.
+> Format: Context → Decision → Consequences → Alternatives considered.
 
 ---
 
-## ADR-0001 · Tek workspace, etiket bazlı ayrım
-**Durum:** Kabul · 2026-11-21
+## ADR-0001 · One workspace, separation by tags
+**Status:** Accepted · 2026-11-21
 
-- **Bağlam:** Kullanıcının kişisel, arkadaşla ortak ve takım nesneleri var. Bunları ayrı workspace'lere bölmek, kontrolü tek bir yerde toplama amacıyla çelişiyor.
-- **Karar:** Tek bir workspace olacak. Ayrım şu araçlarla yapılacak:
-  - kişisel ve takım etiketleri,
-  - arkadaş ve takım filtreleri,
-  - kayıtlı görünümler.
+- **Context:** The user has personal objects, objects shared with friends and team objects. Splitting them into separate workspaces contradicts the aim of keeping control in one place.
+- **Decision:** There will be a single workspace. Separation is done with:
+  - personal and team tags,
+  - friend and team filters,
+  - saved views.
   
-  Takım etiketleri ayrı listelerde değil, renk ve stil ile ayrışır.
-- **Sonuçlar:** Görünürlük, workspace sınırlarına değil nesne bazlı yetki modeline dayanmak zorunda (ADR-0004). Takım ayarları bir workspace değil, bir ayarlar ekranı olacak.
-- **Alternatifler:** Ayrı workspace'ler. Bağlamı böldüğü için reddedildi.
+  Team tags are distinguished by color and style, not in separate lists.
+- **Consequences:** Visibility must rest on an object-based permission model, not on workspace boundaries (ADR-0004). Team settings will be a settings screen, not a workspace.
+- **Alternatives:** Separate workspaces. Rejected because they split context.
 
-## ADR-0002 · Hibrit stack: Expo + react-native-web arayüz, Tauri masaüstü, Rust sunucu
-**Durum:** Kabul · 2026-11-21  
-**Kısmen geçersiz (yerine ADR-0032)** · 2026-12-12: arayüz (Expo + react-native-web), masaüstü (Tauri) ve TypeScript tip paylaşımı (`ts-rs`) maddeleri geçersizdir. Sunucunun Rust (axum, sqlx, PostgreSQL) olması geçerlidir.
+## ADR-0002 · Hybrid stack: Expo + react-native-web interface, Tauri desktop, Rust server
+**Status:** Accepted · 2026-11-21  
+**Partly superseded (by ADR-0032)** · 2026-12-12: the items about the interface (Expo + react-native-web), the desktop (Tauri) and TypeScript type sharing (`ts-rs`) are superseded. The server being Rust (axum, sqlx, PostgreSQL) still stands.
 
-- **Bağlam:** Hedef platformlar web, masaüstü, iOS ve Android. Her platform için ayrı kod yazılmak istenmiyor. Performans önemli ve Rust tercih ediliyor. Ancak saf Rust arayüz kütüphaneleri (Dioxus, Slint vb.) mobilde ve zengin metin editöründe henüz olgun değil.
-- **Karar:**
-  - Arayüz: Expo (React Native) + react-native-web ile tek kod tabanı.
-  - Masaüstü: Web çıktısı Tauri 2 ile paketlenir.
-  - Sunucu: Rust (axum, sqlx, PostgreSQL).
-  - Tip paylaşımı: TypeScript tipleri Rust'tan `ts-rs` ile üretilir.
-- **Sonuçlar:**
-  - Rust, en çok değer kattığı yerde kullanılıyor: sunucu, yetki ve ilerleme hesapları, CRDT sunucusu ve masaüstü kabuğu.
-  - Arayüz React ekosisteminin genişliğinden yararlanıyor.
-  - Bedeli: Rust'ta bazı hazır paketler yok (kimlik doğrulama, iş kuyruğu), bunları kendimiz yazacağız.
-- **Alternatifler:**
-  - Saf Rust arayüz: olgunluk eksikliği nedeniyle reddedildi.
-  - Flutter: TS/Rust ekosisteminin dışında kaldığı ve CRDT desteği zayıf olduğu için reddedildi.
-  - Tamamen TypeScript (Node backend): Rust tercihi ve tip güvenliği nedeniyle reddedildi.
-  - Electron: Tauri daha hafif olduğu için reddedildi.
+- **Context:** The target platforms are web, desktop, iOS and Android. We do not want separate code per platform. Performance matters and Rust is preferred. But pure Rust UI libraries (Dioxus, Slint etc.) are not yet mature on mobile and for a rich text editor.
+- **Decision:**
+  - Interface: one code base with Expo (React Native) + react-native-web.
+  - Desktop: the web output is packaged with Tauri 2.
+  - Server: Rust (axum, sqlx, PostgreSQL).
+  - Type sharing: TypeScript types are generated from Rust with `ts-rs`.
+- **Consequences:**
+  - Rust is used where it adds the most value: the server, permission and progress calculations, the CRDT server and the desktop shell.
+  - The interface benefits from the breadth of the React ecosystem.
+  - The price: some ready-made packages are missing in Rust (authentication, job queue); we will write them ourselves.
+- **Alternatives:**
+  - Pure Rust interface: rejected for lack of maturity.
+  - Flutter: rejected because it is outside the TS/Rust ecosystem and its CRDT support is weak.
+  - All TypeScript (Node backend): rejected because of the preference for Rust and type safety.
+  - Electron: rejected because Tauri is lighter.
 
-## ADR-0003 · Sadece çevrimiçi
-**Durum:** Kabul · 2026-11-21
+## ADR-0003 · Online only
+**Status:** Accepted · 2026-11-21
 
-- **Bağlam:** Çevrimdışı düzenleme ve sonradan birleştirme, senkronizasyon çatışmaları ve yüksek geliştirme maliyeti getiriyor.
-- **Karar:**
-  - Bağlantı yoksa uygulama açılmaz.
-  - Bağlantı koparsa uygulama kilitlenir.
-  - Mutasyonlar idempotent yapılır.
-  - Otomatik çevrimdışı kuyruk olmaz.
-  - Bağlantı kontrolü saniye başı yapılmaz; işletim sistemi olayları, WS ping'i ve başarısız istekler kullanılır.
-- **Sonuçlar:** Çevrimdışı senkronizasyonla ilgili sorunların (çatışma, erişimi kaldırılmış birinin çevrimdışı düzenlemesi vb.) tamamı ortadan kalkar. Yjs yine de kullanılır, ama amacı **eşzamanlı çevrimiçi düzenlemede** veri kaybını önlemek.
-- **Alternatifler:**
-  - Tam çevrimdışı çalışma (local-first): maliyetli olduğu için reddedildi.
-  - Salt okunur önbellek: kullanıcının internet var sanıp yanılmasına yol açacağı için reddedildi.
+- **Context:** Offline editing and merging later bring sync conflicts and a high development cost.
+- **Decision:**
+  - Without a connection the app does not open.
+  - If the connection drops, the app locks.
+  - Mutations are made idempotent.
+  - There is no automatic offline queue.
+  - The connection is not checked every second; operating system events, the WS ping and failed requests are used.
+- **Consequences:** All problems of offline sync (conflicts, offline edits by someone whose access was removed etc.) disappear. Yjs is still used, but its purpose is to prevent data loss in **concurrent online editing**.
+- **Alternatives:**
+  - Full offline operation (local-first): rejected as costly.
+  - Read-only cache: rejected because it would mislead users into thinking they are online.
 
-## ADR-0004 · Yetki: Postgres'te Zanzibar tarzı ilişkiler + türetilmiş erişim önbelleği
-**Durum:** Kabul · 2026-11-21
+## ADR-0004 · Permissions: Zanzibar-style relations in Postgres + derived access cache
+**Status:** Accepted · 2026-11-21
 
-- **Bağlam:**
-  - Görünürlük, birbirine zincirlenen ilişkilerle belirleniyor: sahip, üye, takım rolü, defter üyeliği, bağlantı yoluyla miras.
-  - Listeleme ve arama sorgularının hızlı olması gerekiyor.
-  - Ayrı bir yetki servisi (SpiceDB/OpenFGA) şu an gereksiz işletme yükü getirir.
-- **Karar:**
-  - Erişimi etkileyen ilişkiler `access_relations` tablosunda, tuple formatında tutulur. Bu tablo tek doğruluk kaynağıdır.
-  - Etkin yetkiler `item_access` tablosunda önceden hesaplanmış olarak tutulur.
-  - Erişim hesaplaması saf bir fonksiyondur.
-  - Tüm yetki kontrolleri `PermissionService` arayüzünden geçer.
-- **Sonuçlar:**
-  - Listeleme sorguları basit bir JOIN ile yapılır.
-  - "Bunu neden görüyorum?" ve önizleme özellikleri doğal olarak sağlanır.
-  - Ölçek gerektirirse SpiceDB'ye geçiş birkaç haftalık iştir: tuple'lar kopyalanır ve arayüzün arkasındaki implementasyon değiştirilir.
-- **Alternatifler:**
-  - Şimdiden SpiceDB: erken bir karmaşıklık getirdiği için reddedildi.
-  - Postgres RLS: zincirli miras kurallarını RLS ile yazmak zor olduğu için reddedildi.
+- **Context:**
+  - Visibility is decided by chained relations: owner, member, team role, notebook membership, inheritance through links.
+  - Listing and search queries must be fast.
+  - A separate permission service (SpiceDB/OpenFGA) would add unnecessary operational load now.
+- **Decision:**
+  - Relations that affect access are kept in the `access_relations` table in tuple format. This table is the single source of truth.
+  - Effective permissions are kept precomputed in the `item_access` table.
+  - Access computation is a pure function.
+  - All permission checks go through the `PermissionService` interface.
+- **Consequences:**
+  - Listing queries are a simple JOIN.
+  - "Why am I seeing this?" and previews come naturally.
+  - If scale requires it, moving to SpiceDB is a few weeks of work: copy the tuples and replace the implementation behind the interface.
+- **Alternatives:**
+  - SpiceDB right away: rejected as premature complexity.
+  - Postgres RLS: rejected because chained inheritance rules are hard to write with RLS.
 
-## ADR-0005 · Defterlerde CRDT: Yjs (istemci) + yrs (sunucu)
-**Durum:** Kabul · 2026-11-21  
-**Kısmen geçersiz (yerine ADR-0032)** · 2026-12-12: yalnız istemcideki editör seçimi (TipTap + Yjs) geçersizdir; yeni istemcide belge `yrs` ile tutulur. CRDT kararı, sunucu, saklama ve sürümlenen sayfa şeması geçerlidir.
+## ADR-0005 · CRDT in notebooks: Yjs (client) + yrs (server)
+**Status:** Accepted · 2026-11-21  
+**Partly superseded (by ADR-0032)** · 2026-12-12: only the choice of editor on the client (TipTap + Yjs) is superseded; in the new client the document is kept with `yrs`. The CRDT decision, the server, storage and the versioned page schema still stand.
 
-- **Bağlam:** Birden fazla kişinin aynı sayfayı aynı anda düzenlemesi sırasında veri kaybı olmamalı.
-- **Karar:**
-  - Editör: TipTap + Yjs.
-  - Sunucu: yrs ile y-sync protokolü.
-  - Güncellemeler sadece ekleme şeklinde (append-only) saklanır, periyodik olarak snapshot alınır.
-  - Süreç sayfasına sunucu tarafından satır eklenebilir.
-- **Sonuçlar:**
-  - Karakter düzeyinde birleştirme yapılır ve veri kaybı olmaz.
-  - Sürüm geçmişi elde edilir.
-  - Editör şemasının sürümlenmesi gerekir.
-- **Alternatifler:**
-  - Operational Transformation (OT): sunucu tarafı karmaşıklığı nedeniyle reddedildi.
-  - Kilitleme veya "çakışan kopya" üretmek: kullanıcı deneyimini bozduğu için reddedildi.
-  - Liveblocks gibi yönetilen servisler: maliyet ve bağımlılık nedeniyle reddedildi.
+- **Context:** There must be no data loss while several people edit the same page at the same time.
+- **Decision:**
+  - Editor: TipTap + Yjs.
+  - Server: the y-sync protocol with yrs.
+  - Updates are stored append-only, with periodic snapshots.
+  - The server can add lines to a process page.
+- **Consequences:**
+  - Merging happens at character level and no data is lost.
+  - We get version history.
+  - The editor schema must be versioned.
+- **Alternatives:**
+  - Operational Transformation (OT): rejected because of server-side complexity.
+  - Locking or producing "conflicting copies": rejected because they spoil the user experience.
+  - Managed services such as Liveblocks: rejected because of cost and dependency.
 
-## ADR-0006 · Takip motoru çekirdekte
-**Durum:** Kabul · 2026-11-21
+## ADR-0006 · The tracker engine is in the core
+**Status:** Accepted · 2026-11-21
 
-- **Bağlam:** Rutinler, görevler, hedefler ve ek modüllerin hepsi "sayılarla ilerleme" kavramına dayanıyor. Her biri için ayrı hesap mantığı yazmak spagetti koda yol açar.
-- **Karar:**
-  - Tek bir takip motoru olacak. Takip; birim, hedef değer, dönem, toplama yöntemi ve yön alanlarından oluşur. Takibe girilen değerler kayıt olarak tutulur.
-  - İlerlemeye katkı veren her nesne türü `ProgressProvider` arayüzünü uygular.
-  - Kayıt notları süreç sayfasında yaşar (tek kaynak).
-  - Pazarlamada "tracker" kelimesi kullanılmaz, bunun yerine modüller sunulur.
-- **Sonuçlar:** Yeni bir takip modülü, sadece bir takip şablonu ve bir arayüzden oluşur. Hedef hesabı tek bir yerde yaşar.
-- **Alternatifler:** Her modülün kendi ilerleme hesabı: tekrarlı kod ve tutarsızlık nedeniyle reddedildi.
+- **Context:** Routines, tasks, goals and extra modules all rest on the idea of "progress in numbers". Writing separate calculation logic for each leads to spaghetti code.
+- **Decision:**
+  - There will be a single tracker engine. A tracker is made of unit, target value, period, aggregation and direction. Values entered into a tracker are kept as entries.
+  - Every object kind that contributes to progress implements the `ProgressProvider` interface.
+  - Entry notes live on the process page (single source).
+  - Marketing does not use the word "tracker"; modules are presented instead.
+- **Consequences:** A new tracker module is just a tracker template and an interface. The goal calculation lives in one place.
+- **Alternatives:** Each module with its own progress calculation: rejected because of duplicated code and inconsistency.
 
-## ADR-0007 · Modüler monolit ve katı modül sınırları
-**Durum:** Kabul · 2026-11-21
+## ADR-0007 · Modular monolith and strict module boundaries
+**Status:** Accepted · 2026-11-21
 
-- **Bağlam:** Ürün ERP ve SaaS gibi modüler büyüyecek. Ekip küçük ve mikroservislerin işletme maliyeti yüksek.
-- **Karar:**
-  - Tek bir sunucu süreci çalışır, her domain modülü ayrı bir crate'tir.
-  - Bir modül başka bir modülün tablolarına erişemez.
-  - Modüller arası iletişim, servis arayüzleri ve outbox tabanlı domain olaylarıyla yapılır.
-  - İstemci tarafında da `features/*` klasörleri arasında import kısıtı vardır.
-- **Sonuçlar:** Kod tabanı modül modül anlaşılabilir kalır. İleride bir modül gerekirse ayrı bir servise çıkarılabilir.
-- **Alternatifler:** Mikroservisler (erken) ve sınırsız monolit (spagetti riski) reddedildi.
+- **Context:** The product will grow modularly, like ERP and SaaS products. The team is small and the operational cost of microservices is high.
+- **Decision:**
+  - A single server process runs; every domain module is a separate crate.
+  - A module cannot reach another module's tables.
+  - Modules talk through service interfaces and outbox-based domain events.
+  - On the client side, too, there is an import restriction between the `features/*` folders.
+- **Consequences:** The code base stays understandable module by module. A module can later be split into a separate service if needed.
+- **Alternatives:** Microservices (premature) and an unbounded monolith (risk of spaghetti) were rejected.
 
-## ADR-0008 · Tekrar kuralları RRULE ile; tekrarlar saklanmaz
-**Durum:** Kabul · 2026-11-21
+## ADR-0008 · Recurrence with RRULE; occurrences are not stored
+**Status:** Accepted · 2026-11-21
 
-- **Karar:**
-  - Tekrar kuralları RFC 5545 RRULE formatında tutulur.
-  - Plan değişiklikleri için kurallar sürümlenir (`routine_schedules`).
-  - Tekrar tarihleri ihtiyaç anında hesaplanır; veritabanında sadece tamamlamalar (kayıtlar) saklanır.
-  - Her rutinin kendi saat dilimi vardır.
-- **Sonuçlar:**
-  - Plan değiştiğinde geçmiş bozulmaz.
-  - Veritabanında milyonlarca boş tekrar satırı birikmez.
-  - Tekrar hesapları saf fonksiyonlar olduğu için kolayca test edilir.
+- **Decision:**
+  - Recurrence rules are kept in RFC 5545 RRULE format.
+  - Rules are versioned for plan changes (`routine_schedules`).
+  - Occurrence dates are computed when needed; only completions (entries) are stored in the database.
+  - Every routine has its own time zone.
+- **Consequences:**
+  - The past is not broken when the plan changes.
+  - Millions of empty occurrence rows do not pile up in the database.
+  - Occurrence calculations are pure functions, so they are easy to test.
 
-## ADR-0009 · Redis yok: Postgres tabanlı iş kuyruğu ve LISTEN/NOTIFY
-**Durum:** Kabul · 2026-11-21
+## ADR-0009 · No Redis: a Postgres-based job queue and LISTEN/NOTIFY
+**Status:** Accepted · 2026-11-21
 
-- **Bağlam:** Sistemde olabildiğince az sayıda servis olsun isteniyor ve şu anki ölçek küçük.
-- **Karar:**
-  - Arka plan işleri, `FOR UPDATE SKIP LOCKED` ile çalışan Postgres tabanlı bir iş tablosundan yürütülür.
-  - Birden fazla sunucu örneği arasında olay yayını Postgres `LISTEN/NOTIFY` ile yapılır.
-- **Sonuçlar:** İşletilecek tek veri servisi Postgres olur. Yük artarsa ileride Redis veya NATS eklenebilir.
+- **Context:** We want as few services as possible in the system, and the current scale is small.
+- **Decision:**
+  - Background jobs run from a Postgres-based job table worked with `FOR UPDATE SKIP LOCKED`.
+  - Events are spread between server instances with Postgres `LISTEN/NOTIFY`.
+- **Consequences:** Postgres is the only data service to operate. If the load grows, Redis or NATS can be added later.
 
-## ADR-0010 · Hedef ilerlemesi: ağırlıklı ortalama, "gerçekleşen + tempo" birlikte
-**Durum:** Kabul · 2026-11-21
+## ADR-0010 · Goal progress: weighted average, "actual + pace" together
+**Status:** Accepted · 2026-11-21
 
-- **Karar:**
-  - `R = Σw·r / Σw` ve `Tempo = R / E` (formüller ARCHITECTURE §7).
-  - Rutinler hedefe sadece tarih kesişimi içindeki tekrarlarla katkı verir.
-  - Günlük katkı hedefle sınırlanır (hedefin üstüne çıkmak başka günü kapatmaz). Kısmi günler sayılır.
-  - Streak sadece tam tamamlanan tekrarlarla ilerler.
-- **Sonuçlar:** Hedef ilerlemesi doğru, açıklanabilir ve motive edici olur. Tempo göstergesi, henüz başlamamış rutinlerin hedefi düşük gösterip kullanıcının moralini bozmasını engeller.
+- **Decision:**
+  - `R = Σw·r / Σw` and `Pace = R / E` (formulas in ARCHITECTURE §7).
+  - Routines contribute to a goal only with occurrences inside the date intersection.
+  - The daily contribution is capped by the target (going over the target does not cover another day). Partial days count.
+  - The streak advances only with fully completed occurrences.
+- **Consequences:** Goal progress is correct, explainable and motivating. The pace indicator keeps routines that have not started yet from making the goal look low and hurting the user's morale.
 
-## ADR-0011 · Defter → Sayfa; iki sahiplik türü
-**Durum:** Kabul · 2026-11-21
+## ADR-0011 · Notebook → Page; two kinds of ownership
+**Status:** Accepted · 2026-11-21
 
-- **Bağlam:** Notların dağınıklığı ve paylaşımla ilgili mahremiyet sorunları.
-- **Karar:**
-  - Notlar "Defterler" olarak yeniden yapılandırılır: Defter → Sayfa.
-  - Sahiplik türleri **kişisel** (arkadaşlarla paylaşılabilir) ve **takım** olmak üzere ikidir. Ayrı bir "ortak defter" türü yoktur.
-  - Düzenleme yetkisi sahiplik değildir. Bağlama, üye ekleme ve silme yetkileri sadece sahipte vardır.
-  - Gizli bağlantıların varlığı hiçbir şekilde gösterilmez.
-- **Sonuçlar:** Paylaşımın büyük kısmı defter düzeyinde, açık ve görünür şekilde olur. Sayfa düzeyinde miras yoluyla gelen erişim istisna olarak kalır ve öncesinde uyarı gösterilir.
-- **Alternatifler:** Ayrı bir ortak defter türü. Paylaşım sırasında sayfaları taşımayı gerektireceği için reddedildi.
+- **Context:** Scattered notes and privacy problems around sharing.
+- **Decision:**
+  - Notes are restructured as "Notebooks": Notebook → Page.
+  - There are two kinds of ownership: **personal** (can be shared with friends) and **team**. There is no separate "shared notebook" kind.
+  - Editing permission is not ownership. Only the owner can link, add members and delete.
+  - The existence of hidden links is never shown.
+- **Consequences:** Most sharing happens at notebook level, openly and visibly. Access inherited at page level stays an exception and is preceded by a warning.
+- **Alternatives:** A separate shared notebook kind. Rejected because it would require moving pages when sharing.
 
-## ADR-0012 · Önce web, ama baştan mobile hazır
-**Durum:** Kabul · 2026-11-21  
-**Kısmen geçersiz (yerine ADR-0032)** · 2026-12-12: önce web ve React Native bileşenleri maddeleri geçersizdir. **Hover'a bağlı etkileşim kullanılmaması geçerlidir** (PRD `UX1`, `UX14`).
+## ADR-0012 · Web first, but ready for mobile from the start
+**Status:** Accepted · 2026-11-21  
+**Partly superseded (by ADR-0032)** · 2026-12-12: the items about web first and React Native components are superseded. **Not using hover-dependent interaction still stands** (PRD `UX1`, `UX14`).
 
-- **Karar:**
-  - Geliştirme ve test büyük ölçüde web üzerinde yapılır, ancak arayüz baştan React Native bileşenleriyle yazılır.
-  - Sadece DOM'da çalışan kütüphaneler ve hover'a bağlı etkileşimler kullanılmaz.
-  - Her epic sonunda iOS simülatöründe kısa bir doğrulama yapılır.
-- **Sonuçlar:** Mobile geçerken arayüzü yeniden yazmak gerekmez.
+- **Decision:**
+  - Development and testing happen mostly on the web, but the interface is written with React Native components from the start.
+  - DOM-only libraries and hover-dependent interactions are not used.
+  - At the end of every epic there is a short check in the iOS simulator.
+- **Consequences:** No interface rewrite is needed when moving to mobile.
 
-## ADR-0013 · Dosya yükleme yok; embed
-**Durum:** Kabul · 2026-11-21
+## ADR-0013 · No file upload; embeds
+**Status:** Accepted · 2026-11-21
 
-- **Karar:**
-  - Sayfalarda YouTube, Google Drive, Spotify, SoundCloud embed'leri ve link önizlemesi desteklenir.
-  - Kullanıcıların dosya yüklemesine izin verilmez.
-- **Sonuçlar:** Depolama maliyeti ve yükleme sırasında güvenlik taraması yükü oluşmaz. İleride kotalı dosya yükleme ücretli bir özellik olabilir.
+- **Decision:**
+  - Pages support YouTube, Google Drive, Spotify and SoundCloud embeds and link previews.
+  - Users are not allowed to upload files.
+- **Consequences:** No storage cost and no burden of security scanning uploads. A file upload with a quota may later be a paid feature.
 
-## ADR-0014 · Kişisel kanban; görev ilerlemesi alt kırılımlardan hesaplanır
-**Durum:** Kabul · 2026-11-21
+## ADR-0014 · Personal kanban; task progress is calculated from sub-items
+**Status:** Accepted · 2026-11-21
 
-- **Karar:**
-  - Kanban sütunları ve görevlerin bu sütunlardaki yeri her kullanıcı için ayrıdır.
-  - Görevin gerçek ilerlemesi sadece alt kırılımlardan hesaplanır.
-  - Her görevin en az bir alt kırılımı olmak zorundadır; alt kırılım eklenmezse görev başlığıyla otomatik oluşturulur.
-  - Birden fazla kişiye atanmış bir alt kırılımı, atananlardan biri işaretlediğinde tamamlanmış olur.
-- **Sonuçlar:** Görevler hedeflere her zaman sayısal katkı verir. Bir kullanıcının panosunu düzenlemesi diğer kullanıcıları etkilemez.
+- **Decision:**
+  - Kanban columns and the place of tasks in them are separate for every user.
+  - A task's real progress is calculated only from its sub-items.
+  - Every task must have at least one sub-item; if none is added, one is created automatically from the task's title.
+  - A sub-item assigned to several people is completed when one of the assignees checks it.
+- **Consequences:** Tasks always contribute numerically to goals. One user arranging their board does not affect other users.
 
-## ADR-0015 · Work Session hiçbir şeyi tamamlamaz; ortak timer, kişisel log
-**Durum:** Kabul · 2026-11-21
+## ADR-0015 · Work Session completes nothing; shared timer, personal log
+**Status:** Accepted · 2026-11-21
 
-- **Karar:**
-  - Work Session bağımsız bir modüldür.
-  - Dilimler isteğe bağlı olarak bir nesneye bağlanır.
-  - Süreler sadece istatistik olarak saklanır, hiçbir nesneyi kendiliğinden tamamlamaz.
-  - Ortak oturumda timer durumunu sunucu tutar, bağlı nesneyi her katılımcı kendisi seçer.
+- **Decision:**
+  - Work Session is an independent module.
+  - Slices are optionally linked to an object.
+  - Durations are stored only as statistics and never complete an object by themselves.
+  - In a shared session the server keeps the timer state; every participant chooses the linked object themselves.
 
-## ADR-0016 · Kimlik doğrulama: kendi implementasyonumuz
-**Durum:** Kabul · 2026-11-21
+## ADR-0016 · Authentication: our own implementation
+**Status:** Accepted · 2026-11-21
 
-- **Karar:**
-  - Şifreler argon2id ile hash'lenir.
-  - Oturum token'ları opaktır ve veritabanında hash'li saklanır.
-  - OAuth ile Google ve Apple girişi desteklenir.
-  - Web'de cookie, mobil ve masaüstünde Bearer token kullanılır.
-- **Sonuçlar:** Harici bir servise bağımlılık ve kullanıcı başı ücret oluşmaz. Bu alan güvenlik açısından kritik olduğu için yoğun şekilde test edilmelidir.
-- **Alternatifler:**
-  - Clerk/Auth0: maliyet ve bağımlılık nedeniyle reddedildi.
-  - Keycloak/Zitadel: ayrı bir servisi işletme yükü nedeniyle reddedildi. Gerekirse yeniden değerlendirilebilir.
+- **Decision:**
+  - Passwords are hashed with argon2id.
+  - Session tokens are opaque and stored hashed in the database.
+  - Google and Apple sign-in are supported with OAuth.
+  - Cookies on the web, Bearer tokens on mobile and desktop.
+- **Consequences:** No dependency on an external service and no per-user fee. Since this area is security critical, it must be tested heavily.
+- **Alternatives:**
+  - Clerk/Auth0: rejected because of cost and dependency.
+  - Keycloak/Zitadel: rejected because of the burden of operating a separate service. Can be reconsidered if needed.
 
-## ADR-0017 · Stil: NativeWind + kendi bileşen kütüphanemiz
-**Durum:** Kabul · 2026-11-21  
-**Geçersiz (yerine ADR-0032)** · 2026-12-12: stil ve bileşenler Slint'te kurulur. Takım renginin tema üzerinden verilmesi ilkesi yeni tasarım sistemine taşınır. Eski istemci kaldırılana kadar (T8.9.7) onun kodu için geçerli kalır.
+## ADR-0017 · Styling: NativeWind + our own component library
+**Status:** Accepted · 2026-11-21  
+**Superseded (by ADR-0032)** · 2026-12-12: styling and components are built in Slint. The principle of giving the team color through the theme moves to the new design system. It stays valid for the old client's code until it is removed (T8.9.7).
 
-- **Karar:**
-  - Stil için Tailwind tabanlı NativeWind kullanılır.
-  - Tasarım token'ları ve bileşenler `packages/ui` altında tutulur.
-  - Takım renkleri tema değişkenleriyle verilir.
-- **Alternatifler:** Tamagui (daha karmaşık kurulum gerektirdiği için reddedildi), StyleSheet (tema yönetimi zahmetli olduğu için reddedildi).
+- **Decision:**
+  - Tailwind-based NativeWind is used for styling.
+  - Design tokens and components are kept under `packages/ui`.
+  - Team colors are given through theme variables.
+- **Alternatives:** Tamagui (rejected because its setup is more complex), StyleSheet (rejected because theme management is cumbersome).
 
-## ADR-0018 · Kanban sürükle-bırak: Gesture Handler + Reanimated üzerinde ince bir katman
-**Durum:** Kabul · 2026-11-22 (spike T0.6.1)  
-**Kısmen geçersiz (yerine ADR-0032)** · 2026-12-12: Gesture Handler ve Reanimated katmanı geçersizdir. Taşıma kararlarının saf fonksiyonlarda olması, 250 ms uzun basma, kenarda otomatik kaydırma ve "sütuna taşı" alternatifi yeni istemcide de aranır (T8.1.5, T8.5.1).
+## ADR-0018 · Kanban drag and drop: a thin layer over Gesture Handler + Reanimated
+**Status:** Accepted · 2026-11-22 (spike T0.6.1)  
+**Partly superseded (by ADR-0032)** · 2026-12-12: the Gesture Handler and Reanimated layer is superseded. Move decisions in pure functions, a 250 ms long press, automatic scrolling at the edge and the "move to column" alternative are required in the new client too (T8.1.5, T8.5.1).
 
-- **Bağlam:** Kişisel kanban (PRD `G6`) hem sütun içinde sıralama hem de sütunlar arası taşıma gerektiriyor. Aynı kod web'de (react-native-web) ve iOS'ta çalışmalı; sadece DOM'da çalışan kütüphaneler yasak (ADR-0012). ARCHITECTURE §18 bunu bilinen risk olarak işaretlemişti.
-- **Karar:**
-  - Hazır bir kanban/sürükle-bırak kütüphanesi kullanılmaz. `react-native-gesture-handler` (3.x, hook API: `usePanGesture`) ve `react-native-reanimated` (4.x) üzerinde ince, kendi katmanımız yazılır.
-  - **Karar mantığı saf fonksiyonlardadır** (`apps/client/src/lib/dnd/board.ts`): bırakma hedefi (`dropTarget`), taşıma (`moveCard`), etkisiz bırakma (`isNoOp`), gösterge konumu (`indicatorPosition`). Birim testleriyle güvence altındadır; testler rastgele 500 taşımada kartların kaybolmadığını ve sıranın korunduğunu doğrular.
-  - **Etkileşim:**
-    - Dokunmatikte kart 250 ms basılı tutunca kalkar; böylece sütunlar normal kaydırmayla kayar.
-    - Web'de fareyle birkaç piksel sürükleyince kart kalkar.
-    - Kalkan kart, sütun kaydırma alanlarına kırpılmaması için panonun kökünde bir katmanda çizilir ve UI thread'de parmağı izler.
-    - Kartın konumu ve sütun dikdörtgenleri sürükleme başlarken `measureInWindow` ile ölçülür. Bırakma hedefi hem hareket sırasında hem de bırakılan son noktadan hesaplanır; ölçüm bitmeden biten hızlı sürüklemelerde bırakma işlemi ölçümü bekler.
-- **Sonuçlar:**
-  - Prototip (`app/dev/kanban.tsx`, sadece geliştirme modunda) web'de ve iOS simülatöründe çalıştı: sütun içi sıralama ve sütunlar arası taşıma doğru konuma düşüyor.
-  - Bağımlılık: `react-native-gesture-handler` eklendi ve kök layout `GestureHandlerRootView` ile sarıldı. Native modül olduğu için dev client yeniden derlenir.
-  - T2.1.5 (kanban görünümü) bu katmanı kullanır. Prototipte olmayan ve T2.1.5'te yapılacaklar:
-    - sürüklerken kenara gelince sütunun ve panonun otomatik kaydırılması,
-    - uzun sütunlar için sanallaştırma (virtualization) ve buna uygun ölçüm,
-    - erişilebilirlik alternatifi: ekran okuyucu ve klavye için "sütuna taşı" menüsü,
-    - mobilde dokunsal geri bildirim (haptics).
-  - Sunucuda kart sırası için kesirli sıralama anahtarı (fractional index) T2.1.5'te kararlaştırılır.
-- **Alternatifler:**
-  - `react-native-reanimated-dnd`: Draggable/Droppable ve tek liste sıralaması sunuyor ama sütunlar arası sıralı bırakma (ekleme konumu) yok; kanban için sütun başına ayrı bırakma alanları ve konum hesabını yine bizim yazmamız gerekirdi.
-  - `react-native-sortables`: tek konteyner içinde güçlü, ama sütunlar arası taşıma o sürümde birinci sınıf desteklenmiyordu.
-  - `react-native-draggable-flatlist`: yalnızca tek dikey liste.
-  - `@dnd-kit` ve benzerleri: yalnızca DOM (ADR-0012 gereği reddedildi).
+- **Context:** The personal kanban (PRD `G6`) needs both ordering within a column and moving between columns. The same code must run on the web (react-native-web) and on iOS; DOM-only libraries are forbidden (ADR-0012). ARCHITECTURE §18 had marked this as a known risk.
+- **Decision:**
+  - No ready-made kanban/drag-and-drop library is used. A thin layer of our own is written over `react-native-gesture-handler` (3.x, hook API: `usePanGesture`) and `react-native-reanimated` (4.x).
+  - **The decision logic is in pure functions** (`apps/client/src/lib/dnd/board.ts`): the drop target (`dropTarget`), moving (`moveCard`), a drop with no effect (`isNoOp`), the indicator position (`indicatorPosition`). Unit tests guard them; the tests verify that over 500 random moves no card is lost and the order is kept.
+  - **Interaction:**
+    - On touch a card lifts after being held for 250 ms; so columns still scroll normally.
+    - On the web a card lifts after dragging a few pixels with the mouse.
+    - The lifted card is drawn in a layer at the root of the board so the column scroll areas do not clip it, and it follows the finger on the UI thread.
+    - The card's position and the column rectangles are measured with `measureInWindow` when the drag starts. The drop target is calculated both during the move and from the final release point; for fast drags that end before measuring finishes, the drop waits for the measurement.
+- **Consequences:**
+  - The prototype (`app/dev/kanban.tsx`, development mode only) worked on the web and in the iOS simulator: ordering within a column and moving between columns land at the right place.
+  - Dependency: `react-native-gesture-handler` was added and the root layout wrapped in `GestureHandlerRootView`. It is a native module, so the dev client is rebuilt.
+  - T2.1.5 (kanban view) uses this layer. Not in the prototype and to be done in T2.1.5:
+    - automatic scrolling of the column and the board when dragging to an edge,
+    - virtualization for long columns and measuring to match,
+    - an accessibility alternative: a "move to column" menu for screen readers and keyboards,
+    - haptic feedback on mobile.
+  - The fractional ordering key for card order on the server is decided in T2.1.5.
+- **Alternatives:**
+  - `react-native-reanimated-dnd`: offers Draggable/Droppable and single-list sorting but no ordered drop between columns (insertion position); for a kanban we would still have to write per-column drop zones and the position calculation.
+  - `react-native-sortables`: strong within a single container, but moving between columns was not first-class in that version.
+  - `react-native-draggable-flatlist`: only a single vertical list.
+  - `@dnd-kit` and similar: DOM only (rejected per ADR-0012).
 
-## ADR-0019 · Ortak düzenleme: y-sync sunucusu yrs'te, web'de TipTap, mobilde 10tap + soket aktarımı
-**Durum:** Kabul · 2026-11-22 (spike T0.6.2; ADR-0005'i uygular)  
-**Kısmen geçersiz (yerine ADR-0032)** · 2026-12-12: istemci maddeleri (web'de TipTap, mobilde 10tap, WebView ve soket aktarımı) ile "yerel editör reddedildi" maddesi geçersizdir. `/collab`, y-sync, yetki ve saklama geçerlidir; yeni editör aynı belgeyi ve protokolü kullanır.
+## ADR-0019 · Collaborative editing: y-sync server in yrs, TipTap on the web, 10tap + socket relay on mobile
+**Status:** Accepted · 2026-11-22 (spike T0.6.2; implements ADR-0005)  
+**Partly superseded (by ADR-0032)** · 2026-12-12: the client items (TipTap on the web, 10tap on mobile, WebView and socket relay) and the item "native editor rejected" are superseded. `/collab`, y-sync, permissions and storage still stand; the new editor uses the same document and protocol.
 
-- **Bağlam:** Defter sayfaları gerçek zamanlı ve kayıpsız ortak düzenlenecek (PRD `Y3`, ADR-0005). Mobilde editörün WebView içinde çalışması bilinen bir riskti (ARCHITECTURE §18). Spike'ta üç şey denendi: sunucu tarafında yrs ile y-sync, web'de iki tarayıcı, iOS'ta 10tap-editor.
-- **Karar:**
-  - **Sunucu** (`notebooks::collab`, `GET /collab/{page_id}`):
-    - yrs 0.28 (`sync` özelliği) ile y-sync protokolü konuşulur: sync step 1/2, update ve awareness (canlı imleçler). Her sayfa için bellekte bir `Awareness` (Yjs belgesi) tutulur.
-    - Belge ve awareness değişiklikleri gözlemcilerle o sayfanın tüm bağlantılarına yayınlanır.
-    - Bağlantı kapanınca o bağlantının imleçleri silinir.
-    - El sıkışma `/ws` gibi doğrulanır: bearer token, ya da web'de çerez ve izinli Origin.
-    - İstemci tarafında standart `y-websocket` sağlayıcısı değişiklik yapmadan çalışır.
-  - **Web:** TipTap (DOM) + `@tiptap/extension-collaboration` + `collaboration-caret`, `y-websocket` ile. Kod `CollabEditor.web.tsx` platform dosyasındadır. ADR-0012'deki "sadece DOM kütüphanesi yok" kuralının bilinçli istisnası budur: editör web'de DOM'da, mobilde WebView'da DOM'dadır; uygulamanın geri kalanı React Native bileşenleriyle kalır.
-  - **Mobil:** 10tap-editor'ın "advanced setup"ı. `apps/client/editor-web/`, TenTap köprüleri ile TipTap Collaboration'ı tek bir HTML dosyasına derler (Vite + singlefile; `pnpm editor:build`). Bu dosya WebView'a `customSource` olarak verilir.
-    - **Kimlik doğrulama sorunu:** WebView soketi kendisi doğrulayamaz: çerezi yoktur, Authorization başlığı gönderemez, Origin'i `null`'dır. Oturum token'ı WebView'a da girmemelidir.
-    - **Çözüm: soket aktarımı.** WebView'daki y-websocket, 10tap köprüsü üzerinden çerçeveleri aktaran sahte bir soket kullanır (base64, JSON mesajlar). Gerçek `/collab` bağlantısını React Native bearer token ile açar. Her aktarılan bağlantının WebView'ın seçtiği bir kimliği vardır; eski kimliğe ait mesajlar yok sayılır. Bu, sayfa açılışta değiştiğinde eski soketin kapanışının yeni bağlantıyı düşürmesini engelliyor.
-  - **10tap'in web paketi kaynaktan derlenir:** `@10play/tentap-editor/web` kendi TipTap kopyasını içinde taşıyor; Collaboration eklentisi farklı bir `@tiptap/core` görünce çöküyor (`editor.utils` undefined). Vite'ta `@10play/tentap-editor/src/webEditorUtils`'e alias verilip `@tiptap/core`, `@tiptap/pm`, `yjs` ve React tekilleştirilir. TenTap'in geçmiş (undo/redo) köprüsü kullanılmaz; geçmişi Yjs tutar.
-- **Sonuçlar:**
-  - Uçtan uca çalıştı: iki tarayıcı aynı sayfayı düzenledi; sonradan katılan güncel içeriği aldı; canlı imleçler göründü. iOS simülatörü ile tarayıcı arasında iki yönlü canlı düzenleme ve imleçler çalıştı.
-  - Mobil editör paketi yaklaşık 1 MB (gzip ~310 KB). Üretilen `editorHtml.js` repoya girmez; derleme betiği EAS/üretim yapılarında çalıştırılmalı (E2.5 / dağıtım işi).
-  - Web ↔ iOS gecikmesi simülatörde 1–2 saniyenin altında gözlemlendi; köprüde base64 ve JSON maliyeti var. Gerçek cihazda ölçülmesi E2.5'te.
-  - **Spike'ta olmayan, E2.5'te yapılacaklar:**
-    - sayfa yetkisi (VIEW/EDIT, salt okunur mod) ve `PermissionService`,
-    - kalıcılık (`page_updates`, snapshot, sürüm geçmişi; ADR-0005),
-    - odaların bellekten atılması,
-    - `AccessRevoked` ile bağlantı kapatma (V10),
-    - mobilde araç çubuğunun klavyeyle birlikte görünmesi (spike'ta klavye araç çubuğunu kapatıyor),
-    - BP4: kopma sonrası yerel değişikliklerin gönderilmesi; y-websocket ve Yjs bunu doğal olarak yapar, kilit katmanıyla birlikte doğrulanmalı.
-  - Uç nokta spike'ta sadece `COLLAB_SPIKE_ENABLED=true` iken bağlanıyordu; T2.5.2 yetki ve kalıcılığı ekleyince bayrak kaldırıldı ve uç nokta her zaman bağlanır.
-- **Alternatifler:**
-  - Token'ı URL'de ya da `Sec-WebSocket-Protocol` başlığında WebView'a vermek: token WebView'a ve loglara sızar; reddedildi.
-  - Yjs'i React Native tarafında çalıştırıp WebView'a sadece ProseMirror adımlarını göndermek: iki taraflı ProseMirror ↔ Yjs eşlemesini yeniden yazmak gerekir; reddedildi.
-  - Mobilde yerel (native) bir zengin metin editörü: TipTap şemasıyla uyum ve Yjs bağlaması yok; reddedildi.
-  - Hazır y-sync sunucusu (Hocuspocus, Node): ikinci bir dil ve süreç demek, yetki ve kalıcılığın Rust tarafında olması gerekiyor (ADR-0005, ADR-0007); reddedildi.
+- **Context:** Notebook pages are to be edited together in real time without loss (PRD `Y3`, ADR-0005). Running the editor inside a WebView on mobile was a known risk (ARCHITECTURE §18). The spike tried three things: y-sync with yrs on the server, two browsers on the web, 10tap-editor on iOS.
+- **Decision:**
+  - **Server** (`notebooks::collab`, `GET /collab/{page_id}`):
+    - The y-sync protocol is spoken with yrs 0.28 (`sync` feature): sync step 1/2, update and awareness (live cursors). An `Awareness` (Yjs document) is kept in memory per page.
+    - Document and awareness changes are broadcast with observers to all connections of that page.
+    - When a connection closes, its cursors are deleted.
+    - The handshake is authenticated like `/ws`: bearer token, or on the web a cookie and an allowed Origin.
+    - On the client side the standard `y-websocket` provider works unchanged.
+  - **Web:** TipTap (DOM) + `@tiptap/extension-collaboration` + `collaboration-caret`, with `y-websocket`. The code is in the `CollabEditor.web.tsx` platform file. This is the deliberate exception to ADR-0012's "no DOM-only library" rule: the editor is in the DOM on the web and in the DOM inside a WebView on mobile; the rest of the app stays with React Native components.
+  - **Mobile:** 10tap-editor's "advanced setup". `apps/client/editor-web/` compiles TipTap Collaboration with the TenTap bridges into a single HTML file (Vite + singlefile; `pnpm editor:build`). This file is given to the WebView as `customSource`.
+    - **Authentication problem:** the WebView cannot authenticate the socket itself: it has no cookie, cannot send an Authorization header and its Origin is `null`. The session token must not enter the WebView either.
+    - **Solution: socket relay.** The y-websocket in the WebView uses a fake socket that relays frames over the 10tap bridge (base64, JSON messages). React Native opens the real `/collab` connection with the bearer token. Every relayed connection has an id chosen by the WebView; messages for an old id are ignored. This keeps the closing of an old socket from dropping the new connection when the page changes at start.
+  - **10tap's web bundle is built from source:** `@10play/tentap-editor/web` carries its own copy of TipTap; the Collaboration extension crashes when it sees a different `@tiptap/core` (`editor.utils` undefined). In Vite, `@10play/tentap-editor/src/webEditorUtils` is aliased and `@tiptap/core`, `@tiptap/pm`, `yjs` and React are deduplicated. TenTap's history (undo/redo) bridge is not used; Yjs keeps the history.
+- **Consequences:**
+  - It worked end to end: two browsers edited the same page; a late joiner got the current content; live cursors appeared. Two-way live editing and cursors worked between the iOS simulator and a browser.
+  - The mobile editor bundle is about 1 MB (gzip ~310 KB). The generated `editorHtml.js` does not go into the repository; the build script must run in EAS/production builds (E2.5 / distribution work).
+  - Web ↔ iOS latency was observed under 1–2 seconds in the simulator; the bridge has a base64 and JSON cost. Measuring on a real device is in E2.5.
+  - **Not in the spike, to be done in E2.5:**
+    - page permissions (VIEW/EDIT, read-only mode) and `PermissionService`,
+    - persistence (`page_updates`, snapshots, version history; ADR-0005),
+    - dropping rooms from memory,
+    - closing connections on `AccessRevoked` (V10),
+    - showing the toolbar together with the keyboard on mobile (in the spike the keyboard covers the toolbar),
+    - BP4: sending local changes after a drop; y-websocket and Yjs do this naturally, to be verified together with the lock layer.
+  - In the spike the endpoint was mounted only with `COLLAB_SPIKE_ENABLED=true`; when T2.5.2 added permissions and persistence the flag was removed and the endpoint is always mounted.
+- **Alternatives:**
+  - Giving the token to the WebView in the URL or the `Sec-WebSocket-Protocol` header: the token leaks into the WebView and the logs; rejected.
+  - Running Yjs on the React Native side and sending only ProseMirror steps to the WebView: would require rewriting the two-way ProseMirror ↔ Yjs mapping; rejected.
+  - A native rich text editor on mobile: no compatibility with the TipTap schema and no Yjs binding; rejected.
+  - A ready-made y-sync server (Hocuspocus, Node): means a second language and process, while permissions and persistence must be on the Rust side (ADR-0005, ADR-0007); rejected.
 
-## ADR-0020 · Masaüstü: Tauri 2 paketlenmiş web çıktısı, bearer oturum, WebSocket Rust eklentisinden
-**Durum:** Kabul · 2026-11-22 (spike T0.6.3; ADR-0002'yi uygular)  
-**Kısmen geçersiz (yerine ADR-0032)** · 2026-12-12: Tauri ve WebView maddeleri geçersizdir. Bearer oturum, token'ın işletim sisteminin güvenli deposunda durması ve WebSocket'in `Authorization` başlığıyla Rust'tan açılması geçerlidir.
+## ADR-0020 · Desktop: Tauri 2 packaging the web output, bearer session, WebSocket from a Rust plugin
+**Status:** Accepted · 2026-11-22 (spike T0.6.3; implements ADR-0002)  
+**Partly superseded (by ADR-0032)** · 2026-12-12: the Tauri and WebView items are superseded. The bearer session, keeping the token in the operating system's secure store and opening the WebSocket from Rust with an `Authorization` header still stand.
 
-- **Bağlam:** Masaüstü uygulaması web çıktısını Tauri 2 ile paketleyecek (ADR-0002). Web istemcisi oturumu `HttpOnly; Secure; SameSite=Lax` bir çerezle, `/ws` el sıkışmasını da çerez ve izinli Origin ile doğruluyor. Paketlenmiş uygulama kendi origin'inden çalıştığı için bu yaklaşımın masaüstünde çalışıp çalışmadığı belirsizdi.
-- **Ölçüm** (`apps/desktop`, macOS, Tauri 2.12, WKWebView; `app/dev/desktop.tsx` tanılama ekranı sonuçları stdout'a raporlar):
-  - Uygulama macOS'ta açılıyor; sayfa `tauri://localhost/...` origin'inden yükleniyor.
-  - Sunucu CORS listesi `tauri://localhost`'u kabul etmediği için tüm istekler engellendi ve uygulama "Bağlantı yok" ekranında kaldı. Bu yüzden #97 açıldı.
-  - API ve uygulama aynı sitedeyken (`http://localhost:8080`) çerez de bearer da çalıştı: WebKit `tauri://localhost` ile `http://localhost`'u aynı site sayıyor.
-  - **Üretimdeki gibi farklı sitede** (API `http://127.0.0.1:8080`):
-    - çerez modu: kayıt 201, `/me` **401**, `/ws` **reddedildi** (çerez siteler arası isteklerde gönderilmiyor),
-    - bearer modu: `/me` **200**,
-    - WebView'ın kendi WebSocket'i Authorization header gönderemediği için reddedildi,
-    - Tauri'nin WebSocket eklentisi (Rust, `tauri-plugin-websocket`) header ile bağlandı ve `hello` aldı.
-- **Karar:**
-  - Masaüstü, web çıktısını **paketler** (uzaktaki web adresini yüklemez) ve oturumu **bearer token** ile taşır. ARCHITECTURE §15'teki "mobil ve masaüstü: Authorization: Bearer" kuralı ölçümle doğrulandı. Çerez yaklaşımı masaüstünde kullanılmaz.
-  - `/ws` ve `/collab` bağlantıları masaüstünde `tauri-plugin-websocket` ile Rust tarafından açılır. Bağlantı katmanındaki `SocketFactory` soyutlamasına bir Tauri uyarlaması yazılır.
-  - Token işletim sisteminin güvenli deposunda saklanır (macOS Keychain, Windows Credential Manager, Linux Secret Service); E4.1'de bir Tauri komutuyla yapılır.
-  - Sunucu Tauri origin'lerini (`tauri://localhost`, `http(s)://tauri.localhost`) CORS'ta kabul eder (#97). Bearer istekleri çerez taşımadığı için bu origin'lerin çerezli istek yetkisi kazanması risk oluşturmaz.
-- **Sonuçlar:**
-  - İstemcide oturum taşıma seçimi üç platforma çıkar: web için çerez, iOS/Android için bearer (secure-store), masaüstü için bearer (Keychain) ve Rust WebSocket. Tauri ortamı `__TAURI_INTERNALS__` ile algılanır.
-  - Debug `.app` yaklaşık 38 MB; release boyutu ve imzalama/notarization E4.1'de.
-  - Spike iskeleti `apps/desktop` (Tauri 2 kabuğu, ikonlar, WebSocket izni) E4.1'in başlangıç noktasıdır. `spike_report` komutu ve `/dev/desktop` tanılama ekranı yalnızca geliştirme içindir ve E4.1'de kaldırılır.
-- **Alternatifler:**
-  - Tauri penceresinde uzaktaki web uygulamasını yüklemek: çerezler birinci taraf olur ve istemci değişmez. Ama Tauri IPC'si uzak içeriğe açılır ve sürüm masaüstü yayınından kopar; güvenlik nedeniyle reddedildi.
-  - Çerezi `SameSite=None` yapmak: WebKit'in üçüncü taraf çerez engeli (ITP) yine engeller; web'in CSRF korumasını da zayıflatır. Reddedildi.
-  - Token'ı WebSocket URL'sinde ya da `Sec-WebSocket-Protocol` başlığında göndermek: token loglara sızabilir; Rust eklentisi header gönderebildiği için gerek yok. Reddedildi.
-  - Electron: ADR-0002'de reddedildi; spike bu kararı değiştirecek bir sorun göstermedi.
+- **Context:** The desktop app will package the web output with Tauri 2 (ADR-0002). The web client authenticates the session with an `HttpOnly; Secure; SameSite=Lax` cookie, and the `/ws` handshake with the cookie and an allowed Origin. Since the packaged app runs from its own origin, it was unclear whether this approach works on the desktop.
+- **Measurement** (`apps/desktop`, macOS, Tauri 2.12, WKWebView; the `app/dev/desktop.tsx` diagnostic screen reports results to stdout):
+  - The app opens on macOS; the page loads from the `tauri://localhost/...` origin.
+  - The server's CORS list did not accept `tauri://localhost`, so all requests were blocked and the app stayed on the "No connection" screen. That is why #97 was opened.
+  - With the API and the app on the same site (`http://localhost:8080`) both cookie and bearer worked: WebKit counts `tauri://localhost` and `http://localhost` as the same site.
+  - **On different sites, as in production** (API `http://127.0.0.1:8080`):
+    - cookie mode: register 201, `/me` **401**, `/ws` **refused** (the cookie is not sent on cross-site requests),
+    - bearer mode: `/me` **200**,
+    - the WebView's own WebSocket was refused because it cannot send an Authorization header,
+    - Tauri's WebSocket plugin (Rust, `tauri-plugin-websocket`) connected with the header and received `hello`.
+- **Decision:**
+  - The desktop **packages** the web output (it does not load the remote web address) and carries the session with a **bearer token**. The rule "mobile and desktop: Authorization: Bearer" in ARCHITECTURE §15 was verified by measurement. The cookie approach is not used on the desktop.
+  - `/ws` and `/collab` connections on the desktop are opened from Rust with `tauri-plugin-websocket`. A Tauri adapter is written for the `SocketFactory` abstraction in the connection layer.
+  - The token is kept in the operating system's secure store (macOS Keychain, Windows Credential Manager, Linux Secret Service); done with a Tauri command in E4.1.
+  - The server accepts the Tauri origins (`tauri://localhost`, `http(s)://tauri.localhost`) in CORS (#97). Since bearer requests carry no cookie, these origins gaining cookie request rights is not a risk.
+- **Consequences:**
+  - The client's choice of session carrying spreads over three platforms: a cookie for the web, bearer for iOS/Android (secure-store), bearer for the desktop (Keychain) plus a Rust WebSocket. The Tauri environment is detected with `__TAURI_INTERNALS__`.
+  - The debug `.app` is about 38 MB; the release size and signing/notarization are in E4.1.
+  - The spike skeleton `apps/desktop` (Tauri 2 shell, icons, WebSocket permission) is E4.1's starting point. The `spike_report` command and the `/dev/desktop` diagnostic screen are for development only and are removed in E4.1.
+- **Alternatives:**
+  - Loading the remote web app in the Tauri window: cookies become first-party and the client does not change. But Tauri's IPC is opened to remote content and the version is decoupled from the desktop release; rejected for security reasons.
+  - Making the cookie `SameSite=None`: WebKit's third-party cookie blocking (ITP) still blocks it, and it weakens the web's CSRF protection. Rejected.
+  - Sending the token in the WebSocket URL or the `Sec-WebSocket-Protocol` header: the token may leak into logs; not needed since the Rust plugin can send headers. Rejected.
+  - Electron: rejected in ADR-0002; the spike showed no problem that would change that decision.
 
-## ADR-0021 · Barındırma: Türkiye'de tek VDS, tek ortam, ortak edge proxy, merge'de otomatik deploy
-**Durum:** Kabul · 2026-11-22 (sahibin onayıyla; ARCHITECTURE §17'deki ayrı "staging/beta" ortamının yerine geçer)
+## ADR-0021 · Hosting: a single VDS in Turkey, a single environment, a shared edge proxy, automatic deploy on merge
+**Status:** Accepted · 2026-11-22 (with the owner's approval; replaces the separate "staging/beta" environment in ARCHITECTURE §17)
 
-- **Bağlam:**
-  - E0.7 için bir sunucu ve alan adı gerekiyordu.
-  - Sahip Türkiye'de bir VDS aldı (4 çekirdek, 6 GB, 50 GB SSD, Debian 13) ve `routune.dev` alan adını Cloudflare'den kaydetti. Uygulamanın adı **routune**.
-  - Sahip aynı sunucuda başka Docker servislerini (ör. n8n) de çalıştırmak istiyor.
-  - Gerçek kullanıcı gelene kadar ayrı bir staging ortamına gerek görmüyor: canlı ortam şimdilik staging işlevi görecek.
-- **Karar:**
-  - **Tek ortam:** `main`'e giren her değişiklik canlıya deploy edilir (`.github/workflows/deploy.yml`). Dallar `main`'e girmeden hiçbir şey canlıya çıkmaz.
-  - **Modüler sunucu:**
-    - `/opt/edge` (`infra/edge`): 80/443'ü dinleyen tek container olan ortak Caddy. TLS'i (Let's Encrypt) o sağlar ve `sites/*.caddy` dosyalarını okur.
-    - Her uygulama ayrı bir Compose klasöründe çalışır (`/opt/routune` = `infra/production`, ileride `/opt/n8n`…). Dış `edge` Docker ağına benzersiz bir adla bağlanır ve kendi veritabanını kendi iç ağında tutar.
+- **Context:**
+  - E0.7 needed a server and a domain.
+  - The owner bought a VDS in Turkey (4 cores, 6 GB, 50 GB SSD, Debian 13) and registered the `routune.dev` domain at Cloudflare. The app's name is **routune**.
+  - The owner also wants to run other Docker services (e.g. n8n) on the same server.
+  - Until real users come, they see no need for a separate staging environment: production serves as staging for now.
+- **Decision:**
+  - **Single environment:** every change that lands on `main` is deployed to production (`.github/workflows/deploy.yml`). Nothing reaches production before a branch lands on `main`.
+  - **Modular server:**
+    - `/opt/edge` (`infra/edge`): a shared Caddy, the only container listening on 80/443. It provides TLS (Let's Encrypt) and reads `sites/*.caddy` files.
+    - Every application runs in its own Compose folder (`/opt/routune` = `infra/production`, later `/opt/n8n`…). It joins the external `edge` Docker network with a unique name and keeps its own database on its own internal network.
   - **Deploy:**
-    - İmajlar GitHub Actions'ta derlenir ve SSH ile `deploy` kullanıcısına kopyalanır. Registry kullanılmaz.
-    - Sunucuda `deploy.sh` imajları yükler, `current` olarak etiketler, servisleri `--wait` ile başlatır, `/health` kontrolü yapar ve son 3 sürümü geri alma için saklar.
-    - Sırlar sunucudaki `/opt/routune/.env` dosyasında durur. Deploy anahtarı ve host bilgisi GitHub secrets'tadır.
-  - **Sunucu güvenliği** (`infra/server/bootstrap.sh`): sadece anahtarla SSH, ufw (22/80/443), fail2ban, otomatik güvenlik güncellemeleri.
-  - DNS Cloudflare'de, kayıtlar **DNS only**. Cloudflare proxy'si kullanılmaz; TLS ve WebSocket doğrudan Caddy'de sonlanır.
-- **Sonuçlar:**
-  - Veri Türkiye'de kalır. Sunucu tarafında KVKK yurt dışı aktarım sorunu doğmaz. Yedeklerin nereye alınacağı (T0.7.3) bu açıdan ayrıca değerlendirilir.
-  - Canlıda geliştirme yapıldığı için migration'lar geriye uyumlu yazılır (genişlet → taşı → daralt). Geri alma imaj etiketiyle yapılır, migration geri alınmaz.
-  - Gerçek bir e-posta sağlayıcısı (aday: Resend) bağlanana kadar sunucu `APP_ENV=staging` ve `EMAIL_DRIVER=log` ile çalışır.
-  - Gerçek kullanıcılar gelince ayrı bir staging ortamı, aynı yapıya ikinci bir uygulama klasörü olarak eklenebilir (`/opt/routune-staging`, başka alt alan adları).
-  - Paylaşılan sunucuda kaynaklar ortak. Başka servisler routune'u etkilememeli; gerekirse Compose'ta bellek sınırı verilir.
-- **Alternatifler:**
-  - Ayrı staging ve production: şimdilik gereksiz maliyet ve bakım. Gerçek kullanıcılarla birlikte yeniden değerlendirilecek.
-  - Dokploy veya Coolify gibi bir panel: n8n kurulumu kolaylaşır, ama panel 0,5–1 GB bellek kullanır ve deploy mantığı repodan panele taşınır. Reddedildi; ileride görsel izleme için hafif bir araç (Portainer) eklenebilir.
-  - Container registry (GHCR) ile pull: paket görünürlüğü ve sunucuya ek bir token gerekir. SSH ile imaj aktarımı tek sunucu için daha sade.
-  - Cloudflare proxy'si (turuncu bulut): DDoS koruması sağlar, ama TLS modu, WebSocket ve gerçek istemci IP'si için ek ayar gerekir. Gerekirse ileride açılır.
-  - Hetzner gibi AB merkezli sağlayıcılar: daha ucuz, ama KVKK yurt dışı aktarım yükü getiriyor.
+    - Images are built in GitHub Actions and copied over SSH to the `deploy` user. No registry is used.
+    - On the server `deploy.sh` loads the images, tags them `current`, starts the services with `--wait`, checks `/health` and keeps the last 3 versions for rollback.
+    - Secrets are in `/opt/routune/.env` on the server. The deploy key and host information are in GitHub secrets.
+  - **Server security** (`infra/server/bootstrap.sh`): SSH with keys only, ufw (22/80/443), fail2ban, automatic security updates.
+  - DNS is at Cloudflare, records **DNS only**. Cloudflare's proxy is not used; TLS and WebSocket terminate directly at Caddy.
+- **Consequences:**
+  - The data stays in Turkey. No KVKK cross-border transfer issue arises on the server side. Where backups go (T0.7.3) is evaluated separately from this angle.
+  - Since development happens in production, migrations are written backward compatible (expand → migrate → contract). Rollback uses image tags; migrations are not rolled back.
+  - Until a real e-mail provider (candidate: Resend) is connected, the server runs with `APP_ENV=staging` and `EMAIL_DRIVER=log`.
+  - When real users come, a separate staging environment can be added as a second application folder with the same structure (`/opt/routune-staging`, other subdomains).
+  - Resources on the shared server are shared. Other services must not affect routune; memory limits can be set in Compose if needed.
+- **Alternatives:**
+  - Separate staging and production: unnecessary cost and maintenance for now. To be reconsidered with real users.
+  - A panel such as Dokploy or Coolify: makes installing n8n easier, but the panel uses 0.5–1 GB of memory and the deploy logic moves from the repository to the panel. Rejected; a light tool for visual monitoring (Portainer) can be added later.
+  - Pulling from a container registry (GHCR): needs package visibility and an extra token on the server. Transferring images over SSH is simpler for a single server.
+  - Cloudflare's proxy (orange cloud): provides DDoS protection but needs extra settings for TLS mode, WebSocket and the real client IP. Can be turned on later if needed.
+  - EU-based providers such as Hetzner: cheaper, but bring the burden of KVKK cross-border transfer.
 
-## ADR-0022 · İşlemsel e-posta: Resend
-**Durum:** Kabul · 2026-11-22 (sahibin seçimi; ARCHITECTURE §14'teki açık kararı kapatır)
+## ADR-0022 · Transactional e-mail: Resend
+**Status:** Accepted · 2026-11-22 (the owner's choice; closes the open decision in ARCHITECTURE §14)
 
-- **Bağlam:** Doğrulama ve şifre sıfırlama e-postaları şimdiye kadar sadece loga yazılıyordu (`EMAIL_DRIVER=log`). Canlı ortamda (ADR-0021) gerçek gönderim gerekiyor. Sahip Resend'i seçti; kendi mail sunucusunu kurmak da ileride düşünülebilir.
-- **Karar:**
-  - `kernel::email::ResendEmailSender`, Resend HTTP API'sine (`POST https://api.resend.com/emails`, Bearer anahtar) düz metin e-posta gönderir. Modüller sağlayıcıyı bilmez; `EmailSender` arayüzü değişmez.
-  - Yapılandırma: `EMAIL_DRIVER=resend`, `RESEND_API_KEY` (sır, sunucudaki `.env`), `EMAIL_FROM` (ör. `Routune <noreply@routune.dev>`). Eksikse sunucu açılmaz. `resend` sürücüsü `production`'da izinlidir.
-  - Gönderici alan adı `routune.dev`, Resend'de doğrulanır (Cloudflare'de SPF/DKIM kayıtları).
-  - Kişisel veri: anahtar, alıcı ve gövde loglara ve hata mesajlarına girmez. Hata sadece HTTP durum kodunu ya da bağlantı hatasının türünü taşır.
-  - HTTP istemcisi `reqwest` 0.13 (rustls); sentry zaten aynı sürümü kullandığı için ek bir TLS yığını gelmez.
-- **Sonuçlar:**
-  - Resend kayıtları KVKK açısından yurt dışına aktarım sayılır (alıcı adresi ve e-posta içeriği ABD'deki sağlayıcıya gider). Gerçek kullanıcılar gelmeden önce aydınlatma metninde belirtilmeli; gerekirse AB bölgesi ya da Türkiye'de bir sağlayıcı seçilebilir. Sürücü arayüzü sayesinde sağlayıcı değişikliği tek bir dosyada kalır.
-  - Gönderim şimdilik istek içinde, senkron yapılır (mevcut davranış). Sağlayıcı yavaşlarsa veya hata verirse, ileride gönderim `jobs` kuyruğuna taşınıp yeniden denenebilir.
-- **Alternatifler:**
-  - SMTP (`lettre`) ile kendi sunucumuz ya da başka bir sağlayıcı: alan adı itibarı, IP ısındırma ve spam yönetimi gerektirir. Erken aşamada gereksiz yük.
-  - Postmark, SES, Mailgun: benzer yetenekler; sahip Resend'i tercih etti.
+- **Context:** Verification and password reset e-mails had so far only been written to the log (`EMAIL_DRIVER=log`). Production (ADR-0021) needs real sending. The owner chose Resend; running our own mail server may be considered later.
+- **Decision:**
+  - `kernel::email::ResendEmailSender` sends plain-text e-mail to the Resend HTTP API (`POST https://api.resend.com/emails`, Bearer key). Modules do not know the provider; the `EmailSender` interface does not change.
+  - Configuration: `EMAIL_DRIVER=resend`, `RESEND_API_KEY` (secret, in the server's `.env`), `EMAIL_FROM` (e.g. `Routune <noreply@routune.dev>`). Without them the server does not start. The `resend` driver is allowed in `production`.
+  - The sender domain `routune.dev` is verified in Resend (SPF/DKIM records at Cloudflare).
+  - Personal data: the key, the recipient and the body do not go into logs or error messages. An error carries only the HTTP status code or the kind of connection error.
+  - The HTTP client is `reqwest` 0.13 (rustls); sentry already uses the same version, so no extra TLS stack comes in.
+- **Consequences:**
+  - Under KVKK, Resend counts as a cross-border transfer (the recipient address and e-mail content go to a provider in the USA). It must be stated in the information notice before real users come; if needed an EU region or a provider in Turkey can be chosen. Thanks to the driver interface, changing provider stays within one file.
+  - Sending is done synchronously within the request for now (current behaviour). If the provider slows down or fails, sending can later move to the `jobs` queue and be retried.
+- **Alternatives:**
+  - Our own server or another provider over SMTP (`lettre`): needs domain reputation, IP warm-up and spam management. Unnecessary burden at an early stage.
+  - Postmark, SES, Mailgun: similar capabilities; the owner preferred Resend.
 
-## ADR-0023 · Dağıtım ve güncellemeler: mağazasız beta, masaüstünde otomatik güncelleme, mobilde OTA
-**Durum:** Kabul · 2026-11-22 (sahibin onayıyla; ROADMAP F4'teki E4.1 ve E4.2'nin bir kısmını öne çeker, T4.2.5'teki EAS Build'in yerine geçer). ADR-0026 (2026-12-04): iOS paketleri yalnız deneme amaçlıdır; mağaza yayını ve TestFlight değerlendirmesi kalktı.  
-**Kısmen geçersiz (yerine ADR-0032)** · 2026-12-12: mobil OTA, Linux paketleri, Tauri güncelleyicisi ve dağıtılan iOS paketleri maddeleri geçersizdir. Mağazasız dağıtım, kendi CI'ımız, imzası doğrulanan masaüstü güncellemesi, mevcut imza anahtarları ve en düşük sürüm kontrolü geçerlidir.
+## ADR-0023 · Distribution and updates: beta without stores, automatic updates on the desktop, OTA on mobile
+**Status:** Accepted · 2026-11-22 (with the owner's approval; brings forward part of E4.1 and E4.2 in ROADMAP F4 and replaces EAS Build in T4.2.5). ADR-0026 (2026-12-04): iOS packages are for trials only; the store release and the TestFlight evaluation were dropped.  
+**Partly superseded (by ADR-0032)** · 2026-12-12: the items about mobile OTA, Linux packages, the Tauri updater and distributed iOS packages are superseded. Distribution without stores, our own CI, desktop updates with a verified signature, the existing signing keys and the lowest version check still stand.
 
-- **Bağlam:**
-  - Sahip uygulamayı mağazalara yüklemeden, kurulum paketleriyle arkadaşlarına dağıtmak istiyor.
-  - Ücretli Apple Developer hesabı yok ve şimdilik alınmayacak.
-  - Güncellemelerin olabildiğince tek merkezden yönetilmesi isteniyor: web zaten her merge'de güncelleniyor (ADR-0021), masaüstü Discord gibi kendini güncellemeli.
-- **Karar:**
-  - **Masaüstü:**
-    - Tauri paketleri (`.dmg`, `.exe`, AppImage) GitHub Actions'ta üretilip GitHub Releases'a yüklenir (T4.1.3).
-    - Uygulama `tauri-plugin-updater` ile açılışta güncelleme kontrolü yapar, imzalı paketi indirir, kurar ve yeniden başlar (T4.1.4). Güncelleme imza anahtarı Tauri'nin kendi anahtarıdır (GitHub secret); Apple ya da Windows sertifikası gerekmez.
-    - Paketler imzasızdır; ilk kurulumdaki işletim sistemi uyarısı beta notlarında anlatılır.
-  - **Mobil paketler:** EAS Build yerine kendi CI'ımız kullanılır (T4.2.5).
-    - Android: kalıcı bir anahtarla imzalı APK. Yeni sürümler eskisinin üstüne kurulabilir.
-    - iOS: simülatör `.app` zip'i ve imzasız `.ipa`. Kullanıcı imzasız IPA'yı Sideloadly/AltStore ile kendi ücretsiz Apple ID'siyle imzalar; bu imza 7 günde bir yenilenir.
-  - **Mobil OTA:** JS ve arayüz güncellemeleri `expo-updates` ile kurulu uygulamaya uzaktan gelir. Güncellemeler kendi sunucumuzdan (Expo Updates protokolü) ve deploy hattından yayınlanır (T4.2.6). Native değişiklikler runtime sürümünü artırır ve yeni paket gerektirir.
-  - **Minimum sürüm:** Sunucu platform başına desteklenen en düşük istemci sürümünü bildirir; eski uygulamalar yeni sürümü indirme ekranı gösterir (T4.2.7).
-  - **Masaüstünde oturum:** ADR-0020'deki bearer token ve Rust WebSocket kararı T4.1.1'de uygulanır. Token işletim sisteminin güvenli deposunda tutulur (`keyring` crate'i).
-- **Sonuçlar:**
-  - Kullanıcılar çoğu güncellemeyi yeniden kurulum yapmadan alır. Yeni APK/IPA sadece native değişikliklerde gerekir.
-  - Kendi OTA sunucumuz bir uç nokta ve deploy adımı daha demek; karşılığında üçüncü taraf hesabı gerekmez ve veri bizde kalır.
-  - İmzasız iOS dağıtımı geniş kitleye uygun değildir; geniş bir beta ya da mağaza aşamasında Apple Developer Program (TestFlight) yeniden değerlendirilir.
-  - Mağazaya ilk yüklemeden önce bundle id'ler (`app.secondbrain.*`) gözden geçirilmeli; mağazaya çıktıktan sonra değiştirilemezler.
-- **Alternatifler:**
-  - EAS Build ve EAS Update: kurulumu hızlı, ama Expo hesabı ve üçüncü taraf hizmeti gerektirir. Kendi CI ve sunucumuz tercih edildi; gerekirse geçiş kolaydır.
-  - TestFlight ve notarization: ücretli Apple hesabı gerektirir; şimdilik reddedildi.
-  - Masaüstünde uzak web adresini yüklemek (her zaman güncel): ADR-0020'de güvenlik nedeniyle reddedildi.
+- **Context:**
+  - The owner wants to distribute the app to friends with installation packages, without uploading it to stores.
+  - There is no paid Apple Developer account and none will be bought for now.
+  - Updates should be managed from one place as far as possible: the web already updates on every merge (ADR-0021); the desktop should update itself like Discord.
+- **Decision:**
+  - **Desktop:**
+    - Tauri packages (`.dmg`, `.exe`, AppImage) are built in GitHub Actions and uploaded to GitHub Releases (T4.1.3).
+    - The app checks for updates at start with `tauri-plugin-updater`, downloads the signed package, installs it and restarts (T4.1.4). The update signing key is Tauri's own key (a GitHub secret); no Apple or Windows certificate is needed.
+    - The packages are unsigned; the operating system warning on first install is explained in the beta notes.
+  - **Mobile packages:** our own CI instead of EAS Build (T4.2.5).
+    - Android: an APK signed with a permanent key. New versions can be installed over the old one.
+    - iOS: a zip of the simulator `.app` and an unsigned `.ipa`. The user signs the unsigned IPA with Sideloadly/AltStore with their own free Apple ID; this signature is renewed every 7 days.
+  - **Mobile OTA:** JS and interface updates reach the installed app remotely with `expo-updates`. Updates are published from our own server (Expo Updates protocol) and the deploy pipeline (T4.2.6). Native changes raise the runtime version and need a new package.
+  - **Minimum version:** the server reports the lowest supported client version per platform; old apps show a screen to download the new version (T4.2.7).
+  - **Session on the desktop:** the bearer token and Rust WebSocket decision of ADR-0020 is implemented in T4.1.1. The token is kept in the operating system's secure store (the `keyring` crate).
+- **Consequences:**
+  - Users get most updates without reinstalling. A new APK/IPA is needed only for native changes.
+  - Our own OTA server means one more endpoint and deploy step; in return no third-party account is needed and the data stays with us.
+  - Unsigned iOS distribution is not suitable for a wide audience; at a wide beta or store stage the Apple Developer Program (TestFlight) is reconsidered.
+  - Before the first store upload the bundle ids (`app.secondbrain.*`) must be reviewed; they cannot be changed after going to the store.
+- **Alternatives:**
+  - EAS Build and EAS Update: quick to set up, but need an Expo account and a third-party service. Our own CI and server were preferred; switching is easy if needed.
+  - TestFlight and notarization: need a paid Apple account; rejected for now.
+  - Loading the remote web address on the desktop (always current): rejected in ADR-0020 for security reasons.
 
-## ADR-0024 · Web öncelikli geliştirme; platform paketleri ve native özellikler en sona
-**Durum:** Kısmen geçersiz · 2026-11-22 (sahibin onayıyla; ADR-0023'ün altyapısını korur, sürüm çıkarma zamanlamasını değiştirir). ADR-0026 (2026-12-04): masaüstü bildirimleri (T4.1.2) en sondan çıktı; ADR-0026'daki işler için yeni native kod ve paket serbest; iOS ile ilgili maddeler geçersiz. Web öncelikli geliştirme ve diğer `zamanlama:en-son` işleri geçerli.  
-**Kısmen geçersiz (yerine ADR-0032)** · 2026-12-12: web öncelikli geliştirme ve doğrulama maddeleri de geçersizdir. Ücretli Apple hesabı isteyen iş yapılmaması, push'un yalnız Android'de FCM ile olması, Android'de Apple ile giriş sunulmaması, beta geri bildirimlerinin GitHub'dan toplanması ve `zamanlama:en-son` etiketi geçerlidir.
+## ADR-0024 · Web-first development; platform packages and native features last
+**Status:** Partly superseded · 2026-11-22 (with the owner's approval; keeps ADR-0023's infrastructure, changes the timing of releases). ADR-0026 (2026-12-04): desktop notifications (T4.1.2) are no longer last; new native code and packages are allowed for the work in ADR-0026; the iOS items are superseded. Web-first development and the other `zamanlama:en-son` work still stand.  
+**Partly superseded (by ADR-0032)** · 2026-12-12: the web-first development and verification items are superseded too. Doing no work that needs a paid Apple account, push only on Android with FCM, not offering sign in with Apple on Android, collecting beta feedback on GitHub and the `zamanlama:en-son` label still stand.
 
-- **Bağlam:**
-  - Uygulama tüm fazlar bitince arkadaşlara beta olarak gönderilecek. O zamana kadar ihtiyaç, işlevleri çalışan bir uygulama.
-  - Her platformda ayrı kontrol ve ara sürüm çıkarmak iş yükünü ve maliyeti artırıyor.
-  - Ücretli Apple Developer hesabı yok ve alınmayacak (ADR-0023).
-- **Karar:**
-  - Geliştirme ve doğrulama web'de yapılır. `main`'e düzenli merge edilir; sahip küçük kontrolleri https://app.routune.dev üzerinden yapar.
-  - Masaüstü (`desktop-v*`) ve mobil (`mobile-v*`) paketleri tüm fazlar bitene kadar çıkarılmaz. İlk beta paketleri en sonda üretilir. ADR-0023'teki CI, otomatik güncelleme, OTA ve minimum sürüm altyapısı olduğu gibi kalır.
-  - Platform kontrolü (iOS simülatörü, Android, masaüstü) sadece kritik ve platforma özgü davranışlarda yapılır; epic kapanışındaki kontrol web'dedir.
-  - Native özellikler ve platform işleri en sona bırakılır ve board'da `zamanlama:en-son` etiketiyle işaretlenir: masaüstü bildirimleri (T4.1.2), mobil uyumluluk turu (T4.2.1), mobil editör (T4.2.2), Android push (T4.2.3), Android'de Google ile giriş (T0.4.11), uygulama içi geri bildirim (T4.3.4).
-  - Ücretli Apple Developer hesabı gerektiren hiçbir iş yapılmaz (ör. iOS push, TestFlight). iOS imzasız IPA ile desteklenmeye devam eder.
-  - Mobil push sadece Android'de, Firebase Cloud Messaging ile yapılır; ayrıntılı karar T4.2.3'te ayrı bir ADR olarak yazılır.
-  - Android'de Apple ile giriş sunulmaz; Android'deki seçenekler e-posta + şifre ve Google'dır.
-  - Beta geri bildirimleri şimdilik GitHub issue'larıyla toplanır.
-- **Sonuçlar:**
-  - İş yükü ve CI maliyeti düşer; geri bildirim döngüsü web üzerinden hızlanır.
-  - Platforma özgü hatalar geç fark edilebilir. Bunu azaltmak için kritik native davranışlar yine kontrol edilir ve beta öncesine bir uyumluluk turu (T4.2.1) konur.
-  - React Native bileşen kuralı (ADR-0012) sürdüğü için arayüz kodu platformlara taşınabilir kalır.
-- **Alternatifler:**
-  - Her epic sonunda iOS simülatöründe kontrol ve düzenli ara sürümler: zaman ve maliyet nedeniyle şimdilik reddedildi.
+- **Context:**
+  - The app will be sent to friends as a beta when all phases are done. Until then what is needed is an app whose features work.
+  - Separate checks and interim releases on every platform raise the workload and the cost.
+  - There is no paid Apple Developer account and none will be bought (ADR-0023).
+- **Decision:**
+  - Development and verification happen on the web. Merges to `main` are regular; the owner does small checks through https://app.routune.dev.
+  - Desktop (`desktop-v*`) and mobile (`mobile-v*`) packages are not released until all phases are done. The first beta packages are built at the very end. The CI, automatic update, OTA and minimum version infrastructure of ADR-0023 stays as it is.
+  - Platform checks (iOS simulator, Android, desktop) are done only for critical and platform-specific behaviour; the check at the end of an epic is on the web.
+  - Native features and platform work are left to the end and marked on the board with the `zamanlama:en-son` label: desktop notifications (T4.1.2), the mobile compatibility round (T4.2.1), the mobile editor (T4.2.2), Android push (T4.2.3), sign in with Google on Android (T0.4.11), in-app feedback (T4.3.4).
+  - No work that needs a paid Apple Developer account is done (e.g. iOS push, TestFlight). iOS keeps being supported with an unsigned IPA.
+  - Mobile push is done only on Android, with Firebase Cloud Messaging; the detailed decision is written as a separate ADR in T4.2.3.
+  - Sign in with Apple is not offered on Android; the options on Android are e-mail + password and Google.
+  - Beta feedback is collected through GitHub issues for now.
+- **Consequences:**
+  - The workload and CI cost go down; the feedback loop speeds up through the web.
+  - Platform-specific bugs may be noticed late. To reduce this, critical native behaviour is still checked and a compatibility round (T4.2.1) is placed before the beta.
+  - Since the React Native component rule (ADR-0012) continues, the interface code stays portable across platforms.
+- **Alternatives:**
+  - Checking in the iOS simulator at the end of every epic and regular interim releases: rejected for now because of time and cost.
 
-## ADR-0025 · Ek modüller sunucuda paket başına bir crate'te, takip motorunun üstünde
-**Durum:** Kabul · 2026-12-03 (T6.2.1; ARCHITECTURE §13'ü uygular, mevcut bir kararı değiştirmez)
+## ADR-0025 · Extra modules on the server in one crate per package, on top of the tracker engine
+**Status:** Accepted · 2026-12-03 (T6.2.1; implements ARCHITECTURE §13, changes no existing decision)
 
-- **Bağlam:**
-  - ARCHITECTURE §13 modüllerin manifest ve rotalarla çekirdeğe bağlandığını söylüyor, ama sunucuda nerede duracaklarını söylemiyor.
-  - PRD T4'e göre ek modüller takip motorunun özelleşmiş halleri. PRD M2'deki ilk paket bütçe ve abonelik takibi.
-- **Karar:**
-  - Her modül paketi kendi crate'inde durur. İlki `finance`: bütçe (T6.2.1) ve abonelik (T6.2.2).
-  - Modül crate'i manifestini ve rotalarını dışa verir. `app` manifesti `items::ModuleRegistry`'ye ekler, rotaları `items::modules::gate` arkasına takar.
-  - Modül nesneleri `module:<anahtar>` türünde birer nesnedir. Sayısal kısmı `tracking` taşır (kayıtlar, dönem, kalan miktar). Modül crate'i, gerekmedikçe kendi tablosunu açmaz; servis arayüzleriyle çalışır (ADR-0007).
-  - Bütçe kategorisi TL birimli, aylık, toplamalı ve "sınırın altında kalmalı" yönünde bir takiptir. Harcama kayıtları takip uçlarından girilir.
-- **Sonuçlar:**
-  - Yeni paket yeni bir crate demektir: ARCHITECTURE §3 listesi ve `workspace_layout` testi güncellenir.
-  - Kayıt, dönem ve "sınırı aştı" hesabı tek yerde kalır. Bütçe, "Takipler" ekranındaki genel takiplerle aynı motoru kullanır.
-- **Alternatifler:**
-  - Modülleri `tracking` crate'inin içine koymak: hatırlatma ve abonelik gibi işler `tracking`'e yeni bağımlılıklar getirirdi; reddedildi.
-  - Her modül için ayrı tablolar ve hesaplar: takip motorunu tekrarlardı; reddedildi.
+- **Context:**
+  - ARCHITECTURE §13 says modules connect to the core with a manifest and routes, but not where they live on the server.
+  - According to PRD T4, extra modules are specialised forms of the tracker engine. The first package in PRD M2 is budget and subscription tracking.
+- **Decision:**
+  - Every module package lives in its own crate. The first is `finance`: budget (T6.2.1) and subscriptions (T6.2.2).
+  - The module crate exports its manifest and routes. `app` adds the manifest to `items::ModuleRegistry` and mounts the routes behind `items::modules::gate`.
+  - Module objects are objects of kind `module:<key>`. `tracking` carries the numeric part (entries, period, remaining amount). A module crate opens no table of its own unless needed; it works through service interfaces (ADR-0007).
+  - A budget category is a tracker in TL, monthly, summing, in the "stay below a limit" direction. Expense entries are entered through the tracker endpoints.
+- **Consequences:**
+  - A new package means a new crate: the ARCHITECTURE §3 list and the `workspace_layout` test are updated.
+  - Entries, periods and the "over the limit" calculation stay in one place. The budget uses the same engine as the general trackers on the "Trackers" screen.
+- **Alternatives:**
+  - Putting modules inside the `tracking` crate: work such as reminders and subscriptions would bring new dependencies into `tracking`; rejected.
+  - Separate tables and calculations for each module: would duplicate the tracker engine; rejected.
 
-## ADR-0026 · iOS'a çıkış yok, imzasız paketler; bazı en-son ve sürüm işleri öne alındı
-**Durum:** Kabul · 2026-12-04 (sahip kararı; ADR-0024'ü kısmen geçersiz kılar, ADR-0023'ü daraltır)  
-**Kısmen geçersiz (yerine ADR-0032)** · 2026-12-12: "iOS'a özgü iş yapılmaz" maddesi ile web'e dayanan maddeler (iOS kullanıcılarının web'i kullanması, web öncelikli geliştirme) geçersizdir: iOS dağıtılmaz, ama derlemeye ve dağıtıma hazır tutulur. Mağazasız ve imzasız dağıtım geçerlidir.
+## ADR-0026 · No iOS release, unsigned packages; some last and release work brought forward
+**Status:** Accepted · 2026-12-04 (owner decision; partly supersedes ADR-0024, narrows ADR-0023)  
+**Partly superseded (by ADR-0032)** · 2026-12-12: the item "no iOS-specific work is done" and the items resting on the web (iOS users using the web, web-first development) are superseded: iOS is not distributed, but kept ready to build and distribute. Distribution without stores and without signatures still stands.
 
-- **Bağlam:**
-  - Sahip iOS'ta yayın yapmamaya ve mağazalara çıkmamaya karar verdi.
-  - Bazı işler beta için yeterince değerli bulundu ve "en son" ile "sürüm" sütunlarından öne alındı.
-- **Karar:**
-  - **iOS:** iOS platformuna çıkış iptal. App Store yayını askıda, Play Store yayını yok. iOS için yalnız imzasız `.ipa` ve simülatör zip'i deneme amaçlı üretilmeye devam eder; iOS'a özgü iş yapılmaz.
-  - **İmza:** Kod imzalama (Apple notarization, Windows imzası, T7.4.1) yapılmaz. Masaüstü paketleri imzasız çıkar. Tauri güncelleme imzası (ADR-0023) ve Android APK anahtarı aynen sürer.
-  - **Öne alınan işler** (bu sırayla):
-    1. T7.3.3 · Şablon galerisi altyapısı (ödeme ve herkese açık yayımlama yok).
-    2. T7.2.3 · Uygulama içi takvimin C1'e göre gözden geçirilmesi (dış entegrasyon yok).
-    3. T4.1.2 · Masaüstü bildirimleri.
-    4. T7.3.1 · Wrapped: haftalık, aylık ve yıllık (OZ2–OZ6).
-    5. T7.3.2 · Widget'lar: Android ana ekran widget'ı ve macOS menü çubuğu (iOS yok).
-    6. T7.4.3 · Masaüstü otomatik güncellemenin imzasız paketlerle uçtan uca denenmesi.
-  - Bu işler için yeni native kod, paket, izin ve SDK eklenebilir. Bitince yeni `desktop-v*` ve `mobile-v*` paketleri çıkarılır.
-  - Diğer `zamanlama:en-son` ve `zamanlama:sürüm` işleri yerinde kalır. Web öncelikli geliştirme (ADR-0024) sürer.
-- **Sonuçlar:**
-  - iOS kullanıcıları web uygulamasını kullanır; imzasız IPA yalnız deneme içindir.
-  - İmzasız masaüstü paketlerinde Gatekeeper ve SmartScreen uyarıları kalıcıdır; kurulum notlarında anlatılır.
-  - Native değişiklikler (bildirim eklentisi, tray, Android widget) kurulu uygulamalara OTA ile gitmez; yeni paket gerekir.
-- **Alternatifler:**
-  - Apple Developer Program ile TestFlight ve notarization: maliyet ve iOS'tan vazgeçilmesi nedeniyle reddedildi.
+- **Context:**
+  - The owner decided not to publish on iOS and not to go to the stores.
+  - Some work was found valuable enough for the beta and brought forward from the "last" and "release" columns.
+- **Decision:**
+  - **iOS:** going to the iOS platform is cancelled. The App Store release is on hold, there is no Play Store release. For iOS only an unsigned `.ipa` and a simulator zip keep being built, for trials; no iOS-specific work is done.
+  - **Signing:** no code signing (Apple notarization, Windows signing, T7.4.1). Desktop packages are released unsigned. The Tauri update signature (ADR-0023) and the Android APK key continue unchanged.
+  - **Work brought forward** (in this order):
+    1. T7.3.3 · Template gallery infrastructure (no payments and no public publishing).
+    2. T7.2.3 · Review of the in-app calendar against C1 (no external integration).
+    3. T4.1.2 · Desktop notifications.
+    4. T7.3.1 · Wrapped: weekly, monthly and yearly (OZ2–OZ6).
+    5. T7.3.2 · Widgets: an Android home screen widget and the macOS menu bar (no iOS).
+    6. T7.4.3 · End-to-end trial of desktop automatic updates with unsigned packages.
+  - New native code, packages, permissions and SDKs may be added for this work. When it is done, new `desktop-v*` and `mobile-v*` packages are released.
+  - The other `zamanlama:en-son` and `zamanlama:sürüm` work stays in place. Web-first development (ADR-0024) continues.
+- **Consequences:**
+  - iOS users use the web app; the unsigned IPA is only for trials.
+  - Gatekeeper and SmartScreen warnings are permanent for unsigned desktop packages; they are explained in the installation notes.
+  - Native changes (notification plugin, tray, Android widget) do not reach installed apps by OTA; a new package is needed.
+- **Alternatives:**
+  - TestFlight and notarization with the Apple Developer Program: rejected because of the cost and dropping iOS.
 
-## ADR-0027 · Uygulama geneli etiket filtresi istemcide, görünür nesne kimlikleriyle
-**Durum:** Kabul · 2026-12-04 (sahip kararı: PRD E5–E8)
+## ADR-0027 · App-wide tag filter on the client, with visible object ids
+**Status:** Accepted · 2026-12-04 (owner decision: PRD E5–E8)
 
-- **Bağlam:**
-  - Sahip, etiketlerin uygulamanın tepesinde bir şeritte durmasını ve seçilince görevler, rutinler, hedefler, takipler, defterler, Bugün ve takvimin birlikte süzülmesini istedi (E5, E6).
-  - Etiketler `items` crate'inde. Diğer modüller `item_tags` tablosuna SQL ile erişemez (ADR-0007). Her modülün liste ucuna etiket filtresi eklemek, her birine `ItemsService` üzerinden ayrı bir sorgu ve ayrı testler demekti.
-  - Modül yanıtlarının hepsi nesneyi (`item.id`) ya da kimliğini (`task_id`) taşıyor.
-- **Karar:**
-  - `items` crate'i tek bir uç sunar: `GET /tags/item-ids?tag_ids=…`. Çağıranın görebildiği, seçili etiketlerden en az birini taşıyan aktif nesnelerin kimliklerini döner. Etiketler de çağıranın görebildikleriyle sınırlıdır (E2, E3). Mevcut filtre sorgusu yeniden kullanılır.
-  - İstemcide seçim uygulama geneli bir durumda tutulur ve cihazda saklanır (E7). Her ekran kendi listesini bu kimlik kümesiyle süzer. Bu yalnız bir arayüz tercihidir; veri önbelleği değildir (ADR-0003'e aykırı değil).
-  - Kimlik kümesi `item.changed` olaylarında ve etiket takma/çıkarmada tazelenir.
-- **Sonuçlar:**
-  - Yeni bir modül ekranı etiket filtresine tek bir kancayla katılır; sunucuda modül uçları değişmez.
-  - Kimlik listesi büyüyebilir; uç bir üst sınır uygular. Sınır aşılırsa istemci filtreyi uygular ama kullanıcıyı uyarır.
-- **Alternatifler:**
-  - Her modül ucuna `tag_ids` parametresi: sunucuda süzme daha az veri taşır, ama yedi uç ve yedi test kümesi ister, her yeni modülde tekrarlanır; reddedildi.
-  - Tamamen istemcide, her nesnenin etiketlerini ayrı ayrı çekmek: istek sayısı nesne sayısıyla büyür; reddedildi.
+- **Context:**
+  - The owner wanted the tags to sit in a strip at the top of the app and, when selected, to filter tasks, routines, goals, trackers, notebooks, Today and the calendar together (E5, E6).
+  - Tags are in the `items` crate. Other modules cannot reach the `item_tags` table with SQL (ADR-0007). Adding a tag filter to every module's list endpoint would mean a separate query through `ItemsService` and separate tests for each.
+  - All module responses carry the object (`item.id`) or its id (`task_id`).
+- **Decision:**
+  - The `items` crate offers a single endpoint: `GET /tags/item-ids?tag_ids=…`. It returns the ids of active objects the caller can see that carry at least one of the selected tags. The tags are limited to those the caller can see too (E2, E3). The existing filter query is reused.
+  - On the client the selection is kept in app-wide state and stored on the device (E7). Every screen filters its own list with this set of ids. This is only an interface preference, not a data cache (no conflict with ADR-0003).
+  - The id set is refreshed on `item.changed` events and when tags are attached or removed.
+- **Consequences:**
+  - A new module screen joins the tag filter with a single hook; the module endpoints on the server do not change.
+  - The id list can grow; the endpoint applies an upper limit. If the limit is exceeded, the client applies the filter but warns the user.
+- **Alternatives:**
+  - A `tag_ids` parameter on every module endpoint: filtering on the server carries less data, but needs seven endpoints and seven sets of tests, repeated for every new module; rejected.
+  - Entirely on the client, fetching each object's tags separately: the number of requests grows with the number of objects; rejected.
 
 
-## ADR-0028 · Arayüz sadeleştirme: kabukta detay modalı, tek ikon ailesi, geniş/dar kırılımı, tasarım skill'leri
-**Durum:** Kabul · 2026-12-04 (sahip kararı: PRD `UX1`–`UX7`, `E5`, `E5a`, `E6`, `G7`, `Y6`, `W7`; epic E7.6)  
-**Kısmen geçersiz (yerine ADR-0031)** · 2026-12-11: "Tek ikon ailesi: Ionicons" maddesi ve detay modalının geniş ekranda ortalanmış panel olması geçersizdir; anlam sözlüğü, adresle açılan kabuk modalı ve diğer maddeler geçerlidir.  
-**Kısmen geçersiz (yerine ADR-0032)** · 2026-12-12: React Native'e, rota adreslerine ve Reanimated'e bağlı uygulama ayrıntıları geçersizdir. Detayın açıldığı ekranın üstünde kalması, anlam sözlüğü, kırılımlar ve hareketi azaltma geçerlidir.
+## ADR-0028 · Interface simplification: detail modal in the shell, a single icon family, wide/narrow breakpoints, design skills
+**Status:** Accepted · 2026-12-04 (owner decision: PRD `UX1`–`UX7`, `E5`, `E5a`, `E6`, `G7`, `Y6`, `W7`; epic E7.6)  
+**Partly superseded (by ADR-0031)** · 2026-12-11: the item "a single icon family: Ionicons" and the detail modal being a centred panel on wide screens are superseded; the vocabulary of meanings, the shell modal opened by address and the other items still stand.  
+**Partly superseded (by ADR-0032)** · 2026-12-12: implementation details tied to React Native, route addresses and Reanimated are superseded. The detail staying over the screen it was opened from, the vocabulary of meanings, the breakpoints and reduced motion still stand.
 
-- **Bağlam:**
-  - Sahip arayüzü çok metin ağırlıklı buldu: düğmeler metinli, kural uyarıları sürekli görünüyor, nesne detayları ayrı sayfada açılıyor ve yerleşim geniş ekranı verimli kullanmıyor.
-  - İstemci kabuğu (`app/(app)/_layout.tsx`) bir `Slot`; detaylar `/tasks/[id]`, `/routines/[id]`, `/goals/[id]`, `/trackers/[id]`, `/items/[id]` gibi kardeş rotalar. Detaya gidince arkadaki ekran kayboluyor.
-  - Detaylar bildirim, arama, Bugün ve takvim gibi farklı ekranlardan da açılıyor. Modal, açıldığı ekranın üstünde durmalı (`UX3`).
-  - İstemcide `@expo/vector-icons` içinden Ionicons zaten birkaç yerde kullanılıyor; `react-native-reanimated` kurulu.
-  - Sahip tasarım için iki skill verdi: Impeccable (genel tasarım ilkeleri ve denetim) ve transitions.dev (geçiş animasyonları).
-- **Karar:**
-  - **Detay modalı kabukta:** Kabukta tek bir detay modalı bulunur. Açık nesne adreste bir arama parametresiyle taşınır (ör. `?detail=task:<id>`); parametre değişince modal açılır, kaldırılınca kapanır. Böylece modal hangi ekrandan açıldıysa onun üstünde durur, adres paylaşılabilir, tarayıcının geri tuşu modalı kapatır. Eski `/tasks/[id]` gibi adresler modülün ekranına bu parametreyle yönlenir; mevcut bağlantılar (bildirimler, e-postalar, masaüstü bağlantıları) bozulmaz. Detay bileşenleri ekran değil, modal içeriği olarak yazılır. Geniş ekranda ortalanmış geniş panel, dar ekranda tam ekran pencere (`UX4`).
-  - **Tek ikon ailesi:** Ionicons. Anlam sözlüğü (`ekle → add`, `sil → trash-outline`, `ayarlar → settings-outline`, `üyeler → people-outline`…) `src/lib/icons.ts` içinde tek yerdedir; ekranlar ikon adını değil anlamı kullanır. `packages/ui`'deki `IconButton` erişilebilirlik etiketini zorunlu tutar (`UX1`, ADR-0012). Yeni ikon paketi eklenmez.
-  - **Kırılım:** Mevcut `useBreakpoint` kullanılır. Üst çubuk ve geniş detay paneli kenar çubuğunun göründüğü `md` (768 px) ve üzerindedir. Defterlerin iç sol menüsü (`Y6`) ve oturum widget'ları (`W7`) için üç sütun sığmalı; bunlar `lg` (1024 px) ve üzerindedir. Altında bugünkü dar ekran gezinmesi korunur.
-  - **Hareket:** transitions.dev tarifleri web CSS'idir; arayüz React Native'de yazıldığı için (ADR-0012) tariflerin süre ve eğrileri `packages/ui`'de hareket belirteçlerine çevrilir ve Reanimated ile uygulanır. Sistemin "hareketi azalt" ayarında geçişler kapanır (`UX7`).
-  - **Tasarım skill'leri:** Proje kapsamında `.claude/skills/` altında kuruludur: `impeccable` (sahibin onayıyla tam kurulum: kapalı kaynaklı, sha256 doğrulamalı motor `~/.impeccable/bin` altına iner; hook'ları git'e girmeyen `.claude/settings.local.json`'dadır) ve transitions.dev'den yalnız ağ çağrısı yapmayan `transitions-dev` ile `transitions-polish`. `transitions-agent`, `refine-live` ve `transitions-ui-generation` ağa çıktığı için kurulmadı. Sürümler `skills-lock.json`'da sabittir. Her UI görevi Impeccable ilkeleriyle gözden geçirilir; E7.6'nın son görevinde tam denetim yapılır.
-- **Sonuçlar:**
-  - Detay ekranları modal içeriğine dönüşür; detayın kendi rotası yalnız yönlendirme olarak kalır.
-  - Yeni bir modül nesnesi detayı, sözlüğe bir tür ekleyerek modala katılır.
-  - Impeccable motoru kapalı kaynaktır; okunamaz. Güncellemesi bilinçli yapılır (`npx impeccable install --force`) ve yeni motor yine manifestteki özetle doğrulanır.
-- **Alternatifler:**
-  - Modül başına expo-router yığını ve `transparentModal` detay rotası: adresle gelindiğinde liste arkada açılır, ama bildirim, arama veya Bugün'den açılan detay kullanıcıyı modülün ekranına taşır; modal açıldığı ekranın üstünde kalmaz. Ayrıca beş modülün dosya yapısını değiştirir; reddedildi.
-  - Adresi değiştirmeyen, yalnız durumda tutulan modal: paylaşılabilir bağlantı ve geri tuşu kaybolur (`UX3`); reddedildi.
-  - Lucide gibi ikinci bir ikon paketi: yeni paket ve mobilde yeni native sürüm demek; Ionicons gereken metaforları karşılıyor; reddedildi.
+- **Context:**
+  - The owner found the interface too text heavy: buttons with text, rule warnings always visible, object details opening on a separate page and a layout that does not use wide screens efficiently.
+  - The client shell (`app/(app)/_layout.tsx`) is a `Slot`; details are sibling routes such as `/tasks/[id]`, `/routines/[id]`, `/goals/[id]`, `/trackers/[id]`, `/items/[id]`. Going to a detail makes the screen behind disappear.
+  - Details are also opened from different screens such as notifications, search, Today and the calendar. The modal must stay over the screen it was opened from (`UX3`).
+  - The client already uses Ionicons from `@expo/vector-icons` in a few places; `react-native-reanimated` is installed.
+  - The owner gave two skills for design: Impeccable (general design principles and audits) and transitions.dev (transition animations).
+- **Decision:**
+  - **Detail modal in the shell:** there is a single detail modal in the shell. The open object is carried in the address as a search parameter (e.g. `?detail=task:<id>`); when the parameter changes the modal opens, when it is removed the modal closes. So the modal stays over whichever screen it was opened from, the address can be shared and the browser's back button closes the modal. Old addresses such as `/tasks/[id]` redirect to the module's screen with this parameter; existing links (notifications, e-mails, desktop links) do not break. Detail components are written as modal content, not screens. A wide centred panel on wide screens, a full-screen window on narrow screens (`UX4`).
+  - **A single icon family:** Ionicons. The vocabulary of meanings (`add → add`, `delete → trash-outline`, `settings → settings-outline`, `members → people-outline`…) is in one place, `src/lib/icons.ts`; screens use the meaning, not the icon name. `IconButton` in `packages/ui` requires an accessibility label (`UX1`, ADR-0012). No new icon package is added.
+  - **Breakpoints:** the existing `useBreakpoint` is used. The top bar and the wide detail panel are at `md` (768 px) and above, where the sidebar is visible. The notebooks' inner left menu (`Y6`) and the session widgets (`W7`) need three columns to fit; they are at `lg` (1024 px) and above. Below that, today's narrow-screen navigation is kept.
+  - **Motion:** transitions.dev recipes are web CSS; since the interface is written in React Native (ADR-0012), the recipes' durations and curves are turned into motion tokens in `packages/ui` and implemented with Reanimated. With the system's "reduce motion" setting, transitions are off (`UX7`).
+  - **Design skills:** installed in the project under `.claude/skills/`: `impeccable` (full install with the owner's approval: the closed-source engine, verified by sha256, downloads to `~/.impeccable/bin`; its hooks are in `.claude/settings.local.json`, not in git) and, from transitions.dev, only `transitions-dev` and `transitions-polish`, which make no network calls. `transitions-agent`, `refine-live` and `transitions-ui-generation` were not installed because they go to the network. Versions are pinned in `skills-lock.json`. Every UI task is reviewed against Impeccable's principles; a full audit is done in the last task of E7.6.
+- **Consequences:**
+  - Detail screens become modal content; a detail's own route stays only as a redirect.
+  - A new module object detail joins the modal by adding a kind to the vocabulary.
+  - The Impeccable engine is closed source and cannot be read. Updating it is a deliberate act (`npx impeccable install --force`), and the new engine is again verified against the digest in the manifest.
+- **Alternatives:**
+  - An expo-router stack per module and a `transparentModal` detail route: when arriving by address the list opens behind, but a detail opened from notifications, search or Today takes the user to the module's screen; the modal does not stay over the screen it was opened from. It also changes the file structure of five modules; rejected.
+  - A modal kept only in state that does not change the address: the shareable link and the back button are lost (`UX3`); rejected.
+  - A second icon package such as Lucide: means a new package and a new native release on mobile; Ionicons covers the needed metaphors; rejected.
 
-## ADR-0029 · Sahiplik merkezli paylaşım: hedef yoluyla üyelik, sayfa üyeliği, sahiplik devri, role göre miras erişim
-**Durum:** Kabul · 2026-12-06 (sahip kararı: PRD `N5`, `D8`–`D10`, `R14`, `Y7`, `Y8`, `V2`, `V3`; epic E7.7)
+## ADR-0029 · Ownership-centred sharing: membership through goals, page membership, ownership transfer, inherited access by role
+**Status:** Accepted · 2026-12-06 (owner decision: PRD `N5`, `D8`–`D10`, `R14`, `Y7`, `Y8`, `V2`, `V3`; epic E7.7)
 
-- **Bağlam:**
-  - Beta denemesinde paylaşılan bir görevi kendi hedefine bağlamak "kaydedilemedi" ile bitti; hedefe eklenen kişi bağlı nesneleri göremedi; nota eklenen kişi sayfayı ancak bütün defterle görebildi.
-  - Hedef üyelerini bağlı nesnelere yaymak ile başkasının nesnesini hedefe bağlamak birlikte, üçüncü bir kişinin nesnesini sahibinin rızası olmadan başkalarına açabiliyordu.
-- **Karar:**
-  - **İlke:** Bir nesneyi başkalarına yalnız sahibi açabilir. Bağlama ve taşıma, sahip olmayan için hiçbir zaman yeni erişim açmaz.
-  - **Hedefe bağlama (`D8`):** K1 (hedef ve nesne aynı sahibin), K2 (nesnenin üyeleri = hedefin üyeleri, yeni erişim yok), K3 (sahip veya sorumlunun paylaşılmamış kendi nesnesi). Kontrol `PermissionService`'tedir.
-  - **Üyeliğin kaynağı:** Üyelik satırı kaynağını taşır: doğrudan veya `via_goal(goal_id)`. Aynı kişi iki kaynaktan da üye olabilir; erişim kaynaklardan biri varken sürer. Hedeften çıkma veya bağın kalkması yalnız o hedefin kaynağını siler (`D9`). Hedef yoluyla gelen üyelik hedefte kalındıkça elle silinemez.
-  - **Bekleyen erişim (`D10`):** K2 ile bağlı, sahibi başkası olan nesneye hedefin yeni üyesi eklenemiyorsa nesnenin sahibine istek gider; istek bekleyen kişiye nesne V9 gereği gösterilmez, hedefin yalnız toplam yüzdesi gösterilir.
-  - **Sayfa üyeliği ve yerleşim (`Y7`, `Y8`):** Sayfanın kendi üyeleri olur (V2'ye eklenir). Sahip olmayanın defterindeki yeri kişisel bir yerleşimdir (kullanıcı, sayfa, defter); erişim hesabına girmez. Sahibin taşıması erişimi değiştirir ve V7/V8 akışından geçer.
-  - **Role göre miras (`V3`):** Bağlantı yoluyla gelen sayfa yetkisi nesnedeki rolü izler: sahip ve sorumlu düzenler, izleyici görüntüler. Gerçek zamanlı kanal da salt okunur bağlanır.
-  - **Rutin–takip bağı (`R14`):** Yalnız aynı sahip ve aynı üyelerle kurulur; üye değişiklikleri iki yana yansıtılır. Kayıt, rutin modülünün outbox olayıyla takip modülünde idempotent yazılır (ADR-0007).
-  - **Sahiplik devri (`N5`):** Doğrudan, onaysız; yalnız mevcut üyeye. Eski sahip sorumlu olur. Erişim yeniden hesaplanır (V8).
-- **Sonuçlar:**
-  - `access` crate'inde üyelik kaynağı ve yeni koşullar proptest ile güvenceye alınır; V1–V13 testleri genişler.
-  - Migration'lar geriye uyumlu: mevcut üyelikler "doğrudan" kaynaklı sayılır.
-- **Alternatifler:**
-  - Başkasının nesnesini bağlayan kişinin hedefine nesne sahibini otomatik izleyici eklemek: ters yönde (hedef üyelerinin nesneye yayılması) sahibin rızası olmadan erişim açıyordu; reddedildi.
-  - Paylaşılan sayfaları ayrı bir "Benimle paylaşılanlar" bölümünde göstermek: sahip, notun kullanıcının kendi defter yapısında durmasını istedi; reddedildi.
+- **Context:**
+  - In beta trials, linking a shared task to one's own goal ended with "could not be saved"; a person added to a goal could not see the linked objects; a person added to a note could see the page only together with the whole notebook.
+  - Spreading goal members to linked objects combined with linking someone else's object to a goal could open a third person's object to others without its owner's consent.
+- **Decision:**
+  - **Principle:** only its owner can open an object to others. Linking and moving never open new access for someone who is not the owner.
+  - **Linking to a goal (`D8`):** K1 (goal and object have the same owner), K2 (the object's members = the goal's members, no new access), K3 (the owner's or an assignee's own unshared object). The check is in `PermissionService`.
+  - **Source of membership:** a membership row carries its source: direct or `via_goal(goal_id)`. The same person can be a member from both sources; access lasts while one of the sources exists. Leaving the goal or removing the link deletes only that goal's source (`D9`). A membership that came through a goal cannot be deleted by hand while the person stays in the goal.
+  - **Pending access (`D10`):** if a new member of a goal cannot be added to an object linked with K2 and owned by someone else, a request goes to the object's owner; while the request is pending, the person is not shown the object, as V9 requires, only the goal's total percentage.
+  - **Page membership and placement (`Y7`, `Y8`):** a page gets its own members (added to V2). Its place in a non-owner's notebook is a personal placement (user, page, notebook); it does not enter the access calculation. A move by the owner changes access and goes through the V7/V8 flow.
+  - **Inheritance by role (`V3`):** page permissions that come through a link follow the role on the object: owner and assignee edit, watcher views. The real-time channel also connects read-only.
+  - **Routine–tracker link (`R14`):** made only with the same owner and the same members; member changes are mirrored on both sides. The entry is written idempotently in the tracker module through the routine module's outbox event (ADR-0007).
+  - **Ownership transfer (`N5`):** direct, without approval; only to an existing member. The former owner becomes an assignee. Access is recomputed (V8).
+- **Consequences:**
+  - In the `access` crate the membership source and the new conditions are guarded with proptest; the V1–V13 tests grow.
+  - Migrations are backward compatible: existing memberships count as "direct".
+- **Alternatives:**
+  - Automatically adding the object's owner as a watcher to the goal of whoever links someone else's object: in the opposite direction (goal members spreading to the object) it opened access without the owner's consent; rejected.
+  - Showing shared pages in a separate "Shared with me" section: the owner wanted the note to sit in the user's own notebook structure; rejected.
 
-## ADR-0030 · İstemci Expo/React Native'de kalır; GPUI'ye geçiş rafa kalktı
-**Durum:** Kabul · 2026-12-06 (sahip kararı)  
-**Geçersiz (yerine ADR-0032)** · 2026-12-12: istemci Expo/React Native'de kalmaz. GPUI'nin mobilde olmaması gerekçesi geçerliliğini korur; seçilen araç GPUI değil Slint'tir.
+## ADR-0030 · The client stays on Expo/React Native; moving to GPUI is shelved
+**Status:** Accepted · 2026-12-06 (owner decision)  
+**Superseded (by ADR-0032)** · 2026-12-12: the client does not stay on Expo/React Native. The reason that GPUI has no mobile support still holds; the chosen tool is Slint, not GPUI.
 
-- **Bağlam:** Sahip, istemcinin tamamen Rust'a (GPUI) taşınmasını ve tek dille web, mobil ve masaüstüne çıkılmasını sordu. Araştırma (2026-12): GPUI yalnız masaüstünde olgun (crates.io 0.2.x); web desteği deneysel, mobil desteği yok, ekran okuyucu desteği yayımlanmış sürümde yok. Discord masaüstünü GPUI ile yeniden yazıyor, mobilde native arayüz kullanıyor. Ortak zengin metin editörü Rust'ta hazır değil.
-- **Karar:** İstemci tek Expo/React Native kod tabanında kalır (web, mobil; masaüstünde Tauri). Ürün bittikten sonra masaüstü için kısa bir GPUI denemesi değerlendirilebilir; web ve mobil kararı en erken 2027 ortasında yeniden açılır.
-- **Sonuçlar:** Geri bildirim işleri (E7.7) tek kod tabanında yapılır, web'de doğrulanır ve OTA ile kurulu uygulamalara gider.
+- **Context:** the owner asked about moving the client entirely to Rust (GPUI) and reaching the web, mobile and desktop with one language. Research (2026-12): GPUI is mature only on the desktop (crates.io 0.2.x); web support is experimental, there is no mobile support and no screen reader support in the published version. Discord is rewriting its desktop app with GPUI and uses a native interface on mobile. A shared rich text editor is not ready in Rust.
+- **Decision:** the client stays on a single Expo/React Native code base (web, mobile; Tauri on the desktop). After the product is finished, a short GPUI trial for the desktop may be considered; the web and mobile decision is reopened in mid-2027 at the earliest.
+- **Consequences:** the feedback work (E7.7) is done on one code base, verified on the web and delivered to installed apps by OTA.
 
-## ADR-0031 · Tasarım dili 1.0: belirteçler, gömülü yazı tipleri, react-native-svg simgeleri, sağ detay paneli
-**Durum:** Kabul · 2026-12-11 (sahip kararı: PRD `UX1`, `UX3`, `UX6`, `UX8`, `UX14`, `UX15`, `G3a`, `H7`; epic E7.8). ADR-0028'in ikon ve detay paneli maddelerinin yerini alır.  
-**Kısmen geçersiz (yerine ADR-0032)** · 2026-12-12: uygulama maddeleri (`tokens.ts`, `@expo-google-fonts`, `react-native-svg`, `data-theme`) geçersizdir. Tasarım dili 1.0, gömülü yazı tipleri, kendi simge seti, sağ detay paneli ve "çelişkide PRD esastır" geçerlidir.
+## ADR-0031 · Design language 1.0: tokens, embedded fonts, react-native-svg icons, right-hand detail panel
+**Status:** Accepted · 2026-12-11 (owner decision: PRD `UX1`, `UX3`, `UX6`, `UX8`, `UX14`, `UX15`, `G3a`, `H7`; epic E7.8). Replaces the icon and detail panel items of ADR-0028.  
+**Partly superseded (by ADR-0032)** · 2026-12-12: the implementation items (`tokens.ts`, `@expo-google-fonts`, `react-native-svg`, `data-theme`) are superseded. Design language 1.0, embedded fonts, our own icon set, the right-hand detail panel and "the PRD wins in a conflict" still stand.
 
-- **Bağlam:**
-  - Sahip, uygulamanın görünümünü "Routune tasarım dili 1.0" paketine çeviriyor (`design/`: belirteçler, ekranlar, bileşen durumları). Paket referanstır, çalışan kod değildir; değerler birebir alınır.
-  - Stil sistemi NativeWind ve `packages/ui` belirteçleridir (ADR-0017). Renkler `--color-*` değişkenleriyle temaya bağlanır; mobil CSS dosyası okumaz.
-  - Tasarım kendi çizgi simgelerini kullanıyor; ADR-0028 tek ikon ailesi olarak Ionicons'u seçmişti.
-  - Tasarım kimi yerlerde PRD ile çelişiyor (tek satırdan görev, liste görünümü, hover'da görünen eylemler, çevrimdışı kayıt sözü).
-- **Karar:**
-  - **Belirteçler** `design/tokens` değerlerinden `packages/ui/src/tokens.ts`'e birebir taşınır; tek kaynak orası kalır. Gündüz açık, Akşam koyu temadır. Web'de etkin tema `<html data-theme="aksam">` ile de işaretlenir. Eski renk adları geçiş süresince yeni rollere yönlenir ve E7.8'in sonunda kaldırılır (genişlet → taşı → daralt).
-  - **Yazı tipleri** (Bricolage Grotesque, Figtree, Newsreader) `@expo-google-fonts` paketleriyle uygulamaya gömülü gelir; Google'ın sunucusundan yüklenmez (kullanıcının IP adresi üçüncü tarafa gitmez). Bu paketler native kod içermez.
-  - **Simgeler** tasarım dilinin setidir ve `react-native-svg` ile çizilir. Anlam sözlüğü `src/lib/icons.ts`'te kalır; ekranlar simge adını değil anlamı kullanır, simge düğmeleri erişilebilirlik etiketini zorunlu tutar.
-  - **Detay paneli:** geniş ekranda sağdan açılır, dar ekranda tam ekrandır (`UX3`). Adres parametresiyle açılma (ADR-0028) aynen kalır.
-  - **Çelişkide PRD esastır** (`UX14`): tek satırdan görev yok (`G2`, `H7`), yalnız kanban (`G7`), hover yalnız görünüşü değiştirir (ADR-0012), çevrimdışı kayıt sözü yok (ADR-0003).
-- **Sonuçlar:**
-  - `react-native-svg` yeni bir native pakettir. Mobil parmak izi (`runtimeVersion.policy: fingerprint`) değişir; kurulu mobil uygulamalar bu noktadan sonraki OTA güncellemelerini almaz, eski sürümle çalışmaya devam eder ve yeni görünüm onlara bir sonraki `mobile-v*` sürümüyle gider (ADR-0024, en sonda). Web ve masaüstü her deploy'da günceldir.
-  - Veri modeli isteyen tasarım parçaları (öncelik, "haftada X kez", en iyi seri, duraklatılan rutin, yeni takip türleri, odak notu, defterde görev bloğu) bu ADR'nin kapsamında değildir; her biri sahibin onayıyla ayrı iş olur.
-  - *(2026-12-12, sahip kararı)* Bu listeye sonradan eklenen üç parça açıldı: rutin kartında son 7 gün şeridi (`R15`), hedefe "tamamlandı" durumu (`D11`), oluştururken hedef seçimi (`D12`). Diğerleri kapalı kalır.
-- **Alternatifler:**
-  - Tasarım simgelerini bir simge fontuna çevirmek: native paket gerektirmezdi ama sahip simgelerin birebir çizilmesini seçti; reddedildi.
-  - `tokens.css`'i doğrudan içe aktarmak: mobilde çalışmaz ve tek kaynak ilkesini bozar; reddedildi.
-  - Yazı tiplerini Google Fonts CDN'inden yüklemek: üçüncü tarafa istek ve gizlilik riski; reddedildi.
+- **Context:**
+  - The owner is turning the app's look into the "Routune design language 1.0" package (`design/`: tokens, screens, component states). The package is a reference, not working code; values are taken exactly.
+  - The styling system is NativeWind and the `packages/ui` tokens (ADR-0017). Colors are bound to the theme through `--color-*` variables; mobile does not read CSS files.
+  - The design uses its own line icons; ADR-0028 had chosen Ionicons as the single icon family.
+  - In some places the design contradicts the PRD (a task from a single line, a list view, actions visible on hover, a promise of offline saving).
+- **Decision:**
+  - **Tokens** are moved exactly from the `design/tokens` values to `packages/ui/src/tokens.ts`; that stays the single source. Day is the light theme, Evening the dark one. On the web the active theme is also marked with `<html data-theme="aksam">`. Old color names point to the new roles during the transition and are removed at the end of E7.8 (expand → migrate → contract).
+  - **Fonts** (Bricolage Grotesque, Figtree, Newsreader) come embedded in the app with the `@expo-google-fonts` packages; they are not loaded from Google's servers (the user's IP address does not go to a third party). These packages contain no native code.
+  - **Icons** are the design language's set and are drawn with `react-native-svg`. The vocabulary of meanings stays in `src/lib/icons.ts`; screens use the meaning, not the icon name, and icon buttons require an accessibility label.
+  - **Detail panel:** opens from the right on wide screens, full screen on narrow screens (`UX3`). Opening by address parameter (ADR-0028) stays the same.
+  - **In a conflict the PRD wins** (`UX14`): no task from a single line (`G2`, `H7`), kanban only (`G7`), hover only changes the look (ADR-0012), no promise of offline saving (ADR-0003).
+- **Consequences:**
+  - `react-native-svg` is a new native package. The mobile fingerprint (`runtimeVersion.policy: fingerprint`) changes; installed mobile apps do not get OTA updates from this point on, keep working with the old version, and the new look reaches them with the next `mobile-v*` release (ADR-0024, at the end). Web and desktop are current with every deploy.
+  - Design pieces that need the data model (priority, "X times a week", best streak, paused routines, new tracker types, focus note, a task block in the notebook) are not in the scope of this ADR; each becomes separate work with the owner's approval.
+  - *(2026-12-12, owner decision)* Three pieces later added to this list were opened: the last-7-days strip on the routine card (`R15`), a "completed" state for goals (`D11`), choosing a goal while creating (`D12`). The others stay closed.
+- **Alternatives:**
+  - Turning the design icons into an icon font: would need no native package, but the owner chose to have the icons drawn exactly; rejected.
+  - Importing `tokens.css` directly: does not work on mobile and breaks the single-source principle; rejected.
+  - Loading fonts from the Google Fonts CDN: requests to a third party and a privacy risk; rejected.
 
-## ADR-0032 · İstemci tamamen Rust + Slint; web dondurulur
-**Durum:** Kabul · 2026-12-12 (sahip kararı; epic'ler E8.1–E8.9). Spike sonuçlarından sonra T8.1.6'da (#678) kesinleşti ([rapor](F8-SPIKE-RAPORU.md)). Windows paketi ve Narrator denemesi onay sırasında yapılmamıştı; #674 ve #676 bunun için açık kaldı.
+## ADR-0032 · The client entirely in Rust + Slint; the web is frozen
+**Status:** Accepted · 2026-12-12 (owner decision; epics E8.1–E8.9). Settled after the spike results in T8.1.6 (#678) ([report](F8-SPIKE-RAPORU.md)). The Windows package and Narrator trials had not been done at the time of approval; #674 and #676 stayed open for them.
 
-- **Bağlam:**
-  - Bugünkü istemci Expo/React Native'dir: web'de tarayıcıda, masaüstünde Tauri'nin WebView'ında çalışır; mobilde yalnız sayfa editörü WebView'dadır. Masaüstünde boşta yaklaşık 470 MB bellek ölçüldü (0.2.0, macOS, tüm süreçler, tek ölçüm).
-  - Sahip, WebView ve tarayıcı motoruna dayanan istemciyi bırakıp tek dilde, düşük CPU ve bellekle çalışan bir uygulama istiyor. Uzun vadeli yatırım olarak, hazır olmayan parçaları (ör. editör) kendimiz yazmayı kabul ediyor.
-  - ADR-0002 ve ADR-0030 saf Rust arayüzü mobil olgunluk nedeniyle elemişti. Slint 1.19 (2026-11) Android ve iOS'ta çalışıyor; kalan riskler spike'larla denenir.
-- **Karar:**
-  - **Araç:** İstemci Rust ve Slint ile yeniden yazılır. WebView, Electron ve Chromium kullanılmaz.
-  - **Platformlar:** macOS, Windows, Android ve iOS. **Linux kapsam dışıdır**; yeni Linux paketi çıkmaz. iOS dağıtılmaz, derlemeye ve dağıtıma hazır tutulur; ücretli Apple hesabı isteyen iş yapılmaz.
-  - **Web:** Yeni geliştirme yapılmaz, yeni sürüm yayınlanmaz. Canlıdaki son sürüm, kurulu kullanıcılar ve e-posta bağlantıları için T8.9.6'ya (#752) kadar açık kalır. Kritik bir hata ya da güvenlik açığı çıkarsa istisna sahibe sorulur.
-  - **Geçiş:** Eski istemci, yenisi özellik eşitliğine ulaşana kadar repoda durur (T8.9.2), sonra kaldırılır (T8.9.7). Bu sürede sunucu uçları ve sayfa belgeleri iki istemciyle de uyumlu kalır.
-  - **Editör:** Hazır bir zengin metin editörü kullanılmaz. `yrs` belgesi üzerinde kendi editörümüz yazılır; mevcut sayfalar ve `/collab` aynen kullanılır. Metin yerleşimi kütüphanesi T8.1.3'te seçilir.
-  - **Kaynak kullanımı:** Düşük CPU ve bellek hedeftir. Sayısal geçme şartı ve ayrı bir ölçüm çalışması yoktur (sahip kararı). Windows için ölçüt, sürümün derlenmesi ve çalışmasıdır; gereken yerde sahip gerçek Windows bilgisayarında dener.
-  - **Güncelleme:** Arayüz artık derlenmiş koddur; OTA ile gönderilemez. Her değişiklik yeni paket ister.
-  - **Yapı:** sunucudan ayrı bir `client/` Cargo workspace'i ve iki tarafın kullandığı ortak sözleşme crate'i (ARCHITECTURE §3.2).
-- **Slint lisansı:**
-  - Slint üç lisansla sunulur: GPLv3, ücretsiz (Royalty-free 2.0) ve ticari. Ücretsiz lisans kullanılır.
-  - **Atıf şarttır:** ya uygulamanın üst menüsünden ulaşılan "Hakkında" ekranında `AboutSlint` bileşeni ya da herkese açık bir sayfada Slint rozeti gösterilir. Web kapanacağı için `AboutSlint` seçilir (T8.4.5). Bu bileşen dağıtılan ilk pakette de bulunmalıdır.
-  - Gömülü sistemlerde kullanılamaz, Slint tek başına dağıtılamaz ve uygulama Slint API'sini dışarı açamaz. İleride kullanıcı eklentisi düşünülürse bu sınır hesaba katılır.
-- **Sonuçlar:**
-  - Tek dil: sunucu ve istemci aynı DTO'ları paylaşır, TypeScript üretimi kalkar.
-  - Bedeli: bütün ekranlar yeniden yazılır. React ekosisteminin hazır parçaları (editör, sürükle-bırak, OTA) kaybolur.
-  - E-posta doğrulama, şifre sıfırlama ve yasal metin adresleri web uygulamasına dayanıyor; web kapanmadan önce sunucunun verdiği küçük sayfalara taşınır (T8.9.1).
-  - Gömülü oynatıcılar (`Y4`) WebView ister; uygulama içinde oynatılmazlar, dokununca tarayıcıda ya da kendi uygulamasında açılan kart olurlar (sahip kararı, 2026-12-12).
-- **Etkilenen kayıtlar:**
+- **Context:**
+  - Today's client is Expo/React Native: it runs in the browser on the web and in Tauri's WebView on the desktop; on mobile only the page editor is in a WebView. On the desktop about 470 MB of memory was measured while idle (0.2.0, macOS, all processes, one measurement).
+  - The owner wants to leave the client that rests on a WebView and a browser engine and to have an app that runs in one language with low CPU and memory. As a long-term investment, they accept writing the missing pieces (e.g. the editor) ourselves.
+  - ADR-0002 and ADR-0030 had ruled out a pure Rust interface because of mobile maturity. Slint 1.19 (2026-11) runs on Android and iOS; the remaining risks are tried with spikes.
+- **Decision:**
+  - **Tool:** the client is rewritten with Rust and Slint. WebView, Electron and Chromium are not used.
+  - **Platforms:** macOS, Windows, Android and iOS. **Linux is out of scope**; no new Linux package is released. iOS is not distributed but kept ready to build and distribute; no work that needs a paid Apple account is done.
+  - **Web:** no new development, no new release. The last version in production stays open for installed users and e-mail links until T8.9.6 (#752). If a critical bug or vulnerability turns up, an exception is put to the owner.
+  - **Move:** the old client stays in the repository until the new one reaches feature parity (T8.9.2) and is then removed (T8.9.7). During this time the server endpoints and page documents stay compatible with both clients.
+  - **Editor:** no ready-made rich text editor is used. Our own editor is written on the `yrs` document; existing pages and `/collab` are used as they are. The text layout library is chosen in T8.1.3.
+  - **Resource use:** low CPU and memory is the goal. There is no numeric pass criterion and no separate measurement effort (owner decision). For Windows the criterion is that the release builds and runs; where needed the owner tries it on a real Windows computer.
+  - **Updates:** the interface is now compiled code; it cannot be sent by OTA. Every change needs a new package.
+  - **Structure:** a `client/` Cargo workspace separate from the server and a shared contract crate used by both sides (ARCHITECTURE §3.2).
+- **Slint licence:**
+  - Slint is offered under three licences: GPLv3, royalty-free (Royalty-free 2.0) and commercial. The royalty-free licence is used.
+  - **Attribution is required:** either the `AboutSlint` component on an "About" screen reached from the app's top menu, or a Slint badge on a public page. Since the web will close, `AboutSlint` is chosen (T8.4.5). This component must be in the first distributed package too.
+  - It cannot be used in embedded systems, Slint cannot be distributed on its own and the app cannot expose the Slint API. If user plugins are considered later, this limit must be taken into account.
+- **Consequences:**
+  - One language: server and client share the same DTOs; TypeScript generation goes away.
+  - The price: all screens are rewritten. The ready-made pieces of the React ecosystem (editor, drag and drop, OTA) are lost.
+  - The e-mail verification, password reset and legal text addresses rest on the web app; before the web closes they move to small pages served by the server (T8.9.1).
+  - Embedded players (`Y4`) need a WebView; they are not played inside the app but become a card that opens in the browser or its own app when tapped (owner decision, 2026-12-12).
+- **Records affected:**
 
-  | ADR | Durum |
+  | ADR | Status |
   |---|---|
-  | 0017, 0030 | Geçersiz |
-  | 0002, 0005, 0012, 0018, 0019, 0020, 0023, 0024, 0026, 0028, 0031 | Kısmen geçersiz; geçerli kalan kısım kendi kaydında yazar |
-  | 0016, 0021 | Geçerli. Web çerezi ve `web` container'ı T8.9.5–T8.9.6'da kalkar |
-  | 0003, 0007, 0027 | Geçerli; yeni istemci de uyar |
+  | 0017, 0030 | Superseded |
+  | 0002, 0005, 0012, 0018, 0019, 0020, 0023, 0024, 0026, 0028, 0031 | Partly superseded; the part that still stands is written in each record |
+  | 0016, 0021 | Still stand. The web cookie and the `web` container go away in T8.9.5–T8.9.6 |
+  | 0003, 0007, 0027 | Still stand; the new client follows them too |
 
-- **Alternatifler:**
-  - **egui:** Anlık kip (immediate mode) çalışır; tasarım dilini birebir çizmek, zengin metin ve erişilebilirlik için çok iş ister. Mobil desteği zayıf bulunduğu için elendi.
-  - **iced:** Masaüstünde güçlü, ama Android ve iOS için resmî ve olgun bir desteği yok; elendi.
-  - **Flutter:** Mobilde olgun, ama dili Dart'tır ve kendi motorunu taşır. Tek dil hedefini karşılamadan bütün istemciyi yeniden yazdırırdı; kazanç yetersiz bulundu.
-  - **GPUI:** Mobil desteği yok (ADR-0030).
-  - **Bugünkü istemcide kalmak:** En ucuz yol; WebView'ın bellek yükü kalıcı olacağı için sahip reddetti.
+- **Alternatives:**
+  - **egui:** works in immediate mode; drawing the design language exactly, rich text and accessibility would take a lot of work. Ruled out because its mobile support was found weak.
+  - **iced:** strong on the desktop, but has no official, mature support for Android and iOS; ruled out.
+  - **Flutter:** mature on mobile, but its language is Dart and it carries its own engine. It would make us rewrite the whole client without meeting the one-language goal; the gain was found insufficient.
+  - **GPUI:** no mobile support (ADR-0030).
+  - **Staying with today's client:** the cheapest path; the owner rejected it because the WebView's memory load would be permanent.
 
-## ADR-0033 · Yeni istemcinin platform zemini: Slint 1.19, winit ve Skia
-**Durum:** Kabul · 2026-12-12 (T8.1.2 spike sonucu; sahip onayı T8.1.6)
+## ADR-0033 · The new client's platform base: Slint 1.19, winit and Skia
+**Status:** Accepted · 2026-12-12 (result of spike T8.1.2; owner approval T8.1.6)
 
-- **Bağlam:** ADR-0032 istemciyi Slint'e taşıyor. Tek kod tabanının dört platformda derlenip çalıştığını ve hangi çizicinin kullanılacağını denemek gerekiyordu. Deneme uygulaması (`spikes/slint`): giriş, sunucudan 500 satırlık görev listesi, Gündüz/Akşam teması.
-- **Sonuç:**
+- **Context:** ADR-0032 moves the client to Slint. We had to try that one code base builds and runs on four platforms, and which renderer to use. The trial app (`spikes/slint`): sign-in, a 500-row task list from the server, Day/Evening theme.
+- **Result:**
 
-  | Platform | Derleme | Çalıştırma | Boştayken CPU |
+  | Platform | Build | Run | Idle CPU |
   |---|---|---|---|
-  | macOS (arm64) | Geçti | Geçti | 30 saniyede 0,01 sn işlemci süresi |
-  | iOS (simülatör, iOS 27) | Geçti, Xcode projesi gerekmedi | Geçti; ekran klavyesi alanları örtmüyor | %0 |
-  | Android (arm64 emülatör) | Geçti, Gradle gerekmedi | Geçti; ekran klavyesi alanları örtmüyor | %0 |
-  | Windows (x64) | Geçti (CI) | Sahibin bilgisayarında denenecek | Aynı denemede bakılacak |
+  | macOS (arm64) | Passed | Passed | 0.01 s of CPU time in 30 seconds |
+  | iOS (simulator, iOS 27) | Passed, no Xcode project needed | Passed; the on-screen keyboard does not cover fields | 0% |
+  | Android (arm64 emulator) | Passed, no Gradle needed | Passed; the on-screen keyboard does not cover fields | 0% |
+  | Windows (x64) | Passed (CI) | To be tried on the owner's computer | To be looked at in the same trial |
 
-- **Çiziciler:**
+- **Renderers:**
 
-  | | Skia | FemtoVG | Yazılım |
+  | | Skia | FemtoVG | Software |
   |---|---|---|---|
-  | Platform | Dördü de; Android'de tek seçenek | macOS, Windows, iOS | macOS, Windows, iOS |
-  | Derleme | Hazır ikili indirir. Windows'ta statik CRT ile, Android'de eski NDK ile hazır ikili yoktur ve derleme kırılır ya da çok uzar | Ek bağımlılık yok | Ek bağımlılık yok |
-  | Görünüm (macOS, 500 satır) | Doğru | Gözle fark yok | Gözle fark yok |
-  | Bellek ayak izi (macOS, tek ölçüm) | 123 MB | 145 MB | 108 MB |
+  | Platforms | All four; the only option on Android | macOS, Windows, iOS | macOS, Windows, iOS |
+  | Build | Downloads a prebuilt binary. With the static CRT on Windows and with an old NDK on Android there is no prebuilt binary and the build breaks or takes very long | No extra dependency | No extra dependency |
+  | Look (macOS, 500 rows) | Correct | No visible difference | No visible difference |
+  | Memory footprint (macOS, one measurement) | 123 MB | 145 MB | 108 MB |
 
-- **Karar:**
-  - **Skia** her platformda varsayılan çizicidir: Android zaten başka seçenek vermiyor, tek çizici platformlar arası fark riskini azaltır.
-  - **Yazılım çizicisi** masaüstünde yedek olarak pakete girer (ekran kartı sürücüsü sorunlu bilgisayarlar için).
-  - Pencere katmanı masaüstünde ve iOS'ta winit, Android'de `android-activity`'dir (NativeActivity).
-  - TLS için `rustls` + `ring` ve gömülü kök sertifikalar kullanılır; işletim sistemi doğrulayıcısı Android'de ek JNI kurulumu ister.
-  - Android derlemesi **NDK r30** kullanır; Windows derlemesi dinamik CRT ile yapılır.
-- **Bilinen eksikler:**
-  - Windows paketi Visual C++ çalışma kütüphanesine ihtiyaç duyar; T8.9.3'teki kurulum paketi bunu içermelidir.
-  - Slint 1.19'un Android arka ucunda ekran okuyucu desteği yoktur; T8.1.4'te ele alınır.
-  - Uygulama boyutu: macOS ikilisi 22 MB (üç çizici birlikte), Windows 29 MB, Android APK 18 MB.
-- **Alternatifler:**
-  - **FemtoVG varsayılan:** derlemesi kolaydır, ama Android'de yoktur; iki farklı çiziciyle yaşamak gerekirdi.
-  - **Yalnız yazılım çizicisi:** belleği en azdır, ama büyük pencerede ve animasyonda yük işlemciye biner; varsayılan olarak seçilmedi.
+- **Decision:**
+  - **Skia** is the default renderer on every platform: Android gives no other option anyway, and a single renderer reduces the risk of differences between platforms.
+  - **The software renderer** is shipped as a fallback on the desktop (for computers with problematic graphics drivers).
+  - The window layer is winit on the desktop and iOS, `android-activity` on Android (NativeActivity).
+  - TLS uses `rustls` + `ring` with embedded root certificates; the operating system verifier needs extra JNI setup on Android.
+  - The Android build uses **NDK r30**; the Windows build uses the dynamic CRT.
+- **Known gaps:**
+  - The Windows package needs the Visual C++ runtime library; the installer in T8.9.3 must include it.
+  - Slint 1.19's Android back end has no screen reader support; handled in T8.1.4.
+  - App size: the macOS binary is 22 MB (all three renderers), Windows 29 MB, the Android APK 18 MB.
+- **Alternatives:**
+  - **FemtoVG as default:** easy to build, but missing on Android; we would have to live with two different renderers.
+  - **Software renderer only:** uses the least memory, but in a large window and in animations the load falls on the CPU; not chosen as default.
 
-## ADR-0034 · Editör: belge `yrs`, yerleşim `parley`, çizim Slint `Text`
-**Durum:** Kabul · 2026-12-12 (T8.1.3 spike sonucu; sahip onayı T8.1.6)
+## ADR-0034 · Editor: `yrs` document, `parley` layout, Slint `Text` drawing
+**Status:** Accepted · 2026-12-12 (result of spike T8.1.3; owner approval T8.1.6)
 
-- **Bağlam:** Slint'te hazır zengin metin düzenleme bileşeni yok (1.19'daki `StyledText` yalnız gösterir). ADR-0032 kendi editörümüzü yazmayı seçti; bunun mümkün olup olmadığı geçişin en büyük riskiydi.
-- **Denenen:** `spikes/slint` içinde paragraf, başlık, kalın/italik, madde ve yapılacaklar listesi, seçim, geri alma ve `/collab` bağlantısı olan bir editör.
-- **Sonuç: yapılabilir.**
-  - **Eş zamanlı düzenleme:** Slint ve bugünkü web editörü aynı sayfada, aynı başlığın içine aynı anda yazdı. Yalnız yazmada 700 harfin 700'ü, yazma ve Enter birlikteyken 696 harfin 696'sı korundu. Silme, biçim, liste ve geri almanın da karıştığı denemelerde iki tarafın belgesi birebir aynı çıktı.
-  - **Bilinmeyen içerik:** tablo ve bağlantı kartı, tanınmayan blok, satır içi düğüm, öznitelik ve biçimler korunuyor (200 rastgele senaryo + iki editörlü 79 senaryo, otomatik test).
-  - **Yazma gecikmesi:** 10.000 kelimelik sayfada tuş başına belge + yerleşim + ekran modeli ortanca 2,3–3,1 ms, en kötü 4,2 ms (macOS, release). Ekrana çizilene kadar ortanca 7,3 ms, en kötü 12,3 ms (FemtoVG; Skia macOS'ta kare bildirimi vermediği için ölçülemedi).
-- **Karar:**
-  - **Yerleşim `parley` ile yapılır.** Slint 1.19 da içeride aynı kütüphaneyi ve yazı tipi koleksiyonunu kullanır. Her satır parçası, `parley`'in verdiği konuma konan sıradan bir Slint `Text` öğesidir; kendi çizim kodumuz yoktur.
-  - **Yazı tipleri gömülü olmalıdır.** Sistem yazı tipinde iki taraf farklı optik boyut seçti ve parçalar üst üste bindi; gömülü Figtree'de birebir oturdu. Tasarım dili zaten gömülü yazı tipi istiyor (ADR-0031).
-  - **Girdi gizli bir `TextInput` üzerinden alınır:** odaktaki bloğun düz metnini taşır, klavye, IME ve otomatik düzeltme onun üzerinden gelir, fark belgeye uygulanır.
-  - Yalnız görünen bloklar ekrandadır; yalnız değişen bloklar yeniden ölçülür.
-- **Uygulamada dikkat edilecekler:**
-  - `yrs` düğüm referansı bir güncellemenin ötesine taşınmaz; düğüm kimliği (ID) saklanır. Uzaktan silinen düğüme eski referansla bakmak spike'ta çökmeye yol açtı.
-  - Yjs'te bir elemanın türü değişmez. Paragrafı başlığa ya da listeye çevirmek elemanı kopyalayıp yenisiyle değiştirir; **tam o anda** aynı paragrafa başkasının yazdığı harfler kaybolabilir. Yöntemin sınırıdır; bugünkü editörde ayrıca denenmedi.
-  - `parley` ve Slint'in yazı tipi arayüzü (`unstable-fontique-012`) kararlı sayılmaz; Slint sürümü yükseltilirken birlikte güncellenir.
-- **Kalan iş:** E8.6'daki görevler ve boyutları gerçekçi. Spike'ta olmayanlar: tablo düzenleme, "/" menüsü, biçimli pano (düz metin çalışıyor), gömülü içerik, canlı imleçlerin çizimi, ekran okuyucuda blok yapısı, sağdan sola diller. En belirsiz ikisi tablolar (T8.6.5) ve mobil editördür (T8.6.8).
-- **Alternatifler:**
+- **Context:** Slint has no ready-made rich text editing component (`StyledText` in 1.19 only displays). ADR-0032 chose to write our own editor; whether that is possible was the biggest risk of the move.
+- **Tried:** an editor in `spikes/slint` with paragraphs, headings, bold/italic, bullet and to-do lists, selection, undo and a `/collab` connection.
+- **Result: feasible.**
+  - **Concurrent editing:** Slint and today's web editor typed into the same heading on the same page at the same time. With typing only, 700 of 700 letters were kept; with typing and Enter together, 696 of 696. In trials mixing deletion, formats, lists and undo, both sides' documents came out exactly the same.
+  - **Unknown content:** tables and link cards, unrecognised blocks, inline nodes, attributes and formats are kept (200 random scenarios + 79 two-editor scenarios, automated tests).
+  - **Typing latency:** on a 10,000-word page, document + layout + screen model per key: median 2.3–3.1 ms, worst 4.2 ms (macOS, release). Until drawn on screen: median 7.3 ms, worst 12.3 ms (FemtoVG; Skia gives no frame notifications on macOS, so it could not be measured).
+- **Decision:**
+  - **Layout is done with `parley`.** Slint 1.19 uses the same library and font collection internally. Every line piece is an ordinary Slint `Text` element placed at the position `parley` gives; we have no drawing code of our own.
+  - **Fonts must be embedded.** With the system font the two sides chose different optical sizes and pieces overlapped; with embedded Figtree they fitted exactly. The design language already wants embedded fonts (ADR-0031).
+  - **Input comes through a hidden `TextInput`:** it carries the plain text of the focused block; keyboard, IME and autocorrect come through it, and the difference is applied to the document.
+  - Only visible blocks are on screen; only changed blocks are measured again.
+- **To watch out for in the implementation:**
+  - A `yrs` node reference is not carried beyond an update; the node id is stored. Looking at a remotely deleted node through an old reference caused a crash in the spike.
+  - In Yjs an element's type does not change. Turning a paragraph into a heading or a list copies the element and replaces it with a new one; letters someone else types into the same paragraph **at that very moment** can be lost. It is a limit of the method; not tried separately in today's editor.
+  - `parley` and Slint's font interface (`unstable-fontique-012`) are not considered stable; they are updated together when Slint is upgraded.
+- **Remaining work:** the tasks in E8.6 and their sizes are realistic. Not in the spike: table editing, the "/" menu, rich clipboard (plain text works), embedded content, drawing live cursors, block structure for the screen reader, right-to-left languages. The two most uncertain are tables (T8.6.5) and the mobile editor (T8.6.8).
+- **Alternatives:**
 
-  | Seçenek | Değerlendirme |
+  | Option | Assessment |
   |---|---|
-  | Blok başına bir `TextInput` | Klavye ve erişilebilirlik hazır gelir; ama tek alanda kalın/italik karışamaz ve bloklar arası seçim olmaz. Elendi. |
-  | `parley` + kendi çizimimiz (görüntüye) | Tam denetim verir; glif çizimi, bellek ve keskinlik bizim işimiz olur. Gerek kalmadı. |
-  | `cosmic-text` | Olgun ve kendi editör parçası var; ama ayrı bir yazı tipi sistemi ve kendi çizimimizi ister, ölçüleri Slint'inkiyle tutmaz. Denenmedi, belgelerine göre elendi. |
+  | One `TextInput` per block | Keyboard and accessibility come ready; but bold/italic cannot mix in one field and there is no selection across blocks. Ruled out. |
+  | `parley` + our own drawing (to an image) | Gives full control; glyph drawing, memory and sharpness become our job. Not needed. |
+  | `cosmic-text` | Mature and has its own editor piece; but needs a separate font system and our own drawing, and its measurements do not match Slint's. Not tried; ruled out from its documentation. |
 
-## ADR-0035 · Mobil metin girişi ve erişilebilirlik: eksikler ve köprüler
-**Durum:** Kabul · 2026-12-12 (T8.1.4 spike sonucu; sahip onayı T8.1.6)
+## ADR-0035 · Mobile text input and accessibility: gaps and bridges
+**Status:** Accepted · 2026-12-12 (result of spike T8.1.4; owner approval T8.1.6)
 
-- **Bağlam:** Slint metin alanlarını ve klavyeyi kendisi yönetir. Standart alanların ve kendi editörümüzün (ADR-0034) telefonda yeterli olup olmadığını denemek gerekiyordu.
-- **Deneme ortamı:** Android 17 emülatörü (Gboard, İngilizce), iOS 27 simülatörü (Türkçe Q klavye), macOS. Gerçek telefon denenmedi.
-- **Sonuç:**
+- **Context:** Slint manages text fields and the keyboard itself. We had to try whether the standard fields and our own editor (ADR-0034) are good enough on a phone.
+- **Trial setup:** Android 17 emulator (Gboard, English), iOS 27 simulator (Turkish Q keyboard), macOS. No real phone was tried.
+- **Result:**
 
-  | | Android, Slint alanı | Android, editör | iOS, Slint alanı | iOS, editör |
+  | | Android, Slint field | Android, editor | iOS, Slint field | iOS, editor |
   |---|---|---|---|---|
-  | Türkçe karakter | Gösterim doğru; "ç" tuşa uzun basarak yazıldı, Türkçe klavye denenmedi | Aynı | Çalışıyor | Çalışıyor |
-  | Öneri çubuğu | Çalışıyor | Çalışıyor | Yok | Yok |
-  | Otomatik düzeltme | Ayrı denenmedi (aynı yol) | Çalışıyor | Yok | Yok |
-  | Uzun basınca seçim, tutamaç, menü | Çalışıyor (platformun kendisi) | Çalışıyor (bizim çizdiğimiz) | Yok | Çalışıyor (bizim çizdiğimiz) |
-  | Kopyala / yapıştır | Menü çıkıyor; yapıştırma ayrı denenmedi | Çalışıyor | Menü yok | Çalışıyor, bloklar arası da |
-  | Odaktaki alan klavyenin üstünde | Evet | Evet | Evet | Evet |
+  | Turkish characters | Displayed correctly; "ç" typed by long-pressing a key, a Turkish keyboard not tried | Same | Works | Works |
+  | Suggestion bar | Works | Works | None | None |
+  | Autocorrect | Not tried separately (same path) | Works | None | None |
+  | Selection, handles, menu on long press | Works (the platform's own) | Works (drawn by us) | None | Works (drawn by us) |
+  | Copy / paste | The menu appears; pasting not tried separately | Works | No menu | Works, across blocks too |
+  | The focused field stays above the keyboard | Yes | Yes | Yes | Yes |
 
-- **Ekran okuyucu:**
+- **Screen reader:**
 
-  | Platform | Durum |
+  | Platform | Status |
   |---|---|
-  | Android, TalkBack | **Kullanılamaz.** Slint 1.19.1 Android'de erişilebilirlik ağacı vermiyor; sistem yalnız boş bir görünüm görüyor. |
-  | macOS, VoiceOver | Öğe ağacı doğru: düğme adları, seçili durumlar, liste satırları, metin alanı. VoiceOver'ın kendisiyle sesli gezinme denenmedi. |
-  | iOS, VoiceOver | Bağdaştırıcı derlemede var; simülatörde VoiceOver olmadığı için denenmedi. |
-  | Windows, Narrator | Sahibin bilgisayarında denenecek. |
+  | Android, TalkBack | **Unusable.** Slint 1.19.1 gives no accessibility tree on Android; the system sees only an empty view. |
+  | macOS, VoiceOver | The element tree is correct: button names, selected states, list rows, the text field. Spoken navigation with VoiceOver itself was not tried. |
+  | iOS, VoiceOver | The adapter is in the build; not tried because the simulator has no VoiceOver. |
+  | Windows, Narrator | To be tried on the owner's computer. |
 
-- **Karar:**
-  - **Editörün seçim tutamaçlarını ve Kes/Kopyala/Yapıştır menüsünü kendimiz çizeriz.** Platformun menüsü yalnız odaktaki `TextInput`'un üstünde açılır; editörde bu alan gizlidir. Aynı kod Android ve iOS'ta çalışır.
-  - **Klavye ile belge arasında tek bir eşleme durumu tutulur:** klavyenin gördüğü metin, oluşturulan (henüz kesinleşmemiş) parça ve imleç birlikte değerlendirilir. İlk sürümde metin ve imleç ayrı ayrı gönderiliyordu ve Android'de Enter'dan sonra imleç yanlış yere kayıyordu. Yeni hâli otomatik testle korunuyor.
-  - **TalkBack desteği olmadan Android sürümü erişilebilirlik koşulunu (`UX1`) karşılamaz.** Önce upstream beklenir: [slint-ui/slint#14976](https://github.com/slint-ui/slint/pull/14976) çalışan bir uygulama içeriyor ve incelemede. T8.9 öncesine yetişmezse o değişiklik kendi Slint kopyamıza alınır.
-  - **iOS'ta öneri ve düzeltme için** `UITextInput` gerekir: [rust-windowing/winit#4595](https://github.com/rust-windowing/winit/pull/4595). iOS dağıtılmadığı için engel sayılmaz, beklenir.
-- **Yazacağımız köprüler:** editör tutamaçları ve menüsü (spike'ta var, T8.6.8'de ürün kalitesine gelir); editördeki her bloğun ekran okuyucuya ayrı öğe olarak verilmesi (bugün yalnız odaktaki blok görünüyor); gerekirse TalkBack için Slint yaması.
-- **Uygulamada dikkat edilecekler:**
-  - Gizli alan tamamen kırpılırsa Slint odağı geri alır; alanın görünür bir parçası kalmalı, yalnız imleci kırpma dışında olmalıdır.
-  - Simgeler yazı tipi karakteriyle değil SVG ile çizilir: "☑" Android'de boş kutu çıktı. Kod yazı tipi de gömülür.
-  - Bilinen açık upstream hataları: Enter'ın bazen kaybolması ([slint-ui/slint#15368](https://github.com/slint-ui/slint/issues/15368)), SwiftKey sorunları ([slint-ui/slint#9240](https://github.com/slint-ui/slint/issues/9240)), alan değişince klavyenin kapanıp açılması ([slint-ui/slint#14968](https://github.com/slint-ui/slint/issues/14968)).
-- **Alternatif:** metin alanlarını platformun yerel bileşenleriyle (Android `EditText`, iOS `UITextView`) Slint penceresinin üstüne koymak. Tüm bu eksikleri kapatır ama iki platforma özgü kod, katman ve kaydırma uyumsuzluğu getirir; upstream ilerlerken gerekmez.
+- **Decision:**
+  - **We draw the editor's selection handles and the Cut/Copy/Paste menu ourselves.** The platform's menu opens only over the focused `TextInput`; in the editor that field is hidden. The same code runs on Android and iOS.
+  - **A single mapping state is kept between the keyboard and the document:** the text the keyboard sees, the composed (not yet committed) part and the cursor are considered together. In the first version text and cursor were sent separately and on Android the cursor slipped to the wrong place after Enter. The new version is guarded by an automated test.
+  - **Without TalkBack support the Android release does not meet the accessibility condition (`UX1`).** Upstream is awaited first: [slint-ui/slint#14976](https://github.com/slint-ui/slint/pull/14976) contains a working implementation and is under review. If it does not arrive before T8.9, that change is taken into our own copy of Slint.
+  - **On iOS, suggestions and correction** need `UITextInput`: [rust-windowing/winit#4595](https://github.com/rust-windowing/winit/pull/4595). Since iOS is not distributed, it is not a blocker; we wait.
+- **Bridges we will write:** the editor's handles and menu (in the spike, brought to product quality in T8.6.8); giving every editor block to the screen reader as a separate element (today only the focused block is visible); a Slint patch for TalkBack if needed.
+- **To watch out for in the implementation:**
+  - If the hidden field is clipped completely, Slint takes focus back; a visible part of the field must remain, and only the cursor may be outside the clip.
+  - Icons are drawn with SVG, not font characters: "☑" came out as an empty box on Android. The code font is embedded too.
+  - Known open upstream bugs: Enter sometimes being lost ([slint-ui/slint#15368](https://github.com/slint-ui/slint/issues/15368)), SwiftKey problems ([slint-ui/slint#9240](https://github.com/slint-ui/slint/issues/9240)), the keyboard closing and reopening when the field changes ([slint-ui/slint#14968](https://github.com/slint-ui/slint/issues/14968)).
+- **Alternative:** placing native platform components (Android `EditText`, iOS `UITextView`) over the Slint window for text fields. It closes all these gaps but brings code specific to two platforms and mismatches in layering and scrolling; not needed while upstream progresses.
 
-## ADR-0036 · Kanban, uzun listeler ve hareket Slint'te
-**Durum:** Kabul · 2026-12-12 (T8.1.5 spike sonucu; sahip onayı T8.1.6)
+## ADR-0036 · Kanban, long lists and motion in Slint
+**Status:** Accepted · 2026-12-12 (result of spike T8.1.5; owner approval T8.1.6)
 
-- **Bağlam:** Kanban sürükle-bırak (`G6`), binlerce satırlık listeler ve kısa geçişler (`UX7`) eski istemcide Gesture Handler ve Reanimated ile yapılıyordu (ADR-0018). Slint'te hazır bir pano yok.
-- **Denenen:** sunucudaki 1.000 görev, dört sütun; `spikes/slint`, "Pano" sekmesi.
-- **Sonuç: yapılabilir.**
-  - **Taşıma:** fareyle (macOS) ve basılı tutarak (iOS simülatörü, Android emülatörü) sütunlar arasında çalıştı; Android'de sütun içinde de denendi. Kenarda bekleyince sütun ve pano kendiliğinden kayıyor. Yeni sıra sunucuya yazılıyor; hata olursa sunucudaki sıra geri yükleniyor (hata yolu denenmedi).
-  - **Kaydırma ile çakışma yok:** hızlı çekiş kaydırır, yaklaşık 250 ms basılı tutmak kartı kaldırır.
-  - **Boşta:** taşımadan sonra macOS'ta 20 saniyede 0,03 sn, Android'de 0–0,01 sn, iOS simülatöründe 15 saniyede 0 sn işlemci süresi.
+- **Context:** kanban drag and drop (`G6`), lists of thousands of rows and short transitions (`UX7`) were done in the old client with Gesture Handler and Reanimated (ADR-0018). Slint has no ready-made board.
+- **Tried:** 1,000 tasks from the server, four columns; `spikes/slint`, the "Board" tab.
+- **Result: feasible.**
+  - **Moving:** worked between columns with the mouse (macOS) and by holding (iOS simulator, Android emulator); on Android it was also tried within a column. Holding at the edge makes the column and the board scroll by themselves. The new order is written to the server; on error the server's order is restored (the error path was not tried).
+  - **No conflict with scrolling:** a quick swipe scrolls, holding for about 250 ms lifts the card.
+  - **Idle:** after moving, 0.03 s of CPU time in 20 seconds on macOS, 0–0.01 s on Android, 0 s in 15 seconds in the iOS simulator.
 
-  | 1.000 kartta kaydırma | Sonuç |
+  | Scrolling 1,000 cards | Result |
   |---|---|
-  | macOS, FemtoVG | Kare başına çizim komutları ortanca 0,57 ms, %99 1,38 ms, en kötü 2,16 ms (ekran kartının süresi dahil değil) |
-  | macOS, Skia | Kare süresi ölçülemedi (bildirim gelmiyor); 5 saniyede 1,65 sn işlemci (FemtoVG 0,73 sn) |
-  | Android emülatörü, süzülme | 61 kare/sn |
-  | Android emülatörü, parmak basılıyken | **32–38 kare/sn**; karelerin yarısından çoğu 33 ms. Android'in Ayarlar uygulaması aynı emülatörde 61 kare/sn |
-  | iOS simülatörü | Gözle akıcı, ölçülmedi |
+  | macOS, FemtoVG | Drawing commands per frame median 0.57 ms, 99th percentile 1.38 ms, worst 2.16 ms (GPU time not included) |
+  | macOS, Skia | Frame time could not be measured (no notification); 1.65 s of CPU in 5 seconds (FemtoVG 0.73 s) |
+  | Android emulator, flinging | 61 frames/s |
+  | Android emulator, finger held down | **32–38 frames/s**; more than half of the frames 33 ms. Android's Settings app gets 61 frames/s on the same emulator |
+  | iOS simulator | Smooth to the eye, not measured |
 
-- **Karar:**
-  - Hedef ve sıra hesabı Slint'ten bağımsız saf Rust fonksiyonlarıdır; 500 rastgele taşımada kart kaybolmadığı ve sunucuya doğru komşunun gittiği test edilir.
-  - Her sütunda sabit sayıda kart öğesi vardır, kaydırınca yalnız gösterdikleri kart değişir. Basışı kartın değil sütunun alanı izler; aksi hâlde kart ekrandan çıkınca sürükleme kopar.
-  - **İç içe iki `Flickable` kullanılmaz.** Slint 1.19.1 her birinde basışı 100 ms bekletir; panoda hızlı dikey çekiş dokunma sayılıp kartı açıyordu. Yatay çekişi kendimiz yönetiriz ve pano bir sütuna oturur.
-  - Sürüklemeden taşıma yolu hep vardır: kart ayrıntısındaki "Sütuna taşı" (`UX1`).
-  - Geçişler 170–240 ms'dir ve tek bir "hareketi azalt" bayrağıyla kapanır. Slint sistem ayarını kendi kaydırmasında dikkate alır; bizim animasyonlarımıza aktarmak T8.3'ün işidir.
-- **Açık risk:** Android'de parmak basılıyken kare atlanıyor. Düz listede de aynı olduğundan ve kare başına işlemci yaklaşık 2,5 ms kaldığından neden çizim yükü değil, kare zamanlamasıdır. Bulduğum ilk çare (basılıyken animasyon sürdürmek) işe yaramadı. Emülatöre özgü olup olmadığı **gerçek telefonda** ölçülmeden bilinemez; oradaysa upstream'e bildirilir ve Android döngüsüne yama gerekir.
-- **Kısıt:** kartlar sabit yüksekliktedir. Değişken yükseklik için editördeki gibi yükseklik tablosu gerekir.
+- **Decision:**
+  - Target and order calculations are pure Rust functions independent of Slint; it is tested that over 500 random moves no card is lost and the right neighbour goes to the server.
+  - Every column has a fixed number of card elements; scrolling only changes which card they show. The column's area, not the card, follows the press; otherwise dragging breaks when the card leaves the screen.
+  - **Two nested `Flickable`s are not used.** Slint 1.19.1 delays the press by 100 ms in each; on the board a quick vertical swipe counted as a tap and opened the card. We handle the horizontal swipe ourselves and the board snaps to a column.
+  - There is always a way to move without dragging: "Move to column" in the card detail (`UX1`).
+  - Transitions are 170–240 ms and turned off with a single "reduce motion" flag. Slint respects the system setting in its own scrolling; passing it to our animations is T8.3's job.
+- **Open risk:** frames are dropped on Android while a finger is down. Since the same happens in a plain list and CPU per frame stays around 2.5 ms, the cause is frame timing, not drawing load. The first remedy I found (keeping an animation running while pressed) did not help. Whether it is specific to the emulator cannot be known without measuring on **a real phone**; if it happens there, it is reported upstream and the Android loop needs a patch.
+- **Constraint:** cards have a fixed height. Variable heights need a height table as in the editor.

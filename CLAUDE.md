@@ -1,94 +1,94 @@
 # CLAUDE.md
 
-Bu dosya her Claude oturumunda otomatik okunur ve tek başına yeterli olmalıdır. Kısa tutun; ayrıntılar bağlantılı dokümanlardadır.
+This file is read automatically in every Claude session and must be enough on its own. Keep it short; details are in the linked documents.
 
-## Roller ve dil
-- Proje sahibi **CTO ve sistem analisti**dir, gereksinimleri o belirler. Claude **kıdemli geliştirici**dir, teknik tasarımın ve implementasyonun sahibidir.
-- İletişim **Türkçe**. Kod, tanımlayıcılar, commit mesajları ve PR başlıkları **İngilizce**. Dokümanlar ile issue/PR açıklamaları Türkçe.
-- Teknik veya yasal bir engelde durun, seçenekleri ve önerinizi sunun. Sahibin imkânsız sandığı ama mümkün olan bir şey varsa onu da önerin.
+## Roles and language
+- The project owner is the **CTO and systems analyst** and sets the requirements. Claude is the **senior developer** and owns the technical design and the implementation.
+- Conversation with the owner is in **Turkish**. Code, identifiers, commit messages, PR titles, documents and issue/PR descriptions are in **English**. User-facing texts come from the locale files (Turkish is the main language).
+- Stop at a technical or legal obstacle and present the options with your recommendation. If something the owner thinks impossible is possible, suggest it too.
 
-## Şu anki durum: F8, istemci Rust + Slint'e taşınıyor (ADR-0032)
-- **Yeni istemci:** Rust + Slint; macOS, Windows, Android ve iOS. iOS dağıtılmaz, derlemeye hazır tutulur. Linux ve web kapsam dışıdır. WebView, Electron, Chromium ve Tauri kullanılmaz.
-- **Eski istemci** (`apps/`, `packages/`: Expo, Tauri, TypeScript) dondurulmuştur: yeni özellik, iyileştirme ve sürüm yok. Canlıdaki web T8.9.6'ya kadar açık kalır; kritik hata veya güvenlik açığı çıkarsa sahibe sorulur. Kod davranış referansıdır, T8.9.7'den önce silinmez.
-- **Kapı geçildi:** sahip T8.1.6'yı (#678) 2026-12-12'de onayladı; E8.2'den devam edilir. Windows paketi henüz denenmedi (#674, #676).
-- Sunucu değişiklikleri geçiş boyunca iki istemciyle de uyumlu kalır. Sayfa belgelerinde bilinmeyen düğümler korunur.
-- Düşük CPU ve RAM hedeftir; ayrı bir ölçüm çalışması ve sayısal geçme şartı yoktur.
+## Current state: F8, the client is moving to Rust + Slint (ADR-0032)
+- **New client:** Rust + Slint; macOS, Windows, Android and iOS. iOS is not distributed but kept ready to build. Linux and the web are out of scope. WebView, Electron, Chromium and Tauri are not used.
+- **The old client** (`apps/`, `packages/`: Expo, Tauri, TypeScript) is frozen: no new features, improvements or releases. The web in production stays open until T8.9.6; if a critical bug or vulnerability turns up, ask the owner. The code is the behaviour reference and is not deleted before T8.9.7.
+- **Gate passed:** the owner approved T8.1.6 (#678) on 2026-12-12; work continues from E8.2. The Windows package has not been tried yet (#674, #676).
+- Server changes stay compatible with both clients during the move. Unknown nodes in page documents are kept.
+- Low CPU and RAM is the goal; there is no separate measurement effort and no numeric pass criterion.
 
-## Doğruluk kaynakları
-- [docs/PRD.md](docs/PRD.md): ne yapılacak. Kurallar numaralıdır (`G3`, `V7`…); kod, test ve PR'larda bu numaralara atıf yapın.
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): nasıl yapılacak; "yeni istemci" ve "eski istemci" bölümleri ayrıdır. [docs/DECISIONS.md](docs/DECISIONS.md): kararlar (ADR). [docs/ROADMAP.md](docs/ROADMAP.md): fazlar ve görev ID'leri (`T0.3.1`).
-- [client/README.md](client/README.md): yeni istemcinin crate'leri, sınırları ve dört platformun derleme komutları. [server/README.md](server/README.md): sunucu konvansiyonları (migration, outbox, jobs, test DB, loglama). [CONTRIBUTING.md](CONTRIBUTING.md): dal, commit ve PR kuralları.
-- Dokümanların sadece işle ilgili bölümlerini okuyun (kural numarasını veya başlığı grep'leyin). Kodda da önce grep'le yeri bulun, benzer bir modülü örnek alın.
+## Sources of truth
+- [docs/PRD.md](docs/PRD.md): what to build. Rules are numbered (`G3`, `V7`…); refer to these numbers in code, tests and PRs.
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how to build it; the "new client" and "old client" sections are separate. [docs/DECISIONS.md](docs/DECISIONS.md): decisions (ADRs). [docs/ROADMAP.md](docs/ROADMAP.md): phases and task IDs (`T0.3.1`).
+- [client/README.md](client/README.md): the new client's crates, boundaries and the build commands for the four platforms. [server/README.md](server/README.md): server conventions (migrations, outbox, jobs, test DB, logging). [CONTRIBUTING.md](CONTRIBUTING.md): branch, commit and PR rules.
+- Read only the parts of documents relevant to the work (grep for the rule number or heading). In code too, grep for the place first and follow a similar module.
 
-## Görev takibi
+## Task tracking
 - Repo: `omerdn/secondbrainv4` (public). Board: https://github.com/users/omerdn/projects/4
-  (GitHub MCP parametreleri: `owner: omerdn`, `owner_type: user`, `project_number: 4`).
-- Status sütunları: **Backlog → Ready → In progress → In review → Done**. "Todo" sütunu yoktur.
-- `[E0.3] …` başlıklı, `epic` etiketli issue'lar epic'tir; üzerlerinde çalışılmaz. Görevler `[T0.3.1] …` başlıklıdır.
-- **Going to be done in the end** sütunundaki ve `zamanlama:en-son` etiketli işler sırası gelse de alınmaz; sahip en sonda açar (ADR-0024).
-- **Going to be done in the release** sütunundaki ve `zamanlama:sürüm` etiketli işler de alınmaz: v1 sürümünde, herkese açılırken yapılır ve kararları sahibindir (ödeme, paketler, mağazalar).
+  (GitHub MCP parameters: `owner: omerdn`, `owner_type: user`, `project_number: 4`).
+- Status columns: **Backlog → Ready → In progress → In review → Done**. There is no "Todo" column.
+- Issues titled `[E0.3] …` with the `epic` label are epics; they are not worked on. Tasks are titled `[T0.3.1] …`.
+- Work in the **Going to be done in the end** column and with the `zamanlama:en-son` label is not taken even when its turn comes; the owner opens it at the very end (ADR-0024).
+- Work in the **Going to be done in the release** column and with the `zamanlama:sürüm` label is not taken either: it is done in v1, when opening to everyone, and its decisions belong to the owner (payments, packages, stores).
 
-## İş akışı (her görev için)
-1. **Seçim:** "In progress" veya "In review"da kalmış bir görev varsa önce onu bitirin (#674 ve #676 hariç: sahibin Windows ve Narrator denemesini bekliyorlar). Yoksa Ready, sonra Backlog içinden en düşük faz ve en düşük T-ID'li görevi alın. Issue gövdesindeki "Bağımlılıklar"ın hepsi kapalı olmalıdır; issue numarası olmayan bir bağımlılık açık sayılır. Status'ü "In progress" yapın. Aynı anda tek görev.
-2. **Dal:** `main`'den `feat|fix|chore|spike/<issue-no>-<kısa-ad>`.
-3. **İmplementasyon:** Testleriyle birlikte, sadece kabul kriterleri kapsamında. Yeni bir iş çıkarsa roadmap'e uygun ID ile yeni bir issue açın (ilgili epic'in sub-issue'su). Mevcut PR'ı büyütmeyin.
-4. **Yerel kontroller** (hepsi geçmeli):
-   - `server/` içinde: `cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace`
-   - kökte, `pnpm` workspace'indeki bir dosya değiştiyse: `pnpm format:check && pnpm lint && pnpm typecheck && pnpm test`
-   - Rust DTO değiştiyse `pnpm api-types:generate` çalıştırıp çıktıyı commit'leyin (eski istemci kaldırılana kadar).
-   - `client/` içinde (yeni istemci): `cargo fmt --all --check && cargo clippy --workspace --all-targets --all-features -- -D warnings && cargo test --workspace`
-   - `apps/desktop/src-tauri` değiştiyse orada da `cargo fmt --check && cargo clippy --all-targets -- -D warnings` çalıştırın (CI bu crate'i derlemez).
-   - Davranış değiştiyse çalıştırarak doğrulayın: sunucuda `pnpm db:up` + `cargo run -p app`. Arayüz macOS'ta yerel sunucuya bağlanarak, dar ekran ve mobil davranış iOS simülatöründe ve Android emülatöründe denenir. Windows'ta elle deneme gerekiyorsa sahibe paketi ve adımları verin. Yerel test hesabı yoksa localhost'ta oluşturun.
-   - Uzun derleme ve testleri arka planda çalıştırın.
-5. **PR:** Başlık Conventional Commits ve sonunda görev ID'si: `feat(identity): add password login (T0.3.2)`. Gövde şablona uyar: `Closes #<no>`, ilgili PRD/ADR maddeleri, test notları. Status'ü "In review" yapın.
-6. **CI:** `main` korumalıdır; 5 check zorunludur (`Client` istemci işlerinin tümünü temsil eder) ve dal `main` ile güncel olmalıdır. CI'ı sık yoklamayın: arka planda tek bir gecikmeli kontrol çalıştırın (`sleep 270; gh pr checks <no>`). Kırmızıysa düzeltip tekrar bekleyin.
-7. **Merge:** Sahibin kalıcı onayı vardır: CI yeşil ve tüm kabul kriterleri karşılandıysa beklemeden squash merge edin. Testi silerek, `#[ignore]` ekleyerek veya kontrolü atlayarak CI geçirilmez; karşılanamayan kriter varsa merge edilmez. Ardından Status'ü "Done" yapın, dalı silin, `main`'i çekin. Merge sonrası `deploy.yml` sonucunu kontrol edin; kırmızıysa yeni göreve geçmeden düzeltin. Bir epic'in tüm görevleri bitince epic'i kapatın; epic UI içeriyorsa önce macOS'ta, dokunma ve dar ekran içeriyorsa mobilde de kısa bir kontrol yapın.
-8. **Faz sonu:** Fazın son görevi bitince ROADMAP'teki çıkış kriterlerini doğrulayın, eksikleri issue açıp tamamlayın, sahibe kısa rapor verin (canlıda denemesi gereken akışlar, açık riskler, kararlar). Sonraki faza sahibin onayıyla geçilir.
+## Workflow (for every task)
+1. **Choosing:** if a task is left in "In progress" or "In review", finish it first (except #674 and #676: they wait for the owner's Windows and Narrator trials). Otherwise take the task with the lowest phase and lowest T-ID from Ready, then Backlog. All "Dependencies" in the issue body must be closed; a dependency without an issue number counts as open. Set the Status to "In progress". One task at a time.
+2. **Branch:** from `main`, `feat|fix|chore|spike/<issue-no>-<short-name>`.
+3. **Implementation:** with its tests, only within the acceptance criteria. If new work turns up, open a new issue with an ID that fits the roadmap (a sub-issue of the related epic). Do not grow the current PR.
+4. **Local checks** (all must pass):
+   - in `server/`: `cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace`
+   - at the root, if a file in the `pnpm` workspace changed: `pnpm format:check && pnpm lint && pnpm typecheck && pnpm test`
+   - If a Rust DTO changed, run `pnpm api-types:generate` and commit the output (until the old client is removed).
+   - in `client/` (new client): `cargo fmt --all --check && cargo clippy --workspace --all-targets --all-features -- -D warnings && cargo test --workspace`
+   - If `apps/desktop/src-tauri` changed, also run `cargo fmt --check && cargo clippy --all-targets -- -D warnings` there (CI does not build this crate).
+   - If behaviour changed, verify by running it: on the server `pnpm db:up` + `cargo run -p app`. The interface is tried on macOS against a local server; narrow-screen and mobile behaviour in the iOS simulator and the Android emulator. If a manual trial on Windows is needed, give the owner the package and the steps. If there is no local test account, create one on localhost.
+   - Run long builds and tests in the background.
+5. **PR:** the title is Conventional Commits with the task ID at the end: `feat(identity): add password login (T0.3.2)`. The body follows the template: `Closes #<no>`, related PRD/ADR items, test notes. Set the Status to "In review".
+6. **CI:** `main` is protected; 5 checks are required (`Client` stands for all client jobs) and the branch must be up to date with `main`. Do not poll CI often: run a single delayed check in the background (`sleep 270; gh pr checks <no>`). If it is red, fix it and wait again.
+7. **Merge:** the owner has given standing approval: if CI is green and all acceptance criteria are met, squash merge without waiting. CI is never made to pass by deleting a test, adding `#[ignore]` or skipping a check; if a criterion cannot be met, do not merge. Then set the Status to "Done", delete the branch and pull `main`. After the merge check the `deploy.yml` result; if it is red, fix it before moving to a new task. When all tasks of an epic are done, close the epic; if the epic contains UI, do a short check on macOS first, and also on mobile if it involves touch and narrow screens.
+8. **End of phase:** when the last task of the phase is done, verify the exit criteria in the ROADMAP, open issues for and complete what is missing, and give the owner a short report (flows to try in production, open risks, decisions). Moving to the next phase needs the owner's approval.
 
-## İletişim
-- Sahiple sadece karar, onay veya tartışma gereken yerde konuşun. İlerleme board'da ve PR'larda görünür: başlarken bildirim ya da görev sonu özeti yazmayın.
-- Engelleyici olmayan soruları biriktirip faz sonu raporunda sorun; engelleyiciyse durun ve seçenekleri önerinizle birlikte getirin.
-- Token limiti veya bağlam dolmak üzereyse güvenli bir noktada durun; yarım kalan dal, PR, adım ve devam yolunu 5–10 satırla yazın. Sahip bu notu sonraki oturuma verir. Kalıcı bir tuzak öğrendiyseniz CLAUDE.md'yi şişirmeden ilgili README'ye veya hafızaya ekleyin.
+## Communication
+- Talk with the owner only where a decision, an approval or a discussion is needed. Progress is visible on the board and in PRs: do not write start notices or end-of-task summaries.
+- Collect non-blocking questions and ask them in the end-of-phase report; if blocking, stop and bring the options with your recommendation.
+- If the token limit or context is about to run out, stop at a safe point; write the half-finished branch, PR, step and how to continue in 5–10 lines. The owner gives this note to the next session. If you learned a lasting trap, add it to the related README or to memory without bloating CLAUDE.md.
 
-## Canlı ortam ve dağıtım (ADR-0021, ADR-0022, ADR-0023, ADR-0032)
-- **Sürüm yok:** yeni istemcinin ilk paketleri T8.9.3'te çıkar; o zamana kadar hiçbir platform sürümü yayınlanmaz. `zamanlama:en-son` etiketli işler en sona kalır. Ücretli Apple Developer hesabı gerektiren iş yapılmaz; mağaza yayını ve kod imzalama yoktur (ADR-0026).
-- **Tek ortam:** staging yok. `main`'e her merge `deploy.yml` ile https://api.routune.dev adresine (ve T8.9.5'e kadar dondurulmuş web'i https://app.routune.dev adresine) çıkar. Bu yüzden migration'lar geriye uyumlu yazılır (genişlet → taşı → daralt). Sunucu Türkiye'de bir VDS (`81.17.192.93`, Debian 13). Ortak edge Caddy `/opt/edge`'de, uygulama `/opt/routune`'da. Ayrıntılar: [infra/production/README.md](infra/production/README.md).
-- **Sunucuya erişim:** deploy kullanıcısıyla `ssh -i ~/.ssh/routune_deploy deploy@81.17.192.93`. Root erişimi sahibin parolalı anahtarıyla, ancak sahip `ssh-add` çalıştırdıktan sonra. Sırlar sunucudaki `/opt/routune/.env`'de; repoya girmez.
-- **E-posta:** Resend canlıda (`EMAIL_DRIVER=resend`). Gerçek e-posta gider. Canlıda test hesabı açmadan önce sorun; arayüz denemeleri yerel sunucuda, yerel test hesabıyla yapılır.
-- **Kurulu eski uygulamalar:** masaüstü güncelleyicisi GitHub'da `releases/latest`'i okur; bu yüzden yeni bir release'in ön sürüm olup olmaması önemlidir. Ayrıntılar: [apps/desktop/README.md](apps/desktop/README.md), [apps/client/BETA.md](apps/client/BETA.md).
-- **Güncelleme (yeni istemci):** OTA yoktur, her değişiklik yeni paket ister (ARCHITECTURE §17).
-- **Uyumsuzluk:** eski istemciler bozulacaksa sunucu `.env`'inde `MIN_VERSION_*` yükseltilir.
-- **İmza anahtarlarının yedekleri** sahibin Mac'inde: `~/.tauri/` (masaüstü güncelleme imzası) ve `~/.routune-android/` (APK). Kopyaları GitHub secrets'ta. Silinmez, yeniden üretilmez.
+## Production and deployment (ADR-0021, ADR-0022, ADR-0023, ADR-0032)
+- **No releases:** the new client's first packages come out in T8.9.3; until then no platform release is published. Work labelled `zamanlama:en-son` is left to the end. No work that needs a paid Apple Developer account is done; there is no store release and no code signing (ADR-0026).
+- **Single environment:** there is no staging. Every merge to `main` goes out with `deploy.yml` to https://api.routune.dev (and, until T8.9.5, the frozen web to https://app.routune.dev). So migrations are written backward compatible (expand → migrate → contract). The server is a VDS in Turkey (`81.17.192.93`, Debian 13). The shared edge Caddy is in `/opt/edge`, the app in `/opt/routune`. Details: [infra/production/README.md](infra/production/README.md).
+- **Server access:** with the deploy user, `ssh -i ~/.ssh/routune_deploy deploy@81.17.192.93`. Root access uses the owner's passphrase-protected key, only after the owner runs `ssh-add`. Secrets are in `/opt/routune/.env` on the server; they do not go into the repository.
+- **E-mail:** Resend is live (`EMAIL_DRIVER=resend`). Real e-mail goes out. Ask before opening a test account in production; interface trials are done on the local server with a local test account.
+- **Installed old apps:** the desktop updater reads `releases/latest` on GitHub; so whether a new release is a pre-release matters. Details: [apps/desktop/README.md](apps/desktop/README.md), [apps/client/BETA.md](apps/client/BETA.md).
+- **Updates (new client):** there is no OTA; every change needs a new package (ARCHITECTURE §17).
+- **Incompatibility:** if old clients would break, raise `MIN_VERSION_*` in the server's `.env`.
+- **Backups of the signing keys** are on the owner's Mac: `~/.tauri/` (desktop update signature) and `~/.routune-android/` (APK). Copies are in GitHub secrets. They are not deleted and not regenerated.
 
-## Dur ve sor
-- Bir mimari kararın değişmesi gerekiyorsa: önce sahibin onayı, sonra DECISIONS.md'ye yeni ADR (eski kayıt "Geçersiz" olarak işaretlenir).
-- Kapsam veya PRD kuralı değişikliği; hesap açma, ödeme, sır/anahtar veya üçüncü taraf servis gerektiren işler.
-- Yeni bir mobil izin, uygulama izni/entitlement veya üçüncü taraf SDK gerekiyorsa; yıkıcı migration, canlı veriye müdahale veya root erişimi gerekiyorsa.
-- Spike görevlerinin (T0.6.x, T8.1.x) sonucu ADR olarak yazılır. Sonuç mevcut bir kararı değiştiriyorsa önce sorun.
+## Stop and ask
+- If an architecture decision has to change: first the owner's approval, then a new ADR in DECISIONS.md (the old record is marked "Superseded").
+- Changes to scope or a PRD rule; work that needs opening accounts, payments, secrets/keys or a third-party service.
+- If a new mobile permission, app permission/entitlement or third-party SDK is needed; if a destructive migration, touching live data or root access is needed.
+- The result of spike tasks (T0.6.x, T8.1.x) is written as an ADR. If the result changes an existing decision, ask first.
 
-## Mimari kurallar (spagetti kod yasağı)
-- Modüler monolit (ADR-0007): bir crate başka bir crate'in tablolarına SQL ile erişemez. Modüller servis arayüzleri ve outbox olaylarıyla haberleşir.
-- Erişim, tekrar, ilerleme, streak ve tempo hesapları saf fonksiyonlardır. `Clock` dışarıdan enjekte edilir, `proptest` ile test edilir.
-- Tüm yetki kontrolleri `PermissionService` üzerinden yapılır; uç noktada elle yetki kontrolü yazılmaz.
-- Yeni istemcide bağımlılık tek yönlüdür (ARCHITECTURE §4): özellik crate'leri birbirine bağlanmaz, `core` Slint'e bağlanmaz, platforma özgü kod tek yerde durur. İş kuralı `.slint` dosyasına yazılmaz.
-- Arayüz iş parçacığı ağ veya hesap beklemez. Boştayken çalışan zamanlayıcı ve animasyon bırakılmaz.
-- Hover'a bağlı etkileşim kullanılmaz (PRD `UX14`); ikon düğmelerinin erişilebilirlik etiketi vardır (`UX1`).
-- Eski istemcide `packages/api-types` elle düzenlenmez; ts-rs ile üretilir.
-- Uygulama sadece çevrimiçi çalışır (ADR-0003): çevrimdışı kuyruk veya önbellek yok. Tüm mutasyonlar idempotency key taşır.
-- Loglara kişisel veri yazılmaz (bkz. server/README.md, "Loglama").
+## Architecture rules (no spaghetti code)
+- Modular monolith (ADR-0007): a crate cannot reach another crate's tables with SQL. Modules talk through service interfaces and outbox events.
+- Access, recurrence, progress, streak and pace calculations are pure functions. `Clock` is injected from outside and tested with `proptest`.
+- All permission checks go through `PermissionService`; no hand-written permission checks in endpoints.
+- In the new client dependencies go one way (ARCHITECTURE §4): feature crates do not depend on each other, `core` does not depend on Slint, platform-specific code lives in one place. No business rules in `.slint` files.
+- The UI thread never waits for the network or a calculation. No timers or animations left running while idle.
+- No hover-dependent interaction (PRD `UX14`); icon buttons have an accessibility label (`UX1`).
+- In the old client `packages/api-types` is not edited by hand; it is generated with ts-rs.
+- The app works online only (ADR-0003): no offline queue or cache. All mutations carry an idempotency key.
+- No personal data in logs (see server/README.md, "Logging and error tracking").
 
-## Test beklentisi
-- Her PRD kuralı en az bir testle güvence altına alınır. Görünürlük kuralları (V1–V12) sunucuda entegrasyon testi olarak yazılır.
-- Yeni uç noktalarda görünmeyen verinin başlık, sayı, arama sonucu, aktivite, bildirim veya hata mesajı yoluyla sızmadığı test edilir.
-- `access`, `tracking`, `recurrence` ve `goals` crate'lerinde dal kapsamı ≥ %90.
-- UI'a dokunan değişiklik uygulama çalıştırılarak doğrulanır. Platforma özgü davranış o platformda denenir; denenemeyen platform PR'da yazılır.
+## Test expectations
+- Every PRD rule is guarded by at least one test. Visibility rules (V1–V12) are written as integration tests on the server.
+- New endpoints are tested for not leaking invisible data through titles, counts, search results, activity, notifications or error messages.
+- Branch coverage ≥ 90% in the `access`, `tracking`, `recurrence` and `goals` crates.
+- A change touching the UI is verified by running the app. Platform-specific behaviour is tried on that platform; a platform that cannot be tried is noted in the PR.
 
-## Yerel ortam
-- Rust komutlarından önce: `export PATH=/opt/homebrew/opt/rustup/bin:$PATH`
-- Docker OrbStack'tir (`orb start`). Veritabanı testleri için: `export DOCKER_HOST=unix://$HOME/.orbstack/run/docker.sock`
+## Local environment
+- Before Rust commands: `export PATH=/opt/homebrew/opt/rustup/bin:$PATH`
+- Docker is OrbStack (`orb start`). For database tests: `export DOCKER_HOST=unix://$HOME/.orbstack/run/docker.sock`
 
-## Yapılmayacaklar
-- Sırları (`.env`, anahtarlar) commit'lemeyin.
-- `main`'e doğrudan push yapmayın; korunan dal buna zaten izin vermez.
-- Eski istemciye yeni geliştirme yapmayın; `desktop-v*` ve `mobile-v*` etiketi push etmeyin.
-- Kapsam dışı özellik eklemeyin: çevrimdışı mod, yapay zekâ, dosya yükleme (PRD §17).
+## Don'ts
+- Do not commit secrets (`.env`, keys).
+- Do not push directly to `main`; the protected branch does not allow it anyway.
+- Do not develop new things in the old client; do not push `desktop-v*` and `mobile-v*` tags.
+- Do not add out-of-scope features: offline mode, AI, file uploads (PRD §17).

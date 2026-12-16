@@ -1,100 +1,104 @@
-# Routune — tasarım teslim paketi (Tasarım dili 1.0)
+# Routune — design handoff package (Design language 1.0)
 
-Bu klasör Routune'un yeni arayüz tasarımını içerir. Amaç: uygulamanın mevcut görünümünü bu tasarıma çevirmek. **Bu dosyalar çalışan kod değil, referans kaynaktır.** Değerleri (renk, boşluk, köşe, yazı boyutu) buradan birebir al; yapıyı projenin kendi bileşen sistemiyle kur.
+This folder holds Routune's new interface design. Goal: turn the app's current look into this design. **These files are not working code but a reference source.** Take the values (color, spacing, corners, font size) exactly from here; build the structure with the project's own component system.
 
-Görsel önizleme (tasarım tuvali): https://claude.ai/code/artifact/c4b33592-34a8-46d9-9a5b-154ca8241841
+Visual preview (design canvas): https://claude.ai/code/artifact/c4b33592-34a8-46d9-9a5b-154ca8241841
 
-> **Tek kaynak:** yeni istemcinin teması derlemede `tokens/tokens.css`'ten üretilir; değer orada değişir. Dosyanın "Bileşen durumları" bölümü pakete sonradan, `EtkilesimDurumlari` ekranından eklendi (T8.3.1).
+> **Single source:** the new client's theme is generated from `tokens/tokens.css` at build time; values change there. The file's "Component states" section was added to the package later, from the `EtkilesimDurumlari` screen (T8.3.1).
 >
-> **Uygulama hedefi (ADR-0032):** tasarım Slint bileşenleri olarak kurulur (E8.3). Aşağıdaki CSS, Tailwind ve HTML notlarından yalnız değerler ve davranış alınır; `<button>`, `aria-label`, `lang="tr"` gibi web karşılıkları Slint'in erişilebilirlik rolleri, etiketleri ve dil ayarıyla sağlanır.
+> **Implementation target (ADR-0032):** the design is built as Slint components (E8.3). From the CSS, Tailwind and HTML notes below only the values and the behaviour are taken; web equivalents such as `<button>`, `aria-label`, `lang="tr"` are provided by Slint's accessibility roles, labels and language setting.
+
+The file and folder names are Turkish (`ekranlar` = screens, `temel` = basics, `bilesenler` = components, `sayfalar` = pages, `pencereler` = windows). The texts inside the screens are the product's Turkish copy.
 
 ---
 
-## Klasör yapısı
+## Folder layout
 
 ```
 tokens/
-  tokens.css            CSS değişkenleri (Gündüz + Akşam teması), temel stiller
-  tailwind.preset.js    Aynı değerler Tailwind ön ayarı olarak (CSS değişkenlerine bağlı)
+  tokens.css            CSS variables (Day + Evening theme), base styles
+  tailwind.preset.js    The same values as a Tailwind preset (bound to the CSS variables)
 ekranlar/
   temel/
-    TasarimDili-Temeller.dc.html     İlkeler, ses ve ton, renk paleti, tür renkleri
-    TasarimDili-YapiTaslari.dc.html  Tipografi, aralık, köşe, derinlik, temel bileşenler, hareket, erişilebilirlik
-    Bugun-Masaustu.dc.html           Bugün ekranı (Gündüz)
-    Bugun-Mobil.dc.html              Bugün ekranı, mobil 390 px (Akşam teması)
+    TasarimDili-Temeller.dc.html     Principles, voice and tone, color palette, type colors
+    TasarimDili-YapiTaslari.dc.html  Typography, spacing, corners, depth, base components, motion, accessibility
+    Bugun-Masaustu.dc.html           Today screen (Day)
+    Bugun-Mobil.dc.html              Today screen, mobile 390 px (Evening theme)
   bilesenler/
-    Sidebar.dc.html                  Kenar menü (prop: active = bugun | gorevler | rutinler | …)
-    Topbar.dc.html                   Üst çubuk (arama, takvim, bildirim, profil)
+    Sidebar.dc.html                  Side menu (prop: active = bugun | gorevler | rutinler | …)
+    Topbar.dc.html                   Top bar (search, calendar, notifications, profile)
   sayfalar/
-    Gorevler.dc.html                 Pano görünümü, filtreler, kart, sütun ekle
-    Rutinler.dc.html                 Rutin kartları, +1, son 7 gün, seri
-    Hedefler.dc.html                 Hedef kartı, ilerleme halkası, bağlama, açıklama paneli
-    Takipler.dc.html                 Otomatik takip (çalışma süresi) + takip türü seçimi
-    CalismaOturumu.dc.html           Oturum başlatma, istatistikler, geçmiş
-    CalismaOturumu-OdakModu.dc.html  Aktif oturum, tam ekran sayaç (Akşam teması)
-    Defter.dc.html                   Sayfa listesi + editör + "/" blok menüsü
+    Gorevler.dc.html                 Board view, filters, card, add column
+    Rutinler.dc.html                 Routine cards, +1, last 7 days, streak
+    Hedefler.dc.html                 Goal card, progress ring, linking, description panel
+    Takipler.dc.html                 Automatic tracker (study time) + tracker type choice
+    CalismaOturumu.dc.html           Starting a session, statistics, history
+    CalismaOturumu-OdakModu.dc.html  Active session, full-screen timer (Evening theme)
+    Defter.dc.html                   Page list + editor + "/" block menu
   pencereler/
-    YeniGorev.dc.html                Yeni görev penceresi
-    YeniRutin.dc.html                Yeni rutin penceresi
-    GorevDetay.dc.html               Sağdan açılan görev detayı paneli
-    KomutPaleti.dc.html              ⌘K komut paleti
-    EtkilesimDurumlari.dc.html       Tüm hover / basılı / odak / devre dışı / yükleniyor durumları,
-                                     form hataları, pano kartı durumları, menü, bildirim, onay, boş durumlar
+    YeniGorev.dc.html                New task window
+    YeniRutin.dc.html                New routine window
+    GorevDetay.dc.html               Task detail panel opening from the right
+    KomutPaleti.dc.html              ⌘K command palette
+    EtkilesimDurumlari.dc.html       All hover / pressed / focus / disabled / loading states,
+                                     form errors, board card states, menu, notification, confirmation, empty states
 ```
 
-## .dc.html dosyalarını okuma
+## Reading .dc.html files
 
-- Her dosya tek bir ekranın HTML'i. Stiller **satır içi** (`style="…"`) yazılı; değerler oradan okunur.
-- `<x-dc>` sarmalayıcıdır, görmezden gel. `<helmet>` içinde yazı tipi bağlantısı ve hover sınıfları (`.btn-p:hover` vb.) var.
-- `<dc-import name="Sidebar" active="gorevler">`: `bilesenler/Sidebar.dc.html` bileşeninin o noktaya yerleştiği anlamına gelir.
-- `Sidebar.dc.html` içindeki `<sc-for>`, `<sc-if>` ve `{{ … }}`: döngü, koşul ve değer yer tutucusu. Menü öğelerinin listesi ve etkin öğe stili dosyanın altındaki `renderVals()` içinde.
-- `<script src="./support.js">` ve `data-dc-script` bloğu tasarım aracına ait; uygulamaya taşınmaz.
-- Pencere dosyalarında arkadaki gri kutular yalnızca bağlamı göstermek için; uygulanacak olan pencerenin kendisi.
+- Each file is the HTML of one screen. Styles are written **inline** (`style="…"`); values are read from there.
+- `<x-dc>` is a wrapper; ignore it. `<helmet>` holds the font link and the hover classes (`.btn-p:hover` etc.).
+- `<dc-import name="Sidebar" active="gorevler">`: means the `bilesenler/Sidebar.dc.html` component is placed at that point.
+- `<sc-for>`, `<sc-if>` and `{{ … }}` in `Sidebar.dc.html`: loop, condition and value placeholder. The list of menu items and the active item style are in `renderVals()` at the bottom of the file.
+- `<script src="./support.js">` and the `data-dc-script` block belong to the design tool; they are not carried into the app.
+- In the window files the grey boxes behind are only there to show context; what is to be implemented is the window itself.
 
-## Uygulama sırası (önerilen)
+## Implementation order (recommended)
 
-1. **Tasarım değişkenleri:** `tokens/tokens.css` (veya Tailwind ön ayarı). Yazı tipleri: Bricolage Grotesque (başlık), Figtree (metin), Newsreader (yalnızca defter metni).
-2. **Temel bileşenler:** Button (birincil, ikincil, sessiz, yumuşak, tehlikeli × varsayılan, hover, basılı, odak, devre dışı, yükleniyor), Input, Textarea, Select, Checkbox, Switch, SegmentedControl, FilterPill, Badge, Card, TaskCircle, RoutinePips, Tooltip, Menu, Toast, Dialog, Drawer, EmptyState. Referans: `pencereler/EtkilesimDurumlari.dc.html` ve `temel/TasarimDili-YapiTaslari.dc.html`.
-3. **Uygulama iskeleti:** kenar menü (Odak / Takip / Düzen grupları, Arşiv ve Çöp altta), üst çubuk.
-4. **Ekranlar:** Bugün → Görevler → Rutinler → Hedefler → Takipler → Çalışma oturumu (+ odak modu) → Defter.
-5. **Pencereler:** Yeni görev, Yeni rutin, Görev detayı, ⌘K.
-6. **Akşam teması, geçişler, klavye kısayolları.**
+1. **Design variables:** `tokens/tokens.css` (or the Tailwind preset). Fonts: Bricolage Grotesque (headings), Figtree (text), Newsreader (notebook text only).
+2. **Base components:** Button (primary, secondary, quiet, soft, danger × default, hover, pressed, focus, disabled, loading), Input, Textarea, Select, Checkbox, Switch, SegmentedControl, FilterPill, Badge, Card, TaskCircle, RoutinePips, Tooltip, Menu, Toast, Dialog, Drawer, EmptyState. Reference: `pencereler/EtkilesimDurumlari.dc.html` and `temel/TasarimDili-YapiTaslari.dc.html`.
+3. **App skeleton:** side menu (Focus / Tracking / Organize groups, Archive and Trash at the bottom), top bar.
+4. **Screens:** Today → Tasks → Routines → Goals → Trackers → Study session (+ focus mode) → Notebook.
+5. **Windows:** New task, New routine, Task detail, ⌘K.
+6. **Evening theme, transitions, keyboard shortcuts.**
 
-## Kurallar
+## Rules
 
-- **Değerleri yuvarlama.** Dosyadaki px, renk ve gölge değerlerini birebir kullan; uygun bir değişken varsa onu kullan.
-- **Örnek veri gerçek veri değildir.** Ekranlardaki içerik (deneme8, rutin12, proje teslimi, tarihler, sayılar) yalnızca örnek. Her şey mevcut API/veri katmanından gelmeli. `[alt adım adı]` gibi köşeli parantezli metinler yer tutucudur.
-- **Mevcut davranışı bozma.** Bu iş görsel bir yeniden tasarım; veri modeli ve API'ye ancak bir ekran gerçekten gerektiriyorsa dokun ve bunu ayrıca belirt.
-- **Durumlar zorunlu.** Her etkileşimli öğe hover, basılı (`active`), klavye odağı (`focus-visible`) ve devre dışı durumlarını içerir. Geçişler 150 ms ease-out.
-- **Erişilebilirlik:** gerçek `<button>`, `<a>`, `<label>` kullan; simge düğmelerinde `aria-label`; dokunma alanı en az 44 × 44 px; metin kontrastı en az 4.5:1; durum hiçbir zaman yalnızca renkle anlatılmaz.
-- **Duyarlı tasarım:** masaüstü ekranlar 1440 px'te çizildi; dar ekranda kenar menü alta veya çekmeceye iner. Mobil düzen için `temel/Bugun-Mobil.dc.html` örnek alınır (alt sekme çubuğu + ortada "+" düğmesi).
-- **Türkçe büyük harf:** sayfada `lang="tr"` olmalı (`text-transform: uppercase` ile i → İ).
-- **Sayılar** `font-variant-numeric: tabular-nums` ile.
+- **Do not round values.** Use the px, color and shadow values in the files exactly; if a matching variable exists, use it.
+- **Sample data is not real data.** The content in the screens (deneme8, rutin12, project delivery, dates, numbers) is only an example. Everything must come from the existing API/data layer. Texts in square brackets such as `[alt adım adı]` are placeholders.
+- **Do not break existing behaviour.** This work is a visual redesign; touch the data model and the API only if a screen really needs it, and say so separately.
+- **States are mandatory.** Every interactive element has hover, pressed (`active`), keyboard focus (`focus-visible`) and disabled states. Transitions are 150 ms ease-out.
+- **Accessibility:** use real `<button>`, `<a>`, `<label>`; `aria-label` on icon buttons; touch area at least 44 × 44 px; text contrast at least 4.5:1; state is never conveyed by color alone.
+- **Responsive design:** the desktop screens are drawn at 1440 px; on a narrow screen the side menu moves to the bottom or into a drawer. For the mobile layout follow `temel/Bugun-Mobil.dc.html` (bottom tab bar + a "+" button in the middle).
+- **Turkish upper case:** the page must have `lang="tr"` (i → İ with `text-transform: uppercase`).
+- **Numbers** with `font-variant-numeric: tabular-nums`.
 
-## Metin değişiklikleri (ses ve ton)
+## Copy changes (voice and tone)
 
-| Yer | Şimdi | Yeni |
+The copy is Turkish, as shown in the product.
+
+| Place | Now | New |
 |---|---|---|
-| Bugün başlığı | Bugün | İyi akşamlar/İyi günler, {ad} + günün tek cümlelik özeti |
-| Geciken bölümü | Gecikenler | Önce bunu hallet |
-| Gecikme bilgisi | 1 gün gecikti | Dün bitecekti |
-| Rutin eylemi | İşaretle | +1 (aria-label: "… bir tekrar ekle") |
-| Boş: yaklaşan | Önümüzdeki 7 günde bitecek görev yok. | Önümüzdeki 7 gün sakin. Küçük bir görev planlamak için iyi bir zaman. |
-| Boş: hedef | Bugün süren hedef yok. | Şu an süren bir hedefin yok. + "Hedef oluştur" |
-| Pano sütunu | In progress | Sürüyor |
-| Üst çubuktaki etiketler | task · not · rutin · hedef · görev | Üst çubuktan kaldırıldı; tek dil, tek kavram: Görev, Rutin, Hedef, Not |
-| Alt kırılım | 0/1 alt kırılım | 0/1 alt adım |
+| Today heading | Bugün | İyi akşamlar/İyi günler, {ad} + a one-sentence summary of the day |
+| Overdue section | Gecikenler | Önce bunu hallet |
+| Overdue info | 1 gün gecikti | Dün bitecekti |
+| Routine action | İşaretle | +1 (aria-label: "… bir tekrar ekle") |
+| Empty: upcoming | Önümüzdeki 7 günde bitecek görev yok. | Önümüzdeki 7 gün sakin. Küçük bir görev planlamak için iyi bir zaman. |
+| Empty: goal | Bugün süren hedef yok. | Şu an süren bir hedefin yok. + "Hedef oluştur" |
+| Board column | In progress | Sürüyor |
+| Labels in the top bar | task · not · rutin · hedef · görev | Removed from the top bar; one language, one concept: Görev, Rutin, Hedef, Not |
+| Sub-breakdown | 0/1 alt kırılım | 0/1 alt adım |
 
-## Tasarımda olan, uygulamada henüz olmayan şeyler
+## In the design but not yet in the app
 
-Bunlar görsel değişimden ayrı işlerdir; ayrı ele alınmalı ve onay alınmadan veri modeline eklenmemelidir:
+These are separate from the visual change; they must be handled separately and not added to the data model without approval:
 
-- Hızlı ekleme alanında doğal dil ayrıştırma (`#etiket`, `@yarın`, `!önemli`)
-- Görevlerde pano / liste geçişi ve hızlı filtreler
-- Rutinlerde "belirli günler" ve "haftada X kez" sıklıkları, günlük tekrar sayısı, hatırlatma saati
-- Rutin kartında son 7 gün ve seri
-- Takip türleri (sayı, evet/hayır, süre, ölçek)
-- Odak modunda not satırı (not, oturum bitince Gelen kutusuna eklenir) ve +5 dk
-- Defterde "/" blok menüsü, "Görev oluştur" bloğu
-- ⌘K komut paleti ve klavye kısayolları (N yeni görev, R yeni rutin, O oturum, J/K satır gezme, X tamamla)
-- Tamamlama sonrası "Geri al" bildirimi
+- Natural-language parsing in the quick-add field (`#tag`, `@tomorrow`, `!important`)
+- Board / list switch and quick filters for tasks
+- "Specific days" and "X times a week" frequencies, daily repetition count and reminder time for routines
+- Last 7 days and streak on the routine card
+- Tracker types (number, yes/no, duration, scale)
+- A note line in focus mode (the note is added to the Inbox when the session ends) and +5 min
+- "/" block menu and a "Create task" block in the notebook
+- ⌘K command palette and keyboard shortcuts (N new task, R new routine, O session, J/K move between rows, X complete)
+- An "Undo" notification after completing

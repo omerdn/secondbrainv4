@@ -1,18 +1,18 @@
-name: Görev
-description: Roadmap'teki bir görev (ör. T0.3.2) veya çalışırken ortaya çıkan yeni bir iş
+name: Task
+description: A task from the roadmap (e.g. T0.3.2) or new work found while working
 title: "[T0.0.0] "
 body:
   - type: markdown
     attributes:
       value: |
-        Başlık roadmap ID'siyle başlamalı: `[T0.3.2] E-posta + şifre ile kayıt`. Yeni çıkan işler için roadmap'e uygun bir ID seçin ve issue'yu ilgili epic'in sub-issue'su yapın.
+        The title starts with the roadmap ID: `[T0.3.2] Sign up with e-mail and password`. For new work, pick an ID that fits the roadmap and make the issue a sub-issue of its epic.
   - type: textarea
     id: context
     attributes:
-      label: Bağlam
-      description: Epic, faz ve ilgili PRD / ARCHITECTURE / ADR maddeleri
+      label: Context
+      description: Epic, phase and the related PRD / ARCHITECTURE / ADR items
       placeholder: |
-        - **Epic:** E0.3 · Kimlik doğrulama · **Faz:** F0
+        - **Epic:** E0.3 · Authentication · **Phase:** F0
         - **PRD:** HS1
         - **ARCHITECTURE:** §15
         - **ADR:** ADR-0016
@@ -21,26 +21,26 @@ body:
   - type: textarea
     id: scope
     attributes:
-      label: Kapsam
-      description: Ne yapılacak? Kapsam kabul kriterleriyle sınırlıdır.
+      label: Scope
+      description: What is to be done? The scope is limited by the acceptance criteria.
     validations:
       required: true
   - type: textarea
     id: acceptance
     attributes:
-      label: Kabul kriterleri
+      label: Acceptance criteria
       value: |
         - [ ]
-        - [ ] Değişiklik doğrulandı ve gerekiyorsa README/dokümanlar güncellendi; CI yeşil
+        - [ ] The change is verified and READMEs/docs are updated where needed; CI is green
     validations:
       required: true
   - type: textarea
     id: dependencies
     attributes:
-      label: Bağımlılıklar
-      description: Önce tamamlanması gereken issue'lar
+      label: Dependencies
+      description: Issues that must be finished first
       placeholder: "- #13"
   - type: textarea
     id: notes
     attributes:
-      label: Notlar
+      label: Notes

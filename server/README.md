@@ -1,62 +1,62 @@
 # server/
 
-Rust modüler monolit için Cargo workspace (ARCHITECTURE §3–§4, ADR-0007). Bu klasör pnpm workspace'inin parçası değildir.
+Cargo workspace for the Rust modular monolith (ARCHITECTURE §3–§4, ADR-0007). This folder is not part of the pnpm workspace.
 
-## Yapı
-- `crates/app` — binary (sunucu başlatma, router birleştirme)
-- `crates/<modül>` — her domain modülü ayrı bir crate: `contracts`, `kernel`, `db`, `identity`, `access`, `items`, `tracking`, `recurrence`, `tasks`, `routines`, `goals`, `notebooks`, `sessions`, `social`, `teams`, `notifications`, `search`, `realtime`, `jobs`
+## Layout
+- `crates/app` — binary (server start-up, router assembly)
+- `crates/<module>` — each domain module is its own crate: `contracts`, `kernel`, `db`, `identity`, `access`, `items`, `tracking`, `recurrence`, `tasks`, `routines`, `goals`, `notebooks`, `sessions`, `social`, `teams`, `notifications`, `search`, `realtime`, `jobs`
 
-Crate listesi ARCHITECTURE §3 ile `crates/app/tests/workspace_layout.rs` testiyle eşleştirilir. Modül eklemek veya kaldırmak bir mimari değişikliktir: dokümanı, ADR'yi ve bu testi birlikte güncelleyin.
+The crate list is matched with ARCHITECTURE §3 by the `crates/app/tests/workspace_layout.rs` test. Adding or removing a module is an architecture change: update the document, the ADR and this test together.
 
-## Kurallar
-- Rust sürümü kökteki `rust-toolchain.toml` ile sabitlenmiştir (rustup otomatik kurar).
-- Lint ayarları `Cargo.toml` → `[workspace.lints]` içindedir. Her crate `[lints] workspace = true` ile devralır (testle zorlanır). `unsafe_code` yasaktır.
-- Crate'ler arası bağımlılıklar, ilgili görev implemente edilirken ARCHITECTURE §4.3'teki tek yönlü sıraya göre eklenir.
+## Rules
+- The Rust version is pinned by `rust-toolchain.toml` in the root (rustup installs it automatically).
+- Lint settings are in `Cargo.toml` → `[workspace.lints]`. Every crate inherits them with `[lints] workspace = true` (enforced by a test). `unsafe_code` is forbidden.
+- Dependencies between crates are added, when the related task is implemented, in the one-way order of ARCHITECTURE §4.3.
 
-- Bağımlılık sürümleri `Cargo.toml` → `[workspace.dependencies]` içinde tek yerde tutulur; crate'ler `<ad>.workspace = true` ile kullanır.
-- Entegrasyon testi dosyaları (`tests/*.rs`) en üstte `#![allow(clippy::unwrap_used, clippy::expect_used)]` taşır. Clippy'nin testlerdeki istisnası yardımcı fonksiyonları kapsamıyor.
+- Dependency versions are kept in one place, `Cargo.toml` → `[workspace.dependencies]`; crates use them with `<name>.workspace = true`.
+- Integration test files (`tests/*.rs`) start with `#![allow(clippy::unwrap_used, clippy::expect_used)]`. Clippy's exception for tests does not cover helper functions.
 
-## İstek ve yanıt tipleri (`contracts`)
+## Request and response types (`contracts`)
 
-- İstemciyle ortak tipler `crates/contracts` içindedir (T8.2.2); yeni istemci aynı crate'i derler. Bu yüzden yalnız `serde` ve değer tipleri kullanır: `sqlx`, `axum` ve başka sunucu crate'i giremez (`workspace_layout` testi).
-- Modül kendi tiplerini `pub use contracts::…` ile aynı adla dışarı verir. Doğrulama ve iş kuralı modülde kalır; `contracts` tipine metot eklenemediği için modül içindeki bir trait ile yazılır (örnek: `identity::Validate`).
-- Her tip `Serialize` ve `Deserialize` türetir. İsteklerdeki isteğe bağlı alanlar boşken hiç gönderilmez; "temizle" anlamındaki `null` için `contracts::present` kullanılır.
-- JSON değişmemelidir: her tipin örneği `crates/contracts/tests/wire_format.rs` içindedir. Sunucunun sonradan değer ekleyebileceği enum'larda istemci için `Unknown` varyantı bulunur; sunucu bunu hiç üretmez.
-- Uç noktaların bütün tipleri buradadır. Yeni bir tip doğrudan `contracts`'a yazılır.
+- Types shared with the client are in `crates/contracts` (T8.2.2); the new client compiles the same crate. So it uses only `serde` and value types: `sqlx`, `axum` and other server crates may not enter (`workspace_layout` test).
+- A module re-exports its types under the same name with `pub use contracts::…`. Validation and business rules stay in the module; since methods cannot be added to a `contracts` type, they are written as a trait inside the module (example: `identity::Validate`).
+- Every type derives `Serialize` and `Deserialize`. Optional fields in requests are not sent at all when empty; for a `null` meaning "clear", use `contracts::present`.
+- The JSON must not change: an example of every type is in `crates/contracts/tests/wire_format.rs`. Enums the server may extend later have an `Unknown` variant for the client; the server never produces it.
+- All endpoint types are here. A new type is written directly in `contracts`.
 
-## Veritabanı ve migration'lar
-- Migration'lar `server/migrations/` altında (klasördeki her değişiklik `db` crate'ini yeniden derletir, bkz. `crates/db/build.rs`), sqlx formatında: `<YYYYMMDDHHMMSS>_<açıklama>.sql`. Derleme sırasında binary'ye gömülür (`db::MIGRATOR`).
-- Sunucu açılışta bekleyen migration'ları uygular (`DB_MIGRATE_ON_START=false` ile kapatılabilir). Birden fazla örnek aynı anda başlarsa sqlx advisory lock ile sıraya girer.
-- **Merge edilmiş bir migration asla düzenlenmez.** Değişiklik için yeni bir migration eklenir.
-- Her domain crate'i sadece kendi tablolarının migration'larını yazar (ADR-0007). Tablo adları modül önekiyle anlaşılır olmalı.
-- Yeni dosya elle oluşturulabilir veya [sqlx-cli](https://github.com/launchbadge/sqlx/tree/main/sqlx-cli) ile: `sqlx migrate add <açıklama>` (isteğe bağlı kurulum).
+## Database and migrations
+- Migrations live under `server/migrations/` (any change in the folder rebuilds the `db` crate, see `crates/db/build.rs`), in sqlx format: `<YYYYMMDDHHMMSS>_<description>.sql`. They are embedded into the binary at build time (`db::MIGRATOR`).
+- The server applies pending migrations at start (can be turned off with `DB_MIGRATE_ON_START=false`). If several instances start at once, they queue on an sqlx advisory lock.
+- **A merged migration is never edited.** A new migration is added for a change.
+- Each domain crate writes migrations only for its own tables (ADR-0007). Table names should be recognisable by the module prefix.
+- A new file can be created by hand or with [sqlx-cli](https://github.com/launchbadge/sqlx/tree/main/sqlx-cli): `sqlx migrate add <description>` (optional install).
 
-## Domain olayları (outbox)
-Modüller birbirinin tablosuna dokunmadan haberleşmek için domain olayı yayınlar (ADR-0007, ARCHITECTURE §4.5):
+## Domain events (outbox)
+Modules publish domain events to talk to each other without touching each other's tables (ADR-0007, ARCHITECTURE §4.5):
 
 ```rust
-// 1) Olayı tanımla (kernel::DomainEvent). EVENT_TYPE kalıcıdır, yeniden adlandırılmaz.
+// 1) Define the event (kernel::DomainEvent). EVENT_TYPE is permanent and never renamed.
 #[derive(Serialize, Deserialize)]
 struct ItemCreated { item_id: ItemId }
 impl DomainEvent for ItemCreated { const EVENT_TYPE: &'static str = "item.created"; }
 
-// 2) Değişiklikle AYNI transaction içinde yayınla
+// 2) Publish in the SAME transaction as the change
 let mut tx = pool.begin().await?;
 /* INSERT ... */
 db::outbox::publish(&mut tx, &ItemCreated { item_id }).await?;
 tx.commit().await?;
 
-// 3) Başka bir modülde abone ol (app::run içinde kaydedilir)
+// 3) Subscribe in another module (registered in app::run)
 dispatcher.subscribe("search-index", |event: ItemCreated, stored| async move { /* ... */ Ok(()) });
 ```
 
-- Dağıtıcı `app::run` içinde arka planda çalışır, olayları `FOR UPDATE SKIP LOCKED` ile alır. Birden fazla sunucu örneği güvenle birlikte çalışır.
-- **En az bir kez teslim:** Bir abone hata verirse veya süreç yarıda kalırsa olay tekrar teslim edilir. **Aboneler idempotent olmalıdır** (`stored.id` olay kimliğidir, tekrarları ayıklamak için kullanılabilir).
-- Hatalı teslimler üstel bekleme (backoff) ile tekrar denenir; maskelenmiş hata `outbox.last_error` alanında tutulur.
-- Katı sıra garantisi yoktur: tekrar denenen bir olay daha yenilerinden sonra gelebilir.
+- The dispatcher runs in the background inside `app::run` and takes events with `FOR UPDATE SKIP LOCKED`. Several server instances work together safely.
+- **At-least-once delivery:** if a subscriber fails or the process stops halfway, the event is delivered again. **Subscribers must be idempotent** (`stored.id` is the event identity and can be used to drop repeats).
+- Failed deliveries are retried with exponential backoff; the redacted error is kept in `outbox.last_error`.
+- There is no strict ordering: a retried event may arrive after newer ones.
 
-## Yetki ilişkileri (`access`)
-Erişimi etkileyen her değişiklik (sahiplik, sorumlu/izleyici, defter üyeliği, takım rolü, bağlantı) `access` üzerinden, domain değişikliğiyle **aynı transaction içinde** yazılır (ARCHITECTURE §6.1, §6.4):
+## Permission relations (`access`)
+Every change that affects access (ownership, assignee/watcher, notebook membership, team role, link) is written through `access`, **in the same transaction** as the domain change (ARCHITECTURE §6.1, §6.4):
 
 ```rust
 let mut tx = pool.begin().await?;
@@ -65,69 +65,69 @@ engine.grant(&mut tx, RelationTuple::new(item_id, Relation::Owner, user_id)).awa
 tx.commit().await?;
 ```
 
-- `engine: access::AccessEngine<C>`; `C: AccessContext` başka modüllerin sahip olduğu bilgileri (nesne öznitelikleri, takım rol matrisi) servis arayüzüyle verir. `items` ve `teams` kendi context'lerini sağlayana kadar `DefaultAccessContext` kullanılır.
-- `grant` / `revoke` ilişkiyi yazar ve etkilenen nesnelerin `item_access` satırlarını yeniden hesaplar. İlişki olmayan değişikliklerde (görünürlük modu, rol matrisi) `engine.recompute(&mut tx, Change::Item(id) | Change::Team(id))` çağrılır.
-- Etkilenen küme `ACCESS_SYNC_LIMIT`'i (varsayılan 500) aşarsa **genişleme** `access.expand` işine bırakılır; **kaldırma** her zaman senkron uygulanır (karışık değişikliklerde önce kaldırmalar yazılır). İş, çalıştığı andaki duruma göre tam hesaplar; idempotenttir.
-- Yeniden hesaplamalar şema başına bir advisory lock ile sıraya girer; bu yüzden transaction'ı gereksiz uzun tutmayın.
+- `engine: access::AccessEngine<C>`; `C: AccessContext` provides information owned by other modules (object attributes, the team role matrix) through a service interface. `DefaultAccessContext` is used until `items` and `teams` provide their own contexts.
+- `grant` / `revoke` write the relation and recompute the `item_access` rows of the affected objects. For changes that are not relations (visibility mode, role matrix) call `engine.recompute(&mut tx, Change::Item(id) | Change::Team(id))`.
+- If the affected set exceeds `ACCESS_SYNC_LIMIT` (default 500), **expansion** is left to the `access.expand` job; **removal** is always applied synchronously (in mixed changes removals are written first). The job computes fully from the state at the time it runs; it is idempotent.
+- Recomputations queue on one advisory lock per schema, so do not keep the transaction open longer than needed.
 
-## Erişim performansı (`access`, T5.2.4)
-`server/crates/access/tests/perf.rs`, 1000 üyeli ve 50 bin nesneli bir takımda erişim hesabını ve yeniden hesaplamayı ölçer (ARCHITECTURE §6.4, §18). Takımda 1 admin, %2 yönetici, %8 misafir vardır; nesnelerin beşte biri "sadece atananlar" modundadır.
+## Access performance (`access`, T5.2.4)
+`server/crates/access/tests/perf.rs` measures access computation and recomputation in a team with 1000 members and 50 thousand objects (ARCHITECTURE §6.4, §18). The team has 1 admin, 2% managers, 8% guests; a fifth of the objects are in "assignees only" mode.
 
-- Düz `cargo test`te aynı adımlar küçük bir takımla çalışır, yalnız sonuçlar doğrulanır.
-- Ölçüm `ACCESS_PERF=1` ve release derlemesiyle yapılır. CI'daki **Access performance** işi bunu her PR'da ve `main`'de çalıştırır; sonuçlar iş özetinde tablo olarak görünür. Eşiği aşan ölçüm `::warning::` verir, build'i kırmaz. İş zorunlu check değildir.
-- Veritabanı adımları 2 000 nesneyle ölçülür (`ACCESS_PERF_DB_ITEMS`), çünkü 50 bin nesnelik takımın önbelleği ~40 milyon satırdır. Maliyet satır sayısıyla doğrusal büyür.
+- Plain `cargo test` runs the same steps with a small team and only checks the results.
+- Measurement uses `ACCESS_PERF=1` and a release build. The **Access performance** job in CI runs it on every PR and on `main`; the results appear as a table in the job summary. A measurement above its threshold gives a `::warning::` and does not break the build. The job is not a required check.
+- Database steps are measured with 2,000 objects (`ACCESS_PERF_DB_ITEMS`), because the cache of a 50-thousand-object team is ~40 million rows. The cost grows linearly with the row count.
 
 ```sh
 ACCESS_PERF=1 cargo test --release -p access --test perf -- --nocapture --test-threads=1
 ```
 
-Eşikler ve yerel ölçüm (Apple Silicon, OrbStack Postgres 17; 2026-12-03, `ACCESS_PERF_DB_ITEMS=5000`, ~4 milyon satır):
+Thresholds and a local measurement (Apple Silicon, OrbStack Postgres 17; 2026-12-03, `ACCESS_PERF_DB_ITEMS=5000`, ~4 million rows):
 
-| Ölçüm | Ne | Eşik | Ölçülen |
+| Measurement | What | Threshold | Measured |
 |---|---|---|---|
-| `graph_build` | 50 bin nesnelik grafiği kurmak | 2 sn | 5 ms |
-| `compute_one_item` | Tek nesnenin erişimi (kontrol, V11) | 50 ms | <1 ms |
-| `affected_by_member_change` | Üye değişikliğinde etkilenen küme | 500 ms | 3 ms |
-| `compute_all_items` | 50 bin nesnenin tamamı (~40 milyon satır, bellekte) | 10 sn | 2,2 sn |
-| `db_full_team_recompute` | Rol matrisi değişikliğinde tüm takım (2 000 nesne) | 15 sn | 13,8 sn (5 000 nesne) |
-| `db_member_join_request` | Katılma isteği (yalnız iş kuyruğa girer) | 1 sn | 7 ms |
-| `db_member_join_expansion` | Katılmanın `access.expand` işi | 2 sn | 0,24 sn (5 000 nesne; T5.2.9 öncesi 23,8 sn) |
-| `db_member_leave_request` | Ayrılma isteği (kaldırma senkron) | 1 sn | 0,66 sn (5 000 nesne; T5.2.9 öncesi 26 sn) |
-| `db_check_x100` | 100 izin kontrolü | 500 ms | 20 ms |
+| `graph_build` | Building the graph of 50 thousand objects | 2 s | 5 ms |
+| `compute_one_item` | Access of one object (check, V11) | 50 ms | <1 ms |
+| `affected_by_member_change` | Affected set when a member changes | 500 ms | 3 ms |
+| `compute_all_items` | All 50 thousand objects (~40 million rows, in memory) | 10 s | 2.2 s |
+| `db_full_team_recompute` | The whole team on a role matrix change (2,000 objects) | 15 s | 13.8 s (5,000 objects) |
+| `db_member_join_request` | Join request (only the job is queued) | 1 s | 7 ms |
+| `db_member_join_expansion` | The join's `access.expand` job | 2 s | 0.24 s (5,000 objects; 23.8 s before T5.2.9) |
+| `db_member_leave_request` | Leave request (removal is synchronous) | 1 s | 0.66 s (5,000 objects; 26 s before T5.2.9) |
+| `db_check_x100` | 100 permission checks | 500 ms | 20 ms |
 
-Sonuç:
-- Saf hesap 50 bin nesnede sorunsuz. Darboğaz önbelleğe yazmak (~3,5 sn / milyon satır).
-- Öznesi kullanıcı olan bir ilişki değiştiğinde (takım rolü, sorumlu, izleyici, defter üyeliği, sahiplik) yalnız o kullanıcının satırları yazılır (T5.2.9). `compute_access` her kullanıcıya yalnız onun ilişkilerinden yetki verdiği için diğerlerinin erişimi değişemez; `a_users_relation_moves_only_their_access` (proptest) ve `a_users_relation_change_matches_a_full_recompute` bunu güvenceye alır.
-- Böylece katılma ve ayrılma takımın büyüklüğünden çok nesne sayısıyla büyür: 50 bin nesnede ~2 sn hesap ve 50 bin satırlık yazma.
-- Rol matrisi ve görünürlük modu değişiklikleri hâlâ tüm satırları yazar (50 bin nesnede ~2,5 dk, `access.expand` işinde). Bunlar seyrek ve admin işidir.
+Result:
+- The pure computation is fine at 50 thousand objects. The bottleneck is writing the cache (~3.5 s per million rows).
+- When a relation whose subject is a user changes (team role, assignee, watcher, notebook membership, ownership), only that user's rows are written (T5.2.9). `compute_access` grants each user permissions only from their own relations, so the access of others cannot change; `a_users_relation_moves_only_their_access` (proptest) and `a_users_relation_change_matches_a_full_recompute` guarantee this.
+- So joining and leaving grow with the number of objects rather than the size of the team: at 50 thousand objects ~2 s of computation and a 50-thousand-row write.
+- Role matrix and visibility mode changes still write all rows (~2.5 min at 50 thousand objects, in the `access.expand` job). These are rare admin actions.
 
-## Arka plan işleri (`jobs`)
+## Background jobs (`jobs`)
 ```rust
 #[derive(Serialize, Deserialize, Clone)]
 struct SendWeeklySummary { user_id: UserId }
 impl jobs::Job for SendWeeklySummary {
-    const KIND: &'static str = "summary.weekly"; // kalıcı, yeniden adlandırılmaz
-    const MAX_ATTEMPTS: u32 = 5;                 // varsayılan 10
+    const KIND: &'static str = "summary.weekly"; // permanent, never renamed
+    const MAX_ATTEMPTS: u32 = 5;                 // default 10
 }
 
-// Kuyruğa ekle (çağıranın transaction'ı içinde)
+// Enqueue (inside the caller's transaction)
 jobs::enqueue(&mut tx, &job, EnqueueOptions { run_at: Some(at), dedupe_key: None }).await?;
 
-// İşleyici (app::run içinde kaydedilir)
+// Handler (registered in app::run)
 worker.register(|job: SendWeeklySummary, claimed| async move { /* ... */ Ok(()) });
 
-// Tekrarlayan iş (6 alanlı cron, UTC): her pazartesi 08:00
+// Recurring job (6-field cron, UTC): every Monday 08:00
 scheduler.add("weekly-summary", "0 0 8 * * Mon", SendWeeklySummary { .. })?;
 ```
 
-- İşçi, vadesi gelen işleri `FOR UPDATE SKIP LOCKED` ile **kira (lease)** altında alır ve işleyiciyi transaction dışında çalıştırır. Kira süresini aşan işleyici iptal edilir ve iş tekrar denenir. Çöken bir işçinin işi kira bitince başka işçiye geçer.
-- **En az bir kez çalışır:** İşleyiciler idempotent olmalıdır (`claimed.id` iş kimliğidir).
-- Hatalar üstel backoff ile tekrar denenir. `MAX_ATTEMPTS` dolunca iş `failed_at` ile işaretlenir ve bir daha çalışmaz. Maskelenmiş son hata `last_error` alanındadır.
-- Zamanlayıcı her tetiklemede her takvimin **bir sonraki** çalışma anını kuyruğa koyar (`cron:<ad>:<an>` benzersiz anahtarıyla). Birden fazla sunucu örneği aynı anı tek kez ekler. Sunucu kapalıyken kaçırılan tetiklemeler topluca çalıştırılmaz.
-- Kullanıcının saat dilimine bağlı işler (ör. rutin hatırlatmaları) cron ile değil, `run_at` ile tek tek kuyruğa eklenir.
+- The worker takes due jobs under a **lease** with `FOR UPDATE SKIP LOCKED` and runs the handler outside the transaction. A handler that exceeds the lease is cancelled and the job retried. The job of a crashed worker moves to another worker when the lease ends.
+- **Runs at least once:** handlers must be idempotent (`claimed.id` is the job identity).
+- Errors are retried with exponential backoff. When `MAX_ATTEMPTS` is reached the job is marked with `failed_at` and never runs again. The redacted last error is in `last_error`.
+- On every firing the scheduler queues the **next** run of each schedule (with the unique key `cron:<name>:<instant>`). Several server instances add the same instant only once. Firings missed while the server was down are not run in bulk.
+- Jobs that depend on the user's time zone (e.g. routine reminders) are queued one by one with `run_at`, not with cron.
 
-## Veritabanı testleri
-`db::testing::TestDb` (feature `testing`) her test için ayrı bir şema açar, tüm migration'ları o şemada uygular ve o şemaya bağlı bir pool verir:
+## Database tests
+`db::testing::TestDb` (feature `testing`) opens a separate schema for each test, applies all migrations in it and gives a pool bound to that schema:
 
 ```rust
 // Cargo.toml → [dev-dependencies] db = { path = "../db", features = ["testing"] }
@@ -135,103 +135,103 @@ let db = db::testing::TestDb::new().await;
 sqlx::query("...").execute(db.pool()).await?;
 ```
 
-Migration akışının kendisini test etmek için boş bir şema: `TestDb::new_unmigrated()`.
+An empty schema for testing the migration flow itself: `TestDb::new_unmigrated()`.
 
-- İlk kullanımda testcontainers ile **tek bir Postgres 17 konteyneri** (`secondbrainv4-test-postgres`) başlatılır ve sonraki çalıştırmalarda yeniden kullanılır. Bir saatten eski test şemaları otomatik silinir. Konteyneri tamamen kaldırmak için: `docker rm -f secondbrainv4-test-postgres`.
-- Docker gerekir. **OrbStack kullanıyorsanız** testcontainers Docker soketini kendiliğinden bulamaz, kabuğunuzda şunu tanımlayın: `export DOCKER_HOST=unix://$HOME/.orbstack/run/docker.sock`.
-- Konteyner yerine mevcut bir sunucu kullanmak için: `TEST_DATABASE_URL=postgres://...` (ör. compose veritabanı).
+- On first use testcontainers starts **a single Postgres 17 container** (`secondbrainv4-test-postgres`) and reuses it in later runs. Test schemas older than an hour are deleted automatically. To remove the container completely: `docker rm -f secondbrainv4-test-postgres`.
+- Docker is required. **If you use OrbStack**, testcontainers cannot find the Docker socket by itself; set this in your shell: `export DOCKER_HOST=unix://$HOME/.orbstack/run/docker.sock`.
+- To use an existing server instead of a container: `TEST_DATABASE_URL=postgres://...` (e.g. the compose database).
 
-- **Görünürlük kuralları (V1–V12)** `crates/app/tests/visibility/` altında, kural başına bir dosya. Henüz implemente edilmemiş senaryolar `#[ignore = "T<x.y.z>: …"]` ile açılacağı görevi söyler (meta test bunu ve görevin ROADMAP'te olduğunu denetler). Görevi biten senaryodan `#[ignore]`'u kaldırıp `pending()` yerine gerçek senaryoyu yazın. Bekleyenleri görmek için: `cargo test -p app --test visibility -- --ignored`.
+- **Visibility rules (V1–V12)** are under `crates/app/tests/visibility/`, one file per rule. Scenarios not implemented yet name the task that opens them with `#[ignore = "T<x.y.z>: …"]` (a meta test checks this and that the task is in the ROADMAP). When the task is done, remove `#[ignore]` from the scenario and write the real scenario instead of `pending()`. To see the pending ones: `cargo test -p app --test visibility -- --ignored`.
 
-## Idempotency key'leri (`app::idempotency`)
-Her mutasyon istemcide üretilen bir `Idempotency-Key` başlığı taşır (ARCHITECTURE §10, ADR-0003).
-- Domain modüllerinin router'ları `app::run` içinde `idempotency::protect(..)` içine eklenir. Bu router'larda oturum açmış kullanıcının `POST/PUT/PATCH/DELETE` istekleri başlıksız gelirse 422 döner.
-- Aynı kullanıcı + anahtar için ilk yanıt (2xx/4xx) 24 saat saklanır; tekrarında handler çalışmaz, saklanan yanıt `Idempotent-Replayed: true` ile döner. Aynı anahtar farklı istekle gelirse 422, ilk istek sürerken 409. 5xx saklanmaz (istemci aynı anahtarla tekrar deneyebilir). Yarıda kalan bir denemenin kilidi 2 dakika sonra düşer.
-- `/auth/*` muaftır: oturum öncesi isteklerdir ve yanıtları token taşır (token asla saklanmaz).
-- Sınır: kayıt ile handler'ın kendi transaction'ı ayrıdır. Süreç handler commit'inden hemen sonra çökerse, kilit süresi dolduktan sonraki tekrar yeniden çalışır.
-- Eski anahtarlar her gün 03:30 UTC'de `idempotency.cleanup` işiyle silinir.
+## Idempotency keys (`app::idempotency`)
+Every mutation carries an `Idempotency-Key` header generated on the client (ARCHITECTURE §10, ADR-0003).
+- The routers of domain modules are added inside `idempotency::protect(..)` in `app::run`. On these routers, signed-in users' `POST/PUT/PATCH/DELETE` requests without the header get 422.
+- The first response (2xx/4xx) for the same user + key is kept for 24 hours; on a repeat the handler does not run and the stored response returns with `Idempotent-Replayed: true`. The same key with a different request gets 422, and 409 while the first request is still running. 5xx is not stored (the client may retry with the same key). The lock of an attempt that stopped halfway drops after 2 minutes.
+- `/auth/*` is exempt: these are pre-session requests and their responses carry tokens (tokens are never stored).
+- Limit: the record and the handler's own transaction are separate. If the process crashes right after the handler's commit, a repeat after the lock expires runs again.
+- Old keys are deleted every day at 03:30 UTC by the `idempotency.cleanup` job.
 
-## Kimlik doğrulama (`identity`)
-- Uç noktalar: `POST /auth/register`, `POST /auth/login`, `POST /auth/logout`, `GET /auth/sessions`, `DELETE /auth/sessions/{id}` (ayrıntı: `crates/identity/src/http.rs`).
-- İstemci gövdede `client` gönderir: `"web"` → token `sb_session` cookie'sine yazılır (`HttpOnly; Secure; SameSite=Lax`), gövdede dönmez. `"native"` → token gövdede bir kez döner, sonra `Authorization: Bearer <token>` ile gönderilir.
-- Korumalı bir uç nokta yazarken handler'a `identity::http::Authenticated` extractor'ını ekleyin. Token eksik, bozuk, bilinmeyen veya süresi dolmuşsa 401 döner. Router state'i `IdentityService`'i `FromRef` ile sağlamalıdır.
-- Oturumlar 30 gün kullanılmayınca düşer; her kullanım süreyi uzatır (en fazla 5 dakikada bir yazılır).
-- E-posta doğrulama ve şifre sıfırlama: `POST /auth/email/verify`, `POST /auth/email/verification` (yeniden gönder), `POST /auth/password/forgot` (her zaman 202), `POST /auth/password/reset` (tüm oturumları kapatır). Bağlantılar `PUBLIC_WEB_URL/verify-email?token=…` ve `…/reset-password?token=…` biçimindedir; doğrulama 24 saat, sıfırlama 1 saat geçerlidir.
+## Authentication (`identity`)
+- Endpoints: `POST /auth/register`, `POST /auth/login`, `POST /auth/logout`, `GET /auth/sessions`, `DELETE /auth/sessions/{id}` (details: `crates/identity/src/http.rs`).
+- The client sends `client` in the body: `"web"` → the token is written to the `sb_session` cookie (`HttpOnly; Secure; SameSite=Lax`) and not returned in the body. `"native"` → the token is returned once in the body and then sent with `Authorization: Bearer <token>`.
+- When writing a protected endpoint, add the `identity::http::Authenticated` extractor to the handler. A missing, broken, unknown or expired token gets 401. The router state must provide `IdentityService` through `FromRef`.
+- Sessions expire after 30 days without use; each use extends them (written at most once every 5 minutes).
+- E-mail verification and password reset: `POST /auth/email/verify`, `POST /auth/email/verification` (resend), `POST /auth/password/forgot` (always 202), `POST /auth/password/reset` (ends all sessions). Links have the form `PUBLIC_WEB_URL/verify-email?token=…` and `…/reset-password?token=…`; verification is valid for 24 hours, reset for 1 hour.
 
-- Google ile giriş (T0.3.4): web'de `GET /auth/google/start` → Google → `GET /auth/google/callback` (sunucu kodu değiştirir, cookie'yi yazar, web uygulamasına yönlendirir). Mobilde uygulama PKCE ile kodu kendisi alır ve `POST /auth/google/native`'e gönderir. `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` boşsa Google uç noktaları 404 döner. Hesap bağlama kuralları `crates/identity/src/oauth/mod.rs` başındadır (doğrulanmamış hesaba bağlanırken eski şifre ve oturumlar silinir).
+- Sign in with Google (T0.3.4): on the web `GET /auth/google/start` → Google → `GET /auth/google/callback` (the server exchanges the code, writes the cookie and redirects to the web app). On mobile the app gets the code itself with PKCE and sends it to `POST /auth/google/native`. If `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` are empty, the Google endpoints return 404. The account linking rules are at the top of `crates/identity/src/oauth/mod.rs` (when linking to an unverified account, the old password and sessions are deleted).
 
-- Apple ile giriş (T0.3.5): web'de `GET /auth/apple/start` → Apple → `POST /auth/apple/callback` (Apple `form_post` ile döner; bu yüzden state cookie'si `SameSite=None`). iOS'ta uygulama `authorizationCode` ve ilk girişte adı `POST /auth/apple/native`'e gönderir. Apple adı sadece ilk yetkilendirmede gönderir; gizli (private relay) adresler normal doğrulanmış adres gibi saklanır. Token uç noktası için `client_secret`, `.p8` anahtarıyla her istekte imzalanan 5 dakikalık bir ES256 JWT'dir. `APPLE_*` boşsa Apple uç noktaları 404 döner.
+- Sign in with Apple (T0.3.5): on the web `GET /auth/apple/start` → Apple → `POST /auth/apple/callback` (Apple returns with `form_post`, so the state cookie is `SameSite=None`). On iOS the app sends the `authorizationCode` and, on the first sign-in, the name to `POST /auth/apple/native`. Apple sends the name only on the first authorization; private relay addresses are stored like normal verified addresses. The `client_secret` for the token endpoint is a 5-minute ES256 JWT signed with the `.p8` key on each request. If `APPLE_*` are empty, the Apple endpoints return 404.
 
-- **CSRF (T0.3.6):** cookie ile kimliği doğrulanan `POST/PUT/PATCH/DELETE` istekleri `X-CSRF-Token` başlığı taşımak zorunda (yoksa 403). Token oturum token'ından türetilir; web girişinde `AuthResponse.csrf_token` ile, sayfa yenilenince `GET /auth/csrf` ile alınır. Bearer isteklerinde gerekmez. Kimlik doğrulama gereken her yerde `identity::http::authenticate_request` (veya `Authenticated` extractor'ı) kullanın; CSRF kontrolü oradadır.
-- **Hız sınırları (T0.3.6):** kimlik bilgisi kontrol eden uç noktalar (kayıt, giriş, sıfırlama, doğrulama, Google/Apple native) IP başına 10 istek, sonra 6 saniyede bir; e-posta gönderenler (forgot, yeniden gönder) 3 istek, sonra dakikada bir. Aşımda 429 + `Retry-After`. Sınırlar sunucu örneği başına bellektedir; IP loglanmaz. Uygulama `identity::http::rate_limited_router` kullanır (`router` sınırsızdır, testler için). Ters proxy arkasında `TRUST_PROXY_HEADERS=true` (yoksa tüm istemciler proxy'nin IP'sini paylaşır); proxy yokken açmayın (istemci kendi IP'sini seçebilir).
-- **CORS (T0.4.9, T0.6.4):** API'yi tarayıcıdan (cookie ile) çağırabilen origin'ler `PUBLIC_WEB_URL`'in origin'i ve `CORS_EXTRA_ORIGINS` listesidir. Joker, yol ve kimlik bilgisi içeren girişler reddedilir. Aynı liste `/ws` cookie el sıkışmasındaki `Origin` kontrolünde de kullanılır. `CORS_EXTRA_ORIGINS` http/https dışında yalnız Tauri masaüstü kabuğunun (`apps/desktop`, ADR-0020) `tauri://` şemasını kabul eder. Masaüstü için ekleyin: macOS/Linux `tauri://localhost`, Windows `http://tauri.localhost` (yayın paketinde `https://tauri.localhost` olabilir).
+- **CSRF (T0.3.6):** `POST/PUT/PATCH/DELETE` requests authenticated with a cookie must carry an `X-CSRF-Token` header (otherwise 403). The token is derived from the session token; on web sign-in it comes with `AuthResponse.csrf_token`, after a page reload with `GET /auth/csrf`. Not needed for bearer requests. Wherever authentication is needed, use `identity::http::authenticate_request` (or the `Authenticated` extractor); the CSRF check is there.
+- **Rate limits (T0.3.6):** endpoints that check credentials (register, login, reset, verification, Google/Apple native) allow 10 requests per IP, then one every 6 seconds; those that send e-mail (forgot, resend) 3 requests, then one per minute. Over the limit: 429 + `Retry-After`. Limits are in memory per server instance; the IP is not logged. The app uses `identity::http::rate_limited_router` (`router` has no limits, for tests). Behind a reverse proxy set `TRUST_PROXY_HEADERS=true` (otherwise all clients share the proxy's IP); do not turn it on without a proxy (the client could pick its own IP).
+- **CORS (T0.4.9, T0.6.4):** the origins that may call the API from a browser (with a cookie) are the origin of `PUBLIC_WEB_URL` and the `CORS_EXTRA_ORIGINS` list. Entries with wildcards, paths or credentials are refused. The same list is used for the `Origin` check of the `/ws` cookie handshake. Apart from http/https, `CORS_EXTRA_ORIGINS` accepts only the `tauri://` scheme of the Tauri desktop shell (`apps/desktop`, ADR-0020). For the desktop add: macOS/Linux `tauri://localhost`, Windows `http://tauri.localhost` (may be `https://tauri.localhost` in the release package).
 
-## E-posta (`kernel::email`)
-- Modüller e-postayı `EmailSender` arayüzüyle gönderir; sağlayıcıyı bilmez. Sağlayıcı Resend'dir (ADR-0022).
-- `EMAIL_DRIVER=resend`: `ResendEmailSender` Resend HTTP API'sine (`POST /emails`) düz metin e-posta gönderir. `RESEND_API_KEY` (sır) ve `EMAIL_FROM` (Resend'de doğrulanmış alan adında bir adres) zorunludur; eksikse sunucu açılmaz. Hata mesajlarında sadece HTTP durum kodu bulunur; anahtar, alıcı ve gövde loglanmaz. Gönderim başarılıysa `email` hedefinde sadece türü loglanır.
-- `EMAIL_DRIVER=log` (varsayılan): e-posta gönderilmez, konu ve gövde (bağlantı dahil) `email` hedefiyle loga yazılır. Alıcı adresi yazılmaz. Yerelde doğrulama bağlantısını logdan kopyalayabilirsiniz. **`APP_ENV=production` ise sunucu bu sürücüyle açılmaz.**
-- Testlerde `kernel::email::RecordingEmailSender` gönderilen mesajları toplar.
-- E-posta metinlerine ad gibi kişisel veri koymayın; `EmailMessage`'ın `Debug` çıktısı alıcıyı ve gövdeyi gizler.
+## E-mail (`kernel::email`)
+- Modules send e-mail through the `EmailSender` interface; they do not know the provider. The provider is Resend (ADR-0022).
+- `EMAIL_DRIVER=resend`: `ResendEmailSender` sends plain-text e-mail to the Resend HTTP API (`POST /emails`). `RESEND_API_KEY` (secret) and `EMAIL_FROM` (an address on a domain verified in Resend) are required; without them the server does not start. Error messages contain only the HTTP status code; the key, the recipient and the body are not logged. On a successful send only the type is logged under the `email` target.
+- `EMAIL_DRIVER=log` (default): no e-mail is sent; the subject and body (including the link) are written to the log under the `email` target. The recipient address is not written. Locally you can copy the verification link from the log. **With `APP_ENV=production` the server does not start with this driver.**
+- In tests `kernel::email::RecordingEmailSender` collects the sent messages.
+- Do not put personal data such as names into e-mail texts; the `Debug` output of `EmailMessage` hides the recipient and the body.
 
 ## Web Push (`notifications::push`, T4.2.4)
-- `VAPID_PRIVATE_KEY` (sır, base64url P-256) boşsa push kapalıdır: `GET /notifications/push/key` `null` döner ve iş kuyruğa girmez. Anahtar `cargo run -p notifications --example generate_vapid_key` ile üretilir. Anahtar değişirse tüm tarayıcı abonelikleri geçersiz olur.
-- `VAPID_SUBJECT`: push servislerinin ulaşacağı `mailto:` veya `https://` adresi; boşsa `PUBLIC_WEB_URL`.
-- Bildirim türünün kanallarında `push` varsa `Notifications::deliver`, aynı transaction'da her abonelik için bir `notifications.send_push` işi kuyruğa koyar (olay ve abonelik başına bir kez). 404/410 dönen abonelik silinir.
-- Sunucu, istemcinin verdiği adrese istek attığı için sadece bilinen push servislerinin `https` adresleri kabul edilir (`PUSH_SERVICE_HOSTS`, SSRF). Endpoint bir yetki URL'sidir: endpoint, anahtarlar ve metinler loglanmaz.
-- Testlerde `push::RecordingPushSender` kullanılır.
+- If `VAPID_PRIVATE_KEY` (secret, base64url P-256) is empty, push is off: `GET /notifications/push/key` returns `null` and no job is queued. Generate the key with `cargo run -p notifications --example generate_vapid_key`. If the key changes, all browser subscriptions become invalid.
+- `VAPID_SUBJECT`: a `mailto:` or `https://` address push services can reach; if empty, `PUBLIC_WEB_URL`.
+- If a notification type's channels include `push`, `Notifications::deliver` queues one `notifications.send_push` job per subscription in the same transaction (once per event and subscription). A subscription that returns 404/410 is deleted.
+- The server makes requests to the address the client gave, so only `https` addresses of known push services are accepted (`PUSH_SERVICE_HOSTS`, SSRF). The endpoint is a capability URL: endpoints, keys and texts are not logged.
+- Tests use `push::RecordingPushSender`.
 
-## Loglama ve hata takibi
-- Loglar stdout'a satır başına bir JSON nesnesi olarak yazılır (`LOG_FORMAT=json`, varsayılan). Yerelde `LOG_FORMAT=pretty` daha okunaklıdır. Seviye `RUST_LOG` ile ayarlanır (varsayılan `info,sqlx=warn`).
-- Her isteğin bir kimliği vardır (`x-request-id`). İstemci geçerli bir kimlik gönderirse (`[A-Za-z0-9._-]`, en fazla 64 karakter) o kullanılır, yoksa UUIDv7 üretilir. Yanıtta döner ve o isteğin tüm log satırlarına eklenir.
-- **Kişisel veri loglanmaz** (ARCHITECTURE §15, KVKK):
-  - İstek logunda sadece method, **rota şablonu** (`/items/{id}`, ham yol değil), status, süre ve istek kimliği bulunur. Query string, header'lar (cookie, `Authorization`), istemci IP'si ve gövde **asla** loglanmaz.
-  - İç hatalarda (500) hata metni `kernel::redact` ile maskelenir (e-posta, IPv4, Postgres detay değerleri, Bearer token).
-  - Yeni log satırı eklerken: kullanıcı adı, e-posta, not içeriği, başlık gibi alanları log alanı olarak yazmayın. Gerekirse id kullanın.
-- **Sentry** isteğe bağlıdır (`SENTRY_DSN` boşsa kapalı). Sadece `error` seviyesindeki olaylar gönderilir ve sadece izin listesindeki veriler gider: olay mesajı, `error` alanı ve `method`/`route`/`request_id` etiketleri. `send_default_pii` kapalıdır.
+## Logging and error tracking
+- Logs are written to stdout as one JSON object per line (`LOG_FORMAT=json`, default). Locally `LOG_FORMAT=pretty` is easier to read. The level is set with `RUST_LOG` (default `info,sqlx=warn`).
+- Every request has an id (`x-request-id`). If the client sends a valid id (`[A-Za-z0-9._-]`, at most 64 characters) it is used, otherwise a UUIDv7 is generated. It is returned in the response and added to all log lines of that request.
+- **Personal data is not logged** (ARCHITECTURE §15, KVKK):
+  - The request log contains only the method, the **route template** (`/items/{id}`, not the raw path), the status, the duration and the request id. The query string, headers (cookie, `Authorization`), the client IP and the body are **never** logged.
+  - In internal errors (500) the error text is redacted with `kernel::redact` (e-mail, IPv4, Postgres detail values, Bearer tokens).
+  - When adding a new log line: do not write fields such as user name, e-mail, note content or title as log fields. Use ids if needed.
+- **Sentry** is optional (off if `SENTRY_DSN` is empty). Only `error`-level events are sent, and only allow-listed data goes: the event message, the `error` field and the `method`/`route`/`request_id` tags. `send_default_pii` is off.
 
-## Gerçek zamanlı kanal (`/ws`, T0.5.1–T0.5.2, T0.5.6)
-- `realtime` crate'i: `GET /ws` el sıkışması diğer istekler gibi doğrulanır (`Authorization: Bearer` ya da web'de oturum cookie'si). Cookie ile gelen el sıkışmada `Origin` izinli web origin'lerinden (CORS listesi) biri olmalıdır; aksi 403 (cross-site WebSocket hijacking).
-- Mesajlar JSON, `type` alanıyla etiketli; tipler `packages/api-types` içinde (`ClientMessage`, `ServerMessage`). Sunucu ilk olarak `hello` ile kendi saatini gönderir. İstemci `subscribe`/`unsubscribe` ile kanallara abone olur (`user:<kendi id>` ve VIEW yetkisi olan nesneler için `item:<id>`), 25 sn'de bir `ping` gönderir; 60 sn sessiz kalan bağlantı 4000 koduyla kapanır.
-- WS veri taşımaz, sadece "değişti" der (`event {channel, event: {name, data}}`). Yavaş tüketici (64 mesajlık tampon dolarsa) düşürülür ve 4001 koduyla kapanır; istemci yeniden bağlanıp tazeler.
-- **Olay yayınlama (T0.5.2, ADR-0009):** Modüller `Hub::publish`'i doğrudan çağırmaz, `realtime::Notifier` kullanır. Notifier Postgres `NOTIFY` gönderir; her sunucu örneği (gönderen dahil) `app::run` içinde başlatılan `realtime::Bridge` ile `LISTEN` eder ve olayı kendi hub'ına verir. Böylece bağlantı hangi örnekteyse olay oraya ulaşır.
+## Real-time channel (`/ws`, T0.5.1–T0.5.2, T0.5.6)
+- The `realtime` crate: the `GET /ws` handshake is authenticated like other requests (`Authorization: Bearer` or, on the web, the session cookie). In a handshake with a cookie, `Origin` must be one of the allowed web origins (the CORS list); otherwise 403 (cross-site WebSocket hijacking).
+- Messages are JSON, tagged with a `type` field; the types are in `crates/contracts` (`ClientMessage`, `ServerMessage`). The server first sends its own clock with `hello`. The client subscribes to channels with `subscribe`/`unsubscribe` (`user:<own id>` and `item:<id>` for objects it has VIEW on) and sends a `ping` every 25 s; a connection silent for 60 s is closed with code 4000.
+- WS carries no data; it only says "changed" (`event {channel, event: {name, data}}`). A slow consumer (when its 64-message buffer is full) is dropped and closed with code 4001; the client reconnects and refreshes.
+- **Publishing events (T0.5.2, ADR-0009):** modules do not call `Hub::publish` directly; they use `realtime::Notifier`. The notifier sends a Postgres `NOTIFY`; every server instance (including the sender) `LISTEN`s through the `realtime::Bridge` started in `app::run` and hands the event to its own hub. So the event reaches the connection on whichever instance it is.
 
 ```rust
 let mut tx = pool.begin().await?;
 /* UPDATE ... */
 notifier.publish(&mut *tx, &Channel::User(owner), &Event { name: "item.changed".into(), data: json!({"id": id, "kind": "task"}) }).await?;
-tx.commit().await?; // NOTIFY commit'te gider; rollback'te hiç gitmez
+tx.commit().await?; // NOTIFY goes on commit; on rollback it never goes
 ```
 
-- Payload en fazla 7900 bayt (Postgres sınırı 8000); olaylar sadece id taşır. Teslim "en iyi çaba"dır: dinleyici bağlantısı koptuğu sırada gönderilen olaylar kaybolur (köprü kendiliğinden yeniden bağlanır ve uyarı loglar). İstemci zaten yeniden bağlanınca her şeyi tazeler.
-- **Oturum bitince (T0.5.6):** Çıkış, `DELETE /auth/sessions/{id}` ve şifre sıfırlama, aynı transaction içinde `identity.sessions_ended` outbox olayını yayınlar. Olayı realtime'ın aboneliği (`realtime::sessions::register`) alır; dağıtıcı olayı tek bir örnekte işlediği için abonelik olayı NOTIFY ile tüm örneklere iletir. Her örnek o oturuma ait bağlantıları **4003** koduyla kapatır. Süresi dolan ya da bildirimi kaçırılan oturumlar her `ping`'de (25 sn'de bir) kontrol edilir ve aynı kodla kapatılır.
-- Kapatma kodları: 4000 sessizlik zaman aşımı, 4001 yavaş tüketici (bu ikisinde yeniden bağlanılır), 4003 oturum bitti (yeniden giriş gerekir).
-- Testlerde bildirim kanalları veritabanı geneli olduğundan her test kendi şema adını kanal adı olarak kullanır (`Bridge::start(pool, db.schema(), hub)`).
-- **Erişim kaybı (T1.1.6, V10):** `item:<id>` aboneliği `PermissionService` ile (VIEW) verilir. Bir yeniden hesaplama VIEW'u düşürürse `access` aynı transaction'da `access.revoked` outbox olayını yazar; `realtime::access::register` aboneliği olayı NOTIFY ile tüm örneklere iletir ve hub o kullanıcıların aboneliğini düşürüp `unsubscribed {channel, reason: "access_revoked"}` gönderir. Bağlantının kendisi açık kalır. Takım kanalları eklendiğinde yetki yine `PermissionService` üzerinden verilecek.
+- The payload is at most 7900 bytes (the Postgres limit is 8000); events carry only ids. Delivery is "best effort": events sent while the listener connection is down are lost (the bridge reconnects by itself and logs a warning). The client refreshes everything when it reconnects anyway.
+- **When a session ends (T0.5.6):** sign-out, `DELETE /auth/sessions/{id}` and password reset publish the `identity.sessions_ended` outbox event in the same transaction. Realtime's subscription (`realtime::sessions::register`) takes it; since the dispatcher handles an event on a single instance, the subscription passes it to all instances with NOTIFY. Each instance closes that session's connections with code **4003**. Sessions that expired or whose notice was missed are checked on every `ping` (every 25 s) and closed with the same code.
+- Close codes: 4000 silence timeout, 4001 slow consumer (reconnect on these two), 4003 session ended (sign-in needed again).
+- In tests, notification channels are database-wide, so each test uses its own schema name as the channel name (`Bridge::start(pool, db.schema(), hub)`).
+- **Losing access (T1.1.6, V10):** an `item:<id>` subscription is granted through `PermissionService` (VIEW). If a recomputation drops VIEW, `access` writes the `access.revoked` outbox event in the same transaction; the `realtime::access::register` subscription passes it to all instances with NOTIFY, and the hub drops those users' subscriptions and sends `unsubscribed {channel, reason: "access_revoked"}`. The connection itself stays open. When team channels are added, permission will again be given through `PermissionService`.
 
-## Sunucuyu çalıştırma
+## Running the server
 ```bash
-cargo run -p app        # .env okunur; varsayılan http://127.0.0.1:8080
+cargo run -p app        # reads .env; default http://127.0.0.1:8080
 curl localhost:8080/health
 ```
-En düşük desteklenen istemci sürümü (T4.2.7): `GET /client/policy` (herkese açık) platform başına `MIN_VERSION_*` ve `DOWNLOAD_URL_*` değerlerini döner. Daha eski masaüstü/iOS/Android uygulamaları "yeni sürüm gerekli" ekranında kalır.
+Lowest supported client version (T4.2.7): `GET /client/policy` (public) returns `MIN_VERSION_*` and `DOWNLOAD_URL_*` per platform. Older desktop/iOS/Android apps stay on a "new version required" screen.
 
-Mobil OTA güncellemeleri (`updates` crate, T4.2.6): `UPDATES_DIR` tanımlıysa `GET /updates/manifest` ve `GET /updates/assets/...` açılır (Expo Updates protokolü v1, sadece dosya; bkz. `apps/client/BETA.md`).
+Mobile OTA updates for the old client (`updates` crate, T4.2.6): if `UPDATES_DIR` is set, `GET /updates/manifest` and `GET /updates/assets/...` are opened (Expo Updates protocol v1, files only; see `apps/client/BETA.md`).
 
-Yapılandırma ortam değişkenleriyle yapılır: `DATABASE_URL` (zorunlu), `DB_MAX_CONNECTIONS`, `DB_MIGRATE_ON_START`, `APP_HOST`, `APP_PORT`, `SHUTDOWN_TIMEOUT_SECS` (bkz. `.env.example`). Önce `pnpm db:up` ile yerel veritabanını başlatın. SIGTERM veya Ctrl-C gelince sunucu yeni bağlantı almayı bırakır, devam eden istekleri en fazla `SHUTDOWN_TIMEOUT_SECS` saniye bekler ve çıkar.
+Configuration is through environment variables: `DATABASE_URL` (required), `DB_MAX_CONNECTIONS`, `DB_MIGRATE_ON_START`, `APP_HOST`, `APP_PORT`, `SHUTDOWN_TIMEOUT_SECS` (see `.env.example`). Start the local database with `pnpm db:up` first. On SIGTERM or Ctrl-C the server stops accepting new connections, waits at most `SHUTDOWN_TIMEOUT_SECS` seconds for running requests and exits.
 
-Canlı ortam için sunucu imajı `server/Dockerfile` ile derlenir. Sunucu yapısı ve deploy için bkz. [infra/production/README.md](../infra/production/README.md) (ADR-0021).
+The server image for production is built with `server/Dockerfile`. For the server layout and deploy see [infra/production/README.md](../infra/production/README.md) (ADR-0021).
 
-## Komutlar
+## Commands
 ```bash
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
-Kapsam (`access`, `tracking`, `recurrence`, `goals` için ≥ %90 beklenir): `cargo install cargo-llvm-cov --locked` ve `rustup component add llvm-tools-preview` bir kez, sonra `cargo llvm-cov -p <crate> --summary-only`. Stable toolchain bölge (region) ve satır kapsamını verir; gerçek dal sayacı (`--branch`) nightly ister. Bölge kapsamı her dal kolunu ayrı saydığı için ölçü olarak bölge kapsamı kullanılır.
+Coverage (≥ 90% expected for `access`, `tracking`, `recurrence`, `goals`): once `cargo install cargo-llvm-cov --locked` and `rustup component add llvm-tools-preview`, then `cargo llvm-cov -p <crate> --summary-only`. The stable toolchain gives region and line coverage; a real branch counter (`--branch`) needs nightly. Region coverage counts each branch arm separately, so region coverage is used as the measure.
 
-## Ortak düzenleme (`/collab/{page_id}`, T2.5.2)
-- `notebooks::collab`: yrs ile y-sync (ADR-0019). Bağlantıda sayfada VIEW gerekir (yoksa 404); EDIT yoksa bağlantı salt okunurdur, gönderdiği belge güncellemeleri atılır.
-- **Veri kaybı yok (Y3):** gelen her güncelleme önce `page_updates`'e yazılır, sonra uygulanıp diğerlerine iletilir; yazılamazsa bağlantı kapanır ve istemci yeniden bağlanınca tekrar gönderir. Oda, sayfanın ilk bağlantısında kayıtlı güncellemelerden kurulur; son bağlantı kapanınca bellekten atılır.
-- **Erişim kaybı (V10):** `AccessRevoked` olayı, o kullanıcının sayfadaki bağlantılarını kapatır. Odalar tek süreçte yaşar (tek VDS, ADR-0021); birden çok sunucu örneğine geçilirse bu olay realtime köprüsüyle yayılmalı.
-- Eski istemci (ADR-0032 ile dondurulmuş; yeni editör aynı protokolü `yrs` ile konuşur): web'de `y-websocket` doğrudan; mobilde React Native soketi açar, WebView'daki editöre çerçeveleri aktarır (`apps/client/src/lib/editor`). Mobil editör paketi: `pnpm --filter @secondbrain/client editor:build`.
+## Collaborative editing (`/collab/{page_id}`, T2.5.2)
+- `notebooks::collab`: y-sync with yrs (ADR-0019). Connecting needs VIEW on the page (otherwise 404); without EDIT the connection is read-only and the document updates it sends are dropped.
+- **No data loss (Y3):** every incoming update is first written to `page_updates`, then applied and passed to the others; if it cannot be written the connection closes and the client sends it again after reconnecting. A room is built from the stored updates on the page's first connection and dropped from memory when the last connection closes.
+- **Losing access (V10):** the `AccessRevoked` event closes that user's connections on the page. Rooms live in a single process (single VDS, ADR-0021); if we move to several server instances, this event must be spread through the realtime bridge.
+- Old client (frozen by ADR-0032; the new editor speaks the same protocol with `yrs`): on the web `y-websocket` directly; on mobile React Native opens the socket and passes the frames to the editor in the WebView (`apps/client/src/lib/editor`). Mobile editor bundle: `pnpm --filter @secondbrain/client editor:build`.

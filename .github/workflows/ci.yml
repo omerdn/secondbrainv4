@@ -67,7 +67,7 @@ jobs:
             exit 1
           fi
 
-  # T5.2.4: access computation at team scale (server/README.md, "Erişim performansı").
+  # T5.2.4: access computation at team scale (server/README.md, "Access performance").
   # Over-threshold measurements warn; this job is not a required check and does not fail on them.
   access-perf:
     name: Access performance

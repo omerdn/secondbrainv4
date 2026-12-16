@@ -1,6 +1,6 @@
 # apps/
 
-Eski istemci. Yeni istemci Rust + Slint ile ayrı bir klasörde yazılacak (ADR-0032, ARCHITECTURE §3.2). Bu klasör yeni geliştirme almaz ve T8.9.7'de kaldırılır.
+The old client. The new client is written in Rust + Slint in a separate folder (ADR-0032, ARCHITECTURE §3.2). This folder gets no new development and is removed in T8.9.7.
 
 - `client/` — Expo (iOS, Android, web)
-- `desktop/` — Tauri 2 kabuğu
+- `desktop/` — Tauri 2 shell

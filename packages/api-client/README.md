@@ -1,13 +1,13 @@
 # @secondbrain/api-client
 
-> **Eski istemci (ADR-0032):** bu paket dondurulmuştur ve T8.9.7'de kaldırılır.
+> **Old client (ADR-0032):** this package is frozen and is removed in T8.9.7.
 
-API'ye tipli HTTP istemcisi (T0.4.4). Tipler `@secondbrain/api-types`'tan gelir (Rust DTO'larından üretilir), sunucu sözleşmesi bozulursa istemci typecheck'i kırılır.
+Typed HTTP client for the API (T0.4.4). Types come from `@secondbrain/api-types` (generated from the Rust DTOs), so a broken server contract breaks the client's typecheck.
 
-- **`ApiClient`**: JSON istek/yanıt. Her hata `ApiError`'dur (`code`: sunucu kodları + `network` + `unknown`, `status`, alan hataları `fields`, `retryAfter`, `retryable`).
-- **Kimlik**: web'de `HttpOnly` cookie (`credentials: "include"`) ve mutasyonlarda `X-CSRF-Token`; native'de `Authorization: Bearer` (ARCHITECTURE §15).
-- **Idempotency** (ADR-0003, ARCHITECTURE §10.2): her mutasyon `Idempotency-Key` taşır. `useIdempotentMutation`, başarısız bir gönderim aynı girdiyle tekrarlanınca aynı anahtarı kullanır (sunucu kaydedilmiş sonucu döner, işlem iki kez uygulanmaz). Girdi değişince veya başarıdan sonra yeni anahtar üretilir.
-- **TanStack Query**: `createQueryClient()`: çevrimdışı kuyruk yok (`networkMode: "always"`); sorgular yalnızca yeniden denenebilir hatalarda en fazla 2 kez tekrar edilir; mutasyonlar otomatik tekrar edilmez.
+- **`ApiClient`**: JSON requests and responses. Every error is an `ApiError` (`code`: the server's codes plus `network` and `unknown`, `status`, field errors `fields`, `retryAfter`, `retryable`).
+- **Identity**: on the web an `HttpOnly` cookie (`credentials: "include"`) and `X-CSRF-Token` on mutations; on native `Authorization: Bearer` (ARCHITECTURE §15).
+- **Idempotency** (ADR-0003, ARCHITECTURE §10.2): every mutation carries an `Idempotency-Key`. `useIdempotentMutation` reuses the same key when a failed send is repeated with the same input (the server returns the stored result; the operation is not applied twice). A new key is made when the input changes or after a success.
+- **TanStack Query**: `createQueryClient()`: no offline queue (`networkMode: "always"`); queries are retried at most twice and only on retryable errors; mutations are never retried automatically.
 - **React**: `ApiProvider`, `useApi()`, `useIdempotentMutation()` (`@secondbrain/api-client/react`).
 
-React Native (Hermes) ortamında Web Crypto yoktur: uygulama, `ApiClient` ve `ApiProvider`'a `expo-crypto` tabanlı bir anahtar üretici verir (`apps/client/src/lib/api.ts`).
+React Native (Hermes) has no Web Crypto: the app gives `ApiClient` and `ApiProvider` a key generator based on `expo-crypto` (`apps/client/src/lib/api.ts`).

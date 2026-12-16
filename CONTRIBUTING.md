@@ -1,67 +1,67 @@
-# Katkı rehberi
+# Contributing guide
 
-Bu repoda çalışırken uyulan kurallar. Genel iş akışı ve mimari kurallar [CLAUDE.md](CLAUDE.md)'de, ürün ve mimari kararlar `docs/` altında.
+Rules to follow when working in this repository. The general workflow and architecture rules are in [CLAUDE.md](CLAUDE.md); product and architecture decisions are under `docs/`.
 
-## Dil
+## Language
 
-- Kod, tanımlayıcılar, commit mesajları ve PR başlıkları: **İngilizce**
-- Dokümanlar, issue ve PR açıklamaları: **Türkçe**
+- Code, identifiers, commit messages, PR titles, documents, issues and PR descriptions: **English**
+- Texts shown to users come from the locale files (`client/crates/core/locales/`); Turkish is the main language of the product.
 
-## Dallar
+## Branches
 
-Her issue için ayrı bir dal açılır: `<tür>/<issue-no>-<kısa-ad>`
+Each issue gets its own branch: `<type>/<issue-no>-<short-name>`
 
-| Önek     | Ne zaman                                 |
-| -------- | ---------------------------------------- |
-| `feat/`  | Yeni özellik                             |
-| `fix/`   | Hata düzeltme                            |
-| `chore/` | Altyapı, araçlar, bakım                  |
-| `spike/` | Teknik keşif (sonucu ADR olarak yazılır) |
+| Prefix   | When                                         |
+| -------- | -------------------------------------------- |
+| `feat/`  | New feature                                  |
+| `fix/`   | Bug fix                                      |
+| `chore/` | Infrastructure, tools, maintenance           |
+| `spike/` | Technical exploration (the result is an ADR) |
 
-Örnek: `feat/21-email-password-auth`
+Example: `feat/21-email-password-auth`
 
-## Commit mesajları: Conventional Commits
+## Commit messages: Conventional Commits
 
 Format ([conventionalcommits.org](https://www.conventionalcommits.org/)):
 
 ```
-<type>(<scope>)?: <özet>
+<type>(<scope>)?: <summary>
 
-<gövde: ne ve neden>
+<body: what and why>
 
 Closes #<no>
 ```
 
 - **type:** `feat`, `fix`, `chore`, `docs`, `test`, `refactor`, `perf`, `ci`, `build`, `revert`
-- **scope (opsiyonel):** etkilenen crate, paket veya özellik: `access`, `identity`, `api-client`, `tasks`…
-- **özet:** emir kipinde, küçük harfle başlar, sonunda nokta yoktur. Roadmap ID'si sona eklenebilir: `feat(identity): add password login (T0.3.2)`
-- **Geriye uyumsuz değişiklik:** type'tan sonra `!` konur (`feat(api)!: …`) ve gövdeye `BREAKING CHANGE:` satırı eklenir.
+- **scope (optional):** the affected crate, package or feature: `access`, `identity`, `api-client`, `tasks`…
+- **summary:** imperative mood, starts lower-case, no trailing period. The roadmap ID may be added at the end: `feat(identity): add password login (T0.3.2)`
+- **Breaking change:** put `!` after the type (`feat(api)!: …`) and add a `BREAKING CHANGE:` line to the body.
 
-PR'lar **squash merge** edilir. Bu yüzden `main`'e giren commit mesajı **PR başlığıdır**. PR başlığının bu formata uyduğu CI'da (`PR title` kontrolü) doğrulanır.
+PRs are **squash merged**, so the commit message that lands on `main` is **the PR title**. CI checks that the PR title follows this format (the `PR title` check).
 
-## Pull request
+## Pull requests
 
-1. PR açıklaması şablona göre doldurulur: `Closes #<no>`, ilgili PRD ve ADR maddeleri, test notları, kontrol listesi.
-2. Yerel kontroller geçmeden PR açılmaz:
+1. The PR description follows the template: `Closes #<no>`, related PRD and ADR items, test notes, checklist.
+2. No PR is opened before the local checks pass:
    ```bash
    (cd server && cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace)
+   (cd client && cargo fmt --all --check && cargo clippy --workspace --all-targets --all-features -- -D warnings && cargo test --workspace)
    ```
-   `pnpm` workspace'indeki bir dosya (eski istemci, biçim denetimine giren dokümanlar, workflow'lar) değiştiyse ayrıca:
+   If a file in the `pnpm` workspace changed (old client, documents covered by the format check, workflows), also:
    ```bash
    pnpm format:check && pnpm lint && pnpm typecheck && pnpm test
    ```
-   Yeni istemcinin (Rust + Slint) kontrolleri T8.2.1'de eklenir.
-3. CI'daki tüm kontroller yeşil olmadan merge yapılmaz.
-4. Bir PR tek bir issue'yu kapsar. Çalışırken yeni bir iş çıkarsa roadmap'e uygun ID ile yeni bir issue açılır.
+3. Nothing is merged before all CI checks are green.
+4. A PR covers a single issue. If new work turns up, a new issue with a roadmap ID is opened.
 
-## Issue
+## Issues
 
-Yeni issue'lar **Görev** veya **Hata** şablonuyla açılır. Görev başlıkları roadmap ID'siyle başlar: `[T0.1.5] PR ve issue şablonları`.
+New issues use the **Task** or **Bug** template. Task titles start with the roadmap ID: `[T0.1.5] PR and issue templates`.
 
-## Tasarım skill'leri (ADR-0028)
+## Design skills (ADR-0028)
 
-Arayüz işlerinde iki skill kullanılır. İkisi de `.claude/skills/` altında repodadır; sürümleri `skills-lock.json`'da sabittir.
+Two skills are used for interface work. Both live in the repository under `.claude/skills/`; their versions are pinned in `skills-lock.json`.
 
-- **Impeccable** (`.claude/skills/impeccable`): genel tasarım ilkeleri ve denetim. Her UI görevinde ilkelerle gözden geçirin; büyük bir yerleşim değişikliğinden sonra `/impeccable critique` çalıştırın. Denetim komutları web koduna göre yazılmıştır; `.slint` dosyalarında yalnız ilkeler ve ekran görüntüsü üzerinden değerlendirme geçerlidir. Motoru kapalı kaynaklıdır, ilk çalıştırmada `~/.impeccable/bin` altına iner ve `scripts/engine-checksums.txt`'teki özetle doğrulanır. Düzenleme sonrası kontrol hook'ları kişiseldir: `npx impeccable install --project --providers=claude -y` bunları git'e girmeyen `.claude/settings.local.json`'a yazar.
-- **transitions.dev** (`.claude/skills/transitions-dev`, `transitions-polish`): geçiş animasyonları. Tarifler web CSS'idir; kodu değil, süre ve eğrileri alıp yeni istemcide Slint animasyonlarıyla uygulayın (ADR-0032). "Hareketi azalt" ayarında geçiş kapanır (PRD `UX7`).
-- Ağ çağrısı yapan transitions.dev skill'leri (`transitions-agent`, `refine-live`, `transitions-ui-generation`) kurulmaz. Skill güncellemesinden önce indirilen içeriği okuyun.
+- **Impeccable** (`.claude/skills/impeccable`): general design principles and audits. Review every UI task against the principles; after a large layout change run `/impeccable critique`. The audit commands are written for web code; for `.slint` files only the principles and judging from screenshots apply. Its engine is closed source; on first run it downloads to `~/.impeccable/bin` and is verified against the digest in `scripts/engine-checksums.txt`. The post-edit check hooks are personal: `npx impeccable install --project --providers=claude -y` writes them to `.claude/settings.local.json`, which is not in git.
+- **transitions.dev** (`.claude/skills/transitions-dev`, `transitions-polish`): transition animations. The recipes are web CSS; take the durations and curves, not the code, and implement them with Slint animations in the new client (ADR-0032). With "reduce motion" on, transitions are off (PRD `UX7`).
+- The transitions.dev skills that make network calls (`transitions-agent`, `refine-live`, `transitions-ui-generation`) are not installed. Read the downloaded content before updating a skill.
