@@ -1,53 +1,53 @@
-# Routune masaüstü (Tauri 2)
+# Routune desktop (Tauri 2)
 
-> **Eski istemci (ADR-0032):** bu uygulama dondurulmuştur; yeni `desktop-v*` etiketi push edilmez. Kurulu uygulamaların yeni istemciye geçişi T8.8.4'tedir ve buradaki güncelleme imza anahtarını kullanır. Linux paketi artık çıkmaz.
+> **Old client (ADR-0032):** this app is frozen; no new `desktop-v*` tag is pushed. Moving installed apps to the new client is T8.8.4 and uses the update signing key described here. There is no Linux package any more.
 
-Web istemcisinin (`apps/client`) üretim build'ini paketleyen masaüstü uygulaması. Kararlar: ADR-0020 (bearer oturum, Rust WebSocket) ve ADR-0023 (dağıtım ve güncellemeler).
+Desktop app that packages the production build of the web client (`apps/client`). Decisions: ADR-0020 (bearer session, Rust WebSocket) and ADR-0023 (distribution and updates).
 
-- Oturum token'ı işletim sisteminin güvenli deposunda tutulur: macOS Keychain, Windows Credential Manager, Linux Secret Service (`session_token_*` komutları, `src-tauri/src/lib.rs`).
-- `/ws` bağlantısı `tauri-plugin-websocket` ile Rust tarafından açılır.
-- Uygulama `tauri://localhost` (macOS/Linux) ya da `http://tauri.localhost` (Windows) origin'inden çalışır. Sunucudaki `CORS_EXTRA_ORIGINS` bu iki adresi içermelidir.
+- The session token is kept in the operating system's secure store: macOS Keychain, Windows Credential Manager, Linux Secret Service (`session_token_*` commands, `src-tauri/src/lib.rs`).
+- The `/ws` connection is opened on the Rust side with `tauri-plugin-websocket`.
+- The app runs from the `tauri://localhost` (macOS/Linux) or `http://tauri.localhost` (Windows) origin. `CORS_EXTRA_ORIGINS` on the server must contain these two addresses.
 
-## Yerelde derleme
+## Building locally
 
 ```bash
 EXPO_PUBLIC_API_URL=https://api.routune.dev pnpm --filter @secondbrain/desktop build
 ```
 
-Çıktılar `src-tauri/target/release/bundle/` altına yazılır. `pnpm --filter @secondbrain/desktop build:app` hızlı bir debug `.app` üretir.
+Outputs are written under `src-tauri/target/release/bundle/`. `pnpm --filter @secondbrain/desktop build:app` makes a quick debug `.app`.
 
-Yerel sunucuya bağlı bir debug paketi için:
+For a debug package connected to the local server:
 
 ```bash
 EXPO_PUBLIC_API_URL=http://127.0.0.1:8080 pnpm --filter @secondbrain/desktop build:app
 ```
 
-- Adres `localhost` değil `127.0.0.1` olmalı: WKWebView `localhost`'u IPv6'ya (`::1`) çözer, yerel sunucu ise yalnız IPv4'te dinler.
-- Yerel derlemelerin sürümü `0.0.0`'dır ve bu sürümde güncelleyici kapalıdır (T7.4.3); aksi hâlde paket ilk açılışta kendini canlı sürümle değiştirirdi. Güncelleyiciyi yerelde denemek için sürümü elle verin: `--config '{"version":"0.0.1"}'`.
-- `TAURI_SIGNING_PRIVATE_KEY` tanımlı değilse derleme, paketi ürettikten sonra güncelleme imzası adımında hata verir; `.app` yine de oluşur.
+- The address must be `127.0.0.1`, not `localhost`: WKWebView resolves `localhost` to IPv6 (`::1`), while the local server listens only on IPv4.
+- Local builds have version `0.0.0`, and with that version the updater is off (T7.4.3); otherwise the package would replace itself with the production version on first start. To try the updater locally, give a version by hand: `--config '{"version":"0.0.1"}'`.
+- If `TAURI_SIGNING_PRIVATE_KEY` is not set, the build fails at the update signing step after making the package; the `.app` is still created.
 
-## Sürüm yayınlama
+## Publishing a version
 
-`desktop-v<sürüm>` biçiminde bir etiket push edilir (ör. `git tag desktop-v0.1.0 && git push origin desktop-v0.1.0`). `.github/workflows/desktop-release.yml` şunları üretip GitHub'da normal bir sürüme (ön sürüm değil; güncelleyici `releases/latest`'i okur) ekler:
-- macOS: universal `.dmg` (Apple Silicon ve Intel)
-- Windows: `.exe` (NSIS kurulum)
-- Linux: AppImage ve `.deb` (`.deb` kendini güncellemez; güncellemeler AppImage'a gelir)
+Push a tag of the form `desktop-v<version>` (e.g. `git tag desktop-v0.1.0 && git push origin desktop-v0.1.0`). `.github/workflows/desktop-release.yml` builds the following and attaches them to a normal release on GitHub (not a pre-release; the updater reads `releases/latest`):
+- macOS: universal `.dmg` (Apple Silicon and Intel)
+- Windows: `.exe` (NSIS installer)
+- Linux: AppImage and `.deb` (the `.deb` does not update itself; updates come to the AppImage)
 
-Sürüm numarası etiketten alınır.
+The version number is taken from the tag.
 
-## Beta kullanıcıları için kurulum
+## Installation for beta users
 
-Adım adım kurulum ve imzasız uygulama uyarılarının geçilmesi: [docs/BETA-INSTALL.md](../../docs/BETA-INSTALL.md).
+Step-by-step installation and getting past the unsigned-app warnings: [docs/BETA-INSTALL.md](../../docs/BETA-INSTALL.md).
 
-## Deep link (T4.1.5)
+## Deep links (T4.1.5)
 
-`routune://<yol>?<sorgu>` bağlantıları uygulamayı açar (açıksa öne getirir) ve ilgili ekrana gider. Örneğin `routune://verify-email?token=…` doğrulama ekranını açar. Bağlantılar sadece uygulama içinde gezinmeyi tetikler; başka şemalar ve `..` yol parçaları yok sayılır (`src/lib/desktop-links`). macOS şemayı uygulama paketinden kaydeder; Windows ve Linux açılışta kaydeder. İkinci bir pencere açılmaz (single-instance).
+`routune://<path>?<query>` links open the app (or bring it to the front) and go to the matching screen. For example `routune://verify-email?token=…` opens the verification screen. Links only trigger navigation inside the app; other schemes and `..` path segments are ignored (`src/lib/desktop-links`). macOS registers the scheme from the app bundle; Windows and Linux register it at start. No second window is opened (single instance).
 
-## Otomatik güncelleme (T4.1.4)
+## Automatic updates (T4.1.4)
 
-- Uygulama her açılışta `https://github.com/omerdn/secondbrainv4/releases/latest/download/latest.json` adresine bakar. Daha yeni bir sürüm varsa indirir, kurar ve yeniden başlar; bu sırada "Routune güncelleniyor" ekranı görünür. Kontrol ya da indirme başarısız olursa mevcut sürüm çalışmaya devam eder.
-- Güncellemeler Tauri'nin kendi anahtarıyla imzalanır; açık anahtar `tauri.conf.json` içinde (`plugins.updater.pubkey`). İmzası tutmayan paket kurulmaz. Bu imza Apple ya da Windows sertifikası değildir; ilk kurulumdaki işletim sistemi uyarısı yine çıkar.
-- Özel anahtar ve parolası GitHub secrets'ta durur: `TAURI_SIGNING_PRIVATE_KEY` ve `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Yedekleri sahibin Mac'inde, `~/.tauri/routune-updater.key` ve `~/.tauri/routune-updater.password` dosyalarında. **Anahtar kaybolursa** mevcut kurulumlar yeni sürümleri kabul etmez; kullanıcıların yeni sürümü bir kez elle kurması gerekir.
-- Yalnız etiketle derlenen sürümler kendini günceller. Sürümü `0.0.0` olan yerel derlemelerde güncelleyici eklentisi yüklenmez; kontrol hata verir ve uygulama çalışmaya devam eder.
-- Uçtan uca deneme (T7.4.3, imzasız paketlerle macOS'ta): eski `.dmg` kurulur, yeni `desktop-v*` etiketi push edilir, release yayınlanınca uygulama açılır. Güncelleme ekranı görünür, uygulama yeniden başlar ve **Routune → Routune Hakkında** yeni sürümü gösterir. Güncelleyici paketi kendisi indirdiği için Gatekeeper uyarısı yalnız ilk kurulumda çıkar.
-- `releases/latest` GitHub'daki en yeni **ön sürüm olmayan** release'i gösterir. Bu yüzden masaüstü release'leri normal sürüm olarak, mobil release'ler ise ön sürüm olarak yayınlanır.
+- On every start the app looks at `https://github.com/omerdn/secondbrainv4/releases/latest/download/latest.json`. If there is a newer version it downloads it, installs it and restarts, showing a "Routune is updating" screen meanwhile. If the check or the download fails, the current version keeps running.
+- Updates are signed with Tauri's own key; the public key is in `tauri.conf.json` (`plugins.updater.pubkey`). A package whose signature does not match is not installed. This signature is not an Apple or Windows certificate; the operating system warning on first install still appears.
+- The private key and its password are in GitHub secrets: `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Their backups are on the owner's Mac, in `~/.tauri/routune-updater.key` and `~/.tauri/routune-updater.password`. **If the key is lost**, existing installations do not accept new versions; users have to install the new version once by hand.
+- Only versions built from a tag update themselves. In local builds with version `0.0.0` the updater plugin is not loaded; the check fails and the app keeps running.
+- End-to-end trial (T7.4.3, with unsigned packages on macOS): install the old `.dmg`, push a new `desktop-v*` tag, open the app once the release is published. The update screen appears, the app restarts and **Routune → About Routune** shows the new version. Because the updater downloads the package itself, the Gatekeeper warning appears only on the first install.
+- `releases/latest` points to the newest release on GitHub that is **not a pre-release**. That is why desktop releases are published as normal releases and mobile releases as pre-releases.

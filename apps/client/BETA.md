@@ -1,48 +1,48 @@
-# Routune mobil beta: paketler ve kurulum (T4.2.5, ADR-0023)
+# Routune mobile beta: packages and installation (T4.2.5, ADR-0023)
 
-> **Eski istemci (ADR-0032):** bu uygulama dondurulmuştur; yeni `mobile-v*` etiketi push edilmez. Android imza anahtarı ve paket adı yeni istemcide de kullanılır (T8.8.5). Aşağıdaki OTA düzeni yeni istemcide yoktur.
+> **Old client (ADR-0032):** this app is frozen; no new `mobile-v*` tag is pushed. The Android signing key and package name are also used by the new client (T8.8.5). The OTA setup below does not exist in the new client.
 
-Mağaza yayını yok; paketler GitHub Releases'tan dağıtılır. Yeni bir sürüm `mobile-v<sürüm>` etiketiyle yayınlanır:
+There is no store release; packages are distributed through GitHub Releases. A new version is published with a `mobile-v<version>` tag:
 
 ```bash
 git tag mobile-v0.1.0 && git push origin mobile-v0.1.0
 ```
 
-`.github/workflows/mobile-release.yml` canlı API adresiyle şunları üretip bir **ön sürüme** (pre-release) ekler:
+`.github/workflows/mobile-release.yml` builds the following against the production API and attaches them to a **pre-release**:
 
-| Dosya                               | Ne için                                                                                     |
-| ----------------------------------- | ------------------------------------------------------------------------------------------- |
-| `routune-<sürüm>.apk`               | Android telefonlar. Kalıcı Routune anahtarıyla imzalı; yeni sürüm eskisinin üstüne kurulur. |
-| `routune-<sürüm>-unsigned.ipa`      | iPhone (Sideloadly/AltStore ile).                                                           |
-| `routune-<sürüm>-ios-simulator.zip` | Mac'te Xcode simülatörü.                                                                    |
+| File                                  | For                                                                                             |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `routune-<version>.apk`               | Android phones. Signed with the permanent Routune key; a new version installs over the old one. |
+| `routune-<version>-unsigned.ipa`      | iPhone (with Sideloadly/AltStore).                                                              |
+| `routune-<version>-ios-simulator.zip` | The Xcode simulator on a Mac.                                                                   |
 
-Release'ler ön sürüm olarak yayınlanır, çünkü `releases/latest` her zaman en yeni masaüstü sürümünü göstermeli: masaüstü güncelleyicisi oradan okuyor (T4.1.4).
+Releases are published as pre-releases because `releases/latest` must always point to the newest desktop version: the desktop updater reads it (T4.1.4).
 
-## Kurulum
+## Installation
 
-Beta kullanıcılarına yönelik adım adım kurulum (Android, iPhone, masaüstü, web): [docs/BETA-INSTALL.md](../../docs/BETA-INSTALL.md).
+Step-by-step installation for beta users (Android, iPhone, desktop, web): [docs/BETA-INSTALL.md](../../docs/BETA-INSTALL.md).
 
-- 22 Kasım 2026'da elle gönderilen ilk APK debug anahtarıyla imzalanmıştı. O sürümü kuranların, kalıcı anahtarla imzalanan ilk sürümden önce eskisini bir kez silmesi gerekir.
-- **iOS simülatörü (Mac + Xcode):** zip'i açın ve şu komutla kurun:
+- The first APK, sent by hand on 22 November 2026, was signed with the debug key. Whoever installed that version must delete it once before the first version signed with the permanent key.
+- **iOS simulator (Mac + Xcode):** unzip and install with:
 
   ```bash
   xcrun simctl install booted Routune.app
   ```
 
-## Anahtarlar
+## Keys
 
-- Android imza anahtarı GitHub secrets'ta durur: `ROUTUNE_KEYSTORE_BASE64`, `ROUTUNE_KEYSTORE_PASSWORD`, `ROUTUNE_KEY_ALIAS`, `ROUTUNE_KEY_PASSWORD`. Yedeği sahibin Mac'inde, `~/.routune-android/` klasöründe. **Anahtar kaybolursa** yeni APK eskisinin üstüne kurulamaz; herkesin eski uygulamayı silip yeniden kurması gerekir.
-- İmzalama `plugins/with-release-signing.js` ile yapılır. `ROUTUNE_KEYSTORE_FILE` tanımlı değilse (yerel derlemeler) şablonun debug imzası kullanılır.
-- Sürüm `APP_VERSION` (etiketten) ve derleme numarası `APP_BUILD_NUMBER` (CI çalışma numarası) ile `app.config.ts`'e girer. Android, yeni bir APK'yı eskinin üstüne ancak derleme numarası daha büyükse kurar.
+- The Android signing key is in GitHub secrets: `ROUTUNE_KEYSTORE_BASE64`, `ROUTUNE_KEYSTORE_PASSWORD`, `ROUTUNE_KEY_ALIAS`, `ROUTUNE_KEY_PASSWORD`. Its backup is on the owner's Mac, in `~/.routune-android/`. **If the key is lost**, a new APK cannot be installed over the old one; everyone has to delete the old app and install again.
+- Signing is done by `plugins/with-release-signing.js`. If `ROUTUNE_KEYSTORE_FILE` is not set (local builds), the template's debug signature is used.
+- The version enters `app.config.ts` as `APP_VERSION` (from the tag) and the build number as `APP_BUILD_NUMBER` (the CI run number). Android installs a new APK over the old one only if its build number is larger.
 
-## Uzaktan (OTA) güncellemeler (T4.2.6)
+## Over-the-air (OTA) updates (T4.2.6)
 
-- Kurulu uygulamalar her açılışta `https://api.routune.dev/updates/manifest` adresine sorar (`expo-updates`). Yeni bir JS paketi varsa indirir ve **bir sonraki açılışta** uygular. Yani arayüz ve iş mantığı değişiklikleri yeni APK/IPA kurulmadan kullanıcıya ulaşır.
-- `main`'e her merge'de deploy, o commit'in JS paketini iOS ve Android için dışa aktarıp sunucuya yükler (`.github/workflows/deploy.yml`, `server/crates/updates`).
-- Güncellemeler **runtime sürümüne** bağlıdır. Bu sürüm native katmanın parmak izidir (`runtimeVersion.policy: fingerprint`). Native bir değişiklik (yeni native kütüphane, izin, ikon, Expo SDK) parmak izini değiştirir; eski uygulamalar o güncellemeyi hiç görmez. Bu durumda yeni bir `mobile-v*` sürümü (yeni APK/IPA) gerekir.
-- Sunucu her runtime için son 3 güncellemeyi tutar. Güncelleme yoksa 204 döner ve uygulama elindekiyle devam eder.
-- Kod imzalama kullanılmıyor; güvenliği HTTPS sağlıyor (ADR-0023).
+- Installed apps ask `https://api.routune.dev/updates/manifest` on every start (`expo-updates`). If there is a new JS bundle, they download it and apply it **on the next start**. So interface and business logic changes reach users without installing a new APK/IPA.
+- On every merge to `main`, the deploy exports that commit's JS bundle for iOS and Android and uploads it to the server (`.github/workflows/deploy.yml`, `server/crates/updates`).
+- Updates are bound to the **runtime version**, the fingerprint of the native layer (`runtimeVersion.policy: fingerprint`). A native change (a new native library, permission, icon, Expo SDK) changes the fingerprint; old apps never see that update. Then a new `mobile-v*` version (new APK/IPA) is needed.
+- The server keeps the last 3 updates per runtime. If there is no update it returns 204 and the app goes on with what it has.
+- No code signing is used; HTTPS provides the security (ADR-0023).
 
-## En düşük desteklenen sürüm (T4.2.7)
+## Lowest supported version (T4.2.7)
 
-Native ya da protokol değişikliği eski kurulumları uyumsuz bırakırsa, sunucudaki `.env`'de ilgili `MIN_VERSION_DESKTOP` / `MIN_VERSION_IOS` / `MIN_VERSION_ANDROID` değeri yükseltilir (ör. `0.2.0`) ve sunucu yeniden başlatılır. Daha eski uygulamalar açılışta "Yeni sürüm gerekli" ekranında kalır; ekrandaki düğme `DOWNLOAD_URL_*` adresini açar. Kontrol başarısız olursa uygulama engellenmez.
+If a native or protocol change leaves old installations incompatible, raise `MIN_VERSION_DESKTOP` / `MIN_VERSION_IOS` / `MIN_VERSION_ANDROID` in the server's `.env` (e.g. `0.2.0`) and restart the server. Older apps then stay on a "New version required" screen at start; its button opens the `DOWNLOAD_URL_*` address. If the check fails, the app is not blocked.

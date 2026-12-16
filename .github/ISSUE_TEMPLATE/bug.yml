@@ -1,25 +1,25 @@
-name: Hata
-description: Beklenmeyen davranış veya hata bildirimi
+name: Bug
+description: Report unexpected behaviour or an error
 title: "[Bug] "
 body:
   - type: textarea
     id: what
     attributes:
-      label: Ne oldu?
-      description: Gözlenen davranış. Kişisel veri, token veya şifre paylaşmayın.
+      label: What happened?
+      description: The observed behaviour. Do not share personal data, tokens or passwords.
     validations:
       required: true
   - type: textarea
     id: expected
     attributes:
-      label: Ne bekleniyordu?
-      description: Varsa ilgili PRD kuralını belirtin (ör. R7, V9).
+      label: What was expected?
+      description: Name the PRD rule if there is one (e.g. R7, V9).
     validations:
       required: true
   - type: textarea
     id: steps
     attributes:
-      label: Yeniden üretme adımları
+      label: Steps to reproduce
       placeholder: |
         1.
         2.
@@ -38,9 +38,9 @@ body:
         - Linux
         - iOS
         - Android
-        - Sunucu
+        - Server
   - type: textarea
     id: logs
     attributes:
-      label: Log / ekran görüntüsü
+      label: Log / screenshot
       render: text

@@ -1,62 +1,62 @@
-# Routune kapalı beta: kurulum rehberi (T4.4.1, ADR-0023, ADR-0024)
+# Routune closed beta: installation guide (T4.4.1, ADR-0023, ADR-0024)
 
-Bu doküman beta kullanıcıları içindir. Routune'u web'de, masaüstünde (macOS, Windows, Linux), Android'de ve iPhone'da nasıl kuracağınızı anlatır. Paketler mağazada değil, GitHub Releases'tadır: <https://github.com/omerdn/secondbrainv4/releases>.
+This document is for beta users. It explains how to install Routune on the web, on the desktop (macOS, Windows, Linux), on Android and on iPhone. The packages are not in a store but on GitHub Releases: <https://github.com/omerdn/secondbrainv4/releases>.
 
-> Bu rehber **bugünkü** uygulama içindir. Routune yeni bir uygulamaya taşınıyor (ADR-0032); o hazır olana kadar web sürümü ve kurulu uygulamalar çalışmaya devam eder, ama yeni özellik almaz. Yeni uygulama macOS, Windows ve Android için çıkacak; Linux ve iPhone paketi olmayacak. Rehber ilk yeni paketlerle birlikte yenilenecek (T8.9.3).
+> This guide is for **today's** app. Routune is moving to a new app (ADR-0032); until it is ready, the web version and the installed apps keep working but get no new features. The new app will come out for macOS, Windows and Android; there will be no Linux or iPhone package. The guide will be renewed with the first new packages (T8.9.3).
 
-Hangi platformda olursanız olun aynı hesapla giriş yaparsınız. İlk girişte (ve metinler güncellendiğinde) gizlilik politikası, KVKK aydınlatma metni ve kullanım koşullarını onaylamanız istenir.
+You sign in with the same account on every platform. On the first sign-in (and when the texts are updated) you are asked to accept the privacy policy, the KVKK information notice and the terms of use.
 
 ## Web
 
-1. Tarayıcıda <https://app.routune.dev> adresini açın.
-2. Hesap oluşturun ya da Google/Apple ile giriş yapın.
-3. Anlık bildirim için: **Bildirimler → Tercihler → "Bu tarayıcıda anlık bildirimler" → Aç** ve tarayıcının izin sorusuna "İzin ver" deyin. Chrome, Edge, Firefox ve Safari'de çalışır.
-   - **iPhone/iPad:** Safari'de sayfayı açın, Paylaş → **Ana Ekrana Ekle** deyin ve Routune'u ana ekrandaki simgeden açın. iOS anlık bildirimi yalnız böyle eklenen web uygulamasında verir.
+1. Open <https://app.routune.dev> in a browser.
+2. Create an account or sign in with Google/Apple.
+3. For push notifications: **Notifications → Preferences → "Push notifications in this browser" → On**, and answer "Allow" to the browser's question. Works in Chrome, Edge, Firefox and Safari.
+   - **iPhone/iPad:** open the page in Safari, choose Share → **Add to Home Screen** and open Routune from the icon on the home screen. iOS gives push notifications only to a web app added this way.
 
-## Masaüstü
+## Desktop
 
-Release sayfasında `desktop-v…` sürümünü açın ve platformunuzun dosyasını indirin. Paketler imzasızdır (ücretli Apple/Windows sertifikası yok); ilk açılışta işletim sistemi uyarı verir, bu beklenen bir durumdur.
+On the release page open the `desktop-v…` version and download the file for your platform. The packages are unsigned (no paid Apple/Windows certificate); the operating system warns on first start, which is expected.
 
-| Platform | Dosya | Kurulum |
+| Platform | File | Installation |
 |---|---|---|
-| macOS (Apple Silicon ve Intel) | `.dmg` | `.dmg`'yi açın, Routune'u **Applications** klasörüne sürükleyin. İlk açılışta "geliştirici doğrulanamadı" uyarısı çıkarsa uygulamaya **sağ tıklayın → Aç → Aç**. "Aç" seçeneği yoksa **Sistem Ayarları → Gizlilik ve Güvenlik → Yine de Aç**. Bu yalnız bir kez gerekir. |
-| Windows | `.exe` | Dosyayı çalıştırın. "Windows bilgisayarınızı korudu" (SmartScreen) uyarısında **Ek bilgi → Yine de çalıştır**. |
-| Linux | `.AppImage` (önerilen) veya `.deb` | `chmod +x Routune_*.AppImage` ile çalıştırma izni verin ve dosyayı açın. Debian/Ubuntu'da `sudo apt install ./Routune_*.deb` de kullanılabilir; ancak `.deb` kendini güncellemez, yeni sürümü elle kurmanız gerekir. |
+| macOS (Apple Silicon and Intel) | `.dmg` | Open the `.dmg` and drag Routune into the **Applications** folder. If a "developer cannot be verified" warning appears on first start, **right-click the app → Open → Open**. If there is no "Open" option: **System Settings → Privacy & Security → Open Anyway**. This is needed only once. |
+| Windows | `.exe` | Run the file. At the "Windows protected your PC" (SmartScreen) warning choose **More info → Run anyway**. |
+| Linux | `.AppImage` (recommended) or `.deb` | Make it executable with `chmod +x Routune_*.AppImage` and open the file. On Debian/Ubuntu `sudo apt install ./Routune_*.deb` also works, but the `.deb` does not update itself; you have to install new versions by hand. |
 
-Masaüstü uygulaması yeni sürümleri kendisi bulur ve kurar; sonraki sürümler için bir şey yapmanız gerekmez.
+The desktop app finds and installs new versions itself; you do not need to do anything for later versions.
 
 ## Android
 
-1. Release sayfasında `mobile-v…` sürümünü açın ve `routune-<sürüm>.apk` dosyasını telefonunuza indirin.
-2. Dosyayı açın. Telefon izin isterse indirdiğiniz uygulamaya (ör. Chrome, Dosyalar) **bilinmeyen kaynaklardan yükleme** iznini verin.
-3. **Yükle** deyin.
+1. On the release page open the `mobile-v…` version and download `routune-<version>.apk` to your phone.
+2. Open the file. If the phone asks, give the app you downloaded with (e.g. Chrome, Files) permission to **install unknown apps**.
+3. Choose **Install**.
 
-Yeni sürümler eskisinin üstüne kurulur; verileriniz sunucuda olduğu için bir şey kaybolmaz.
+New versions install over the old one; your data is on the server, so nothing is lost.
 
 ## iPhone
 
-Ücretli Apple Developer hesabı olmadığı için uygulama sizin Apple ID'nizle imzalanarak kurulur.
+There is no paid Apple Developer account, so the app is installed signed with your own Apple ID.
 
-1. Bilgisayarınıza (Mac veya Windows) [Sideloadly](https://sideloadly.io) ya da [AltStore](https://altstore.io) kurun.
-2. Release sayfasındaki `mobile-v…` sürümünden `routune-<sürüm>-unsigned.ipa` dosyasını indirin.
-3. iPhone'u kabloyla bilgisayara bağlayın. Sideloadly/AltStore'da `.ipa` dosyasını seçin ve kendi Apple ID'nizle kurun.
-4. iPhone'da **Ayarlar → Genel → VPN ve Aygıt Yönetimi** bölümünde kendi geliştirici profilinize **güvenin**.
-5. iOS 16 ve sonrasında **Ayarlar → Gizlilik ve Güvenlik → Geliştirici Modu**'nu açmanız istenebilir; açın ve telefonu yeniden başlatın.
-6. **7 günde bir yenileme:** ücretsiz Apple ID ile imza 7 gün geçerlidir. Süre dolunca uygulama açılmaz; Sideloadly'de aynı adımlarla yeniden kurun ya da AltStore'un otomatik yenilemesini açık tutun (bilgisayar ve telefon aynı Wi-Fi'da olmalı). Verileriniz sunucuda olduğu için yenilemede bir şey kaybolmaz.
+1. Install [Sideloadly](https://sideloadly.io) or [AltStore](https://altstore.io) on your computer (Mac or Windows).
+2. Download `routune-<version>-unsigned.ipa` from the `mobile-v…` version on the release page.
+3. Connect the iPhone to the computer with a cable. In Sideloadly/AltStore choose the `.ipa` file and install it with your own Apple ID.
+4. On the iPhone, under **Settings → General → VPN & Device Management**, **trust** your own developer profile.
+5. On iOS 16 and later you may be asked to turn on **Settings → Privacy & Security → Developer Mode**; turn it on and restart the phone.
+6. **Renew every 7 days:** with a free Apple ID the signature is valid for 7 days. When it expires the app does not open; install again with the same steps in Sideloadly, or keep AltStore's automatic renewal on (computer and phone must be on the same Wi-Fi). Your data is on the server, so nothing is lost when renewing.
 
-## Güncellemeler
+## Updates
 
-- **Web:** her zaman en güncel sürümdür.
-- **Masaüstü:** kendini günceller.
-- **Mobil:** küçük güncellemeler uygulama açılırken otomatik iner. Büyük güncellemelerde uygulama "yeni sürümü indir" ekranı gösterir; yukarıdaki adımlarla yeni paketi kurun.
+- **Web:** always the latest version.
+- **Desktop:** updates itself.
+- **Mobile:** small updates download automatically when the app starts. For large updates the app shows a "download the new version" screen; install the new package with the steps above.
 
-## Sorun giderme
+## Troubleshooting
 
-- **"Bağlantı yok" ekranı:** Routune yalnız çevrimiçi çalışır. İnternet bağlantınızı kontrol edip **Tekrar dene** deyin.
-- **Giriş sonrası "Yasal metinler" ekranı:** metinler güncellendiğinde bir kez çıkar; okuyup onaylayın.
-- **Tarayıcıda anlık bildirim gelmiyor:** tarayıcının site ayarlarında Routune için bildirim izni "İzin ver" olmalı; işletim sisteminin bildirim ayarlarında tarayıcıya izin verildiğinden emin olun.
-- **iPhone'da uygulama açılmıyor:** 7 günlük imza süresi dolmuştur; yeniden kurun.
+- **"No connection" screen:** Routune works only online. Check your internet connection and choose **Try again**.
+- **"Legal texts" screen after sign-in:** appears once when the texts are updated; read and accept them.
+- **No push notifications in the browser:** in the browser's site settings the notification permission for Routune must be "Allow"; make sure the operating system's notification settings allow the browser.
+- **The app does not open on iPhone:** the 7-day signature has expired; install again.
 
-## Geliştiriciler için
+## For developers
 
-Paketlerin üretimi ve anahtarlar: [apps/client/BETA.md](../apps/client/BETA.md) (mobil), [apps/desktop/README.md](../apps/desktop/README.md) (masaüstü).
+Building the packages and the keys: [apps/client/BETA.md](../apps/client/BETA.md) (mobile), [apps/desktop/README.md](../apps/desktop/README.md) (desktop).

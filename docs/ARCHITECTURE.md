@@ -1,133 +1,133 @@
-# Mimari Doküman
+# Architecture Document
 
-> Sürüm: 2.0 · Tarih: 2026-12-12 (istemci Rust + Slint'e taşınıyor, ADR-0032)
-> Gereksinimler: [PRD.md](PRD.md) · Kararların gerekçeleri: [DECISIONS.md](DECISIONS.md)
-> Bu doküman yaşayan bir dokümandır. Mimari bir karar değiştiğinde önce DECISIONS.md'ye yeni bir ADR eklenir, sonra bu doküman güncellenir.
+> Version: 2.0 · Date: 2026-12-12 (the client is moving to Rust + Slint, ADR-0032)
+> Requirements: [PRD.md](PRD.md) · Reasons for decisions: [DECISIONS.md](DECISIONS.md)
+> This is a living document. When an architecture decision changes, a new ADR is first added to DECISIONS.md, then this document is updated.
 >
-> **Okuma notu:** İstemci bölümlerinde iki durum ayrılır. **Yeni istemci** hedeflenen Slint mimarisidir; T8.1.6'da kesinleşti (ADR-0032–0036). **Eski istemci (geçiş bitene kadar)** bugün repoda ve canlıda olan Expo/Tauri kodudur; yeni geliştirme almaz ve T8.9.7'de kaldırılır. Sunucu bölümleri ikisi için de geçerlidir.
+> **Reading note:** client sections distinguish two states. The **new client** is the target Slint architecture; it was settled in T8.1.6 (ADR-0032–0036). The **old client (until the move is finished)** is the Expo/Tauri code that is in the repository and in production today; it gets no new development and is removed in T8.9.7. Server sections apply to both.
 
 ---
 
-## 1. Genel bakış
+## 1. Overview
 
 ```
-┌────────────────────── Yeni istemci: tek Rust kod tabanı (Slint) ─────────────────────┐
-│  macOS · Windows · Android · iOS (dağıtılmaz, derlemeye hazır tutulur)               │
-│  arayüz (Slint) → özellikler → çekirdek (oturum, durum, HTTP, WS)  ·  editör (yrs)   │
-│  WebView ve tarayıcı motoru yok                                                      │
+┌────────────────────── New client: one Rust code base (Slint) ────────────────────────┐
+│  macOS · Windows · Android · iOS (not distributed, kept ready to build)               │
+│  interface (Slint) → features → core (session, state, HTTP, WS)  ·  editor (yrs)      │
+│  no WebView and no browser engine                                                     │
 └───────────────┬───────────────────────────────┬──────────────────────────────────────┘
                 │ HTTPS (JSON REST)             │ WebSocket
                 ▼                               ▼
-┌────────────────────────── Sunucu: Rust modüler monolit ──────────────────────────────┐
-│  axum HTTP API  │  /ws gerçek zamanlı kanal  │  /collab/:page Yjs (yrs) senkronu      │
-│  Modüller: identity · access · items · tracking · recurrence · tasks · routines ·    │
-│            goals · notebooks · sessions · social · teams · notifications · search    │
-│  Arka plan işleri (Postgres tabanlı kuyruk)                                          │
+┌────────────────────────── Server: Rust modular monolith ─────────────────────────────┐
+│  axum HTTP API  │  /ws real-time channel  │  /collab/:page Yjs (yrs) sync            │
+│  Modules: identity · access · items · tracking · recurrence · tasks · routines ·     │
+│           goals · notebooks · sessions · social · teams · notifications · search     │
+│  Background jobs (Postgres-based queue)                                              │
 └───────────────┬──────────────────────────────────────────────────────────────────────┘
                 ▼
-         PostgreSQL 17 (tek veritabanı; LISTEN/NOTIFY, tam metin arama, iş kuyruğu)
+         PostgreSQL 17 (single database; LISTEN/NOTIFY, full-text search, job queue)
 ```
 
-**Geçiş bitene kadar** aynı sunucuya eski istemci de bağlanır: Expo (React Native) + react-native-web; web'de tarayıcıda, masaüstünde Tauri 2 kabuğunda, mobilde native build olarak. Web uygulamasının canlıdaki son sürümü T8.9.6'ya kadar açık kalır ve yeni sürüm almaz. Bu yüzden sunucu sözleşmesi ve sayfa belgeleri iki istemciyle de uyumlu kalmalıdır.
+**Until the move is finished** the old client also connects to the same server: Expo (React Native) + react-native-web; in the browser on the web, in a Tauri 2 shell on the desktop, as a native build on mobile. The last production version of the web app stays open until T8.9.6 and gets no new version. So the server contract and page documents must stay compatible with both clients.
 
-## 2. Teknoloji yığını
+## 2. Technology stack
 
-### 2.1 Sunucu ve ortak altyapı
+### 2.1 Server and shared infrastructure
 
-| Katman | Seçim | Not |
+| Layer | Choice | Note |
 |---|---|---|
-| Sunucu | Rust (stable), tokio, axum, tower | |
-| Veritabanı erişimi | sqlx | Derleme zamanında kontrol edilen SQL. Migration'lar sqlx-cli ile. |
-| Veritabanı | PostgreSQL 17 | `pg_trgm`, `unaccent`, Türkçe tam metin arama. |
-| Ortak düzenleme | yrs, y-sync protokolü | Belge biçimi Yjs uyumludur; eski istemci Yjs ile bağlanır. |
-| Tekrar kuralları | RFC 5545 RRULE (`rrule` crate) | |
-| Kimlik doğrulama | Kendi implementasyonumuz | argon2id; opak oturum token'ı (veritabanında hash'li saklanır); OAuth (Google, Apple) için `oauth2` crate. |
-| Arka plan işleri | Postgres tablosu + `FOR UPDATE SKIP LOCKED` | Redis yok (ADR-0009). |
-| Gözlemlenebilirlik | `tracing` + OpenTelemetry | Hata takibi için Sentry. |
+| Server | Rust (stable), tokio, axum, tower | |
+| Database access | sqlx | SQL checked at compile time. Migrations with sqlx-cli. |
+| Database | PostgreSQL 17 | `pg_trgm`, `unaccent`, Turkish full-text search. |
+| Collaborative editing | yrs, y-sync protocol | The document format is Yjs compatible; the old client connects with Yjs. |
+| Recurrence rules | RFC 5545 RRULE (`rrule` crate) | |
+| Authentication | Our own implementation | argon2id; opaque session token (stored hashed in the database); the `oauth2` crate for OAuth (Google, Apple). |
+| Background jobs | Postgres table + `FOR UPDATE SKIP LOCKED` | No Redis (ADR-0009). |
+| Observability | `tracing` + OpenTelemetry | Sentry for error tracking. |
 | Test | `cargo test`, `proptest`, testcontainers | |
 | CI | GitHub Actions | |
-| Canlı ortam | Docker Compose: tek VDS + Caddy (TLS) + Postgres | ADR-0021 |
+| Production | Docker Compose: single VDS + Caddy (TLS) + Postgres | ADR-0021 |
 
-### 2.2 Yeni istemci (ADR-0032)
+### 2.2 New client (ADR-0032)
 
-| Katman | Seçim | Durum |
+| Layer | Choice | Status |
 |---|---|---|
-| Dil | Rust (stable) | Karar |
-| Arayüz | Slint (ücretsiz lisans, "Hakkında" ekranında `AboutSlint`) | Karar |
-| Çizici | Skia; masaüstünde yedek olarak yazılım çizicisi | Karar (ADR-0033) |
-| Editör | Kendi editörümüz, `yrs` belgesi üzerinde | Karar; yapılabildiği gösterildi (ADR-0034) |
-| Metin yerleşimi (editör) | `parley`; satır parçaları Slint `Text` ile çizilir | Karar (ADR-0034) |
-| Sürükle-bırak | Kendi katmanımız; kararlar saf fonksiyonlarda | Karar (ADR-0036) |
-| HTTP ve WebSocket | Asenkron Rust istemcileri, TLS `rustls` | Kütüphaneler T8.2.3 ve T8.2.4'te seçilir |
-| Oturum token'ı | Keychain, Credential Manager, Android Keystore | `security-framework`; Windows ve Android'de `keyring-core` depoları (T8.2.6) |
-| Çeviri ve biçimler | Kendi kataloğumuz (`locales/*.json`), derlemede programa gömülür | `client_core::i18n`; tarih ve saat `chrono` (T8.2.7) |
-| Sözleşme tipleri | Sunucuyla ortak Rust crate'i | Karar; T8.2.2 |
-| Mobil köprüler | Slint'in karşılamadığı yerde Kotlin ve Swift/Objective-C | Eksikler ve köprüler ADR-0035'te |
-| Paketleme | macOS `.dmg`, Windows kurulum paketi, imzalı APK, Xcode projesi | Araçlar T8.8.3–T8.8.9'da seçilir |
+| Language | Rust (stable) | Decided |
+| Interface | Slint (royalty-free licence, `AboutSlint` on the "About" screen) | Decided |
+| Renderer | Skia; the software renderer as a fallback on the desktop | Decided (ADR-0033) |
+| Editor | Our own editor, on a `yrs` document | Decided; shown to be feasible (ADR-0034) |
+| Text layout (editor) | `parley`; line pieces are drawn with Slint `Text` | Decided (ADR-0034) |
+| Drag and drop | Our own layer; decisions in pure functions | Decided (ADR-0036) |
+| HTTP and WebSocket | Asynchronous Rust clients, TLS with `rustls` | Libraries chosen in T8.2.3 and T8.2.4 |
+| Session token | Keychain, Credential Manager, Android Keystore | `security-framework`; `keyring-core` stores on Windows and Android (T8.2.6) |
+| Translation and formats | Our own catalogue (`locales/*.json`), embedded in the program at build time | `client_core::i18n`; dates and times with `chrono` (T8.2.7) |
+| Contract types | A Rust crate shared with the server | Decided; T8.2.2 |
+| Mobile bridges | Kotlin and Swift/Objective-C where Slint falls short | Gaps and bridges in ADR-0035 |
+| Packaging | macOS `.dmg`, Windows installer, signed APK, Xcode project | Tools chosen in T8.8.3–T8.8.9 |
 
-Kullanılmayanlar: WebView, Electron, Chromium, Tauri, JavaScript çalışma zamanı.
+Not used: WebView, Electron, Chromium, Tauri, a JavaScript runtime.
 
-### 2.3 Eski istemci (geçiş bitene kadar)
+### 2.3 Old client (until the move is finished)
 
-| Katman | Kullanılan |
+| Layer | Used |
 |---|---|
-| Dil ve arayüz | TypeScript (strict), Expo + Expo Router + react-native-web |
-| Stil | NativeWind + `packages/ui` |
-| Durum | TanStack Query (sunucu verisi), Zustand (yerel UI durumu), FlashList |
-| Editör | TipTap + Yjs; mobilde WebView içinde (10tap-editor) |
-| Masaüstü | Tauri 2 |
-| Tip paylaşımı | `ts-rs` ile Rust DTO'larından `packages/api-types` |
-| Test | Vitest (saf TS), jest-expo + React Native Testing Library |
+| Language and interface | TypeScript (strict), Expo + Expo Router + react-native-web |
+| Styling | NativeWind + `packages/ui` |
+| State | TanStack Query (server data), Zustand (local UI state), FlashList |
+| Editor | TipTap + Yjs; inside a WebView on mobile (10tap-editor) |
+| Desktop | Tauri 2 |
+| Type sharing | `packages/api-types` from the Rust DTOs with `ts-rs` |
+| Test | Vitest (pure TS), jest-expo + React Native Testing Library |
 | Monorepo | pnpm workspaces + Turborepo |
 
-## 3. Repo yapısı
+## 3. Repository layout
 
-### 3.1 Bugünkü yapı
+### 3.1 Today's layout
 
-`apps/` ve `packages/` eski istemcidir; T8.9.7'de kaldırılır.
+`apps/` and `packages/` are the old client; they are removed in T8.9.7.
 
 ```
 /
 ├─ apps/
-│  ├─ client/            # Expo uygulaması (iOS, Android, web)
-│  │  ├─ app/            # Expo Router rotaları
+│  ├─ client/            # Expo app (iOS, Android, web)
+│  │  ├─ app/            # Expo Router routes
 │  │  └─ src/
-│  │     ├─ features/    # özellik klasörleri: tasks/, routines/, goals/, notebooks/, sessions/...
-│  │     ├─ connectivity/# bağlantı katmanı (BP1–BP5)
+│  │     ├─ features/    # feature folders: tasks/, routines/, goals/, notebooks/, sessions/...
+│  │     ├─ connectivity/# connection layer (BP1–BP5)
 │  │     └─ lib/
-│  └─ desktop/           # Tauri 2 kabuğu (src-tauri/)
+│  └─ desktop/           # Tauri 2 shell (src-tauri/)
 ├─ packages/
-│  ├─ ui/                # tasarım sistemi (RN bileşenleri, token'lar, Tailwind preset)
-│  ├─ api-types/         # ts-rs ile üretilen tipler (elle düzenlenmez)
-│  ├─ api-client/        # tipli HTTP + WS istemcisi, TanStack Query hook'ları
-│  └─ config/            # paylaşılan eslint, prettier, tsconfig
+│  ├─ ui/                # design system (RN components, tokens, Tailwind preset)
+│  ├─ api-types/         # types generated with ts-rs (never edited by hand)
+│  ├─ api-client/        # typed HTTP + WS client, TanStack Query hooks
+│  └─ config/            # shared eslint, prettier, tsconfig
 ├─ server/               # Cargo workspace
 │  ├─ crates/
-│  │  ├─ app/            # binary: config, router birleştirme, sunucu başlatma
-│  │  ├─ contracts/      # sunucu ve istemcinin ortak istek, yanıt, hata ve /ws tipleri (§3.3)
-│  │  ├─ kernel/         # ortak tipler: Id'ler, hata, saat (Clock), domain olay veriyolu, sayfalama
-│  │  ├─ db/             # bağlantı havuzu, migration'lar, test yardımcıları
-│  │  ├─ identity/       # kullanıcılar, kimlik doğrulama, oturumlar
-│  │  ├─ access/         # ilişki tuple'ları, erişim hesaplama, PermissionService
-│  │  ├─ items/          # nesne tabanı, etiketler, bağlantılar, kayıtlı görünümler, aktivite, ek modül kaydı
-│  │  ├─ tracking/       # takip motoru: takipler, kayıtlar, ProgressProvider
-│  │  ├─ recurrence/     # RRULE, tekrar üretimi, plan sürümleri (saf kütüphane)
-│  │  ├─ tasks/          # görevler, alt kırılımlar, kişisel kanban
-│  │  ├─ routines/       # rutinler, tamamlama modları, rotasyon, streak
-│  │  ├─ goals/          # hedefler, ilerleme hesabı
-│  │  ├─ finance/        # ek modül paketi: bütçe ve abonelik takibi (M2, ADR-0025)
-│  │  ├─ lifestyle/      # ek modül paketi: dizi/film, kitap/kurs, kalori, eşya (M3, ADR-0025)
-│  │  ├─ notebooks/      # defterler, sayfalar, collab sunucusu (yrs)
+│  │  ├─ app/            # binary: config, router assembly, server start-up
+│  │  ├─ contracts/      # request, response, error and /ws types shared by server and client (§3.3)
+│  │  ├─ kernel/         # shared types: ids, errors, Clock, domain event bus, pagination
+│  │  ├─ db/             # connection pool, migrations, test helpers
+│  │  ├─ identity/       # users, authentication, sessions
+│  │  ├─ access/         # relation tuples, access computation, PermissionService
+│  │  ├─ items/          # object base, tags, links, saved views, activity, extra module registry
+│  │  ├─ tracking/       # tracker engine: trackers, entries, ProgressProvider
+│  │  ├─ recurrence/     # RRULE, occurrence generation, plan versions (pure library)
+│  │  ├─ tasks/          # tasks, sub-items, personal kanban
+│  │  ├─ routines/       # routines, completion modes, rotation, streak
+│  │  ├─ goals/          # goals, progress calculation
+│  │  ├─ finance/        # extra module package: budget and subscription tracking (M2, ADR-0025)
+│  │  ├─ lifestyle/      # extra module package: series/films, books/courses, calories, belongings (M3, ADR-0025)
+│  │  ├─ notebooks/      # notebooks, pages, collab server (yrs)
 │  │  ├─ sessions/       # Work Session
-│  │  ├─ today/          # "Bugün" ekranı ve takvim: modüllerin servislerinden derlenir (H1–H6, C1)
-│  │  ├─ social/         # arkadaşlık, engelleme, paylaşım ön koşulu (V1), dürtme, emoji tepkileri
-│  │  ├─ teams/          # takımlar, roller, yetki matrisi
-│  │  ├─ templates/      # şablon galerisi: nesne yapısının yeniden kullanımı (T7.3.3, ADR-0026)
-│  │  ├─ notifications/  # bildirim merkezi, push, e-posta, tercihler
-│  │  ├─ search/         # global arama
-│  │  ├─ realtime/       # WS hub, kanal abonelikleri, LISTEN/NOTIFY köprüsü
-│  │  ├─ updates/        # mobil OTA güncellemeleri (Expo Updates protokolü, ADR-0023)
-│  │  └─ jobs/           # iş kuyruğu çalıştırıcısı, zamanlanmış işler
+│  │  ├─ today/          # the "Today" screen and calendar: assembled from the modules' services (H1–H6, C1)
+│  │  ├─ social/         # friendship, blocking, sharing precondition (V1), nudges, emoji reactions
+│  │  ├─ teams/          # teams, roles, permission matrix
+│  │  ├─ templates/      # template gallery: reuse of object structures (T7.3.3, ADR-0026)
+│  │  ├─ notifications/  # notification centre, push, e-mail, preferences
+│  │  ├─ search/         # global search
+│  │  ├─ realtime/       # WS hub, channel subscriptions, LISTEN/NOTIFY bridge
+│  │  ├─ updates/        # mobile OTA updates (Expo Updates protocol, ADR-0023)
+│  │  └─ jobs/           # job queue runner, scheduled jobs
 │  └─ migrations/
 ├─ docs/                 # PRD, ARCHITECTURE, DECISIONS, ROADMAP
 ├─ .github/workflows/
@@ -135,147 +135,147 @@ Kullanılmayanlar: WebView, Electron, Chromium, Tauri, JavaScript çalışma zam
 └─ README.md
 ```
 
-### 3.2 Yeni istemcinin yapısı
+### 3.2 Layout of the new client
 
-Crate listesi, paket adları ve derleme komutları: [client/README.md](../client/README.md).
+Crate list, package names and build commands: [client/README.md](../client/README.md).
 
 ```
 /
-├─ client/               # istemcinin kendi Cargo workspace'i
+├─ client/               # the client's own Cargo workspace
 │  ├─ crates/
-│  │  ├─ core/           # oturum, HTTP, /ws, bağlantı durum makinesi, durum katmanı, dil, tercihler
-│  │  ├─ editor/         # yrs belgesi, düzenleme komutları, metin yerleşimi, seçim
-│  │  ├─ ui/             # tasarım sistemi ve bütün .slint dosyaları (özellik ekranları dahil)
-│  │  ├─ features/*      # özellik başına bir crate: tasks, routines, goals, notebooks…
-│  │  ├─ platform/       # güvenli depo, bildirim, tepsi, derin bağlantı, paylaşım, güncelleme
-│  │  ├─ testing/        # test araçları; pakete girmez
-│  │  └─ app/            # giriş noktaları: masaüstü, Android, iOS; kabuk ve gezinme
-│  ├─ android/           # manifest; gerekirse Kotlin köprüleri
-│  └─ ios/               # Info.plist; Xcode projesi T8.8.9'da
+│  │  ├─ core/           # session, HTTP, /ws, connection state machine, state layer, language, preferences
+│  │  ├─ editor/         # yrs document, editing commands, text layout, selection
+│  │  ├─ ui/             # design system and all .slint files (feature screens included)
+│  │  ├─ features/*      # one crate per feature: tasks, routines, goals, notebooks…
+│  │  ├─ platform/       # secure store, notifications, tray, deep links, sharing, updates
+│  │  ├─ testing/        # test tools; not shipped
+│  │  └─ app/            # entry points: desktop, Android, iOS; shell and navigation
+│  ├─ android/           # manifest; Kotlin bridges if needed
+│  └─ ios/               # Info.plist; Xcode project in T8.8.9
 └─ server/
 ```
 
-- İstemci sunucudan ayrı bir workspace'tir: bağımlılıkları, derleme hedefleri ve kilit dosyası ayrı kalır; sunucu imajı arayüz bağımlılıklarını derlemez.
-- **`.slint` dosyaları tek crate'tedir (`ui`).** Slint 1.19.1'de dosyaları crate'lere bölmek deneyseldir ve ortak `Theme` her crate'te ayrı kopya olur (T8.2.1'de denendi). Özellik sınırı klasör (`ui/slint/features/<ad>`) ve aynı adlı Rust modülüyle kurulur; §4'teki kurallar `workspace_layout` testiyle korunur.
+- The client is a workspace separate from the server: its dependencies, build targets and lock file stay separate; the server image does not build interface dependencies.
+- **`.slint` files are in one crate (`ui`).** In Slint 1.19.1 splitting the files across crates is experimental, and the shared `Theme` becomes a separate copy in each crate (tried in T8.2.1). The feature boundary is a folder (`ui/slint/features/<name>`) and a Rust module of the same name; the rules in §4 are guarded by the `workspace_layout` test.
 
-### 3.3 Ortak sözleşme crate'i
+### 3.3 The shared contract crate
 
-- Yeri `server/crates/contracts`'tır: sunucu workspace'inin üyesidir, istemci ona yol bağımlılığıyla bağlanır. Sunucunun başka crate'i istemciye giremez (`workspace_layout` testleri).
-- İstek ve yanıt DTO'larını, hata kodlarını ve `/ws` mesajlarını içerir. Yalnız `serde` ve değer tiplerine (UUID, tarih, ondalık sayı) dayanır; `ts-rs` eski istemci kalkana kadar durur; `sqlx`, `axum` ve Slint'e bağlanamaz.
-- Sunucu modülleri kendi DTO'larını buradan kullanır; iş kuralı, sorgu ve yetki kontrolü buraya girmez.
-- Her tip hem yazılır hem okunur. Telde giden JSON, `contracts/tests/wire_format.rs` içindeki örneklerle sabittir.
-- İstemci bilmediği alanı, mesajı ve hata kodunu yok sayar (`Unknown` varyantı). Kurulu uygulamalar sunucudan eski kalabileceği için alanlar **genişlet → taşı → daralt** sırasıyla değişir; uyum kalmıyorsa en düşük sürüm yükseltilir (§17).
-- Eski istemci durdukça aynı tiplerden `packages/api-types` üretilmeye devam eder.
+- It lives in `server/crates/contracts`: a member of the server workspace, which the client depends on by path. No other server crate may enter the client (`workspace_layout` tests).
+- It holds the request and response DTOs, error codes and `/ws` messages. It depends only on `serde` and value types (UUID, dates, decimals); `ts-rs` stays until the old client is gone; it cannot depend on `sqlx`, `axum` or Slint.
+- Server modules use their DTOs from here; business rules, queries and permission checks do not go in.
+- Every type is both written and read. The JSON on the wire is fixed by the examples in `contracts/tests/wire_format.rs`.
+- The client ignores fields, messages and error codes it does not know (`Unknown` variant). Installed apps may lag behind the server, so fields change in **expand → migrate → contract** order; if compatibility cannot be kept, the lowest version is raised (§17).
+- While the old client lives, `packages/api-types` keeps being generated from the same types.
 
-## 4. Modül sınırları (spagetti kodu önleyen kurallar)
+## 4. Module boundaries (rules against spaghetti code)
 
-1. **Her domain modülü bir crate'tir.** Dışarıya sadece `pub` servis arayüzlerini, DTO'larını ve olay tiplerini açar.
-2. **Bir modül başka bir modülün tablolarına doğrudan SQL ile erişemez.** Başka bir modülden veri gerekiyorsa, o modülün servis arayüzü çağrılır ya da onun yayınladığı bir domain olayına abone olunur.
-3. **Bağımlılık yönü tek yönlüdür:**
+1. **Every domain module is a crate.** It exposes only `pub` service interfaces, DTOs and event types.
+2. **A module cannot reach another module's tables with SQL.** If data from another module is needed, that module's service interface is called or a domain event it publishes is subscribed to.
+3. **Dependencies go one way:**
    ```
    kernel ← db ← access ← items ← tracking ← {tasks, routines, goals, notebooks, sessions}
                       ↑                           ↑
                    identity                     teams
    ```
-   Döngüsel bağımlılık Cargo tarafından zaten engellenir. Daha üst katmanlar arasındaki iletişim domain olaylarıyla yapılır.
-4. **Saf mantık ile yan etkiler ayrılır.** Erişim hesaplama, tekrar üretimi, ilerleme, streak ve tempo hesapları **saf fonksiyonlardır**. Veritabanı veya saate dokunmazlar; `Clock` dışarıdan enjekte edilir. Bu sayede `proptest` ile yoğun şekilde test edilirler.
-5. **Domain olayları:** `ItemCreated`, `LinkAdded`, `MemberAdded`, `EntryRecorded`, `SubtaskToggled`… gibi olaylar, aynı veritabanı işlemi (transaction) içinde `outbox` tablosuna yazılır. Bir dağıtıcı bu olayları abonelere ve WebSocket hub'ına iletir. Böylece olaylar kaybolmaz.
-6. **Yeni istemcide de aynı kural:**
+   Cargo already prevents cyclic dependencies. Communication between higher layers is done with domain events.
+4. **Pure logic and side effects are separate.** Access computation, occurrence generation, progress, streak and pace calculations are **pure functions**. They do not touch the database or the clock; `Clock` is injected from outside. So they are tested heavily with `proptest`.
+5. **Domain events:** events such as `ItemCreated`, `LinkAdded`, `MemberAdded`, `EntryRecorded`, `SubtaskToggled`… are written to the `outbox` table in the same database transaction. A dispatcher passes them to subscribers and the WebSocket hub. So events are not lost.
+6. **The same rule in the new client:**
    ```
    contracts ← core ← {editor, features/*} ← app
                  ui ← {editor, features/*} ← app
    ```
-   - Bir özellik crate'i başka bir özellik crate'ine bağlanamaz. Ortak ihtiyaç `core` veya `ui`'ye iner; özellikler arası geçişi `app` kurar.
-   - `core` Slint'e bağlanmaz ve pencere açmadan test edilir. `ui` ağa ve oturuma erişmez; veriyi hazır alır.
-   - Platforma özgü kod `platform` crate'indeki arayüzlerin arkasındadır; özelliklerde `cfg(target_os)` kullanılmaz.
-   - İş kuralı `.slint` dosyasına yazılmaz; `.slint` yalnız gösterim ve etkileşim durumudur.
-   - *Eski istemci:* `features/x`, `features/y`'nin iç dosyalarını import edemez (ESLint kuralı `secondbrain/feature-boundaries`).
-7. Ek modüller (§13) çekirdeğe sadece `ModuleManifest` ve `ProgressProvider` arayüzleri üzerinden bağlanır.
+   - A feature crate cannot depend on another feature crate. A shared need moves down into `core` or `ui`; `app` sets up moving between features.
+   - `core` does not depend on Slint and is tested without opening a window. `ui` does not reach the network or the session; it gets data ready-made.
+   - Platform-specific code is behind interfaces in the `platform` crate; features do not use `cfg(target_os)`.
+   - Business rules are not written in `.slint` files; `.slint` is only presentation and interaction state.
+   - *Old client:* `features/x` cannot import the internal files of `features/y` (ESLint rule `secondbrain/feature-boundaries`).
+7. Extra modules (§13) connect to the core only through the `ModuleManifest` and `ProgressProvider` interfaces.
 
-## 5. Veri modeli (çekirdek)
+## 5. Data model (core)
 
-> Tüm id'ler UUIDv7, tüm zaman damgaları `timestamptz` (UTC). "Yerel gün" gerektiren alanlar `date` tipindedir ve ilgili saat dilimiyle birlikte saklanır.
+> All ids are UUIDv7, all timestamps `timestamptz` (UTC). Fields that need a "local day" are of type `date` and stored together with the related time zone.
 
-### 5.1 Kimlik ve sosyal
+### 5.1 Identity and social
 - `users(id, email, display_name, avatar_url, timezone, locale, created_at, deletion_requested_at)`
 - `auth_identities(user_id, provider[password|google|apple], provider_uid, password_hash)`
 - `sessions(id, user_id, token_hash, device, created_at, last_seen_at, expires_at)`
-- `friend_requests(id, from_user, to_email, to_user, silenced, status[pending|accepted|declined|cancelled], created_at, responded_at)`: istek e-postayla gönderilir; bilinmeyen adres ve gönderenin engellendiği istek gönderene bekleyen bir istek gibi görünür, karşıya ulaşmaz (AK2).
-- `friendships(user_a, user_b, created_at)`: `user_a < user_b` sırasıyla tek satır.
+- `friend_requests(id, from_user, to_email, to_user, silenced, status[pending|accepted|declined|cancelled], created_at, responded_at)`: a request is sent by e-mail; a request to an unknown address or from a sender who is blocked looks to the sender like a pending request and does not reach the other side (AK2).
+- `friendships(user_a, user_b, created_at)`: one row in `user_a < user_b` order.
 - `blocks(blocker, blocked, created_at)`
 
-### 5.2 Takımlar
+### 5.2 Teams
 - `teams(id, name, color, logo_url, created_by, created_at)`
 - `team_members(team_id, user_id, role[admin|manager|member|guest], status[invited|active], joined_at)`
-- `team_role_permissions(team_id, role, permission, allowed)`: Admin tarafından düzenlenen yetki matrisi. Varsayılan değerler sabit kodda tutulur.
+- `team_role_permissions(team_id, role, permission, allowed)`: the permission matrix edited by the admin. Defaults are kept in code.
 
-### 5.3 Nesneler
+### 5.3 Objects
 - `items(id, kind, owner_user_id NULL, owner_team_id NULL, title, description, status, team_visibility[all|assignees] NULL, created_by, created_at, updated_at, last_touched_at, archived_at, deleted_at)`
-  - `kind` değerleri: `task | routine | goal | tracker | notebook | page | module:<ad>`
-  - `CHECK`: `owner_user_id` ve `owner_team_id` alanlarından tam olarak biri dolu olmalı.
-  - `last_touched_at`: "Unutulanlar" (H4) bu alana göre hesaplanır. Düzenleme, tamamlama, daveti kabul ederek katılma, arşivden çıkarma ve çöpten geri alma dokunma sayılır. Okuma sayılmaz. Kişisel etiket, bağlantı ve yanıtlanmamış davet de sayılmaz, çünkü bu alan ortak satırdadır ve diğer üyelere gizli bir işlemi ele vermemelidir (E2, V9, G5).
+  - `kind` values: `task | routine | goal | tracker | notebook | page | module:<name>`
+  - `CHECK`: exactly one of `owner_user_id` and `owner_team_id` must be set.
+  - `last_touched_at`: "Forgotten" (H4) is calculated from this field. Editing, completing, joining by accepting an invitation, unarchiving and restoring from the trash count as touching. Reading does not count. A personal tag, a link and an unanswered invitation do not count either, because this field is on the shared row and must not reveal an action hidden from other members (E2, V9, G5).
 - `item_tags(item_id, tag_id, tagged_by)` · `tags(id, owner_user_id NULL, owner_team_id NULL, name, color)`
-  - Uygulama geneli etiket filtresi (E5–E7, ADR-0027): `GET /tags/item-ids` çağıranın görebildiği ve seçili etiketlerden birini taşıyan nesnelerin kimliklerini döner. İstemci bu kümeyi her ekranın listesine uygular; modül uçları etiket bilmez.
+  - App-wide tag filter (E5–E7, ADR-0027): `GET /tags/item-ids` returns the ids of objects the caller can see that carry one of the selected tags. The client applies this set to every screen's list; module endpoints do not know about tags.
 - `item_links(id, source_item_id, target_item_id, created_by, created_at)`
-  - Örnek yönler: sayfa → nesne, nesne → hedef.
+  - Example directions: page → object, object → goal.
 - `saved_views(id, user_id, name, filter jsonb, pinned, position)`
 - `activity_events(id, actor_id, item_id NULL, team_id NULL, type, payload jsonb, created_at)`
 - `invitations(id, kind[item_member|team_member], object_id, from_user, to_user, role, status, created_at)`
 - `outbox(id, event_type, payload jsonb, created_at, dispatched_at)`
 
-Her türün kendi detay tablosu vardır: `tasks`, `routines`, `goals`, `trackers`, `notebooks`, `pages`… Bu tablolar `item_id` üzerinden `items` tablosuna bağlanır.
+Every kind has its own detail table: `tasks`, `routines`, `goals`, `trackers`, `notebooks`, `pages`… These tables connect to `items` through `item_id`.
 
-### 5.4 Görevler
+### 5.4 Tasks
 - `tasks(item_id, start_date, due_date)`
 - `subtasks(id, task_id, title, position, done_at, done_by)`
 - `subtask_assignees(subtask_id, user_id)`
-- `user_board_columns(id, user_id, name, position, is_inbox)`: Her kullanıcının bir gelen kutusu sütunu (`is_inbox`) vardır (G6).
-- `user_task_placements(user_id, task_id, column_id, position)`: `position`, kesirli indeks (fractional indexing) ile tutulur. Anahtar, bayt sırasıyla karşılaştırılan (`COLLATE "C"`) base-62 metindir ve `0` ile bitmez; float gibi hassasiyeti tükenmez. 64 karakteri aşarsa sütun yeniden numaralanır. Yerleşim kişiseldir: taşımak görevin `last_touched_at` değerini değiştirmez.
+- `user_board_columns(id, user_id, name, position, is_inbox)`: every user has one inbox column (`is_inbox`) (G6).
+- `user_task_placements(user_id, task_id, column_id, position)`: `position` is kept with fractional indexing. The key is base-62 text compared in byte order (`COLLATE "C"`) that does not end in `0`; unlike a float, its precision does not run out. If it exceeds 64 characters the column is renumbered. Placement is personal: moving does not change the task's `last_touched_at`.
 
-### 5.5 Takip motoru
+### 5.5 Tracker engine
 - `trackers(item_id, unit, target_value, period[day|week|month|total|range], range_start NULL, range_end NULL, aggregation[sum|count|last|max], direction[increase|limit], owner_kind[standalone|routine|module])`
-  - `range_start` ve `range_end` yalnız `period = range` iken doludur.
-  - `item_id`, `items` tablosuna `ON DELETE CASCADE` ile bağlıdır: kalıcı silinen nesnenin takibi ve kayıtları da silinir, `tracking` crate'i `items` tablosuna SQL ile erişmez.
-  - Değerler `numeric` olarak saklanır ve Rust'ta `rust_decimal` ile taşınır; para ve kaloride yuvarlama hatası olmaz.
+  - `range_start` and `range_end` are set only when `period = range`.
+  - `item_id` references `items` with `ON DELETE CASCADE`: the tracker and entries of a permanently deleted object are deleted too, without the `tracking` crate reaching the `items` table with SQL.
+  - Values are stored as `numeric` and carried in Rust with `rust_decimal`; there are no rounding errors for money and calories.
 - `tracker_entries(id, tracker_item_id, user_id, value numeric, occurred_at, local_date, note_block_id NULL, created_at, deleted_at)`
-  - `note_block_id`: kaydın notunu süreç sayfasındaki satıra bağlar (T3).
+  - `note_block_id`: links the entry's note to the line on the process page (T3).
 
-### 5.6 Rutinler
-- `routines(item_id, timezone, completion_mode[pool|individual], rotation[every_occurrence|weekly, NULL = sabit sorumlular], start_date, end_date, reminder_times time[])`
-  - `completion_mode` ve `rotation`, ortak rutin görevleriyle (R5, R6) eklenir. Rotasyon "her kişi" moduyla birlikte kullanılamaz: her tekrar tek kişiye düşer.
-- `routine_schedules(id, routine_id, rrule text, daily_target int default 1, valid_from date, valid_to date NULL)`: Plan sürümleri (R11). Günlük hedef sürümle saklanır; hedef değişince geçmiş günlerin oranı ve ısı haritası değişmez.
-- `routine_rotation(routine_id, user_id, position)` · `routine_rotation_overrides(routine_id, occurrence_date, user_id, turn_order)`: Takaslar. Sıradakiler rutinin güncel üyeleridir (sorumlular, yoksa sahip); sıralamada olmayan üye sona eklenir. Takas, yapıldığı sıralamayı saklar ve yalnız o sıralama geçerliyken sayılır: biri katılınca veya ayrılınca tüm sıralar kaydığı için eski takaslar düşer.
-- Tamamlamalar `tracker_entries` tablosunda tutulur. Rutinin bir takibi vardır (`owner_kind = routine`). Bir tekrar, `local_date` ile eşleştirilir.
+### 5.6 Routines
+- `routines(item_id, timezone, completion_mode[pool|individual], rotation[every_occurrence|weekly, NULL = fixed assignees], start_date, end_date, reminder_times time[])`
+  - `completion_mode` and `rotation` come with the shared routine tasks (R5, R6). Rotation cannot be used with the "everyone" mode: each occurrence falls to one person.
+- `routine_schedules(id, routine_id, rrule text, daily_target int default 1, valid_from date, valid_to date NULL)`: plan versions (R11). The daily target is stored with the version; when the target changes, the ratio and heat map of past days do not change.
+- `routine_rotation(routine_id, user_id, position)` · `routine_rotation_overrides(routine_id, occurrence_date, user_id, turn_order)`: swaps. The people in the rotation are the routine's current members (assignees, otherwise the owner); a member not in the order is added at the end. A swap stores the order it was made in and counts only while that order holds: when someone joins or leaves, all turns shift, so old swaps drop.
+- Completions are kept in `tracker_entries`. A routine has a tracker (`owner_kind = routine`). An occurrence is matched by `local_date`.
 
-### 5.7 Hedefler
-- `goals(item_id, start_date, end_date, completed_at NULL)`: `completed_at` elle verilen "tamamlandı" durumudur (D11); ilerleme hesabına girmez.
-- `goal_links(goal_id, item_id, weight numeric default 1)`: Emekli. Eskiden bağlantının elle verilen ağırlığını tutuyordu; D3 eşit ağırlığa geçtiğinden (T7.7.20) okunmaz ve yazılmaz, T7.7.46'da kaldırılır. Bağlantının kendisi `item_links`'tedir (B1); `goals` onu `ItemsService` üzerinden okur, böylece görünmeyen bağlantılar (V9) hedefte de görünmez.
+### 5.7 Goals
+- `goals(item_id, start_date, end_date, completed_at NULL)`: `completed_at` is the "completed" state set by hand (D11); it does not enter the progress calculation.
+- `goal_links(goal_id, item_id, weight numeric default 1)`: retired. It used to hold the link's manual weight; since D3 moved to equal weights (T7.7.20) it is neither read nor written, and it is removed in T7.7.46. The link itself is in `item_links` (B1); `goals` reads it through `ItemsService`, so invisible links (V9) are invisible in the goal too.
 
-### 5.8 Defterler
-- `notebooks(item_id, is_default)`: Sahibi, `items` tablosundan gelir (kişi veya takım).
-- `pages(item_id, notebook_id, title, process_of_item_id NULL)`: `process_of_item_id` doluysa bu sayfa o nesnenin süreç sayfasıdır.
-- `page_updates(id, page_id, update bytea, created_at)`: Yjs güncellemeleri, sadece ekleme şeklinde (append-only).
-- `page_snapshots(page_id, version, state bytea, plain_text, created_at)`: Sıkıştırma ve sürüm geçmişi. `plain_text` arama için kullanılır.
+### 5.8 Notebooks
+- `notebooks(item_id, is_default)`: the owner comes from `items` (a person or a team).
+- `pages(item_id, notebook_id, title, process_of_item_id NULL)`: if `process_of_item_id` is set, this page is that object's process page.
+- `page_updates(id, page_id, update bytea, created_at)`: Yjs updates, append-only.
+- `page_snapshots(page_id, version, state bytea, plain_text, created_at)`: compaction and version history. `plain_text` is used for search.
 
 ### 5.9 Work Session
 - `work_sessions(id, created_by, status[open|closed], is_shared, timer_state[running|paused|stopped], timer_mode, timer_started_at, timer_accumulated_ms, timer_planned_ms, pomodoro_config jsonb, created_at, closed_at)`
 - `work_session_participants(session_id, user_id, joined_at, left_at)`
 - `work_session_segments(id, session_id, user_id, mode[pomodoro|stopwatch|break], item_id NULL, started_at, ended_at, active_ms)`
 
-### 5.10 Sosyal ve bildirim
-- `nudges(from_user, to_user, local_date)`: `UNIQUE(from_user, to_user, local_date)` kısıtı AK3 kuralını sağlar.
+### 5.10 Social and notifications
+- `nudges(from_user, to_user, local_date)`: the `UNIQUE(from_user, to_user, local_date)` constraint enforces AK3.
 - `reactions(id, user_id, target_kind, target_id, emoji, created_at)`
 - `notifications(id, user_id, type, payload jsonb, read_at, created_at)` · `notification_prefs(user_id, type, channels)`
 - `push_tokens(user_id, platform, token, created_at)`
 
-### 5.11 Yetki
-- `access_relations(...)`: §6'da anlatılıyor.
-- `item_access(...)`: §6'da anlatılıyor.
+### 5.11 Permissions
+- `access_relations(...)`: described in §6.
+- `item_access(...)`: described in §6.
 
-## 6. Yetki modeli
+## 6. Permission model
 
-### 6.1 İlişkiler (tek doğruluk kaynağı)
-Erişimi etkileyen tüm ilişkiler, Zanzibar tarzında tek bir tabloda tutulur:
+### 6.1 Relations (single source of truth)
+All relations that affect access are kept in one table, Zanzibar style:
 
 ```
 access_relations(object_type, object_id, relation, subject_type, subject_id, via_goal, created_at)
@@ -285,186 +285,185 @@ item:T1      assignee   user:ayse
 item:T1      watcher    user:can
 item:T1      owned_by   team:X
 team:X       manager    user:mehmet
-item:P3      in_notebook item:N1        (sayfa → defter)
-item:N1      editor     user:ayse       (defter üyeliği)
-item:P3      linked_to  item:T1         (sayfa → nesne bağlantısı)
-item:T1      goal_shared item:G1        (K1/K3 ile hedefe bağlı; işaret, yetki vermez)
-item:T1      watcher    user:ayse  via_goal=G1   (hedef yoluyla üyelik, D9)
+item:P3      in_notebook item:N1        (page → notebook)
+item:N1      editor     user:ayse       (notebook membership)
+item:P3      linked_to  item:T1         (page → object link)
+item:T1      goal_shared item:G1        (linked to a goal with K1/K3; a marker, grants nothing)
+item:T1      watcher    user:ayse  via_goal=G1   (membership through a goal, D9)
 ```
 
-- **Üyeliğin kaynağı (ADR-0029, D9):** `via_goal` boşsa üyelik doğrudandır; doluysa o hedef yoluyla gelmiştir. Benzersizlik `via_goal` dahil (NULLS NOT DISTINCT) tutulur, yani aynı kişi aynı rolü iki kaynaktan da taşıyabilir. `grant`/`revoke` yalnız doğrudan satırlara dokunur. `goal_shared` işareti olan nesnede hedef yoluyla izleyiciler, hedefin sahip, sorumlu ve izleyicilerine (nesnenin sahibi hariç) her üyelik değişikliğinde eşitlenir.
-- **Bekleyen erişim (D10):** Hedefe sonradan katılan kişi K2 ile bağlı, sahibi başkası olan bir nesneyi göremiyorsa `goals` modülü `goal_access_requests` tablosuna bir istek yazar (davet kabulü olayından, outbox ile) ve nesnenin sahibine bildirim gider. Sahip kabul ederse kişi nesneye doğrudan izleyici olur; reddederse kişiyi hedefe ekleyene bildirim gider. Hedef yanıtındaki `pending_access` alanı yalnız çağıranın görebildiği nesneleri listeler (V9).
-- **Hedefe bağlama koşulu (D8):** `goal_link_rule` saf fonksiyonu K1, K2, K3 ve ret sebeplerini verir; `PermissionService::goal_link` tarafları yükler. Takım hedefleri ve nesneleri eski kurallarla (V4) bağlanır.
+- **Source of membership (ADR-0029, D9):** if `via_goal` is empty the membership is direct; if set, it came through that goal. Uniqueness includes `via_goal` (NULLS NOT DISTINCT), so the same person can hold the same role from both sources. `grant`/`revoke` touch only direct rows. On an object with the `goal_shared` marker, the watchers through the goal are synced to the goal's owner, assignees and watchers (except the object's owner) on every membership change.
+- **Pending access (D10):** if a person who joins a goal later cannot see an object linked with K2 and owned by someone else, the `goals` module writes a request to `goal_access_requests` (from the invitation-accepted event, through the outbox) and the object's owner is notified. If the owner accepts, the person becomes a direct watcher of the object; if they decline, whoever added the person to the goal is notified. The `pending_access` field in the goal response lists only objects the caller can see (V9).
+- **Condition for linking to a goal (D8):** the pure function `goal_link_rule` gives K1, K2, K3 and the reasons for refusal; `PermissionService::goal_link` loads the parties. Team goals and objects are linked with the earlier rules (V4).
 
-- Domain modülleri bu tabloya **sadece `access` crate'inin API'si** üzerinden yazar: `grant`, `revoke`, `link`, `unlink`.
-- Davetler (`invitations`), kabul edilene kadar ilişki oluşturmaz.
+- Domain modules write to this table **only through the `access` crate's API**: `grant`, `revoke`, `link`, `unlink`.
+- Invitations (`invitations`) create no relation until accepted.
 
-### 6.2 Türetilmiş erişim önbelleği
+### 6.2 Derived access cache
 ```
 item_access(item_id, user_id, perms bitmask, reasons jsonb)
-perms: VIEW | EDIT | SHARE(üye ekle) | LINK(sayfa bağla) | MANAGE(ayarlar, üye yönetimi) | DELETE
+perms: VIEW | EDIT | SHARE(add member) | LINK(link page) | MANAGE(settings, member management) | DELETE
 ```
-- Listeleme, filtreleme ve arama sorguları `JOIN item_access ON user_id = $me` ile yapılır. Bu sayede hızlıdır ve her yerde aynı kural uygulanır.
-- `reasons` alanı, "Bunu neden görüyorum?" (V11) sorusunun cevabını tutar.
+- Listing, filtering and search queries use `JOIN item_access ON user_id = $me`. So they are fast and the same rule applies everywhere.
+- The `reasons` field holds the answer to "Why am I seeing this?" (V11).
 
-### 6.3 Kurallar (saf fonksiyon: `compute_access(graph, item) -> Map<User, Perms>`)
-| Kaynak | Verilen yetki |
+### 6.3 Rules (pure function: `compute_access(graph, item) -> Map<User, Perms>`)
+| Source | Permission given |
 |---|---|
-| Kişisel sahip | VIEW, EDIT, MANAGE, DELETE |
-| Takım nesnesi: sahip takım | Rol matrisine göre. `team_visibility = assignees` ise VIEW yetkisi sadece oluşturana, atananlara, izleyicilere ve yönetici ile üstündekilere verilir (V12). |
-| Sorumlu / izleyici | VIEW + EDIT / VIEW |
-| Defter üyesi (editor / viewer) | Defterdeki sayfalara VIEW + EDIT / VIEW |
-| Sayfa `linked_to` nesne | O nesneyi VIEW edebilen herkese sayfada **VIEW + EDIT** verilir. MANAGE ve DELETE asla verilmez (V3). |
+| Personal owner | VIEW, EDIT, MANAGE, DELETE |
+| Team object: the owning team | By the role matrix. If `team_visibility = assignees`, VIEW is given only to the creator, assignees, watchers and managers and above (V12). |
+| Assignee / watcher | VIEW + EDIT / VIEW |
+| Notebook member (editor / viewer) | VIEW + EDIT / VIEW on the notebook's pages |
+| Page `linked_to` object | Everyone who can VIEW that object gets **VIEW + EDIT** on the page. MANAGE and DELETE are never given (V3). |
 
-- **Bağlama işleminin ön koşulu** (V4): Bağlayan kişinin sayfada MANAGE, hedef nesnede VIEW yetkisi olmalı.
-- **Üye ekleme** (V5): MANAGE yetkisi gerekir.
-- **Gizli bağlantı** (V9): Bir nesnenin bağlantıları listelenirken her bağlantının karşı ucu `item_access` ile filtrelenir. Kullanıcının göremediği uçlar sorgu sonucundan tamamen çıkarılır; sayıları dahi döndürülmez.
+- **Precondition for linking** (V4): the linker must have MANAGE on the page and VIEW on the target object.
+- **Adding members** (V5): requires MANAGE.
+- **Hidden link** (V9): when an object's links are listed, the other end of every link is filtered through `item_access`. Ends the user cannot see are removed completely from the query result; not even their count is returned.
 
-### 6.4 Yeniden hesaplama
-1. Bir ilişki değiştiğinde, etkilenen nesne kümesi hesaplanır:
-   - değişen nesnenin kendisi,
-   - o nesneye `linked_to` ile bağlı sayfalar,
-   - nesne bir defterse, defterdeki tüm sayfalar,
-   - değişiklik bir takım rolündeyse, takımın tüm nesneleri.
-2. Küçük kümeler (yaklaşık 500 nesneye kadar) **aynı transaction içinde** yeniden hesaplanır.
-3. Büyük kümeler (ör. takım rol değişikliği) için önce kısıtlayıcı yönde anında güncelleme yapılır (erişim kaldırma her zaman senkron), sonra genişleme bir iş kuyruğu görevi olarak tamamlanır.
-4. Erişimi düşen kullanıcılar için `AccessRevoked` olayı yayınlanır. Realtime ve collab katmanları bu olayla açık bağlantıları keser (V10).
-5. `items` aynı olaya abonedir: erişimi düşen kişi bağlı bir sayfanın sahibiyse ve hedefi hâlâ göremiyorsa bağlantıyı kaldırır (V13). Olay tabanlı olduğu için kısa bir gecikmeyle çalışır ve tekrar teslimde güvenlidir.
+### 6.4 Recomputation
+1. When a relation changes, the set of affected objects is computed:
+   - the changed object itself,
+   - pages linked to that object with `linked_to`,
+   - if the object is a notebook, all pages in the notebook,
+   - if the change is in a team role, all objects of the team.
+2. Small sets (up to about 500 objects) are recomputed **in the same transaction**.
+3. For large sets (e.g. a team role change) the restricting direction is updated at once first (removing access is always synchronous), then the expansion is completed as a job queue task.
+4. For users whose access drops, an `AccessRevoked` event is published. The realtime and collab layers cut open connections with this event (V10).
+5. `items` subscribes to the same event: if the person whose access dropped is the owner of a linked page and still cannot see the target, it removes the link (V13). Being event-based, it runs with a short delay and is safe on redelivery.
 
-### 6.5 Önizleme (V7)
-`POST /access/preview` uç noktası, bir eylemin (bağla, hedefe bağla, üye ekle) **sonucunda erişim kazanacak** kullanıcıların listesini döndürür. Hedefe bağlamada D8'in reddettiği bağ 422 ile, sebep `item_id` alanının kodu olarak döner. Bu hesap, aynı saf fonksiyonun bir "ya şöyle olursa" (what-if) çağrısıdır. İstemci, onay diyaloğunu bu listeyle gösterir.
+### 6.5 Preview (V7)
+The `POST /access/preview` endpoint returns the list of users who **will gain access as a result** of an action (link, link to goal, add member). When linking to a goal, a link refused by D8 returns 422 with the reason as the code of the `item_id` field. This calculation is a "what if" call of the same pure function. The client shows the confirmation dialog with this list.
 
-### 6.6 Gelecek: Zanzibar geçişi
-Tüm yetki kontrolleri `PermissionService` arayüzünden geçer: `check`, `list_accessible`, `explain`, `preview`. `access_relations` tablosu zaten tuple formatında olduğu için SpiceDB'ye geçiş, tuple'ların kopyalanması ve bu arayüzün arkasındaki implementasyonun değiştirilmesinden ibarettir (bkz. ADR-0004).
+### 6.6 Future: moving to Zanzibar
+All permission checks go through the `PermissionService` interface: `check`, `list_accessible`, `explain`, `preview`. Since the `access_relations` table is already in tuple format, moving to SpiceDB means copying the tuples and replacing the implementation behind this interface (see ADR-0004).
 
-## 7. Takip motoru ve ilerleme hesapları
+## 7. Tracker engine and progress calculations
 
 ### 7.1 ProgressProvider
-İlerlemeye katkı veren her nesne türü şu arayüzü uygular:
+Every object kind that contributes to progress implements this interface:
 ```rust
 trait ProgressProvider {
-    /// [range] aralığı için: toplam beklenen, gerçekleşen, bugüne kadar beklenen
+    /// For the [range]: total expected, done, expected by today
     fn progress(&self, item: ItemId, range: DateRange, today: LocalDate) -> Progress;
 }
 struct Progress { done: f64, total: f64, expected_to_date: f64 }
 ```
 
-### 7.2 Türlere göre hesap
-- **Görev:** `total = alt kırılım sayısı`, `done = tamamlanan alt kırılım`. `expected_to_date`, görevin başlangıç ve bitiş tarihleri arasında doğrusal olarak hesaplanır. Görevin tarihleri yoksa hedefin aralığı kullanılır.
-- **Rutin:** Aralık = hedef aralığı ∩ rutin aralığı (D5).
-  - `total = Σ (aralıktaki her planlı tekrar) × günlük hedef × (individual modda sorumlu sayısı)`
-  - `done = Σ min(o tekrardaki gerçekleşen, o tekrarın hedefi)`. Bir günde hedefin üstüne çıkmak başka bir günün eksiğini kapatmaz. Kısmi günler sayılır (R4).
-  - `expected_to_date`, bugüne kadarki planlı tekrarların toplam hedefidir.
-- **Takip (artmalı):** `done = min(toplanmış değer, hedef)`, `total = hedef`. `expected_to_date` doğrusal hesaplanır.
-- **Takip (sınırın altında kalmalı):** Uyum oranı = sınır içinde kalan dönem sayısı / geçen dönem sayısı. Henüz bitmemiş dönem, sınır aşılmadıysa uyumlu sayılır.
+### 7.2 Calculation by kind
+- **Task:** `total = number of sub-items`, `done = completed sub-items`. `expected_to_date` is calculated linearly between the task's start and end dates. If the task has no dates, the goal's range is used.
+- **Routine:** range = goal range ∩ routine range (D5).
+  - `total = Σ (each planned occurrence in the range) × daily target × (number of assignees in individual mode)`
+  - `done = Σ min(done in that occurrence, that occurrence's target)`. Going over the target on one day does not cover the shortfall of another. Partial days count (R4).
+  - `expected_to_date` is the total target of the planned occurrences up to today.
+- **Tracker (increase):** `done = min(aggregated value, target)`, `total = target`. `expected_to_date` is linear.
+- **Tracker (stay below a limit):** adherence ratio = periods within the limit / periods passed. A period not yet finished counts as adherent if the limit was not exceeded.
 
-- **Takipte dönemler:** Günlük, haftalık ve aylık takipler aralık içinde dönem dönem ölçülür: `total = hedef × dönem sayısı`, `done = Σ min(dönem değeri, hedef)`. Rutinlerde olduğu gibi bir dönemin fazlası başka dönemin eksiğini kapatmaz. Aralığın kestiği dönem tam hedefini korur. Sınırlı takipte `done` uyumlu dönem, `total` ve `expected_to_date` başlamış dönem sayısıdır.
-- **Takipte başarı:** Artmalı takip tüm dönemlerde hedefe ulaşınca başarılıdır. Sınırlı takip ancak aralık bittiğinde ve hiçbir dönem sınırı aşmadıysa başarılıdır.
+- **Periods in trackers:** daily, weekly and monthly trackers are measured period by period within the range: `total = target × number of periods`, `done = Σ min(period value, target)`. As with routines, the surplus of one period does not cover the shortfall of another. A period cut by the range keeps its full target. For a limit tracker `done` is the number of adherent periods, `total` and `expected_to_date` the number of periods begun.
+- **Success in trackers:** an increasing tracker succeeds when it reaches the target in all periods. A limit tracker succeeds only when the range has ended and no period exceeded the limit.
 
-### 7.3 Hedef
+### 7.3 Goal
 ```
-r_i = clamp(done_i / total_i, 0, 1)            # nesnenin gerçekleşen oranı
-e_i = clamp(expected_to_date_i / total_i, 0, 1) # nesnenin beklenen oranı
-R   = Σ r_i / n                                # Gerçekleşen (D4); eşit ağırlık (D3, 2026-12-06)
+r_i = clamp(done_i / total_i, 0, 1)            # the object's actual ratio
+e_i = clamp(expected_to_date_i / total_i, 0, 1) # the object's expected ratio
+R   = Σ r_i / n                                # Actual (D4); equal weight (D3, 2026-12-06)
 E   = Σ e_i / n
-Tempo = E > 0 ? R / E : 1                       # 1.0 = planda
+Pace = E > 0 ? R / E : 1                        # 1.0 = on plan
 ```
-- `n`, hesaba katılan nesne sayısıdır. Elle ağırlık yoktur (D3).
-- `total_i = 0` olan nesneler hesaba katılmaz ve arayüzde "henüz başlamadı" etiketiyle gösterilir.
-- Hesap sonucunun yanında her nesnenin katkı dökümü de döner (D6).
+- `n` is the number of objects counted. There are no manual weights (D3).
+- Objects with `total_i = 0` are not counted and are shown in the interface with a "not started yet" label.
+- Next to the result, a breakdown of every object's contribution is returned (D6).
 
 ### 7.4 Streak (R9)
-Rutinin planlı tekrarları sondan başa doğru taranır. **Tam** tamamlanan her tekrar seriyi 1 artırır, ilk eksik tekrarda tarama durur. Bugünün tekrarı henüz tamamlanmadıysa atlanır, seriyi bozmaz. Modlara göre:
-- `pool` modunda: ortak sayaç hedefe ulaştıysa tekrar tamam sayılır.
-- `individual` modunda: tüm sorumlular kendi hedefine ulaştıysa tekrar tamam sayılır. Seri ortaktır (R10).
+The routine's planned occurrences are scanned from the end backwards. Every **fully** completed occurrence increases the streak by 1; the scan stops at the first incomplete one. Today's occurrence is skipped if not completed yet; it does not break the streak. By mode:
+- In `pool` mode: an occurrence counts as complete if the shared counter reached the target.
+- In `individual` mode: an occurrence counts as complete if all assignees reached their own targets. The streak is shared (R10).
 
-### 7.5 Geriye dönük işaretleme (R7)
-Bir kayıt için şu koşul aranır: `local_date ≥ bugün(rutin saat dilimi) − 3 gün` ve `local_date ≤ bugün`. Bu kontrol sunucu tarafında yapılır.
+### 7.5 Checking off in the past (R7)
+For an entry this condition is required: `local_date ≥ today(routine time zone) − 3 days` and `local_date ≤ today`. The check is done on the server.
 
-## 8. Tekrar motoru (`recurrence` crate)
-- Saf bir kütüphanedir. Girdi: plan sürümleri (`rrule`, `valid_from`, `valid_to`), saat dilimi ve tarih aralığı. Çıktı: tekrar tarihleri listesi.
-- Tekrarlar veritabanında **saklanmaz**, ihtiyaç anında hesaplanır. Sadece tamamlamalar (kayıtlar) saklanır.
-- "Ayın 31'i" gibi bazı aylarda olmayan günler RFC'ye uygun şekilde atlanır. "Ayın son günü" için `BYMONTHDAY=-1` kullanılır.
-- Rotasyon: Tekrarın sorumlusu = `rotation[(tekrar sırası) mod n]`. Takas kayıtları (`overrides`) bu hesaptan önce uygulanır.
+## 8. Recurrence engine (`recurrence` crate)
+- A pure library. Input: plan versions (`rrule`, `valid_from`, `valid_to`), time zone and date range. Output: a list of occurrence dates.
+- Occurrences are **not stored** in the database; they are computed when needed. Only completions (entries) are stored.
+- Days missing in some months, such as "the 31st", are skipped as the RFC says. `BYMONTHDAY=-1` is used for "the last day of the month".
+- Rotation: the occurrence's assignee = `rotation[(occurrence index) mod n]`. Swap records (`overrides`) are applied before this calculation.
 
-## 9. Defterler: gerçek zamanlı düzenleme
-- İstemci, `/collab/:page_id` adresine bir WebSocket açar. Bağlantı kurulurken oturum doğrulanır ve sayfada VIEW yetkisi kontrol edilir. EDIT yetkisi yoksa bağlantı salt okunur modda açılır.
-- Sunucuda yrs ile y-sync protokolü konuşulur. Gelen her güncelleme önce `page_updates` tablosuna yazılır, ardından diğer bağlı istemcilere iletilir.
-- Sıkıştırma: 200 güncellemede bir veya 10 dakikada bir, bir iş kuyruğu görevi güncellemeleri birleştirerek bir `page_snapshots` kaydı oluşturur. Bu sırada arama için `plain_text` de çıkarılır.
-- Sürüm geçmişi snapshot'lardan oluşur. Eski bir sürüme dönmek, o sürümün içeriğini **yeni bir güncelleme olarak** uygulamaktır; geçmiş silinmez.
-- **Süreç sayfasına sunucudan satır ekleme (T3):** Bir kayıt notla birlikte girildiğinde, `notebooks` modülü sunucu tarafında yrs ile sayfaya tarihli bir paragraf ekler. Paragrafın blok id'si kayıttaki `note_block_id` alanına yazılır.
-- **Erişim düşerse:** `AccessRevoked` olayı gelince ilgili collab bağlantısı kapatılır (V10).
-- **Editör şeması sürümlüdür.** Şema değişiklikleri için dönüştürme (migration) fonksiyonları yazılır.
+## 9. Notebooks: real-time editing
+- The client opens a WebSocket to `/collab/:page_id`. While connecting, the session is authenticated and VIEW on the page is checked. Without EDIT the connection opens read-only.
+- The server speaks the y-sync protocol with yrs. Every incoming update is first written to `page_updates`, then passed to the other connected clients.
+- Compaction: every 200 updates or every 10 minutes, a job queue task merges the updates into a `page_snapshots` record. `plain_text` for search is extracted at the same time.
+- The version history is made of snapshots. Returning to an old version means applying that version's content **as a new update**; history is not deleted.
+- **Adding a line to the process page from the server (T3):** when an entry is made with a note, the `notebooks` module adds a dated paragraph to the page on the server with yrs. The paragraph's block id is written to the entry's `note_block_id` field.
+- **If access drops:** when the `AccessRevoked` event arrives, the related collab connection is closed (V10).
+- **The editor schema is versioned.** Conversion (migration) functions are written for schema changes.
 
-### 9.1 Yeni istemcinin editörü
-Hazır bir zengin metin editörü kullanılmaz (ADR-0032). Katmanlar birbirinden ayrıdır:
-
-| Katman | Sorumluluk |
+### 9.1 The new client's editor
+No ready-made rich text editor is used (ADR-0032). The layers are separate:
+| Layer | Responsibility |
 |---|---|
-| Belge | `yrs` belgesinin tipli görünümü. Bugünkü sayfa şemasını okur ve yazar; **tanımadığı düğüm ve öznitelikleri korur**, silmez. |
-| Komutlar | Yazma, silme, bölme, biçim, liste, geri al. Arayüzsüz test edilir. Geri alma yalnız kişinin kendi değişikliklerini kapsar. |
-| Yerleşim | Blokların ölçülmesi, imleç ve seçim koordinatları. `parley` ile ölçüm, Slint `Text` ile çizim (ADR-0034). |
-| Girdi | Klavye, IME, dokunma, pano. Gizli bir `TextInput` klavyeye odaktaki bloğu gösterir; seçim tutamaçları ve menü bizimdir (ADR-0035). |
-| Bağlantı | `/collab` üzerinde y-sync ve canlı imleçler (awareness). |
+| Document | A typed view of the `yrs` document. It reads and writes today's page schema; **it keeps nodes and attributes it does not know** and never deletes them. |
+| Commands | Typing, deleting, splitting, formats, lists, undo. Tested without an interface. Undo covers only the person's own changes. |
+| Layout | Measuring blocks, cursor and selection coordinates. Measuring with `parley`, drawing with Slint `Text` (ADR-0034). |
+| Input | Keyboard, IME, touch, clipboard. A hidden `TextInput` shows the keyboard the focused block; the selection handles and the menu are ours (ADR-0035). |
+| Connection | y-sync over `/collab` and live cursors (awareness). |
 
-- Aynı sayfa geçiş boyunca eski web editörüyle eş zamanlı düzenlenebilir olmalıdır; uyumluluk testleri T8.6.11'dedir.
-- Tablolar (T8.6.5) ve gömülü içerik (T8.6.7) ayrı bloklardır. Oynatıcılar uygulama içinde oynatılmaz; kapak, başlık ve kaynak gösteren kart dokununca tarayıcıda ya da kendi uygulamasında açılır (`Y4`).
+- Throughout the move the same page must be editable at the same time with the old web editor; the compatibility tests are in T8.6.11.
+- Tables (T8.6.5) and embedded content (T8.6.7) are separate blocks. Players are not played inside the app; a card showing the cover, title and source opens in the browser or its own app when tapped (`Y4`).
 
-### 9.2 Eski istemcinin editörü (geçiş bitene kadar)
-Web'de TipTap ve `y-websocket`; mobilde WebView içindeki 10tap ve soket aktarımı (ADR-0019).
+### 9.2 The old client's editor (until the move is finished)
+On the web TipTap and `y-websocket`; on mobile 10tap inside a WebView, with the socket relayed (ADR-0019).
 
-## 10. Gerçek zamanlı kanal ve bağlantı politikası
+## 10. Real-time channel and connection policy
 
-### 10.1 `/ws` kanalı
-- Her istemcinin bir WS bağlantısı vardır. Bağlantı kurulurken sunucu saati gönderilir ve istemci kendi saatiyle arasındaki farkı hesaplar (Work Session için).
-- Sunucu, istemciye `item.changed {id, kind}`, `notification.new`, `session.timer` gibi olaylar iter. İstemci bu olaylarla ilgili sorguları geçersiz kılar ve veriyi tazeler. **Veri WS üzerinden taşınmaz; WS sadece "bu değişti" bilgisi verir** (Work Session timer durumu bunun istisnasıdır).
-- Birden fazla sunucu örneği çalıştığında olaylar Postgres `LISTEN/NOTIFY` ile örnekler arasında yayılır.
+### 10.1 The `/ws` channel
+- Every client has one WS connection. When it connects, the server sends its clock and the client calculates the difference to its own (for Work Session).
+- The server pushes events such as `item.changed {id, kind}`, `notification.new`, `session.timer` to the client. The client invalidates the related queries with these events and refreshes the data. **Data is not carried over WS; WS only says "this changed"** (the Work Session timer state is the exception).
+- When several server instances run, events spread between them through Postgres `LISTEN/NOTIFY`.
 
-### 10.2 Bağlantı katmanı (istemci)
-Kurallar iki istemcide de aynıdır; eski istemcide `src/connectivity`, yenisinde `core` (T8.2.4). Bağlantının koptuğu üç kaynaktan anlaşılır: işletim sistemi olayları, WS canlılık sinyali (25 saniye ping, 10 saniye zaman aşımı) ve başarısız HTTP istekleri. Durum makinesi:
+### 10.2 Connection layer (client)
+The rules are the same in both clients; `src/connectivity` in the old client, `core` in the new one (T8.2.4). A dropped connection is detected from three sources: operating system events, the WS liveness signal (25-second ping, 10-second timeout) and failed HTTP requests. State machine:
 
 ```
-BOOTING ──(bağlantı yok)──▶ OFFLINE_BLOCKED (cold start ekranı, "Tekrar dene")
-BOOTING ──(ok)──▶ ONLINE ──(kopma)──▶ RECONNECTING (tam ekran kilit katmanı; artan aralıklarla yeniden deneme)
-RECONNECTING ──(ok)──▶ ONLINE (+ tüm sorgular geçersiz kılınır ve tazelenir)
+BOOTING ──(no connection)──▶ OFFLINE_BLOCKED (cold start screen, "Try again")
+BOOTING ──(ok)──▶ ONLINE ──(drop)──▶ RECONNECTING (full-screen lock layer; retries at growing intervals)
+RECONNECTING ──(ok)──▶ ONLINE (+ all queries are invalidated and refreshed)
 ```
 
-- **Yazma işlemleri (mutasyonlar):** Her mutasyon istemcide üretilen bir `idempotency_key` taşır, böylece aynı işlem iki kez kaydedilmez. İşlem başarısız olursa hata gösterilir ve form içeriği korunur. **Otomatik çevrimdışı kuyruk yoktur.**
-- **Yeni istemcide** (`client_core::connection`) kararları saf bir durum makinesi verir; tek bir arka plan görevi uygular. Oturum açıkken 25 saniyede bir ping dışında trafik ve zamanlayıcı yoktur, oturum kapalıyken hiçbiri çalışmaz.
-  - İşletim sisteminin bildirimleri `client_platform::system`'den gelir (T8.2.15): ağ değişimi dört platformda, uykudan uyanma masaüstünde, ön plana dönüş mobilde. Android'de `ACCESS_NETWORK_STATE` izni gerekir.
-  - Ön plana veya uykudan dönüşte, ağ değişince ve bir istek yanıtsız kalınca bağlantı hemen doğrulanır; yanıt 10 saniyede gelmezse kopmuş sayılır.
-  - HTTP çalışıp soket açılamıyorsa (araya giren proxy) uygulama canlı güncelleme olmadan çalışır; soket artan aralıklarla yeniden denenir ve açılınca veriler tazelenir.
-  - Açık nesnenin kanalı izlenir. Erişim bağlantı açıkken ya da kopukken kalkarsa `AccessLost` bildirilir ve ekran kapanır (`V10`).
-- **Sayfa belgesi:** Kopma anında yerel belgede kalan güncellemeler, yeniden bağlanınca y-sync ile kendiliğinden gönderilir (BP4). Kilit katmanı açık olduğu sürece editör salt okunurdur.
+- **Writes (mutations):** every mutation carries an `idempotency_key` generated on the client, so the same operation is not saved twice. If it fails, an error is shown and the form content is kept. **There is no automatic offline queue.**
+- **In the new client** (`client_core::connection`) a pure state machine makes the decisions and a single background task carries them out. While signed in, there is no traffic and no timer except a ping every 25 seconds; while signed out, nothing runs.
+  - Operating system notices come from `client_platform::system` (T8.2.15): network changes on all four platforms, waking from sleep on the desktop, returning to the foreground on mobile. Android needs the `ACCESS_NETWORK_STATE` permission.
+  - On returning to the foreground or from sleep, when the network changes and when a request goes unanswered, the connection is checked at once; if the answer does not come within 10 seconds it counts as dropped.
+  - If HTTP works but the socket cannot be opened (an intercepting proxy), the app runs without live updates; the socket is retried at growing intervals and the data is refreshed once it opens.
+  - The open object's channel is watched. If access is removed while connected or disconnected, `AccessLost` is reported and the screen closes (`V10`).
+- **Page document:** updates left in the local document at the moment of the drop are sent automatically with y-sync after reconnecting (BP4). The editor is read-only while the lock layer is open.
 
-### 10.3 Durum katmanı (yeni istemci, T8.2.5)
-- Sunucu verisi `core`'da, sorgu anahtarıyla tutulur. Her kaydın durumu bellidir: yükleniyor, hazır, tazeleniyor, hatalı. Ekranlar veriyi ayrıca saklamaz.
-- `/ws` olayı ilgili anahtarları geçersiz kılar; yalnız ekranda kullanılan sorgular hemen yeniden istenir. Yeniden bağlanınca hepsi geçersiz sayılır.
-- Veri **yalnız bellektedir**; diske yazılmaz (ADR-0003). Cihazda kalıcı olan yalnız oturum token'ı (güvenli depo) ve cihaz tercihleridir (tema, etiket filtresi, pencere konumu).
-- Ağ ve hesap işleri arka plandaki iş parçacıklarında yürür. Arayüz iş parçacığı beklemez; sonuçlar ona Slint'in olay döngüsü üzerinden iletilir.
-- Listeler arayüze **fark olarak** aktarılır (satır ekle, sil, değiştir). Böylece kaydırma konumu ve odak korunur, ekran baştan çizilmez.
-- Aynı sorgu için aynı anda tek istek gider; istek sürerken gelen olaylar, kaç tane olursa olsun, bir istek daha doğurur. Yeniden bağlanınca yoldaki eski istekler beklenmeden bırakılır.
-- İyimser düzenleme, sunucunun yanıtından ayrı bir katmanda durur ve her yeni yanıta yeniden uygulanır. Hata olursa yalnız o düzenleme kalkar; başarılı olursa, değişikliği içeren yanıt gelene kadar kalır.
-- Okuma istekleri geçici hatada en çok iki kez kendiliğinden yinelenir. 403 ve 404 yanıtı ile `AccessLost`, eldeki içeriği siler (`V10`).
-- Kimsenin kullanmadığı veri 1 dakika sonra, oturum değişince hepsi hemen silinir.
-- Boştayken iş yapılmaz: sürekli çalışan zamanlayıcı ve animasyon bulunmaz; görünmeyen pencere veri tazelemez.
-- Mutasyonlar otomatik tekrarlanmaz. Kullanıcı başarısız bir gönderimi aynı içerikle yinelerse aynı idempotency key kullanılır. İçerik değişirse veya sunucu işlemi kesin olarak reddettiyse (ör. 403, 422) sonraki gönderim yeni bir işlemdir ve yeni anahtar alır; yoksa sunucu, reddin nedeni ortadan kalksa da 24 saat aynı yanıtı verir.
-- Yanıt en çok 30 sn beklenir; süre dolarsa işlem hata ile biter (`BP3`). Sunucu token'ı reddederse oturumu `core` tek noktadan kapatır; kabuk bunu dinleyip giriş ekranını açar.
-- Bağlantı TLS ile kurulur (`rustls`). Masaüstü ve iOS işletim sisteminin güvendiği sertifikalara güvenir; Android'de bunun için Java köprüsü gerektiğinden kök sertifikalar uygulamanın içindedir.
+### 10.3 State layer (new client, T8.2.5)
+- Server data is kept in `core`, by query key. The state of every record is known: loading, ready, refreshing, failed. Screens do not keep data separately.
+- A `/ws` event invalidates the related keys; only queries used on screen are requested again at once. After reconnecting, all count as invalid.
+- Data is **in memory only**; it is not written to disk (ADR-0003). The only things kept on the device are the session token (secure store) and device preferences (theme, tag filter, window position).
+- Network and calculation work runs on background threads. The UI thread does not wait; results reach it through Slint's event loop.
+- Lists reach the interface **as differences** (add, remove, change a row). So the scroll position and focus are kept and the screen is not redrawn from scratch.
+- Only one request goes out for the same query at a time; events arriving while it runs, however many, cause one more request. After reconnecting, old requests on the way are dropped without waiting.
+- An optimistic edit sits in a layer separate from the server's response and is applied again to every new response. On error only that edit goes away; on success it stays until the response containing the change arrives.
+- Read requests are retried automatically at most twice on a temporary error. A 403 or 404 response and `AccessLost` delete the content at hand (`V10`).
+- Data nobody uses is deleted after 1 minute; everything is deleted at once when the session changes.
+- No work is done while idle: there are no constantly running timers or animations; a window that is not visible does not refresh data.
+- Mutations are not repeated automatically. If the user repeats a failed send with the same content, the same idempotency key is used. If the content changes or the server definitively refused the operation (e.g. 403, 422), the next send is a new operation and gets a new key; otherwise the server would give the same response for 24 hours even after the reason for refusal is gone.
+- A response is awaited for at most 30 s; when the time is up the operation ends with an error (`BP3`). If the server refuses the token, `core` closes the session in one place; the shell listens for this and opens the sign-in screen.
+- The connection uses TLS (`rustls`). Desktop and iOS trust the certificates the operating system trusts; on Android that would need a Java bridge, so the root certificates are inside the app.
 
-## 11. Work Session senkronu
-- Timer durumu sunucuda tutulur ve sunucu bu konuda tek otoritedir: `state`, `started_at`, `accumulated_ms`, `planned_ms`.
-- İstemci kalan süreyi kendisi hesaplar: `planned − (accumulated + (now_server − started_at))`. Saniye başı mesaj gönderilmez.
-- Duraklat, devam et, durdur ve dilim değiştir komutları HTTP ile gönderilir. Sunucu durumu günceller ve `session.timer` olayını tüm katılımcılara yayınlar.
-- Pomodoro süresinin bitişi hem istemcide (yerel bildirim) hem sunucuda (zamanlanmış iş + push bildirimi) ele alınır.
+## 11. Work Session sync
+- The timer state is kept on the server, which is the single authority on it: `state`, `started_at`, `accumulated_ms`, `planned_ms`.
+- The client calculates the remaining time itself: `planned − (accumulated + (now_server − started_at))`. No message is sent every second.
+- Pause, resume, stop and change-slice commands are sent over HTTP. The server updates the state and publishes the `session.timer` event to all participants.
+- The end of a pomodoro is handled both on the client (local notification) and on the server (scheduled job + push notification).
 
-## 12. Arama
-- `items` tablosundaki başlık ve açıklama alanlarından, ayrıca `page_snapshots.plain_text` alanından bir `tsvector` üretilir. Türkçe yapılandırma ve `unaccent` uzantısı kullanılır. Yazım hatalarına tolerans için `pg_trgm` eklenir.
-- Her arama sorgusu `item_access` ile filtrelenir (AR2).
-- Her modül kendi tablosunu arar ve `kernel::search::SearchSource` arayüzünü uygular: `items` başlık, açıklama ve çağıranın kendi etiketleri (E2); `notebooks` sayfa içeriği. `search` crate'i sonuçları nesne bazında birleştirir, sıralar ve nesneleri `ItemsService` ile yükler (ADR-0007). Belge ve sorgu iki okumanın birleşimidir: Türkçe kök + aksansızlaştırma ve aksansızlaştırılmış metnin kökü (T2.7.5).
-- Ölçek gerektirirse Meilisearch'e geçilebilir: kaynaklar bu arayüzün arkasındadır.
+## 12. Search
+- A `tsvector` is built from the title and description fields in `items` and from `page_snapshots.plain_text`. The Turkish configuration and the `unaccent` extension are used. `pg_trgm` is added for typo tolerance.
+- Every search query is filtered with `item_access` (AR2).
+- Every module searches its own table and implements the `kernel::search::SearchSource` interface: `items` titles, descriptions and the caller's own tags (E2); `notebooks` page content. The `search` crate merges the results per object, ranks them and loads the objects through `ItemsService` (ADR-0007). Documents and queries combine two readings: Turkish stem + unaccenting, and the stem of the unaccented text (T2.7.5).
+- If scale requires it, moving to Meilisearch is possible: the sources are behind this interface.
 
-## 13. Ek modül sistemi
+## 13. Extra module system
 ```rust
 struct ModuleManifest {
     key: &'static str,            // "subscriptions", "budget", "calories"...
@@ -475,87 +474,87 @@ struct ModuleManifest {
     default_tracker_templates: &'static [TrackerTemplate],
 }
 ```
-- Modüller kullanıcı veya takım bazında açılıp kapatılır: `enabled_modules(owner, module_key)` (T6.1.1).
-  - Kayıt (`ModuleRegistry`) ve tablo `items` crate'indedir, çünkü modül nesneleri birer nesnedir: türleri `module:<anahtar>` veya `module:<anahtar>-<ad>`.
-  - Modül kayıtlı olmadıkça ve sahibi açmadıkça kapalıdır.
-  - Sahibine (kişi ya da takım nesnesinde takım) kapalı modülün nesnesine kimse erişemez: `ItemAttrs::switched_off`, erişim hesabında nesneyi herkese kapatır. Böylece listeler, arama, aktivite ve tekil okumalar tek noktadan gizlenir. Açıp kapamak, sahibin o modüldeki nesnelerini aynı transaction'da yeniden hesaplar; tekrar açınca her şey eski haline döner.
-  - Kapalı modülde yeni nesne oluşturulamaz (422).
-  - Modülün kendi rotaları `items::modules::gate` arkasına takılır: modül çağıranın kendisi veya takımlarından biri için açık değilse 404 döner.
-  - Takımda modülleri yalnız admin açıp kapatır (rol matrisi gibi).
-- Sunucuda ek modüller, paket başına bir crate'te durur (ADR-0025): `finance` = bütçe + abonelik. Modül crate'i manifestini (`finance::BUDGET`) ve rotalarını verir; `app` manifesti `ModuleRegistry`'ye ekler, rotaları `items::modules::gate` arkasına takar. Modüller takip motorunun özelleşmiş halleridir (T4): bütçe kategorisi `module:budget` türünde, TL birimli, aylık, toplamalı ve "sınırın altında kalmalı" yönünde bir takiptir.
-- Abonelik (T6.2.2) `module:budget-subscription` türünde bir nesnedir ve takip motoruna sığmayan tek parçası olan yenileme planı için `finance` kendi tablolarını açar: `subscriptions` (ücret, aylık/yıllık, ilk yenileme, hatırlatma günü, kategori) ve `subscription_renewals` (her yenileme günü için hatırlatma ve ücret yazma kaydı, ikisi de en fazla bir kez). Yenileme günleri saf fonksiyonlarla hesaplanır (`finance::subscriptions::renewal`, ayın son günü kayması dahil). Zamanlanmış `finance.sweep_subscriptions` işi (15 dakikada bir) oluşturanın saat diliminde, günü gelen ücreti `tracking` servisiyle kategoriye kayıt olarak yazar; yenileme satırının kilidi ve kayıt aynı işlemdedir. Sunucu kapalı kaldıysa en fazla 2 gün geriye yazar. Hatırlatma, yenilemeden `remind_days` gün önce yerel 09:00'da `finance.subscription_renewal_due` olayıyla `notifications`'a gider (`subscription_reminder` türü). Modül kapalıysa, nesne arşivde ya da çöpteyse veya kategori silinmişse ne ücret yazılır ne hatırlatılır.
-- `lifestyle` (M3) sonraki modülleri toplar; her birinin kendi anahtarı vardır, ayrı açılıp kapanır, kendi tablosu yoktur. Dizi/film (T6.3.1, anahtar `series`): dizi `module:series`, film `module:series-film` türünde bir takiptir; birim bölüm (`episode`) ya da `film`, dönem "tümü", toplama "en yüksek", hedef bölüm sayısı (film için 1). Her kayıt kişinin izlediği son bölümdür; geri dönmek ilerlemeyi düşürmez. Arkadaşla paylaşılan dizide herkesin ilerlemesi `TrackerSummary::people` ile yan yana görünür (AK5). Kitap/kurs (T6.3.2, anahtar `books`): kitap `module:books` (birim sayfa), kurs `module:books-course` (birim ders) türünde, aynı yapıda bir takiptir. Dizi ve kitap ortak kısmı `lifestyle::progress::ProgressItems` üzerinden kullanır; birim, oluşturanın dilinde yazılır. İstemcide ikisinin ekranı `src/lib/modules/progress` altındaki ortak `ProgressScreen` ile çizilir. Kalori (T6.3.3, anahtar `calories`): `module:calories` türünde, kcal birimli, günlük, toplamalı ve "sınırın altında kalmalı" yönünde bir takiptir; bütçe kategorisinin gün bazlı halidir. Öğünler takip kaydı olarak girilir, öğünün adı kaydın notudur. Eşya (T6.3.4, anahtar `belongings`): takip değil, düz bir `module:belongings` nesnesidir; başlığı eşyanın kendisi, açıklaması yeridir. Böylece arama ve nesne ekranları yeri de gösterir; taşımak `PATCH /items/{id}` ile açıklamayı değiştirmektir. Fotoğraf yok (PRD §17).
-- İstemcide modüller ekranını, ana sayfa widget'ını ve nesne kartını bir kayıt (registry) üzerinden kabuğa bildirir. Eski istemcide `features/modules/<ad>` klasöründedir; yenisinde her modül bir özellik crate'idir (T8.7.5).
-- Abonelik takibi = tekrar kuralı (`recurrence`) + hatırlatma + bütçe takibine otomatik kayıt. Bütçe takibi = "sınırın altında kalmalı" yönünde bir takip.
+- Modules are turned on and off per user or team: `enabled_modules(owner, module_key)` (T6.1.1).
+  - The registry (`ModuleRegistry`) and the table are in the `items` crate, because module objects are objects: their kinds are `module:<key>` or `module:<key>-<name>`.
+  - A module is off unless it is registered and its owner turns it on.
+  - Nobody can reach an object of a module that is off for its owner (the team, for a team object): `ItemAttrs::switched_off` closes the object to everyone in the access calculation. So lists, search, activity and single reads are hidden in one place. Turning it on or off recomputes the owner's objects of that module in the same transaction; turning it on again restores everything.
+  - No new object can be created in a module that is off (422).
+  - The module's own routes are mounted behind `items::modules::gate`: if the module is not on for the caller or one of their teams, 404 is returned.
+  - In a team only the admin turns modules on and off (like the role matrix).
+- On the server, extra modules live in one crate per package (ADR-0025): `finance` = budget + subscriptions. The module crate provides its manifest (`finance::BUDGET`) and routes; `app` adds the manifest to `ModuleRegistry` and mounts the routes behind `items::modules::gate`. Modules are specialised forms of the tracker engine (T4): a budget category is a tracker of kind `module:budget`, in TL, monthly, summing, in the "stay below a limit" direction.
+- A subscription (T6.2.2) is an object of kind `module:budget-subscription`, and for its renewal plan, the only part that does not fit the tracker engine, `finance` opens its own tables: `subscriptions` (fee, monthly/yearly, first renewal, reminder day, category) and `subscription_renewals` (a record of the reminder and the fee entry for each renewal day, each at most once). Renewal days are calculated with pure functions (`finance::subscriptions::renewal`, including the end-of-month shift). The scheduled `finance.sweep_subscriptions` job (every 15 minutes) writes the fee that is due, in the creator's time zone, to the category as an entry through the `tracking` service; the lock on the renewal row and the entry are in the same transaction. If the server was down, it writes back at most 2 days. The reminder goes to `notifications` at local 09:00, `remind_days` days before the renewal, with the `finance.subscription_renewal_due` event (`subscription_reminder` type). If the module is off, the object is archived or in the trash, or the category is deleted, neither a fee is written nor a reminder sent.
+- `lifestyle` (M3) gathers the later modules; each has its own key, is turned on and off separately and has no table of its own. Series/films (T6.3.1, key `series`): a series is a tracker of kind `module:series`, a film of kind `module:series-film`; unit episode (`episode`) or `film`, period "all", aggregation "highest", target the number of episodes (1 for a film). Every entry is the last episode the person watched; going back does not lower progress. In a series shared with a friend everyone's progress is shown side by side through `TrackerSummary::people` (AK5). Books/courses (T6.3.2, key `books`): a book is a tracker of kind `module:books` (unit page), a course of kind `module:books-course` (unit lesson), with the same structure. Series and books use the shared part through `lifestyle::progress::ProgressItems`; the unit is written in the creator's language. In the old client both screens are drawn with the shared `ProgressScreen` under `src/lib/modules/progress`. Calories (T6.3.3, key `calories`): a tracker of kind `module:calories`, in kcal, daily, summing, in the "stay below a limit" direction; the daily form of a budget category. Meals are entered as tracker entries; the meal's name is the entry's note. Belongings (T6.3.4, key `belongings`): not a tracker but a plain `module:belongings` object; its title is the item itself and its description is where it is. So search and object screens show the place too; moving it means changing the description with `PATCH /items/{id}`. No photos (PRD §17).
+- On the client, modules register their screen, home widget and object card with the shell through a registry. In the old client they are in `features/modules/<name>`; in the new one every module is a feature crate (T8.7.5).
+- Subscription tracking = recurrence rule (`recurrence`) + reminder + automatic entry in budget tracking. Budget tracking = a tracker in the "stay below a limit" direction.
 
-## 14. Bildirimler ve arka plan işleri
-- `jobs(id, kind, payload, run_at, attempts, locked_until, last_error)` tablosu, `FOR UPDATE SKIP LOCKED` ile çalışan işçiler tarafından tüketilir.
-- Zamanlanmış işler:
-  - rutin hatırlatmaları (kullanıcının saat dilimine göre),
-  - unutulanlar taraması (günlük),
-  - haftalık özet,
-  - sayfa sıkıştırma,
-  - hesap silme (30 gün sonra),
-  - pomodoro bitişi.
-- Bildirim kanalları (yeni istemci): masaüstünde uygulama açıkken `/ws` olayından üretilen sistem bildirimi (T8.8.2). Android'de yerel bildirimler (T8.8.8); kapalı uygulamaya push FCM iledir ve #166'dadır, en sona kalır. iOS push yoktur (ücretli Apple hesabı ister).
-- *Eski istemci:* masaüstünde Tauri bildirim eklentisi, web'de Web Push.
-- E-posta için işlemsel e-posta sağlayıcısı **Resend** kullanılır (ADR-0022, `kernel::email::ResendEmailSender`).
+## 14. Notifications and background jobs
+- The `jobs(id, kind, payload, run_at, attempts, locked_until, last_error)` table is consumed by workers using `FOR UPDATE SKIP LOCKED`.
+- Scheduled jobs:
+  - routine reminders (in the user's time zone),
+  - the forgotten-items scan (daily),
+  - the weekly summary,
+  - page compaction,
+  - account deletion (after 30 days),
+  - end of a pomodoro.
+- Notification channels (new client): on the desktop, a system notification produced from a `/ws` event while the app is open (T8.8.2). Local notifications on Android (T8.8.8); push to a closed app is with FCM, is in #166 and is left to the end. No iOS push (needs a paid Apple account).
+- *Old client:* the Tauri notification plugin on the desktop, Web Push on the web.
+- For e-mail the transactional e-mail provider **Resend** is used (ADR-0022, `kernel::email::ResendEmailSender`).
 
-## 15. Kimlik doğrulama ve güvenlik
-- Şifreler argon2id ile hash'lenir. E-posta doğrulaması ve şifre sıfırlama vardır.
-- Oturum token'ı 256 bit rastgele bir değerdir; veritabanında SHA-256 hash'i saklanır.
-  - Uygulamalar (yeni istemcinin tamamı, eski mobil ve masaüstü): `Authorization: Bearer`. HTTP, `/ws` ve `/collab` aynı başlıkla doğrulanır. Token işletim sisteminin güvenli deposunda durur: macOS ve iOS Keychain, Windows Credential Manager, Android Keystore (T8.2.6). Düz metin olarak dosyaya, loglara ve URL'ye yazılmaz; güvenli depo çalışmazsa saklanmaz. Windows'ta eski masaüstü uygulamasının oturumu devralınır. macOS'ta kayıt imzaya bağlı olduğu için devralınamaz ve sabit bir Apple kimliği olmadıkça her güncellemeden sonra yeniden giriş gerekir.
-  - Eski web istemcisi (T8.9.6'ya kadar): `HttpOnly`, `Secure`, `SameSite=Lax` cookie. Cookie kullanıldığı için CSRF token gerekir.
-- **Google ve Apple ile giriş (yeni istemci, T8.4.3):** Sistem tarayıcısında açılır (OAuth + PKCE) ve uygulamaya güvenli bir dönüş adresiyle döner; uygulama içinde WebView açılmaz. Platform başına dönüş yöntemi T8.4.3'te seçilir. Android'de Apple ile giriş sunulmaz.
-- Çıkışta ya da oturum geçersizleşince bellekteki veri ve token silinir.
-- Hız sınırları: giriş, arkadaşlık isteği, dürtme ve davet uç noktalarında (`tower-governor`).
-- Tüm yetki kontrolleri `PermissionService` üzerinden yapılır. Her uç nokta için hem yetkili hem yetkisiz senaryo test edilir.
-- Kişisel veriler loglara yazılmaz. Yeni istemcinin günlüğü yalnız cihazdadır; alanları bir izin listesiyle sınırlıdır (T8.2.10).
+## 15. Authentication and security
+- Passwords are hashed with argon2id. There is e-mail verification and password reset.
+- The session token is a 256-bit random value; its SHA-256 hash is stored in the database.
+  - Apps (the whole new client, the old mobile and desktop apps): `Authorization: Bearer`. HTTP, `/ws` and `/collab` are authenticated with the same header. The token is kept in the operating system's secure store: macOS and iOS Keychain, Windows Credential Manager, Android Keystore (T8.2.6). It is never written in plain text to a file, logs or a URL; if the secure store does not work it is not kept. On Windows the old desktop app's session is taken over. On macOS the entry is bound to the signature, so it cannot be taken over, and without a fixed Apple identity a new sign-in is needed after every update.
+  - Old web client (until T8.9.6): an `HttpOnly`, `Secure`, `SameSite=Lax` cookie. Because a cookie is used, a CSRF token is needed.
+- **Sign in with Google and Apple (new client, T8.4.3):** opens in the system browser (OAuth + PKCE) and comes back to the app through a secure return address; no WebView is opened in the app. The return method per platform is chosen in T8.4.3. Sign in with Apple is not offered on Android.
+- On sign-out or when the session becomes invalid, the data in memory and the token are deleted.
+- Rate limits: on the sign-in, friend request, nudge and invitation endpoints (`tower-governor`).
+- All permission checks go through `PermissionService`. For every endpoint both an authorised and an unauthorised scenario are tested.
+- Personal data is not written to logs. The new client's log stays on the device only; its fields are limited by an allow list (T8.2.10).
 
-## 16. Test stratejisi
-| Seviye | Ne test edilir | Araç |
+## 16. Test strategy
+| Level | What is tested | Tool |
 |---|---|---|
-| Saf mantık | erişim hesabı, tekrar üretimi, ilerleme, tempo, streak, geriye dönük işaretleme sınırı | `cargo test` + `proptest` |
-| Entegrasyon | API uç noktaları + gerçek Postgres; özellikle V1–V12 kuralları | testcontainers |
-| İstemci çekirdeği (yeni) | durum katmanı, oturum, bağlantı durum makinesi, biçimler; sahte sunucu ve saatle | `cargo test` + `proptest` |
-| Editör (yeni) | rastgele komutlar, eş zamanlı düzenleme, bilinmeyen düğümlerin korunması, eski istemcinin belgeleri | `cargo test` + `proptest` |
-| Arayüz (yeni) | bileşen etkileşimi, erişilebilirlik etiketleri, ekran görüntüsü karşılaştırması | `i-slint-backend-testing` ve Skia, ekransız (`client-testing`) |
-| Uçtan uca (yeni) | gerçek sunucu ve boş veritabanıyla giriş ve canlı kanal | `client/scripts/end-to-end.sh` |
-| Platform (yeni) | derleme ve açılış; klavye, bildirim, güncelleme gibi platform davranışları | CI derlemesi + simülatör/emülatör, gerekince gerçek cihaz |
-| Eski istemci | mevcut testler; yeni test yatırımı yapılmaz | Vitest, jest-expo + React Native Testing Library |
+| Pure logic | access computation, occurrence generation, progress, pace, streak, the limit on checking off in the past | `cargo test` + `proptest` |
+| Integration | API endpoints + real Postgres; especially rules V1–V12 | testcontainers |
+| Client core (new) | state layer, session, connection state machine, formats; with a fake server and clock | `cargo test` + `proptest` |
+| Editor (new) | random commands, concurrent editing, keeping unknown nodes, the old client's documents | `cargo test` + `proptest` |
+| Interface (new) | component interaction, accessibility labels, screenshot comparison | `i-slint-backend-testing` and Skia, headless (`client-testing`) |
+| End to end (new) | sign-in and the live channel with a real server and an empty database | `client/scripts/end-to-end.sh` |
+| Platform (new) | building and starting; platform behaviour such as keyboard, notifications, updates | CI builds + simulator/emulator, a real device when needed |
+| Old client | existing tests; no new investment in tests | Vitest, jest-expo + React Native Testing Library |
 
-Kapsam beklentisi: `access`, `tracking`, `recurrence` ve `goals` crate'lerinde dal kapsamı (branch coverage) ≥ %90.
+Coverage expectation: branch coverage ≥ 90% in the `access`, `tracking`, `recurrence` and `goals` crates.
 
-## 17. Ortamlar ve dağıtım
-- **local:** `docker compose up` ile Postgres, `cargo run` ile sunucu çalışır. Yeni istemci yerelde doğrudan çalışan bir masaüstü uygulamasıdır; komutları T8.2.1 ile `client/README.md`'ye yazılır. Eski web istemcisi gerekirse `pnpm dev` ile açılır.
-- **canlı (ADR-0021):** Tek ortam, Türkiye'de tek VDS (`routune.dev`). Ortak edge Caddy (`infra/edge`) TLS'i sağlar ve siteleri yönlendirir. Uygulama `infra/production` altındaki Compose'tur: `server`, `web` (eski statik istemci, T8.9.6'ya kadar), `postgres`. `main`'e her merge GitHub Actions ile otomatik deploy edilir. Günlük `pg_dump` ve WAL arşivi S3 uyumlu depoya alınır (T0.7.3).
+## 17. Environments and distribution
+- **local:** Postgres with `docker compose up`, the server with `cargo run`. The new client is a desktop app run directly on the machine; its commands are in `client/README.md`. The old web client can be opened with `pnpm dev` if needed.
+- **production (ADR-0021):** a single environment, a single VDS in Turkey (`routune.dev`). A shared edge Caddy (`infra/edge`) provides TLS and routes the sites. The application is the Compose under `infra/production`: `server`, `web` (the old static client, until T8.9.6), `postgres`. Every merge to `main` is deployed automatically with GitHub Actions. A daily `pg_dump` and the WAL archive go to S3-compatible storage (T0.7.3).
 - **CI (GitHub Actions):**
-  - Sunucu: `fmt`, `clippy -D warnings`, `test`.
-  - Eski istemci kaldırılana kadar: `lint`, `typecheck`, `test` ve `api-types` güncel mi kontrolü.
-  - Yeni istemci: aynı Rust kontrolleri ve dört platform için derleme (T8.2.9).
-- **Yeni istemcinin sürümleri:**
-  - macOS: universal `.dmg`; Windows: kurulum paketi (T8.8.3). Apple ve Windows kod imzası yoktur (ADR-0026).
-  - Android: mevcut paket adı ve anahtarla imzalı APK (T8.8.5).
-  - iOS: CI'da derlenir, yayınlanmaz (T8.8.9).
-  - Linux paketi yoktur.
-- **Güncelleme:**
-  - Arayüz derlenmiş kod olduğu için OTA yoktur; her değişiklik yeni paket ister.
-  - Masaüstü kendini günceller. Paketin imzası mevcut anahtarla doğrulanır, doğrulanmayan paket kurulmaz. Kurulu Tauri uygulamaları aynı kanaldan yeni uygulamaya geçirilir (T8.8.4); yöntem o görevde denenir.
-  - Android yeni APK'yı bulur, indirir ve sistemin kurulum ekranını açar (T8.8.7).
-  - Uyum bozulursa sunucudaki `MIN_VERSION_*` yükseltilir; eski uygulama "Yeni sürüm gerekli" ekranında kalır.
-- **Eski istemcinin dağıtımı (geçiş bitene kadar):** web her deploy'da aynı koddan yeniden derlenir; Tauri ve Expo hatları (`desktop-v*`, `mobile-v*`, OTA) durur ama yeni sürüm çıkarılmaz.
+  - Server: `fmt`, `clippy -D warnings`, `test`.
+  - Until the old client is removed: `lint`, `typecheck`, `test` and a check that `api-types` is current.
+  - New client: the same Rust checks and builds for the four platforms (T8.2.9).
+- **Releases of the new client:**
+  - macOS: universal `.dmg`; Windows: installer (T8.8.3). No Apple or Windows code signature (ADR-0026).
+  - Android: APK signed with the existing package name and key (T8.8.5).
+  - iOS: built in CI, not published (T8.8.9).
+  - There is no Linux package.
+- **Updates:**
+  - The interface is compiled code, so there is no OTA; every change needs a new package.
+  - The desktop updates itself. The package's signature is verified with the existing key; a package that fails verification is not installed. Installed Tauri apps are moved to the new app through the same channel (T8.8.4); the method is tried in that task.
+  - Android finds the new APK, downloads it and opens the system's installation screen (T8.8.7).
+  - If compatibility breaks, `MIN_VERSION_*` on the server is raised; the old app stays on a "New version required" screen.
+- **Distribution of the old client (until the move is finished):** the web is rebuilt from the same code on every deploy; the Tauri and Expo pipelines (`desktop-v*`, `mobile-v*`, OTA) remain but no new version is released.
 
-## 18. Bilinen riskler
-| Risk | Etki | Önlem |
+## 18. Known risks
+| Risk | Impact | Mitigation |
 |---|---|---|
-| Kendi zengin metin editörümüz (imleç, seçim, IME, tablo) | Takvim, veri | En riskli parça. Spike T8.1.3; başarısız olursa geçiş durur ve seçenekler sahibe götürülür. |
-| Slint'in mobil metin girişi ve ekran okuyucu desteği | Kullanıcı deneyimi | Spike T8.1.4; eksikler için platform köprüleri. |
-| Slint'te sürükle-bırak ve uzun listeler | Kullanıcı deneyimi | Spike T8.1.5. |
-| İki istemcinin aynı sayfayı düzenlemesi | Veri | Bilinmeyen düğümler korunur; karma kullanım testleri (T8.6.11). |
-| Tauri'den yeni uygulamaya otomatik geçiş | Dağıtım | Canlı kullanıcıları etkilemeyen ayrı bir güncelleme adresinde denenir (T8.8.4). |
-| OTA'nın kalkması | Düzeltme hızı | Masaüstünde otomatik, Android'de uygulama içi güncelleme; en düşük sürüm kontrolü. |
-| Yjs belge şemasının evrimi | Veri | Şema sürümleme ve dönüştürme testleri. |
-| Ortak düzenleme odaları tek süreçte tutulur (T2.5.2) | Ölçek | Tek sunuculu kurulumda sorun yok. Birden fazla sunucuya geçilirse oda durumu ve erişim kesme olayları (V10) sunucular arasında yayılmalı (ör. Postgres LISTEN/NOTIFY). |
-| Takımlarda büyük ölçekte erişim yeniden hesaplama | Performans | Asenkron genişleme (§6.4); ölçek gerektirirse Zanzibar'a geçiş. |
-| Rust'ta hazır paket eksikliği (kimlik doğrulama, iş kuyruğu) | Geliştirme hızı | Kapsamı dar tutulmuş kendi implementasyonlarımız. Gerekirse harici kimlik doğrulama servisi. |
-| Mobilde mağaza içi satın alma zorunluluğu | Gelir | Monetizasyon fazında RevenueCat değerlendirilecek. |
+| Our own rich text editor (cursor, selection, IME, tables) | Schedule, data | The riskiest piece. Spike T8.1.3; if it fails, the move stops and the options go to the owner. |
+| Slint's mobile text input and screen reader support | User experience | Spike T8.1.4; platform bridges for the gaps. |
+| Drag and drop and long lists in Slint | User experience | Spike T8.1.5. |
+| Two clients editing the same page | Data | Unknown nodes are kept; mixed-use tests (T8.6.11). |
+| Automatic move from Tauri to the new app | Distribution | Tried on a separate update address that does not affect live users (T8.8.4). |
+| Losing OTA | Speed of fixes | Automatic on the desktop, in-app updates on Android; the lowest version check. |
+| Evolution of the Yjs document schema | Data | Schema versioning and conversion tests. |
+| Collaborative editing rooms live in a single process (T2.5.2) | Scale | Fine with a single server. If we move to several servers, room state and access-cut events (V10) must spread between servers (e.g. Postgres LISTEN/NOTIFY). |
+| Recomputing access at large scale in teams | Performance | Asynchronous expansion (§6.4); moving to Zanzibar if scale requires it. |
+| Missing ready-made packages in Rust (authentication, job queue) | Development speed | Our own narrowly scoped implementations. An external authentication service if needed. |
+| Mandatory in-app purchase on mobile | Revenue | RevenueCat will be considered in the monetization phase. |

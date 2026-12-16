@@ -1,157 +1,157 @@
-# Routune istemcisi (Rust + Slint)
+# Routune client (Rust + Slint)
 
-macOS, Windows, Android ve iOS için tek kod tabanı (ADR-0032). Sunucudan ayrı bir Cargo workspace'idir. Mimari: [ARCHITECTURE](../docs/ARCHITECTURE.md) §3.2 ve §4.
+One code base for macOS, Windows, Android and iOS (ADR-0032). A Cargo workspace separate from the server. Architecture: [ARCHITECTURE](../docs/ARCHITECTURE.md) §3.2 and §4.
 
-## Crate'ler
+## Crates
 
-| Klasör | Paket | İçerik | Kullanabildiği crate'ler |
+| Folder | Package | Contents | Crates it may use |
 |---|---|---|---|
-| `crates/core` | `client-core` | Oturum, HTTP, `/ws`, durum, dil, tercihler; Slint'e bağlanmaz | sunucunun `contracts` crate'i |
-| `crates/ui` | `client-ui` | Tasarım sistemi ve **bütün** `.slint` dosyaları; tema `design/tokens`'tan üretilir | yok |
-| `crates/platform` | `client-platform` | İşletim sistemi hizmetleri | `core` |
-| `crates/testing` | `client-testing` | Test araçları; yalnız `dev-dependencies` içinde, her crate kullanabilir | `core` |
-| `crates/editor` | `client-editor` | Zengin metin editörü | `core`, `ui` |
-| `crates/features/*` | `feature-*` | Özellik başına bir crate | `core`, `ui` |
-| `crates/app` | `client-app` | Kabuk, gezinme, giriş noktaları (`routune`) | hepsi |
+| `crates/core` | `client-core` | Session, HTTP, `/ws`, state, language, preferences; does not depend on Slint | the server's `contracts` crate |
+| `crates/ui` | `client-ui` | Design system and **all** `.slint` files; the theme is generated from `design/tokens` | none |
+| `crates/platform` | `client-platform` | Operating system services | `core` |
+| `crates/testing` | `client-testing` | Test tools; only in `dev-dependencies`, any crate may use it | `core` |
+| `crates/editor` | `client-editor` | Rich text editor | `core`, `ui` |
+| `crates/features/*` | `feature-*` | One crate per feature | `core`, `ui` |
+| `crates/app` | `client-app` | Shell, navigation, entry points (`routune`) | all |
 
-Paketler `client-` önekini alır, çünkü `core` adlı bir bağımlılık Rust'ın kendi `core` kütüphanesini gölgeler.
+Packages take the `client-` prefix because a dependency named `core` shadows Rust's own `core` library.
 
-İstek, yanıt ve `/ws` tipleri sunucuyla ortaktır ([`server/crates/contracts`](../server/crates/contracts)); istemcide yeniden yazılmaz, `client_core::contracts` üzerinden kullanılır. Sunucunun başka hiçbir crate'i kullanılmaz.
+Request, response and `/ws` types are shared with the server ([`server/crates/contracts`](../server/crates/contracts)); they are not rewritten in the client but used through `client_core::contracts`. No other server crate is used.
 
-Kurallar `crates/app/tests/workspace_layout.rs` ile korunur: bağımlılık yönü, özelliklerin birbirine erişmemesi, `unsafe` ve `target_os` kullanılan yerler, sunucuyla aynı biçim ve lint ayarları.
+The rules are guarded by `crates/app/tests/workspace_layout.rs`: dependency direction, features not reaching each other, where `unsafe` and `target_os` are used, the same format and lint settings as the server.
 
-## Sunucuya istek (`client_core::api`)
+## Requests to the server (`client_core::api`)
 
-- Okuma `Api::get`, değiştirme `Api::submit` iledir. `submit` bir `Submission` ister; idempotency anahtarı oradan gelir, bu yüzden anahtarsız değişiklik gönderilemez. `Submission`, form ya da düğme yaşadığı sürece saklanır.
-- Her hata `ApiError`'dır. Ekran metnini `failure`'a göre seçer; `message` İngilizcedir ve geliştirici içindir.
-- 401 ele alınmaz: `Session` kendiliğinden `Ended` olur, kabuk `Session::subscribe` ile giriş ekranına döner.
-- Log'a yalnız yöntem, yolun ilk parçası, durum ve süre yazılır. `contracts` tiplerini `Debug` ile loglamayın; içlerinde parola ve token olabilir.
-- Platforma bağlı TLS ayarı `Platform` ile seçilir (`client_platform::current()`).
+- Reading is `Api::get`, changing is `Api::submit`. `submit` needs a `Submission`; the idempotency key comes from it, so a change cannot be sent without a key. A `Submission` is kept as long as the form or button lives.
+- Every error is an `ApiError`. The screen picks its text by `failure`; `message` is English and for developers.
+- 401 is not handled: `Session` becomes `Ended` by itself and the shell returns to the sign-in screen through `Session::subscribe`.
+- Only the method, the first segment of the path, the status and the duration go to the log. Do not log `contracts` types with `Debug`; they may contain passwords and tokens.
+- The platform-dependent TLS setting is chosen with `Platform` (`client_platform::current()`).
 
-## Bağlantı ve canlı olaylar (`client_core::connection`)
+## Connection and live events (`client_core::connection`)
 
-- `Connection::state` ekranı belirler: `Blocked` "Bağlantı yok", `Reconnecting` kilit katmanı (`BP1`, `BP2`).
-- `Connection::notices`: `Event` ilgili veriyi, `RefreshAll` her şeyi tazeletir; `AccessLost` gelen nesnenin ekranı kapanır (`V10`).
-- Açık bir nesne için önce `watch(Channel::Item(id))`, sonra veri istenir; ekran kapanınca dönen `Watch` bırakılır. Oturum açınca kullanıcının kendi kanalı (`Channel::User`) da izlenmelidir.
-- Testlerde `Timing` ile süreler kısaltılır; gerçek soketli örnekler `crates/core/tests/connection.rs`'dedir.
-- `log` crate'inin en ayrıntılı seviyesi derlemede kapalıdır: WebSocket kütüphanesi orada token'ı yazar.
+- `Connection::state` decides the screen: `Blocked` is "No connection", `Reconnecting` is the lock layer (`BP1`, `BP2`).
+- `Connection::notices`: `Event` refreshes the related data, `RefreshAll` everything; on `AccessLost` the screen of that object closes (`V10`).
+- For an open object first `watch(Channel::Item(id))`, then request the data; drop the returned `Watch` when the screen closes. After sign-in the user's own channel (`Channel::User`) must be watched too.
+- Tests shorten durations with `Timing`; examples with real sockets are in `crates/core/tests/connection.rs`.
+- The most detailed level of the `log` crate is compiled out: the WebSocket library writes the token there.
 
-## Sunucu verisi (`client_core::state`, `client_ui::rows`)
+## Server data (`client_core::state`, `client_ui::rows`)
 
 ```rust
-// Sorgu bir kez, fonksiyon olarak yazılır; her ekran aynısını kullanır.
+// A query is written once, as a function; every screen uses the same one.
 fn task(id: Uuid) -> Query<Task> {
     Query::new(format!("/tasks/{id}")).about(Topic::Item(id))
 }
 
-let mut observer = store.observe(&task(id));      // arayüz iş parçacığında çağrılabilir
+let mut observer = store.observe(&task(id));      // may be called on the UI thread
 slint::spawn_local(async move {
-    while observer.changed().await {              // `false`: oturum değişti, ekran kapanır
-        let snapshot = observer.snapshot();       // veri + yükleniyor, hazır, tazeleniyor, hatalı
-        rows.set(/* (anahtar, satır) */);
+    while observer.changed().await {              // `false`: the session changed, the screen closes
+        let snapshot = observer.snapshot();       // data + loading, ready, refreshing, failed
+        rows.set(/* (key, row) */);
     }
 })?;
 ```
 
-- Ekran veriyi saklamaz; `Observer`'ı açık kaldığı sürece tutar, kapanınca bırakır. Aynı sorguyu isteyenler tek isteği paylaşır. Kimsenin kullanmadığı veri 1 dakika sonra, oturum değişince her şey hemen silinir.
-- `Topic` verinin ne hakkında olduğunu söyler: `/ws` olayı ve kendi değişikliklerimiz aynı konudaki sorguları tazeletir. Canlı kanalın bildirmediği yeni bir veri türü için `Topic`'e değer eklenir. Tek bir nesnenin içeriği mutlaka `Topic::Item(id)` taşır; erişim kalkınca bununla silinir (`V10`).
-- Değişiklik `store.submit(&mut submission, Mutation::new(change).edit(&sorgu, …).affects([konu]))` ile gönderilir. `edit` sonucu hemen gösterir, hata olursa geri alınır. Düzenleme yeni gelen yanıtlara yeniden uygulanır; bu yüzden sonucu yazar ("bitti = evet"), farkı değil ("tersine çevir", "bir ekle").
-- Kabuk, pencere gizlenince ve uygulama arka plana geçince `set_visible(false)` çağırır; gizliyken veri tazelenmez.
-- Listeler `Rows` ile gösterilir: yeni listenin tamamı verilir, Slint'e yalnız farklar iletilir. Anahtar nesnenin kimliğidir, sırası değil.
-- Kendi durumunu taşıyan `session.timer` olayı sorguları tazeletmez; oturum özelliği onu `Connection::notices`'tan alır.
+- A screen does not keep data; it holds the `Observer` while it is open and drops it when it closes. Everyone asking for the same query shares one request. Data nobody uses is deleted after 1 minute; everything is deleted at once when the session changes.
+- `Topic` says what the data is about: a `/ws` event and our own changes refresh the queries on the same topic. For a new kind of data the live channel does not announce, a value is added to `Topic`. The content of a single object always carries `Topic::Item(id)`; it is deleted through it when access is lost (`V10`).
+- A change is sent with `store.submit(&mut submission, Mutation::new(change).edit(&query, …).affects([topic]))`. `edit` shows the result at once and is undone on error. The edit is applied again to newly arriving responses, so it writes the result ("done = yes"), not the difference ("toggle", "add one").
+- The shell calls `set_visible(false)` when the window is hidden and when the app goes to the background; data is not refreshed while hidden.
+- Lists are shown with `Rows`: the whole new list is given, only the differences are passed to Slint. The key is the object's identity, not its position.
+- The `session.timer` event, which carries its own state, does not refresh queries; the session feature takes it from `Connection::notices`.
 
-## İşletim sistemi olayları (`client_platform::system`)
+## Operating system events (`client_platform::system`)
 
-- Kabuk bağlantıyı başlattıktan sonra ana iş parçacığında bir kez `system::follow(&connection)` çağırır. Başka dinleyiciler `system::listen` ile eklenir (tema gibi). Ağ değişimi, uykudan uyanma (masaüstü) ve ön plana dönüş (mobil) bağlantıya iletilir; bağlantı hemen doğrulanır.
-- Olayları sistem bildirir; yoklama ve zamanlayıcı yoktur (`BP5`). Kayıt başarısız olursa uygulama çalışmaya devam eder, kopmayı ping ile fark eder.
-- Android bunun için `ACCESS_NETWORK_STATE` izni ister; kullanıcıya soru gösterilmez. Dinleyici `java/SystemEvents.java`'dır: `build.rs` derler, kütüphanenin içinden yüklenir. `client-platform`'u Android için derlemek bu yüzden JDK ve SDK ister (Slint de ister).
-- Windows'ta "ağ var" demek, dışarı giden bir rota var demektir; sanal makine ağları sayılmaz.
+- After starting the connection the shell calls `system::follow(&connection)` once on the main thread. Other listeners are added with `system::listen` (such as the theme). Network changes, waking from sleep (desktop) and returning to the foreground (mobile) are passed to the connection; the connection is checked at once.
+- The system reports the events; there is no polling and no timer (`BP5`). If registration fails the app keeps running and notices a drop through ping.
+- Android needs the `ACCESS_NETWORK_STATE` permission for this; the user is not asked. The listener is `java/SystemEvents.java`: `build.rs` compiles it and it is loaded from inside the library. Building `client-platform` for Android therefore needs a JDK and the SDK (Slint does too).
+- On Windows "network available" means there is an outgoing route; virtual machine networks do not count.
 
-## Oturumun saklanması (`client_platform::session`)
+## Keeping the session (`client_platform::session`)
 
-- Kabuk açılışta bir kez `keep(session, TokenStore::default())` çağırır: son oturumu geri getirir, sonra her girişi saklar, oturum bitince siler. Döndüğünde ilk ekran seçilebilir.
-- Depo: macOS ve iOS'ta Keychain, Windows'ta Credential Manager, Android'de Keystore anahtarıyla şifreli dosya. Depo çalışmazsa token hiçbir yere yazılmaz; oturum uygulama kapanana kadar sürer.
-- Windows, aynı kayıt okunurken yapılan yazma ve silmeyi "başarılı" deyip kaybedebilir (T8.2.16). Bu yüzden depoya yalnız `SecureStore` üzerinden erişilir: çağrıları sıraya sokar ve her değişikliği geri okuyarak doğrular.
-- Hiçbir çağrı sistem penceresi açmaz. Çağrılar yavaş olabilir; arayüz iş parçacığında yapılmaz.
-- **macOS:** kayıt, onu yazan derlemenin imzasına bağlıdır. Ücretli Apple kimliği olmadan her yeni sürüm "başka uygulama" sayılır: eski sürümün ve eski masaüstü uygulamasının kaydını okuyamaz, kullanıcı bir kez yeniden giriş yapar. Karar T8.8.4'te.
-- **Windows:** eski masaüstü uygulamasının oturumu devralınır.
+- At start the shell calls `keep(session, TokenStore::default())` once: it brings back the last session, then stores every sign-in and deletes it when the session ends. Once it returns, the first screen can be chosen.
+- Store: Keychain on macOS and iOS, Credential Manager on Windows, a file encrypted with a Keystore key on Android. If the store does not work the token is written nowhere; the session lasts until the app closes.
+- Windows can report a write or delete done while the same entry is being read as "successful" and lose it (T8.2.16). That is why the store is reached only through `SecureStore`: it queues calls and verifies every change by reading it back.
+- No call opens a system window. Calls may be slow; they are not made on the UI thread.
+- **macOS:** an entry is bound to the signature of the build that wrote it. Without a paid Apple identity every new version counts as "another app": it cannot read the entry of the previous version or of the old desktop app, and the user signs in again once. Decision in T8.8.4.
+- **Windows:** the old desktop app's session is taken over.
 
-## Tasarım değerleri ve tema (`Theme`, `client_core::theme`)
+## Design values and theme (`Theme`, `client_core::theme`)
 
-- Renk, yazı boyutu, aralık, köşe, gölge ve süreler tek yerdedir: [`design/tokens/tokens.css`](../design/tokens/tokens.css). Derleme (`crates/ui/build_theme.rs`) bunlardan `Theme`'i üretir; adlar aynıdır. Yeni değer oraya eklenir, ekrana sayı veya renk yazılmaz. Tanınmayan bir değer derlemeyi durdurur.
-- `.slint` içinde `import { Theme } from "theme.slint";`, sonra `Theme.ink`, `Theme.space-4`, `Theme.shadow-card.blur`. İki katmanlı gölge ve odak halkaları `-1` ve `-2` diye ayrılır. Üretilen dosya `target` içindedir; editörün Slint eklentisi onu bulamayabilir.
-- **Yazı tipleri** `crates/ui/fonts`'tadır ve programa gömülür: başlıkta Bricolage Grotesque, metinde Figtree (varsayılan), defterde Newsreader, kodda JetBrains Mono. Adları `Theme.font-*`'tan alınır. Hepsi OFL lisanslıdır, lisans metni yanındadır. Yeni bir kalınlık dosyasıyla birlikte `components/text.slint`'e eklenir. Emoji ve ₺ (Figtree'de yok) sistemden gelir; Windows bayrak emojisi yerine ülke kodu gösterir.
-- Slint satırın dışına taşan harfi keser. Newsreader'ın kendi satırı "İ" ve "Ğ" için alçaktır; defter metninde `line-height-factor: 1.7` (tasarımın değeri) verilir. `crates/ui/tests/fonts.rs` tasarımın satırlarında her harfe yer olduğunu denetler.
-- **Simgeler** `icons.slint`'tedir: `Icon { icon: Icons.delete; }`. Ekran çizimi değil anlamı ister; olmayan anlam derlenmez. `Icon` ekran okuyucuya görünmez, etiketi çevresindeki düğme taşır (`UX1`). Yeni simge 24 × 24 ızgarada, 1,8 kalınlıkta SVG yoludur; `crates/ui/tests/icons.rs` çizimin ızgarada kaldığını denetler.
-- **Bileşenler** `components/`'tadır: `AppText` ve `LabelText`, `Button`, `IconButton`, `TextField`, `Card` ve `CardButton`, `TagChip` ve `TagButton`, `Avatar`, `Checkbox`, `Switch`, `Tabs`, `EmptyState`, `InlineWarning`. Slint'in kendi `Text`'i ekranda kullanılmaz; satır yüksekliğini `AppText` verir.
-- Basılan her şey `Pressable`'dan türer: fare, dokunma, Boşluk ve Enter, ekran okuyucu eylemi ve odak halkası oradadır. Mobilde küçük çizilenin dokunma alanı 44 pt'ye genişler; komşu düğmelerin arasını buna göre bırakın. `IconButton`'ın `label`'ı zorunludur, eksikse test kırılır (`UX1`).
-- `Checkbox`, `Switch` ve `Tabs` değerini kendisi değiştirmez: `toggled` ya da `selected` isteği bildirir, değeri sahibi yazar.
-- **Katmanlar** (`components/layers.slint`): `Dialog` (dar ekranda tam ekran veya alt sayfa, `narrow`), `ConfirmDialog` (odak "Vazgeç"te başlar), `DetailPanel` (sağda, dar ekranda tam ekran), `Drawer` (solda). Menü `Menu` ve `MenuButton`'dır (`menu.slint`). Sahibi `show()` ile açar; Esc, Android geri tuşu ve dışarı dokunma kapatır, odak açıldığı öğeye döner. Yeni bir katman `Layer`'dan türer, bunları yeniden yazmaz.
-- **Seçiciler**: `DateField` (`date-field.slint`; yazılan rakamlara ayraç koyar, takvimi vardır), `TimeField` (saat ve dakika ayrı), `Select` (alan veya `chip`; 10'dan uzun listede arama çıkar), `PeoplePicker` (aranır, çoklu seçim), `ColorPicker` ve `ColorMenu`. Tarih ve saat alanının `unfinished` özelliği, yazılanın henüz geçerli bir değer olmadığını söyler: form bu durumda kaydedilmez. `Select`, `PeoplePicker` ve renk seçiciler değeri kendileri değiştirmez, ne istendiğini bildirir. Listeler `ChoiceList` ile sadece görünen satırları üretir (`std-widgets`'taki `ListView` temayı bilmez); açılır yüzeyler `Popover`'ın içindedir.
-- **Seçicilerin hesapları** (biçim, takvim, arama, renk adları) `client-core`'dadır; `slint/values.slint` bunları sorar, `crates/app/src/values.rs` bağlar. Örnek pencereli testler `client_testing::core` ile aynı hesapları kullanır.
-- **İpucu:** `IconButton` kendi `label`'ını ve varsa `shortcut`'ını gösterir (fareyle 400 ms, dokunmada uzun basma, klavye odağı). Ayrı bir şey yazılmaz.
-- **Bildirim:** `client_ui::toasts::Toasts::show(Toast::done("…").action("Geri al", …))`. 5 saniye durur, en çok üçü görünür, üzerine gelince bekler.
-- Pencerenin son öğesi `Foreground`'dur: bildirimleri ve ipucunu çizer, pencerenin ölçülerini `Screen`'e yazar. Katmanlar çentik payını ve klavyeyi `Screen`'den okur; klavyenin kapladığı yer boyutundan değil konumundan bulunur, çünkü iOS gizlediği klavyenin boyutunu sıfırlamaz.
-- **Hareketi azalt** (`UX7`): `animate` blokları ayar açıkken kendiliğinden atlanır. Slint ayarı Windows ve Android'de kendisi okur, macOS ve iOS'ta `client_platform::motion` bildirir.
-- Yeni bileşen `crates/ui/tests/components.slint`'e ve `components.rs`'deki listeye eklenir. Test onu gerçek olaylarla her duruma sokar ve `states-*.png` tablosuna çizer; sütunlar: olağan, üzerine gelince, basılı, klavye odağı, devre dışı, yükleniyor.
-- `Theme.bg` gibi renkler tema değişince kendiliğinden değişir. Slint'in hazır bileşenleri (`std-widgets`) bu renkleri bilmez ve seçilen temayı değil sistemi izler; ekranlarda kullanılmaz.
-- `ThemeSwitch` (`crates/app`) tercihe ve saate göre `Appearance.look`'u seçer. Otomatik tema bir sonraki 07:00 veya 19:00 için tek bir zamanlayıcı kurar; cihaz uykudan uyanınca ve uygulama öne gelince saate yeniden bakar.
+- Colors, font sizes, spacing, corners, shadows and durations are in one place: [`design/tokens/tokens.css`](../design/tokens/tokens.css). The build (`crates/ui/build_theme.rs`) generates `Theme` from them; the names are the same. A new value is added there; no number or color is written into a screen. An unknown value stops the build.
+- In `.slint`: `import { Theme } from "theme.slint";`, then `Theme.ink`, `Theme.space-4`, `Theme.shadow-card.blur`. Two-layer shadows and focus rings are split into `-1` and `-2`. The generated file is inside `target`; the editor's Slint plugin may not find it.
+- **Fonts** are in `crates/ui/fonts` and embedded in the program: Bricolage Grotesque for headings, Figtree for text (default), Newsreader for the notebook, JetBrains Mono for code. Their names come from `Theme.font-*`. All are OFL licensed; the licence text is next to them. A new weight is added to `components/text.slint` together with its file. Emoji and ₺ (missing from Figtree) come from the system; Windows shows the country code instead of flag emoji.
+- Slint cuts letters that go outside the line. Newsreader's own line is too low for "İ" and "Ğ"; notebook text gets `line-height-factor: 1.7` (the design's value). `crates/ui/tests/fonts.rs` checks that every letter fits in the design's lines.
+- **Icons** are in `icons.slint`: `Icon { icon: Icons.delete; }`. A screen asks for a meaning, not a drawing; a meaning that does not exist does not compile. `Icon` is invisible to the screen reader; the button around it carries the label (`UX1`). A new icon is an SVG path on a 24 × 24 grid with a 1.8 stroke; `crates/ui/tests/icons.rs` checks that the drawing stays on the grid.
+- **Components** are in `components/`: `AppText` and `LabelText`, `Button`, `IconButton`, `TextField`, `Card` and `CardButton`, `TagChip` and `TagButton`, `Avatar`, `Checkbox`, `Switch`, `Tabs`, `EmptyState`, `InlineWarning`. Slint's own `Text` is not used in screens; `AppText` gives the line height.
+- Everything that can be pressed derives from `Pressable`: mouse, touch, Space and Enter, the screen reader action and the focus ring are there. On mobile the touch area of something drawn small grows to 44 pt; leave room between neighbouring buttons accordingly. `IconButton`'s `label` is mandatory; a test breaks if it is missing (`UX1`).
+- `Checkbox`, `Switch` and `Tabs` do not change their value themselves: they report the request through `toggled` or `selected`, and the owner writes the value.
+- **Layers** (`components/layers.slint`): `Dialog` (full screen or a bottom sheet on a narrow screen, `narrow`), `ConfirmDialog` (focus starts on "Cancel"), `DetailPanel` (on the right, full screen on a narrow screen), `Drawer` (on the left). The menu is `Menu` and `MenuButton` (`menu.slint`). The owner opens them with `show()`; Esc, the Android back key and tapping outside close them, and focus returns to the element that opened them. A new layer derives from `Layer` and does not rewrite these.
+- **Pickers**: `DateField` (`date-field.slint`; puts separators between typed digits, has a calendar), `TimeField` (hour and minute separate), `Select` (a field or a `chip`; a list longer than 10 gets a search), `PeoplePicker` (searchable, multiple choice), `ColorPicker` and `ColorMenu`. The `unfinished` property of the date and time fields says that what is typed is not a valid value yet: a form is not saved in that state. `Select`, `PeoplePicker` and the color pickers do not change the value themselves; they report what is asked for. Lists produce only the visible rows with `ChoiceList` (the `ListView` of `std-widgets` does not know the theme); pop-up surfaces are inside `Popover`.
+- **The pickers' calculations** (format, calendar, search, color names) are in `client-core`; `slint/values.slint` asks for them and `crates/app/src/values.rs` connects them. Tests with sample windows use the same calculations through `client_testing::core`.
+- **Hint:** `IconButton` shows its own `label` and its `shortcut` if it has one (400 ms with the mouse, long press on touch, keyboard focus). Nothing separate is written.
+- **Notification:** `client_ui::toasts::Toasts::show(Toast::done("…").action("Undo", …))`. It stays 5 seconds, at most three are visible, it waits while the pointer is over it.
+- The last element of the window is `Foreground`: it draws notifications and the hint and writes the window's measurements to `Screen`. Layers read the notch margin and the keyboard from `Screen`; the space the keyboard takes is found from its position, not its size, because iOS does not reset the size of a keyboard it has hidden.
+- **Reduce motion** (`UX7`): `animate` blocks are skipped automatically while the setting is on. Slint reads the setting itself on Windows and Android; on macOS and iOS `client_platform::motion` reports it.
+- A new component is added to `crates/ui/tests/components.slint` and to the list in `components.rs`. The test puts it into every state with real events and draws it into the `states-*.png` table; the columns are: normal, hovered, pressed, keyboard focus, disabled, loading.
+- Colors such as `Theme.bg` change by themselves when the theme changes. Slint's ready-made components (`std-widgets`) do not know these colors and follow the system rather than the chosen theme; they are not used in screens.
+- `ThemeSwitch` (`crates/app`) picks `Appearance.look` from the preference and the time. The automatic theme sets a single timer for the next 07:00 or 19:00; it looks at the clock again when the device wakes from sleep and when the app comes to the front.
 
-## Cihaz tercihleri (`client_core::preferences`)
+## Device preferences (`client_core::preferences`)
 
-- Tema (`UX8`) ve kullanıcı başına seçili etiketler (`E7`) cihazda düz bir JSON dosyasında durur; sunucu bilmez. Yeni tercih, `Preferences` içinde yeni bir alandır.
-- Yalnız seçim ve kimlik (UUID) saklanır; kullanıcının yazdığı metin saklanmaz, çünkü dosya şifreli değildir. `crates/core/tests/preferences.rs` yeni alanda derlenmez ve bunu hatırlatır.
-- `DevicePreferences::update` dosyayı hemen yazar, `subscribe` değişikliği bildirir. Bozuk dosya ya da tanınmayan değer varsayılana döner, açılışı engellemez.
+- The theme (`UX8`) and the selected tags per user (`E7`) are kept on the device in a plain JSON file; the server does not know them. A new preference is a new field in `Preferences`.
+- Only choices and identities (UUIDs) are stored; text the user wrote is not, because the file is not encrypted. `crates/core/tests/preferences.rs` does not compile with a new field and reminds you of this.
+- `DevicePreferences::update` writes the file at once, `subscribe` reports the change. A broken file or an unknown value falls back to the default and does not block the start.
 
-## Günlük ve çökme kaydı (`client_platform::logs`)
+## Log and crash record (`client_platform::logs`)
 
-| Platform | Tercihler | Günlük |
+| Platform | Preferences | Log |
 |---|---|---|
 | macOS | `~/Library/Application Support/Routune` | `~/Library/Logs/Routune` |
 | Windows | `%LOCALAPPDATA%\Routune` | `%LOCALAPPDATA%\Routune\logs` |
-| iOS, Android | uygulamanın özel klasörü | aynı yerde `logs` |
+| iOS, Android | the app's private folder | `logs` in the same place |
 
-- `routune.log` ile iki eski dosya tutulur, her biri en çok 1 MB. Hiçbir yere gönderilmez.
-- Yalnız kendi crate'lerimizin satırları yazılır; kütüphaneler adres ya da başlık yazabilir.
-- Değerler mesajın içine değil, alan olarak yazılır: `tracing::warn!(%error, "…")`. İzin verilen alanlar `crates/app/tests/log_lines.rs` içindedir; başlık, e-posta ve token için alan yoktur.
-- Çökmede zaman, sürüm ve kod satırı yazılır. Çalışırken oluşturulan panik mesajı yazılmaz, çünkü kullanıcının metnini içerebilir. Kayıt sonraki açılışta günlüğe "there was a panic in the last run" satırıyla eklenir.
-- Geliştirme derlemesinde aynı satırlar terminale de yazılır.
+- `routune.log` and two older files are kept, each at most 1 MB. They are sent nowhere.
+- Only lines from our own crates are written; libraries may write addresses or headers.
+- Values are written as fields, not inside the message: `tracing::warn!(%error, "…")`. The allowed fields are in `crates/app/tests/log_lines.rs`; there is no field for titles, e-mail addresses or tokens.
+- On a crash the time, the version and the code line are written. The panic message built at run time is not written, because it may contain the user's text. The record is added to the log on the next start with the line "there was a panic in the last run".
+- In development builds the same lines are also written to the terminal.
 
-## Dil ve biçimler (`client_core::i18n`)
+## Language and formats (`client_core::i18n`)
 
-- Metinler `crates/core/locales/tr.json` ve `en.json`'dadır, programa derlenir. Bir dilde eksik anahtar, boş metin ya da farklı `{{yer tutucu}}` derlemeyi durdurur. Çoğullar `<anahtar>_one` ve `<anahtar>_other` yazılır, son ek olmadan kullanılır.
-- `.slint` içinde `Texts.t("nav.today")`, `Texts.fill(…)`, `Texts.count(…)`. Anahtar açık yazılır; var olduğunu `crates/app/tests/texts.rs` denetler. Dil değişince bu metinler kendiliğinden yenilenir.
-- Rust'ta `language.text(key!("nav.today"))`, `fill`, `count`; olmayan anahtar derlenmez. Çalışırken oluşan adlar için `Key::find`. Rust'ta hazırlanan metin ve tarihler, `Localization::subscribe` değişiklik bildirince yeniden oluşturulur.
-- Hesap yüklenince, değişince ve oturum bitince `Localization::follow` çağrılır. Oturum yokken cihazın dili ve varsayılan tarih biçimi geçerlidir.
-- Gün `Locale::day`, yazılan gün `mask_day` ve `parse_day`, saat `Language::time`, sayı `Language::number` ve `amount` ile yazılır (`UX9`).
-- Büyük/küçük harf için `str::to_lowercase` değil `Language::lowercase` ve `uppercase`; listede aramak için `i18n::contains`.
+- Texts are in `crates/core/locales/tr.json` and `en.json` and are compiled into the program. A key missing in one language, an empty text or a different `{{placeholder}}` stops the build. Plurals are written as `<key>_one` and `<key>_other` and used without the suffix.
+- In `.slint`: `Texts.t("nav.today")`, `Texts.fill(…)`, `Texts.count(…)`. The key is written out; `crates/app/tests/texts.rs` checks that it exists. These texts refresh by themselves when the language changes.
+- In Rust: `language.text(key!("nav.today"))`, `fill`, `count`; a missing key does not compile. `Key::find` for names made at run time. Texts and dates prepared in Rust are rebuilt when `Localization::subscribe` reports a change.
+- `Localization::follow` is called when the account loads, when it changes and when the session ends. Without a session the device's language and the default date format apply.
+- A day is written with `Locale::day`, a typed day with `mask_day` and `parse_day`, a time with `Language::time`, a number with `Language::number` and `amount` (`UX9`).
+- For upper/lower case use `Language::lowercase` and `uppercase`, not `str::to_lowercase`; `i18n::contains` for searching in a list.
 
-## Yeni özellik eklemek
+## Adding a new feature
 
-1. `crates/features/<ad>` (paket `feature-<ad>`) oluşturun; `features/tasks` örnektir.
-2. Ekranı `crates/ui/slint/features/<ad>/` altına yazın. Başka özelliğin dosyasını import etmeyin; ortak parça `ui` içinde özellik klasörlerinin dışına çıkar.
-3. `crates/ui/src/lib.rs` içinde özellikle aynı adda bir modül açıp üretilen tipleri oradan verin. Özellik yalnız kendi modülünü kullanır.
-4. Ekranı `app.slint`'e, bağlantıyı `crates/app`'e ekleyin.
+1. Create `crates/features/<name>` (package `feature-<name>`); `features/tasks` is the example.
+2. Write the screen under `crates/ui/slint/features/<name>/`. Do not import another feature's file; a shared part moves inside `ui`, outside the feature folders.
+3. In `crates/ui/src/lib.rs` open a module with the same name as the feature and expose the generated types from it. The feature uses only its own module.
+4. Add the screen to `app.slint` and the wiring to `crates/app`.
 
-`.slint` dosyaları crate'lere bölünmez: Slint 1.19.1'de bu derleme biçimi deneyseldir ve ortak `Theme` her crate'te ayrı bir kopya olur; tema değişince özellik ekranları değişmez (T8.2.1'de denendi).
+`.slint` files are not split across crates: in Slint 1.19.1 that build mode is experimental, and the shared `Theme` becomes a separate copy in each crate, so feature screens do not change when the theme changes (tried in T8.2.1).
 
-## Testler
+## Tests
 
-Testler ekran, ağ ya da gerçek saat beklemez. Araçlar `client-testing` crate'indedir (T8.2.8).
+Tests do not wait for a screen, the network or the real clock. The tools are in the `client-testing` crate (T8.2.8).
 
-| Ne | Nasıl | Örnek |
+| What | How | Example |
 |---|---|---|
-| Sunucuyla konuşma | `server::serve(&[answer(200, "{}"), refusal(409, "conflict")])`: yanıtları yazılı yerel sunucu, gelen istekleri saklar | `crates/core/tests/api.rs` |
-| Verisi olan sunucu | `backend::Backend`: yola göre yanıt, bekletilen yanıt, `/ws` olayı, kopma, istek sayısı | `crates/core/tests/state.rs` |
-| Saat | Saate bakan kod `client_core::clock::Clock` alır; testte `TestClock::at("2026-12-13T09:30:00+03:00")`, `advance` ile ilerler | `crates/testing/src/clock.rs` |
-| Arayüz | `ui::start()`, sonra `ui::element(&window, "Etiket")`, `click`, `type_text`, `press`; animasyon ve zamanlayıcı `ui::advance` ile ilerler | `crates/testing/tests/ui.rs` |
-| Ekran görüntüsü | `ui::assert_screenshots(&window, env!("CARGO_MANIFEST_DIR"), "ad")`: Gündüz ve Akşam, geniş ve dar | `crates/app/tests/screens.rs` |
-| Gerçek sunucu | `./scripts/end-to-end.sh` (Docker ister): boş bir veritabanıyla sunucuyu açar, giriş testini çalıştırır, hepsini siler | `crates/core/tests/end_to_end.rs` |
+| Talking to the server | `server::serve(&[answer(200, "{}"), refusal(409, "conflict")])`: a local server with written answers that keeps the incoming requests | `crates/core/tests/api.rs` |
+| A server with data | `backend::Backend`: answers by path, held answers, `/ws` events, drops, request counts | `crates/core/tests/state.rs` |
+| Clock | Code that looks at the clock takes a `client_core::clock::Clock`; in tests `TestClock::at("2026-12-13T09:30:00+03:00")`, moved with `advance` | `crates/testing/src/clock.rs` |
+| Interface | `ui::start()`, then `ui::element(&window, "Label")`, `click`, `type_text`, `press`; animations and timers move with `ui::advance` | `crates/testing/tests/ui.rs` |
+| Screenshot | `ui::assert_screenshots(&window, env!("CARGO_MANIFEST_DIR"), "name")`: Day and Evening, wide and narrow | `crates/app/tests/screens.rs` |
+| Real server | `./scripts/end-to-end.sh` (needs Docker): starts the server with an empty database, runs the sign-in test, deletes everything | `crates/core/tests/end_to_end.rs` |
 
 ```rust
 #[test]
 fn saving_shows_the_new_title() {
-    ui::start(); // her testte bir kez, ilk pencereden önce
+    ui::start(); // once in each test, before the first window
     let window = client_app::window(Locale::default()).unwrap();
     ui::click(&ui::element(&window, "Yeni görev"));
     ui::type_text(&window, "Rapor");
@@ -160,31 +160,31 @@ fn saving_shows_the_new_title() {
 }
 ```
 
-- Öğeler erişilebilirlik etiketiyle bulunur; bulunamayan bir düğme ekran okuyucu için de eksiktir (`UX1`).
-- Bir ekran bilerek değiştiyse referansları `UPDATE_SCREENSHOTS=1 cargo test -p client-app --test screens` ile yenileyin ve resimlere bakıp commit'leyin. Fark çıkınca yeni resim ve farkın haritası `target/screenshots`'a yazılır; CI'da "screenshots" adıyla indirilir.
-- Referanslar macOS'ta üretilir. Harf kenarları her macOS sürümünde biraz farklı yumuşatılır; karşılaştırma kenar piksellerinin en çok %1'inde küçük farkı kabul eder, başka hiçbir farkı etmez. Sürüm, tarih gibi değişen şeyler testte sabitlenir.
-- Olay döngüsü isteyen kod (`slint::spawn_local`) için `crates/app/tests/texts.rs` örnektir; o türden bir dosyada tek test olabilir.
+- Elements are found by their accessibility label; a button that cannot be found is missing for the screen reader too (`UX1`).
+- If a screen changed on purpose, renew the references with `UPDATE_SCREENSHOTS=1 cargo test -p client-app --test screens`, look at the pictures and commit them. When there is a difference, the new picture and a map of the difference are written to `target/screenshots`; in CI they can be downloaded as "screenshots".
+- References are made on macOS. Letter edges are smoothed slightly differently in every macOS version; the comparison accepts a small difference in at most 1% of edge pixels and no other difference. Changing things such as the version or the date are fixed in tests.
+- For code that needs an event loop (`slint::spawn_local`), `crates/app/tests/texts.rs` is the example; such a file can hold only one test.
 
-## Yerel kontroller
+## Local checks
 
 ```bash
 cargo fmt --all --check && cargo clippy --workspace --all-targets --all-features -- -D warnings && cargo test --workspace
 ```
 
-## Derleme
+## Building
 
-Komutlar `client/` içinde çalıştırılır. Rust sürümü kökteki `rust-toolchain.toml`'dan gelir.
+Commands run inside `client/`. The Rust version comes from `rust-toolchain.toml` in the root.
 
-| Platform | Gerekenler | Komut | Çıktı |
+| Platform | Needs | Command | Output |
 |---|---|---|---|
-| macOS | Xcode komut satırı araçları | `cargo run` (sürüm: `cargo build --release`) | `target/release/routune` |
+| macOS | Xcode command line tools | `cargo run` (release: `cargo build --release`) | `target/release/routune` |
 | Windows (x64) | Visual Studio Build Tools (C++) | `cargo build --release` | `target/release/routune.exe` |
-| iOS simülatörü | Xcode, `rustup target add aarch64-apple-ios-sim` | `./scripts/ios-sim.sh` | `target/Routune.app` |
+| iOS simulator | Xcode, `rustup target add aarch64-apple-ios-sim` | `./scripts/ios-sim.sh` | `target/Routune.app` |
 | Android (arm64) | SDK, NDK r30, JDK, `rustup target add aarch64-linux-android` | `ANDROID_HOME=… ANDROID_NDK_HOME=… ./scripts/android.sh` | `target/routune-debug.apk` |
 
-- Windows'ta `+crt-static` kullanılmaz: o ayar için hazır Skia ikilisi yoktur (ADR-0033).
-- Android'de NDK r30'dan eskisiyle Skia derlemesi kırılır (ADR-0033).
-- Buradaki Android ve iOS kimliği (`dev.routune.client`) yalnız geliştirme içindir; gerçek kimlik, simge ve imza T8.8.5 ile T8.8.9'dadır.
-- CI (`.github/workflows/client.yml`) her PR'da başlar ve PR'ın etkilemediği işleri atlar: kontroller ve testler macOS'ta, Windows ve Android paketleri, iOS simülatör derlemesi, gerçek sunucuyla giriş testi. Sunucu değişiklikleri de giriş testini çalıştırır. Hepsinin sonucu tek satırda, `Client` kontrolündedir.
-- Önbelleği yalnız `main` yazar, PR'lar okur. `Cargo.lock` değiştiren bir PR bu yüzden daha uzun sürer.
-- Windows ve Android paketleri çalışmanın "Artifacts" bölümündedir; 7 gün durur.
+- On Windows `+crt-static` is not used: there is no prebuilt Skia binary for that setting (ADR-0033).
+- On Android the Skia build breaks with an NDK older than r30 (ADR-0033).
+- The Android and iOS identity here (`dev.routune.client`) is for development only; the real identity, icon and signature come in T8.8.5 and T8.8.9.
+- CI (`.github/workflows/client.yml`) starts on every PR and skips the jobs the PR does not affect: checks and tests on macOS, the Windows and Android packages, the iOS simulator build, the sign-in test against a real server. Server changes also run the sign-in test. The result of all of them is in one line, the `Client` check.
+- Only `main` writes the cache; PRs read it. A PR that changes `Cargo.lock` therefore takes longer.
+- The Windows and Android packages are in the run's "Artifacts" section; they stay for 7 days.
