@@ -2,21 +2,13 @@
 //! refusals, the e-mail links and the legal texts.
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
-use std::rc::Rc;
-use std::time::{Duration, Instant};
+mod support;
 
-use client_app::Navigator;
-use client_app::account::{self, Signing};
-use client_core::api::Platform;
-use client_core::i18n::Localization;
+use client_app::account;
 use client_core::session::SessionState;
-use client_testing::backend::Backend;
-use client_ui::account::{Account, AccountPage};
-use client_ui::shell::AppWindow;
-use i_slint_backend_testing::{AccessibleRole, ElementHandle};
-use serde_json::{Value, json};
-use slint::ComponentHandle;
-use tokio::runtime::Runtime;
+use client_ui::account::AccountPage;
+use serde_json::json;
+use support::{signed_in, start};
 
 // The window's event loop belongs to one thread for the whole run, so the cases run one after the
 // other in one test, each with its own window and server.
@@ -33,144 +25,6 @@ fn account_pages() {
     a_forgotten_password_always_gets_the_same_answer();
     a_reset_link_opens_its_page_in_the_app();
     a_verification_link_confirms_the_address();
-}
-
-struct Trial {
-    window: AppWindow,
-    navigator: Navigator,
-    signing: Signing,
-    backend: Backend,
-    // Kept for the requests.
-    _runtime: Runtime,
-}
-
-fn user() -> Value {
-    json!({
-        "id": "0198f0a0-0000-7000-8000-000000000001", "email": "ada@example.com",
-        "username": "ada", "display_name": "ada", "avatar_url": null,
-        "timezone": "Europe/Istanbul", "locale": "tr", "date_format": "dd.mm.yyyy",
-        "created_at": "2026-12-01T00:00:00Z", "email_verified": true
-    })
-}
-
-fn signed_in() -> Value {
-    json!({ "user": user(), "token": "tok", "csrf_token": null, "expires_at": "2027-01-01T00:00:00Z" })
-}
-
-fn start() -> Rc<Trial> {
-    let runtime = tokio::runtime::Builder::new_multi_thread()
-        .worker_threads(1)
-        .enable_all()
-        .build()
-        .unwrap();
-    let backend = runtime.block_on(Backend::start());
-    backend.set(
-        "GET /legal",
-        json!([
-            { "kind": "privacy", "version": 2, "title": "Gizlilik Politikası" },
-            { "kind": "kvkk", "version": 1, "title": "KVKK Aydınlatma Metni" },
-            { "kind": "terms", "version": 3, "title": "Kullanım Koşulları" }
-        ]),
-    );
-    let localization = Localization::new(&["tr-TR".to_owned()]);
-    let (window, navigator) = client_app::shell(localization.current()).unwrap();
-    window
-        .window()
-        .set_size(slint::LogicalSize::new(900.0, 1400.0));
-    let signing = account::start(
-        &window,
-        &navigator,
-        &localization,
-        &runtime,
-        Platform::MacOs,
-        backend.origin(),
-        None,
-    )
-    .unwrap();
-    window.show().unwrap();
-    let trial = Rc::new(Trial {
-        window,
-        navigator,
-        signing,
-        backend,
-        _runtime: runtime,
-    });
-    trial.until(|trial| trial.page() == AccountPage::Login);
-    trial
-}
-
-impl Trial {
-    fn page(&self) -> AccountPage {
-        self.window.global::<Account<'_>>().get_page()
-    }
-
-    /// Runs the window until `done`, at most 10 seconds.
-    #[track_caller]
-    fn until(self: &Rc<Self>, done: impl Fn(&Self) -> bool + 'static) {
-        let done = Rc::new(done);
-        let started = Instant::now();
-        while !done(self) {
-            assert!(
-                started.elapsed() < Duration::from_secs(10),
-                "the window did not get there"
-            );
-            // One short turn of the event loop; a quit left over from an earlier turn only makes
-            // it shorter.
-            let turn = slint::Timer::default();
-            let check = {
-                let (done, trial) = (Rc::clone(&done), Rc::clone(self));
-                move || {
-                    if done(&trial) {
-                        let _ = slint::quit_event_loop();
-                    }
-                }
-            };
-            turn.start(slint::TimerMode::Repeated, Duration::from_millis(10), check);
-            let stop = slint::Timer::default();
-            stop.start(
-                slint::TimerMode::SingleShot,
-                Duration::from_millis(200),
-                || {
-                    let _ = slint::quit_event_loop();
-                },
-            );
-            slint::run_event_loop_until_quit().unwrap();
-        }
-    }
-
-    fn says(&self, text: &str) -> bool {
-        ElementHandle::find_by_accessible_label(&self.window, text)
-            .any(|element| element.accessible_role() != Some(AccessibleRole::None))
-    }
-
-    fn field(&self, label: &str) -> ElementHandle {
-        ElementHandle::find_by_accessible_label(&self.window, label)
-            .find(|element| element.accessible_role() == Some(AccessibleRole::TextInput))
-            .unwrap_or_else(|| panic!("no field {label}"))
-    }
-
-    fn fill(&self, label: &str, value: &str) {
-        self.field(label).set_accessible_value(value);
-    }
-
-    fn press(&self, label: &str) {
-        let found = ElementHandle::find_by_accessible_label(&self.window, label)
-            .find(|element| {
-                matches!(
-                    element.accessible_role(),
-                    Some(AccessibleRole::Button | AccessibleRole::Checkbox)
-                )
-            })
-            .unwrap_or_else(|| panic!("no button {label}"));
-        found.invoke_accessible_default_action();
-    }
-
-    fn problem(&self, label: &str) -> String {
-        self.field(label)
-            .accessible_description()
-            .unwrap_or_default()
-            .to_string()
-    }
 }
 
 fn a_sign_in_opens_the_app_and_signing_out_returns() {

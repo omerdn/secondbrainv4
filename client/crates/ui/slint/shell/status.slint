@@ -1,0 +1,204 @@
+// Whether the app can be used (PRD `BP1`–`BP3`, `UX15`, ADR-0023): a screen instead of the app
+// while it cannot start, and a layer over it while the connection is back on its way.
+
+import { Button, Spinner } from "../components/button.slint";
+import { Screen } from "../components/screen.slint";
+import { AppText, TextStep, TextTone } from "../components/text.slint";
+import { Icon, Icons } from "../icons.slint";
+import { Texts } from "../texts.slint";
+import { Theme } from "theme.slint";
+
+// What the connection allows; the same as `client_core::connection::ConnectionState`.
+export enum LinkState {
+    starting,
+    blocked,
+    online,
+    reconnecting,
+}
+
+export global Status {
+    // Online until the app says otherwise, so that a window without a server can be used.
+    in-out property <LinkState> link: LinkState.online;
+    // This version is older than the server accepts.
+    in-out property <bool> update-required;
+    // Where the new version is; without it there is no button.
+    in-out property <string> download-url;
+
+    // Nothing of the app is shown: there is a screen instead.
+    out property <bool> blocks: root.update-required || root.link == LinkState.starting || root.link == LinkState.blocked;
+
+    callback retry();
+    callback download();
+}
+
+// Logo, title, one sentence and perhaps a button, in the middle of the window.
+component Message inherits VerticalLayout {
+    in property <string> title;
+    in property <string> description;
+
+    alignment: center;
+    spacing: Theme.space-4;
+
+    HorizontalLayout {
+        alignment: center;
+
+        Rectangle {
+            width: 44px;
+            height: 44px;
+            border-radius: 13px;
+            background: Theme.primary;
+
+            Icon {
+                icon: Icons.logo;
+                size: 24px;
+                color: Theme.on-primary;
+            }
+        }
+    }
+
+    if root.title != "": AppText {
+        text: root.title;
+        step: TextStep.page;
+        horizontal-alignment: center;
+        wrap: word-wrap;
+    }
+
+    if root.description != "": AppText {
+        text: root.description;
+        tone: TextTone.muted;
+        horizontal-alignment: center;
+        wrap: word-wrap;
+    }
+
+    @children
+}
+
+// Instead of the app: connecting, no connection (`BP1`) or a version that is too old.
+export component StatusScreen inherits Rectangle {
+    background: Theme.bg;
+    accessible-role: groupbox;
+    accessible-label: Status.update-required ? Texts.t("updateRequired.title")
+        : Status.link == LinkState.blocked ? Texts.t("connectivity.offline.title")
+        : Texts.t("connectivity.connecting");
+
+    // Nothing behind it can be pressed or reached with the keyboard.
+    TouchArea { }
+
+    keys := FocusScope {
+        focus-on-tab-navigation: false;
+        key-pressed(event) => {
+            return accept;
+        }
+    }
+
+    VerticalLayout {
+        x: (parent.width - self.width) / 2;
+        width: min(400px, parent.width - 2 * Theme.space-5);
+        padding-top: Screen.inset-top;
+        padding-bottom: Screen.inset-bottom;
+
+        if Status.update-required: Message {
+            title: Texts.t("updateRequired.title");
+            description: Texts.t("updateRequired.description");
+
+            if Status.download-url != "": Button {
+                text: Texts.t("updateRequired.download");
+                clicked => {
+                    Status.download();
+                }
+            }
+        }
+
+        if !Status.update-required && Status.link == LinkState.blocked: Message {
+            title: Texts.t("connectivity.offline.title");
+            description: Texts.t("connectivity.offline.description");
+
+            Button {
+                text: Texts.t("connectivity.offline.retry");
+                clicked => {
+                    Status.retry();
+                }
+            }
+        }
+
+        if !Status.update-required && Status.link == LinkState.starting: Message {
+            HorizontalLayout {
+                alignment: center;
+
+                Spinner {
+                    size: 24px;
+                    accessible-role: text;
+                    accessible-label: Texts.t("connectivity.connecting");
+                }
+            }
+        }
+    }
+
+    init => {
+        keys.focus();
+    }
+}
+
+// Over the app while the connection comes back (`BP2`). What is on the page stays as it was, forms
+// included (`BP3`); nothing can be pressed or typed until the layer goes.
+export component ReconnectingLayer inherits Rectangle {
+    background: Theme.overlay;
+    accessible-role: groupbox;
+    accessible-label: Texts.t("connectivity.reconnecting.title");
+
+    TouchArea { }
+
+    keys := FocusScope {
+        focus-on-tab-navigation: false;
+        key-pressed(event) => {
+            return accept;
+        }
+    }
+
+    card := Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: min(380px, parent.width - 2 * Theme.space-5);
+        height: content.preferred-height;
+        border-radius: Theme.radius-md;
+        background: Theme.surface;
+        drop-shadow-offset-x: Theme.shadow-popover-1.x;
+        drop-shadow-offset-y: Theme.shadow-popover-1.y;
+        drop-shadow-blur: Theme.shadow-popover-1.blur;
+        drop-shadow-color: Theme.shadow-popover-1.color;
+
+        content := HorizontalLayout {
+            padding: Theme.space-5;
+            spacing: Theme.space-4;
+
+            VerticalLayout {
+                alignment: start;
+                padding-top: 2px;
+
+                Spinner {
+                    size: 20px;
+                }
+            }
+
+            VerticalLayout {
+                spacing: Theme.space-1;
+
+                AppText {
+                    text: Texts.t("connectivity.reconnecting.title");
+                    step: TextStep.item;
+                    wrap: word-wrap;
+                }
+
+                AppText {
+                    text: Texts.t("connectivity.reconnecting.description");
+                    tone: TextTone.muted;
+                    wrap: word-wrap;
+                }
+            }
+        }
+    }
+
+    init => {
+        keys.focus();
+    }
+}

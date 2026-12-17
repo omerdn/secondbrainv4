@@ -1,0 +1,206 @@
+//! A window with the account pages and the status screens against a fake server, as the app has
+//! them. Shared by the tests that need one.
+#![allow(dead_code, clippy::expect_used, clippy::unwrap_used)]
+
+use std::cell::RefCell;
+use std::rc::Rc;
+use std::time::{Duration, Instant};
+
+use client_app::Navigator;
+use client_app::account::{self, Signing};
+use client_core::api::Platform;
+use client_core::i18n::Localization;
+use client_testing::backend::Backend;
+use client_ui::account::{Account, AccountPage};
+use client_ui::shell::AppWindow;
+use client_ui::status::{LinkState, Status};
+use i_slint_backend_testing::{AccessibleRole, ElementHandle};
+use serde_json::{Value, json};
+use slint::ComponentHandle;
+use tokio::runtime::Runtime;
+
+pub(crate) struct Trial {
+    pub(crate) window: AppWindow,
+    pub(crate) navigator: Navigator,
+    pub(crate) signing: Signing,
+    pub(crate) backend: Backend,
+    /// The addresses the app gave the browser.
+    pub(crate) opened: Rc<RefCell<Vec<String>>>,
+    // Kept for the requests.
+    _runtime: Runtime,
+}
+
+pub(crate) fn user() -> Value {
+    json!({
+        "id": "0198f0a0-0000-7000-8000-000000000001", "email": "ada@example.com",
+        "username": "ada", "display_name": "ada", "avatar_url": null,
+        "timezone": "Europe/Istanbul", "locale": "tr", "date_format": "dd.mm.yyyy",
+        "created_at": "2026-12-01T00:00:00Z", "email_verified": true
+    })
+}
+
+pub(crate) fn signed_in() -> Value {
+    json!({ "user": user(), "token": "tok", "csrf_token": null, "expires_at": "2027-01-01T00:00:00Z" })
+}
+
+/// Signed out and connected, on the sign-in page.
+pub(crate) fn start() -> Rc<Trial> {
+    let trial = start_with(Platform::MacOs, |_| {});
+    trial.until(|trial| trial.link() == LinkState::Online);
+    trial
+}
+
+/// `prepare` sets the server up before the window asks it anything.
+pub(crate) fn start_with(platform: Platform, prepare: impl FnOnce(&Backend)) -> Rc<Trial> {
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(1)
+        .enable_all()
+        .build()
+        .unwrap();
+    let backend = runtime.block_on(Backend::start());
+    backend.set(
+        "GET /legal",
+        json!([
+            { "kind": "privacy", "version": 2, "title": "Gizlilik Politikası" },
+            { "kind": "kvkk", "version": 1, "title": "KVKK Aydınlatma Metni" },
+            { "kind": "terms", "version": 3, "title": "Kullanım Koşulları" }
+        ]),
+    );
+    prepare(&backend);
+    let localization = Localization::new(&["tr-TR".to_owned()]);
+    let (window, navigator) = client_app::shell(localization.current()).unwrap();
+    window
+        .window()
+        .set_size(slint::LogicalSize::new(900.0, 1400.0));
+    let signing = account::start(
+        &window,
+        &navigator,
+        &localization,
+        &runtime,
+        platform,
+        backend.origin(),
+        None,
+    )
+    .unwrap();
+    let opened = Rc::new(RefCell::new(Vec::new()));
+    let open = {
+        let opened = Rc::clone(&opened);
+        move |address: &str| opened.borrow_mut().push(address.to_owned())
+    };
+    client_app::status::start(
+        &window,
+        &signing.connection,
+        &signing.api,
+        &runtime,
+        platform,
+        "0.3.0",
+        open,
+    )
+    .unwrap();
+    window.show().unwrap();
+    let trial = Rc::new(Trial {
+        window,
+        navigator,
+        signing,
+        backend,
+        opened,
+        _runtime: runtime,
+    });
+    trial.until(|trial| trial.page() == AccountPage::Login);
+    trial
+}
+
+impl Trial {
+    pub(crate) fn page(&self) -> AccountPage {
+        self.window.global::<Account<'_>>().get_page()
+    }
+
+    pub(crate) fn link(&self) -> LinkState {
+        self.window.global::<Status<'_>>().get_link()
+    }
+
+    pub(crate) fn update_required(&self) -> bool {
+        self.window.global::<Status<'_>>().get_update_required()
+    }
+
+    /// Runs the window until `done`, at most 10 seconds.
+    #[track_caller]
+    pub(crate) fn until(self: &Rc<Self>, done: impl Fn(&Self) -> bool + 'static) {
+        let done = Rc::new(done);
+        let started = Instant::now();
+        while !done(self) {
+            assert!(
+                started.elapsed() < Duration::from_secs(10),
+                "the window did not get there"
+            );
+            // One short turn of the event loop; a quit left over from an earlier turn only makes
+            // it shorter.
+            let turn = slint::Timer::default();
+            let check = {
+                let (done, trial) = (Rc::clone(&done), Rc::clone(self));
+                move || {
+                    if done(&trial) {
+                        let _ = slint::quit_event_loop();
+                    }
+                }
+            };
+            turn.start(slint::TimerMode::Repeated, Duration::from_millis(10), check);
+            let stop = slint::Timer::default();
+            stop.start(
+                slint::TimerMode::SingleShot,
+                Duration::from_millis(200),
+                || {
+                    let _ = slint::quit_event_loop();
+                },
+            );
+            slint::run_event_loop_until_quit().unwrap();
+        }
+    }
+
+    pub(crate) fn says(&self, text: &str) -> bool {
+        ElementHandle::find_by_accessible_label(&self.window, text)
+            .any(|element| element.accessible_role() != Some(AccessibleRole::None))
+    }
+
+    pub(crate) fn field(&self, label: &str) -> ElementHandle {
+        ElementHandle::find_by_accessible_label(&self.window, label)
+            .find(|element| element.accessible_role() == Some(AccessibleRole::TextInput))
+            .unwrap_or_else(|| panic!("no field {label}"))
+    }
+
+    pub(crate) fn value(&self, label: &str) -> String {
+        self.field(label)
+            .accessible_value()
+            .unwrap_or_default()
+            .to_string()
+    }
+
+    /// Runs the window for a while.
+    pub(crate) fn pause(self: &Rc<Self>, length: Duration) {
+        let end = Instant::now() + length;
+        self.until(move |_| Instant::now() >= end);
+    }
+
+    pub(crate) fn fill(&self, label: &str, value: &str) {
+        self.field(label).set_accessible_value(value);
+    }
+
+    pub(crate) fn press(&self, label: &str) {
+        let found = ElementHandle::find_by_accessible_label(&self.window, label)
+            .find(|element| {
+                matches!(
+                    element.accessible_role(),
+                    Some(AccessibleRole::Button | AccessibleRole::Checkbox)
+                )
+            })
+            .unwrap_or_else(|| panic!("no button {label}"));
+        found.invoke_accessible_default_action();
+    }
+
+    pub(crate) fn problem(&self, label: &str) -> String {
+        self.field(label)
+            .accessible_description()
+            .unwrap_or_default()
+            .to_string()
+    }
+}

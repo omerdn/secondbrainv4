@@ -41,6 +41,11 @@ pub mod gallery {
 }
 
 /// View model of the tasks feature (`slint/features/tasks`).
+/// Whether the app can be used: the connection and the version (T8.4.4).
+pub mod status {
+    pub use crate::generated::{LinkState, Status};
+}
+
 /// Signing up and in (`slint/features/account`).
 pub mod account {
     pub use crate::generated::{Account, AccountNotice, AccountPage, AccountProblem, LegalText};

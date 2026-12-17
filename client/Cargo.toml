@@ -6,7 +6,7 @@ members = ["crates/app", "crates/core", "crates/editor", "crates/features/*", "c
 default-members = ["crates/app"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.3.0"
 edition = "2024"
 rust-version = "1.100"
 license = "UNLICENSED"
@@ -93,6 +93,7 @@ tracing = "0.1.44"
 # Without `tracing-log`: what libraries write through `log` stays out of the log file.
 tracing-subscriber = { version = "0.3.23", default-features = false, features = ["fmt", "std"] }
 uuid = { version = "1.29.3", features = ["v4", "serde"] }
+webbrowser = "1.2.8"
 
 [profile.release]
 lto = "thin"
