@@ -750,7 +750,7 @@
       "week": "Bu hafta",
       "late": "Dünden kalanlar"
     },
-    "boardHint": "Kartları sürükleyerek sütunlar arasında taşı. Klavyede J ve K ile gez; bir kartta X tamamlar, M sütun menüsünü açar.",
+    "boardHint": "Kartları sürükleyerek sütunlar arasında taşı. Kartlar arasında Tab ile gez; bir kartta X tamamlar, M sütun menüsünü açar.",
     "steps": {
       "text": "Başlık ve açıklama",
       "subtasks": "Alt adımlar",

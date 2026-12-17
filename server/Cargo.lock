@@ -4998,6 +4998,7 @@ dependencies = [
  "items",
  "kernel",
  "proptest",
+ "realtime",
  "serde",
  "serde_json",
  "sqlx",

@@ -1,0 +1,964 @@
+// The personal task board (T8.5.1, PRD `G3a`, `G6`, `G6a`, `G7`, ADR-0036). `feature-tasks` fills
+// `Board` and answers it; where a card lands is worked out in `client_core::board`.
+//
+// - Every card has the same height, so a place in a column is plain arithmetic.
+// - A column shows a fixed set of card elements; scrolling only changes which card each shows.
+//   One area per column follows the press, so a drag survives its card leaving the screen.
+// - The board is not a `Flickable` around the columns' own: Slint 1.19.1 holds each press back
+//   100 ms per `Flickable`, which turns a quick vertical swipe into a tap. Sideways swipes are ours.
+// - With the keyboard a card opens with Enter, completes with X and moves with M ("Sütuna taşı");
+//   a screen reader reaches the same menu through the card's expand action (`G7`).
+
+import { Button, ButtonKind, ButtonSize, IconButton, IconButtonSize } from "../../components/button.slint";
+import { ColorMenu } from "../../components/color-picker.slint";
+import { Anchor } from "../../components/hint.slint";
+import { ConfirmDialog, Dialog, NarrowDialog } from "../../components/layers.slint";
+import { FocusRing, Pressable, Touch } from "../../components/pressable.slint";
+import { Screen } from "../../components/screen.slint";
+import { TextField } from "../../components/text-field.slint";
+import { AppText, TextStep, TextTone } from "../../components/text.slint";
+import { TabItem, Tabs } from "../../components/toggles.slint";
+import { Icon, Icons } from "../../icons.slint";
+import { Texts } from "../../texts.slint";
+import { Colors } from "../../values.slint";
+import { Theme } from "theme.slint";
+
+export struct BoardCardRow {
+    id: string,
+    title: string,
+    // "2/5 alt adım", or "5/5 · tamam".
+    progress: string,
+    // Done steps over all, 0–1.
+    share: float,
+    done: bool,
+    late: bool,
+    // "Bugün", "3 gün geçti", "30 Ara", or "Tarih yok".
+    due: string,
+    dated: bool,
+}
+
+export struct BoardColumnRow {
+    id: string,
+    // "Gelen kutusu" for the inbox.
+    name: string,
+    inbox: bool,
+    // `#rrggbb`, or empty.
+    code: string,
+    tint: color,
+    cards: [BoardCardRow],
+}
+
+export global Board {
+    in property <[BoardColumnRow]> columns;
+    in property <bool> loading;
+    in property <bool> failed;
+    // "12 görev · 2 gecikmiş".
+    in property <string> summary;
+    // `client_core::board::Quick`, in order.
+    in property <int> quick;
+    in property <int> late;
+    // Where a dragged card would land, from Rust.
+    in property <int> drop-column: -1;
+    in property <int> drop-row: -1;
+    // The top of that place in the board, for the last bit of the card's flight.
+    in property <length> landing-y;
+    // A change was refused.
+    in property <bool> problem;
+    callback choose-quick(index: int);
+    // The pointer at `x`, `y` in the board, the board scrolled `across`, columns `place` apart.
+    callback pointer(x: length, y: length, across: length, place: length);
+    callback scrolled(column: int, y: length);
+    // The card at `column`, `row` was dropped where the pointer was; `true` when it moved.
+    callback commit(column: int, row: int) -> bool;
+    callback move-to(column: int, row: int, to: int);
+    callback step(column: int, row: int, by: int);
+    callback complete(column: int, row: int);
+    callback open(column: int, row: int);
+    callback add-column(name: string);
+    callback rename(column: int, name: string);
+    callback paint(column: int, code: string);
+    callback shift(column: int, by: int);
+    callback remove(column: int);
+    callback retry();
+}
+
+// The sizes `client_core::board::Metrics` is given.
+export global BoardMetrics {
+    out property <length> card: 104px;
+    out property <length> header: 56px;
+    out property <length> top: 12px;
+    out property <length> left: 16px;
+    out property <length> gap: 12px;
+    out property <length> edge: 56px;
+    out property <length> column: Screen.wide ? 292px : max(240px, Screen.width - 72px);
+}
+
+// What a card shows. The ring at its left completes every step (`G3a`).
+component CardFace inherits Rectangle {
+    in property <BoardCardRow> card;
+    in property <bool> lifted;
+    in property <bool> focused;
+    callback complete();
+
+    height: BoardMetrics.card - 8px;
+    border-radius: Theme.radius-lg;
+    border-width: 1px;
+    border-color: root.lifted ? Theme.primary : Theme.border;
+    background: Theme.surface;
+    drop-shadow-blur: root.lifted ? 18px : 0px;
+    drop-shadow-offset-y: root.lifted ? 6px : 0px;
+    drop-shadow-color: root.lifted ? #00000040 : transparent;
+
+    ring := Pressable {
+        x: 6px;
+        y: 8px;
+        width: 36px;
+        height: 36px;
+        radius: 18px;
+        label: Texts.fill("tasks.completeOf", [{ name: "title", value: root.card.title }]);
+        accessible-checked: root.card.done;
+        accessible-checkable: true;
+        clicked => {
+            root.complete();
+        }
+
+        Rectangle {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            width: 22px;
+            height: 22px;
+            border-radius: 11px;
+            border-width: root.card.done ? 0px : 2px;
+            border-color: root.card.late ? Theme.danger : ring.has-hover ? Theme.primary : Theme.border-strong;
+            background: root.card.done ? Theme.primary : ring.held ? Theme.primary-soft : transparent;
+
+            if root.card.done: Icon {
+                icon: Icons.confirm;
+                size: 14px;
+                color: Theme.on-primary;
+            }
+        }
+    }
+
+    VerticalLayout {
+        x: 46px;
+        width: parent.width - 46px - 14px;
+        padding-top: 12px;
+        padding-bottom: 12px;
+        spacing: 8px;
+
+        AppText {
+            text: root.card.title;
+            font-weight: 600;
+            overflow: elide;
+            accessible-role: none;
+        }
+
+        Rectangle {
+            height: 4px;
+            border-radius: 2px;
+            background: Theme.segmented-bg;
+
+            Rectangle {
+                x: 0;
+                width: parent.width * root.card.share;
+                border-radius: 2px;
+                background: Theme.primary;
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 6px;
+
+            VerticalLayout {
+                alignment: center;
+
+                Icon {
+                    icon: Icons.subtasks;
+                    size: 14px;
+                    color: root.card.done ? Theme.primary-ink : Theme.ink-muted;
+                }
+            }
+
+            AppText {
+                text: root.card.progress;
+                step: TextStep.meta;
+                tone: root.card.done ? TextTone.primary : TextTone.muted;
+                accessible-role: none;
+            }
+
+            Rectangle {
+                horizontal-stretch: 1;
+            }
+
+            Rectangle {
+                border-radius: 8px;
+                background: !root.card.dated ? transparent : root.card.late ? Theme.danger-soft : Theme.surface-2;
+                width: due.preferred-width + (root.card.dated ? 16px : 0px);
+
+                due := AppText {
+                    x: root.card.dated ? 8px : 0px;
+                    text: root.card.due;
+                    step: TextStep.meta;
+                    tone: !root.card.dated ? TextTone.subtle : root.card.late ? TextTone.danger : TextTone.normal;
+                    font-weight: root.card.dated ? 600 : 400;
+                    accessible-role: none;
+                }
+            }
+        }
+    }
+
+    FocusRing {
+        visible: root.focused;
+        radius: Theme.radius-lg;
+    }
+}
+
+// A column's head: its name (pressed, it can be renamed), its color, the arrows and delete (`G6a`).
+component ColumnHead inherits Rectangle {
+    in property <BoardColumnRow> column;
+    in property <int> index;
+    in property <bool> first-movable;
+    in property <bool> last;
+    callback paint-asked(anchor: Anchor);
+    callback delete-asked();
+
+    property <bool> renaming;
+
+    height: BoardMetrics.header;
+
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 6px;
+        spacing: 2px;
+
+        VerticalLayout {
+            alignment: center;
+
+            Rectangle {
+                width: 10px;
+                height: 10px;
+                border-radius: 5px;
+                background: root.column.code == "" ? Theme.ink-inactive : root.column.tint;
+            }
+        }
+
+        if !root.renaming: Pressable {
+            horizontal-stretch: 1;
+            enabled: !root.column.inbox;
+            label: root.column.inbox ? root.column.name : Texts.fill("board.renameNamed", [{ name: "name", value: root.column.name }]);
+            clicked => {
+                root.renaming = true;
+            }
+
+            HorizontalLayout {
+                padding-left: 8px;
+                spacing: 6px;
+
+                AppText {
+                    text: root.column.name;
+                    font-weight: 700;
+                    overflow: elide;
+                    vertical-alignment: center;
+                    accessible-role: none;
+                }
+
+                AppText {
+                    text: root.column.cards.length;
+                    tone: TextTone.muted;
+                    step: TextStep.small;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                    accessible-role: none;
+                }
+            }
+        }
+
+        if root.renaming: VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+
+            name := TextField {
+                height: 40px;
+                label: Texts.t("board.columnName");
+                hide-label: true;
+                text: root.column.name;
+                init => {
+                    self.focus();
+                    self.select-all();
+                }
+                accepted(text) => {
+                    root.renaming = false;
+                    Board.rename(root.index, text);
+                }
+                key-pressed(event) => {
+                    if event.text == Key.Escape {
+                        root.renaming = false;
+                        return accept;
+                    }
+                    return reject;
+                }
+            }
+        }
+
+        VerticalLayout {
+            alignment: center;
+
+            IconButton {
+                icon: Icons.color;
+                size: IconButtonSize.small;
+                label: Texts.fill("board.colorOf", [{ name: "name", value: root.column.name }]);
+                clicked => {
+                    root.paint-asked({
+                        x: self.absolute-position.x,
+                        y: self.absolute-position.y,
+                        width: self.width,
+                        height: self.height,
+                    });
+                }
+            }
+        }
+
+        if !root.column.inbox: VerticalLayout {
+            alignment: center;
+
+            IconButton {
+                icon: Icons.move-left;
+                size: IconButtonSize.small;
+                label: Texts.fill("board.moveLeftNamed", [{ name: "name", value: root.column.name }]);
+                disabled: root.first-movable;
+                clicked => {
+                    Board.shift(root.index, -1);
+                }
+            }
+        }
+
+        if !root.column.inbox: VerticalLayout {
+            alignment: center;
+
+            IconButton {
+                icon: Icons.move-right;
+                size: IconButtonSize.small;
+                label: Texts.fill("board.moveRightNamed", [{ name: "name", value: root.column.name }]);
+                disabled: root.last;
+                clicked => {
+                    Board.shift(root.index, 1);
+                }
+            }
+        }
+
+        if !root.column.inbox: VerticalLayout {
+            alignment: center;
+
+            // Faint but always there (`G6a`).
+            IconButton {
+                icon: Icons.delete;
+                size: IconButtonSize.small;
+                opacity: 0.6;
+                label: Texts.fill("board.deleteNamed", [{ name: "name", value: root.column.name }]);
+                clicked => {
+                    root.delete-asked();
+                }
+            }
+        }
+    }
+}
+
+component Column inherits Rectangle {
+    in property <BoardColumnRow> column;
+    in property <int> index;
+    in property <int> count;
+    // Any card on the board is in the air.
+    in property <bool> dragging;
+    // Our row that is in the air.
+    in property <int> lifted: -1;
+    // Where it would land.
+    in property <int> gap: -1;
+    // Just dropped and still flying home.
+    in property <string> hidden-id;
+    // -1 up, 1 down: the pointer is at our edge.
+    in property <int> auto;
+    callback lift(row: int, grab-x: length, grab-y: length, x: length, y: length);
+    callback drag(x: length, y: length);
+    callback drop();
+    callback cancel();
+    callback pan(dx: length);
+    callback pan-end(dx: length);
+    callback menu(row: int);
+    callback paint-asked(anchor: Anchor);
+    callback delete-asked();
+
+    width: BoardMetrics.column;
+    border-radius: Theme.radius-xl;
+    background: Theme.surface-2;
+    clip: true;
+    accessible-role: list;
+    accessible-label: root.column.name + ", " + root.column.cards.length;
+
+    Rectangle {
+        y: 0;
+        height: 3px;
+        background: root.column.code == "" ? transparent : root.column.tint;
+    }
+
+    ColumnHead {
+        y: 0;
+        column: root.column;
+        index: root.index;
+        first-movable: root.index <= 1;
+        last: root.index >= root.count - 1;
+        paint-asked(anchor) => {
+            root.paint-asked(anchor);
+        }
+        delete-asked => {
+            root.delete-asked();
+        }
+    }
+
+    if root.column.cards.length == 0 && !root.dragging: AppText {
+        y: BoardMetrics.header + 12px;
+        x: 16px;
+        width: parent.width - 32px;
+        text: Texts.t("board.emptyColumn");
+        tone: TextTone.subtle;
+        step: TextStep.small;
+        wrap: word-wrap;
+    }
+
+    flick := Flickable {
+        x: 8px;
+        y: BoardMetrics.header;
+        width: parent.width - 16px;
+        height: parent.height - BoardMetrics.header;
+        interactive: Touch.finger && !root.dragging && !area.panning;
+        content-width: self.width;
+        content-height: max(self.height, root.column.cards.length * BoardMetrics.card + 8px);
+        property <int> first: floor(-self.content-y / BoardMetrics.card);
+        property <int> shown: min(root.column.cards.length, ceil(self.height / BoardMetrics.card) + 1);
+        changed content-y => {
+            Board.scrolled(root.index, -self.content-y);
+            if root.dragging {
+                root.drag(area.absolute-position.x + area.mouse-x, area.absolute-position.y + area.mouse-y);
+            }
+        }
+
+        area := TouchArea {
+            property <int> index-row: floor(self.pressed-y / BoardMetrics.card);
+            property <bool> holding;
+            property <bool> lifted;
+            property <bool> panning;
+            property <length> start-x;
+            property <length> dx: self.absolute-position.x + self.mouse-x - self.start-x;
+
+            function lift() {
+                if self.index-row >= 0 && self.index-row < root.column.cards.length {
+                    self.lifted = true;
+                    root.lift(self.index-row, self.pressed-x, self.pressed-y - self.index-row * BoardMetrics.card, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+                }
+            }
+
+            // With the `Flickable`'s own 100 ms this makes about 250 ms of holding.
+            Timer {
+                interval: 150ms;
+                running: area.holding;
+                triggered => {
+                    area.holding = false;
+                    area.lift();
+                }
+            }
+
+            pointer-event(event) => {
+                if event.kind == PointerEventKind.down && event.button == PointerEventButton.left {
+                    self.lifted = false;
+                    self.panning = false;
+                    self.start-x = self.absolute-position.x + self.pressed-x;
+                    self.holding = Touch.finger;
+                }
+                if event.kind == PointerEventKind.up {
+                    self.holding = false;
+                    if self.lifted {
+                        root.drop();
+                    }
+                    if self.panning {
+                        root.pan-end(self.dx);
+                    }
+                }
+                if event.kind == PointerEventKind.cancel {
+                    self.holding = false;
+                    if self.lifted {
+                        self.lifted = false;
+                        root.cancel();
+                    }
+                    if self.panning {
+                        self.panning = false;
+                        root.pan-end(0px);
+                    }
+                }
+            }
+            moved => {
+                if self.lifted {
+                    root.drag(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+                } else if self.panning {
+                    root.pan(self.dx);
+                } else if Touch.finger && abs(self.dx) > 10px && abs(self.dx) > abs(self.mouse-y - self.pressed-y) {
+                    self.holding = false;
+                    self.panning = true;
+                } else if abs(self.mouse-x - self.pressed-x) + abs(self.mouse-y - self.pressed-y) > 6px {
+                    if Touch.finger {
+                        self.holding = false;
+                    } else if self.pressed {
+                        self.lift();
+                    }
+                }
+            }
+            clicked => {
+                if self.lifted || self.panning {
+                    return;
+                }
+                // A sideways flick shorter than the hold-back comes as a press and a release only.
+                if Touch.finger && abs(self.mouse-x - self.pressed-x) > 10px {
+                    root.pan-end(self.mouse-x - self.pressed-x);
+                    return;
+                }
+                if self.index-row < root.column.cards.length {
+                    Board.open(root.index, self.index-row);
+                }
+            }
+        }
+
+        for slot in flick.shown: one := Rectangle {
+            // A fixed set of elements; scrolling only changes which card each of them shows.
+            property <int> index-row: flick.first + Math.mod(slot - flick.first, flick.shown);
+            property <BoardCardRow> card: root.column.cards[self.index-row];
+            visible: self.index-row >= 0 && self.index-row < root.column.cards.length;
+            y: self.index-row * BoardMetrics.card;
+            height: BoardMetrics.card;
+            width: flick.width;
+            opacity: self.index-row == root.lifted ? 0.35 : self.card.id == root.hidden-id && self.card.id != "" ? 0 : 1;
+            accessible-role: button;
+            accessible-label: Texts.fill("board.openCard", [{ name: "title", value: self.card.title }]) + ", " + self.card.progress + ", " + self.card.due;
+            accessible-description: Texts.t("board.moveHint");
+            accessible-action-default => {
+                Board.open(root.index, self.index-row);
+            }
+            accessible-action-expand => {
+                root.menu(self.index-row);
+            }
+            forward-focus: keys;
+
+            keys := FocusScope {
+                width: 0px;
+                focus-on-click: false;
+                key-pressed(event) => {
+                    if event.modifiers.control || event.modifiers.alt || event.modifiers.meta {
+                        return reject;
+                    }
+                    if event.text == Key.Return || event.text == " " {
+                        Board.open(root.index, one.index-row);
+                        return accept;
+                    }
+                    if event.text == "x" || event.text == "X" {
+                        Board.complete(root.index, one.index-row);
+                        return accept;
+                    }
+                    if event.text == "m" || event.text == "M" || event.text == Key.Menu {
+                        root.menu(one.index-row);
+                        return accept;
+                    }
+                    return reject;
+                }
+            }
+
+            CardFace {
+                y: 0;
+                card: one.card;
+                focused: keys.has-focus;
+                complete => {
+                    Board.complete(root.index, one.index-row);
+                }
+            }
+        }
+
+        if root.gap >= 0: Rectangle {
+            y: max(0px, root.gap * BoardMetrics.card - 6px);
+            height: 3px;
+            border-radius: 2px;
+            background: Theme.primary;
+        }
+    }
+
+    Timer {
+        interval: 16ms;
+        running: root.auto != 0;
+        triggered => {
+            flick.content-y = max(flick.height - flick.content-height, min(0px, flick.content-y - root.auto * 9px));
+        }
+    }
+}
+
+// The board: the columns side by side, a column to add at the end, and the card in the air.
+export component BoardView inherits Rectangle {
+    property <bool> dragging;
+    property <int> from-column: -1;
+    property <int> from-row: -1;
+    property <BoardCardRow> card;
+    property <length> grab-x;
+    property <length> grab-y;
+    property <length> px;
+    property <length> py;
+    // The card flies home after the drop; a drag itself is never animated.
+    property <bool> fly;
+    property <length> fly-x;
+    property <float> flown;
+    property <length> place: BoardMetrics.column + BoardMetrics.gap;
+    // What the menu and the dialogs are about.
+    property <int> menu-column: -1;
+    property <int> menu-row: -1;
+    property <int> chosen-column: -1;
+    property <Anchor> paint-anchor;
+
+    animate flown {
+        duration: root.fly ? 170ms : 0ms;
+        easing: cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    function at(x: length, y: length) {
+        root.px = x - root.absolute-position.x;
+        root.py = y - root.absolute-position.y;
+        Board.pointer(root.px, root.py, -across.content-x, root.place);
+    }
+
+    function land() {
+        across.from-x = across.content-x;
+        root.dragging = false;
+        root.from-row = -1;
+        root.from-column = -1;
+    }
+
+    pure function mix(a: length, b: length) -> length {
+        return a + (b - a) * root.flown;
+    }
+
+    changed flown => {
+        if root.flown >= 1 {
+            root.fly = false;
+        }
+    }
+
+    across := Flickable {
+        // The wheel and the trackpad still scroll it; fingers go through the columns' own areas.
+        interactive: false;
+        property <length> from-x;
+        property <bool> snap;
+        animate content-x {
+            duration: across.snap ? 240ms : 0ms;
+            easing: cubic-bezier(0.2, 0.8, 0.2, 1);
+        }
+        function to(x: length) {
+            self.content-x = max(self.width - self.content-width, min(0px, x));
+        }
+        content-width: max(self.width, BoardMetrics.left * 2 + (Board.columns.length + 1) * root.place);
+        content-height: self.height;
+        changed content-x => {
+            if root.dragging {
+                Board.pointer(root.px, root.py, -self.content-x, root.place);
+            }
+        }
+
+        for column[i] in Board.columns: Column {
+            x: BoardMetrics.left + i * root.place;
+            y: BoardMetrics.top;
+            height: across.height - 2 * BoardMetrics.top;
+            column: column;
+            index: i;
+            count: Board.columns.length;
+            dragging: root.dragging;
+            lifted: root.from-column == i ? root.from-row : -1;
+            gap: root.dragging && Board.drop-column == i ? Board.drop-row : -1;
+            hidden-id: root.fly ? root.card.id : "";
+            auto: !root.dragging || Board.drop-column != i ? 0 : root.py < BoardMetrics.top + BoardMetrics.header + BoardMetrics.edge ? -1 : root.py > root.height - BoardMetrics.top - BoardMetrics.edge ? 1 : 0;
+            lift(row, gx, gy, x, y) => {
+                root.fly = false;
+                root.flown = 0;
+                across.snap = false;
+                root.card = column.cards[row];
+                root.grab-x = gx;
+                root.grab-y = gy;
+                root.from-column = i;
+                root.from-row = row;
+                root.dragging = true;
+                root.at(x, y);
+            }
+            drag(x, y) => {
+                root.at(x, y);
+            }
+            drop => {
+                root.fly-x = BoardMetrics.left + Board.drop-column * root.place + across.content-x + 8px;
+                Board.commit(root.from-column, root.from-row);
+                root.fly = true;
+                root.flown = 1;
+                root.land();
+            }
+            cancel => {
+                root.land();
+            }
+            pan(dx) => {
+                across.snap = false;
+                across.to(across.from-x + dx);
+            }
+            pan-end(dx) => {
+                // Comes to rest with a column at the left edge; a clear pull goes at least one on.
+                across.snap = true;
+                across.from-x = max(across.width - across.content-width, min(0px, -root.place * (dx < -30px ? ceil((-across.from-x - dx) / root.place) : dx > 30px ? floor((-across.from-x - dx) / root.place) : round(-across.from-x / root.place))));
+                across.to(across.from-x);
+            }
+            menu(row) => {
+                root.menu-column = i;
+                root.menu-row = row;
+                mover.show();
+            }
+            paint-asked(anchor) => {
+                root.chosen-column = i;
+                root.paint-anchor = anchor;
+                painter.show();
+            }
+            delete-asked => {
+                root.chosen-column = i;
+                deleting.show();
+            }
+        }
+
+        // A new column at the end.
+        Rectangle {
+            x: BoardMetrics.left + Board.columns.length * root.place;
+            y: BoardMetrics.top;
+            width: BoardMetrics.column;
+            height: adding.preferred-height;
+
+            adding := VerticalLayout {
+                spacing: Theme.space-2;
+
+                new-name := TextField {
+                    height: 48px;
+                    label: Texts.t("board.newColumn");
+                    hide-label: true;
+                    placeholder: Texts.t("board.newColumn");
+                    icon: Icons.add;
+                    accepted(text) => {
+                        Board.add-column(text);
+                        self.text = "";
+                    }
+                }
+
+                Button {
+                    text: Texts.t("board.addColumn");
+                    kind: ButtonKind.secondary;
+                    size: ButtonSize.small;
+                    icon: Icons.add;
+                    disabled: new-name.text == "";
+                    clicked => {
+                        Board.add-column(new-name.text);
+                        new-name.text = "";
+                    }
+                }
+            }
+        }
+    }
+
+    // At the left or right edge the board itself moves.
+    property <int> auto-x: !root.dragging ? 0 : root.px < 36px ? -1 : root.px > root.width - 36px ? 1 : 0;
+    Timer {
+        interval: 16ms;
+        running: root.auto-x != 0;
+        triggered => {
+            across.content-x = max(across.width - across.content-width, min(0px, across.content-x - root.auto-x * 8px));
+        }
+    }
+
+    if root.dragging || root.fly: CardFace {
+        x: root.mix(root.px - root.grab-x, root.fly-x);
+        y: root.mix(root.py - root.grab-y, Board.landing-y);
+        width: BoardMetrics.column - 16px;
+        card: root.card;
+        lifted: true;
+    }
+
+    // "Sütuna taşı": the way to move without dragging (`G7`, `UX1`).
+    mover := Dialog {
+        title: Texts.t("board.moveToColumn");
+        subtitle: root.menu-column >= 0 && root.menu-row >= 0 ? Board.columns[root.menu-column].cards[root.menu-row].title : "";
+        narrow: NarrowDialog.sheet;
+        dialog-width: 420px;
+        cancel: Texts.t("board.cancel");
+
+        VerticalLayout {
+            spacing: Theme.space-2;
+
+            HorizontalLayout {
+                spacing: Theme.space-2;
+
+                Button {
+                    text: Texts.t("board.up");
+                    kind: ButtonKind.secondary;
+                    size: ButtonSize.small;
+                    icon: Icons.move-up;
+                    disabled: root.menu-row <= 0;
+                    clicked => {
+                        Board.step(root.menu-column, root.menu-row, -1);
+                        mover.dismiss();
+                    }
+                }
+
+                Button {
+                    text: Texts.t("board.down");
+                    kind: ButtonKind.secondary;
+                    size: ButtonSize.small;
+                    icon: Icons.move-down;
+                    disabled: root.menu-column < 0 || root.menu-row >= Board.columns[root.menu-column].cards.length - 1;
+                    clicked => {
+                        Board.step(root.menu-column, root.menu-row, 1);
+                        mover.dismiss();
+                    }
+                }
+            }
+
+            for column[i] in Board.columns: Button {
+                text: column.name;
+                kind: i == root.menu-column ? ButtonKind.primary : ButtonKind.secondary;
+                size: ButtonSize.dense;
+                clicked => {
+                    if i != root.menu-column {
+                        Board.move-to(root.menu-column, root.menu-row, i);
+                    }
+                    mover.dismiss();
+                }
+            }
+        }
+    }
+
+    painter := ColorMenu {
+        label: root.chosen-column >= 0 ? Texts.fill("board.colorOf", [{ name: "name", value: Board.columns[root.chosen-column].name }]) : "";
+        colors: Colors.for-tags;
+        chosen: root.chosen-column >= 0 ? Board.columns[root.chosen-column].code : "";
+        anchor: root.paint-anchor;
+        selected(code) => {
+            Board.paint(root.chosen-column, code);
+        }
+    }
+
+    deleting := ConfirmDialog {
+        title: Texts.t("board.deleteColumn");
+        message: root.chosen-column >= 0 ? Texts.fill("board.deleteConfirm", [{ name: "name", value: Board.columns[root.chosen-column].name }]) : "";
+        cancel: Texts.t("board.cancel");
+        action: Texts.t("board.deleteColumn");
+        confirmed => {
+            self.close();
+            Board.remove(root.chosen-column);
+        }
+    }
+}
+
+// The Görevler screen: its title, the quick filters, the board and how to move cards.
+export component BoardScreen inherits VerticalLayout {
+    // A narrow screen names it in its top row.
+    in property <bool> titled: true;
+
+    spacing: Theme.space-3;
+
+    HorizontalLayout {
+        spacing: Theme.space-3;
+
+        VerticalLayout {
+            alignment: start;
+
+            if root.titled: AppText {
+                text: Texts.t("nav.tasks");
+                step: TextStep.page;
+                accessible-role: none;
+            }
+
+            AppText {
+                text: Board.summary;
+                step: TextStep.small;
+                tone: TextTone.muted;
+            }
+        }
+    }
+
+    HorizontalLayout {
+        alignment: start;
+
+        Tabs {
+            label: Texts.t("tasks.filters.label");
+            items: [
+                { text: Texts.t("tasks.filters.all") },
+                { text: Texts.t("tasks.filters.today") },
+                { text: Texts.t("tasks.filters.week") },
+                { text: Board.late > 0 ? Texts.t("tasks.filters.late") + " · " + Board.late : Texts.t("tasks.filters.late") },
+            ];
+            current: Board.quick;
+            selected(index) => {
+                Board.choose-quick(index);
+            }
+        }
+    }
+
+    if Board.problem: AppText {
+        text: Texts.t("board.failed");
+        tone: TextTone.danger;
+        wrap: word-wrap;
+    }
+
+    if Board.loading && Board.columns.length == 0: AppText {
+        text: Texts.t("common.loading");
+        tone: TextTone.muted;
+    }
+
+    if Board.failed && Board.columns.length == 0: HorizontalLayout {
+        alignment: start;
+        spacing: Theme.space-3;
+
+        AppText {
+            text: Texts.t("board.loadFailed");
+            tone: TextTone.danger;
+            vertical-alignment: center;
+        }
+
+        Button {
+            text: Texts.t("items.detail.retry");
+            kind: ButtonKind.secondary;
+            size: ButtonSize.small;
+            icon: Icons.retry;
+            clicked => {
+                Board.retry();
+            }
+        }
+    }
+
+    BoardView {
+        vertical-stretch: 1;
+        min-height: 320px;
+    }
+
+    HorizontalLayout {
+        spacing: Theme.space-2;
+
+        VerticalLayout {
+            alignment: center;
+
+            Icon {
+                icon: Icons.drag-move;
+                size: 16px;
+                color: Theme.ink-subtle;
+            }
+        }
+
+        AppText {
+            text: Texts.t("tasks.boardHint");
+            step: TextStep.meta;
+            tone: TextTone.subtle;
+            wrap: word-wrap;
+            horizontal-stretch: 1;
+        }
+    }
+}

@@ -416,7 +416,7 @@ On the web TipTap and `y-websocket`; on mobile 10tap inside a WebView, with the 
 
 ### 10.1 The `/ws` channel
 - Every client has one WS connection. When it connects, the server sends its clock and the client calculates the difference to its own (for Work Session).
-- The server pushes events such as `item.changed {id, kind}`, `notification.new`, `session.timer` to the client. The client invalidates the related queries with these events and refreshes the data. **Data is not carried over WS; WS only says "this changed"** (the Work Session timer state is the exception).
+- The server pushes events such as `item.changed {id, kind}`, `board.changed` (only to the board's owner: a column or a card moved on another device), `notification.new`, `session.timer` to the client. The client invalidates the related queries with these events and refreshes the data. **Data is not carried over WS; WS only says "this changed"** (the Work Session timer state is the exception).
 - When several server instances run, events spread between them through Postgres `LISTEN/NOTIFY`.
 
 ### 10.2 Connection layer (client)

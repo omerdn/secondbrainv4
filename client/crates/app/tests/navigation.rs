@@ -176,7 +176,7 @@ fn what_is_open_stays_when_the_window_changes_width() {
     navigator.open(Screen::Tasks);
     navigator.show_detail(Uuid::parse_str(ID).unwrap());
     settle();
-    let row = ui::element(&window, "Görev 1");
+    let row = ui::element(&window, "Hızlı filtreler");
     for shape in [Shape::Narrow, Shape::Wide, Shape::Narrow] {
         ui::set_shape(&window, shape);
         settle();

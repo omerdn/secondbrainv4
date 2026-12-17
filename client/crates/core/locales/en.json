@@ -750,7 +750,7 @@
       "week": "This week",
       "late": "Left behind"
     },
-    "boardHint": "Drag cards to move them between columns. J and K move between cards; on a card, X completes it and M opens the column menu.",
+    "boardHint": "Drag cards to move them between columns. Tab moves between cards; on a card, X completes it and M opens the column menu.",
     "steps": {
       "text": "Title and description",
       "subtasks": "Subtasks",

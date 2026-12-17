@@ -1531,8 +1531,13 @@ dependencies = [
 name = "feature-tasks"
 version = "0.3.0"
 dependencies = [
+ "chrono",
+ "client-core",
  "client-ui",
+ "serde_json",
  "slint",
+ "tracing",
+ "uuid",
 ]
 
 [[package]]

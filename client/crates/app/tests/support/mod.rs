@@ -4,6 +4,7 @@
 
 use std::cell::RefCell;
 use std::rc::Rc;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use client_app::Navigator;
@@ -38,6 +39,7 @@ pub(crate) struct Trial {
     pub(crate) filter: client_core::tags::TagFilter,
     _tags: feature_tags::TagsPanel<AppWindow>,
     _search: feature_search::SearchPanel<AppWindow>,
+    _tasks: feature_tasks::TasksPanel<AppWindow>,
     // Kept for the requests.
     _runtime: Runtime,
 }
@@ -98,6 +100,7 @@ pub(crate) fn start_with(platform: Platform, prepare: impl FnOnce(&Backend)) -> 
     // Nobody has tags unless a test gives them.
     backend.set("GET /tags", json!([]));
     backend.set("GET /teams", json!([]));
+    backend.set("GET /board", json!({ "columns": [] }));
     prepare(&backend);
     let localization = Localization::new(&["tr-TR".to_owned()]);
     let (window, navigator) = client_app::shell(localization.current()).unwrap();
@@ -161,6 +164,14 @@ pub(crate) fn start_with(platform: Platform, prepare: impl FnOnce(&Backend)) -> 
         preferences.clone(),
         &tags,
     );
+    let tasks = client_app::tasks::start(
+        &window,
+        &navigator,
+        &signing,
+        filter.clone(),
+        client_ui::toasts::Toasts::new(&window),
+        Arc::new(client_core::clock::SystemClock),
+    );
     window.show().unwrap();
     let trial = Rc::new(Trial {
         window,
@@ -175,6 +186,7 @@ pub(crate) fn start_with(platform: Platform, prepare: impl FnOnce(&Backend)) -> 
         filter,
         _tags: tags,
         _search: search,
+        _tasks: tasks,
         _runtime: runtime,
     });
     trial.until(|trial| trial.page() == AccountPage::Login);

@@ -49,11 +49,13 @@ pub struct TasksService {
     pub(crate) clock: SharedClock,
     pub(crate) permissions: PermissionService<ItemsAccessContext>,
     pub(crate) items: ItemsService,
+    /// Where `board.changed` goes (T8.5.1).
+    pub(crate) notifier: realtime::Notifier,
 }
 
 impl TasksService {
     #[must_use]
-    pub const fn new(
+    pub fn new(
         pool: PgPool,
         clock: SharedClock,
         permissions: PermissionService<ItemsAccessContext>,
@@ -64,7 +66,15 @@ impl TasksService {
             clock,
             permissions,
             items,
+            notifier: realtime::Notifier::default(),
         }
+    }
+
+    /// Replaces where `board.changed` goes; the default is the app's notification channel.
+    #[must_use]
+    pub fn with_notifier(mut self, notifier: realtime::Notifier) -> Self {
+        self.notifier = notifier;
+        self
     }
 
     /// Creates a personal task with its item and at least one subtask (G2), in one transaction.

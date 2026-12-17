@@ -497,3 +497,95 @@ async fn concurrent_creates_all_reach_the_inbox() {
     let board = w.tasks.board(w.owner).await.unwrap();
     assert_eq!(board.columns[0].cards.len(), 4);
 }
+
+/// T8.5.1: a board change reaches the owner's other devices as `board.changed`, and nobody else
+/// (a board is personal: G6); reading the board sends nothing.
+#[tokio::test]
+async fn board_changes_reach_only_the_owner() {
+    use std::time::Duration;
+
+    use identity::{SessionId, UserId};
+    use realtime::{Bridge, Channel, Hub, Notifier, ServerMessage};
+    use tokio::sync::mpsc::Receiver;
+
+    async fn next(rx: &mut Receiver<ServerMessage>) -> Option<ServerMessage> {
+        tokio::time::timeout(Duration::from_millis(1500), rx.recv())
+            .await
+            .ok()
+            .flatten()
+    }
+
+    let world = World::new().await;
+    let tasks = world
+        .tasks
+        .clone()
+        .with_notifier(Notifier::new(world.db.schema()));
+    let task = world.task("Rapor").await;
+    let member = world.share(task).await;
+
+    let hub = Hub::new();
+    let bridge = Bridge::start(world.db.pool(), world.db.schema(), hub.clone())
+        .await
+        .unwrap();
+    let inbox = |user| {
+        let connection = hub.connect(UserId::from_uuid(user), SessionId::new());
+        hub.subscribe(connection.id, Channel::User(UserId::from_uuid(user)));
+        connection.outbox
+    };
+    let (mut owner_rx, mut member_rx) = (inbox(world.owner), inbox(member));
+    let changed = |message: Option<ServerMessage>| {
+        matches!(message, Some(ServerMessage::Event { event, .. })
+            if event.name == tasks::BOARD_CHANGED_EVENT && event.data == serde_json::json!({}))
+    };
+
+    tasks.board(world.owner).await.unwrap();
+    assert_eq!(next(&mut owner_rx).await, None, "reading changes nothing");
+
+    let board = tasks
+        .create_column(
+            world.owner,
+            CreateBoardColumnRequest {
+                name: "Doing".into(),
+            },
+        )
+        .await
+        .unwrap();
+    assert!(changed(next(&mut owner_rx).await), "a new column");
+    let doing = board.columns[1].id;
+
+    tasks
+        .move_card(
+            world.owner,
+            task,
+            MoveBoardTaskRequest {
+                column_id: doing,
+                after_task_id: None,
+            },
+        )
+        .await
+        .unwrap();
+    assert!(changed(next(&mut owner_rx).await), "a moved card");
+
+    tasks
+        .update_column(
+            world.owner,
+            doing,
+            UpdateBoardColumnRequest {
+                name: Some("Now".into()),
+                ..UpdateBoardColumnRequest::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert!(changed(next(&mut owner_rx).await), "a renamed column");
+
+    tasks.delete_column(world.owner, doing).await.unwrap();
+    assert!(changed(next(&mut owner_rx).await), "a deleted column");
+
+    // A refused change sends nothing.
+    let _ = tasks.delete_column(world.owner, doing).await.unwrap_err();
+    assert_eq!(next(&mut owner_rx).await, None);
+    // The member who sees the task never hears of the owner's board.
+    assert_eq!(next(&mut member_rx).await, None);
+    bridge.stop().await;
+}

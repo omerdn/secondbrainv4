@@ -15,6 +15,7 @@ pub mod sharing;
 pub mod status;
 pub mod system_bars;
 pub mod tags;
+pub mod tasks;
 pub mod text_size;
 mod texts;
 mod theme;
@@ -30,7 +31,6 @@ use client_platform::folders::Folders;
 use client_platform::logs;
 use client_platform::session::TokenStore;
 use client_ui::shell::AppWindow;
-use client_ui::tasks::TasksModel;
 use slint::ComponentHandle;
 
 pub use navigation::Navigator;
@@ -103,7 +103,16 @@ fn open(folders: Option<Folders>) -> Result<(), slint::PlatformError> {
         &signing.connection,
         sharing,
     )?;
-    let tags = tags::start(&window, &signing, preferences.clone(), TagFilter::default());
+    let filter = TagFilter::default();
+    let tags = tags::start(&window, &signing, preferences.clone(), filter.clone());
+    let _tasks = tasks::start(
+        &window,
+        &navigator,
+        &signing,
+        filter,
+        client_ui::toasts::Toasts::new(&window),
+        Arc::new(SystemClock),
+    );
     let _search = search::start(
         &window,
         &navigator,
@@ -140,6 +149,5 @@ pub fn shell(locale: Locale) -> Result<(AppWindow, Navigator), slint::PlatformEr
     texts::connect(&window, locale);
     values::connect(&window, Arc::new(SystemClock));
     window.set_version(client_core::VERSION.into());
-    feature_tasks::attach(&window.global::<TasksModel<'_>>());
     Ok((window, navigator))
 }

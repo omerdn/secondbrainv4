@@ -25,6 +25,9 @@ pub enum Topic {
     /// Work sessions and invitations to them. `session.timer` is not here: it carries the timer
     /// itself (ARCHITECTURE §10.1), so the sessions feature takes it from the connection.
     Sessions,
+    /// The user's own task board: its columns and where the cards are (`G6`). A change to a task
+    /// refreshes it through [`Topic::Items`].
+    Board,
     /// The tags the user sees and their order. No event says they changed: only the user's own
     /// changes and a reconnect refresh them.
     Tags,
@@ -57,6 +60,7 @@ pub(super) fn topics_of(event: &Event) -> Vec<Topic> {
         },
         "notification.new" | "notification.updated" => vec![Topic::Notifications],
         "session.invitation" => vec![Topic::Sessions],
+        "board.changed" => vec![Topic::Board],
         _ => Vec::new(),
     }
 }
@@ -158,6 +162,7 @@ mod tests {
             assert_eq!(topics(name, json!({ "id": id })), [Topic::Notifications]);
         }
         assert_eq!(topics("session.invitation", json!({})), [Topic::Sessions]);
+        assert_eq!(topics("board.changed", json!({})), [Topic::Board]);
     }
 
     #[test]
