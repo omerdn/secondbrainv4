@@ -43,7 +43,21 @@ pub struct Signing {
     pub api: Api,
     pub connection: Connection,
     pub localization: Localization,
+    shared: Rc<Shared>,
 }
+
+impl Signing {
+    /// Runs `start` with every user who signs in, and now if someone already has.
+    pub fn when_entered(&self, start: impl Fn(&CurrentUser) + 'static) {
+        if let Some(user) = self.shared.user.borrow().as_ref() {
+            start(user);
+        }
+        self.shared.entered.borrow_mut().push(Box::new(start));
+    }
+}
+
+/// What starts with a user, besides what is here.
+type Starter = Box<dyn Fn(&CurrentUser)>;
 
 struct Shared {
     window: slint::Weak<AppWindow>,
@@ -52,6 +66,9 @@ struct Shared {
     store: Store,
     /// The user's own live channel while signed in.
     watch: RefCell<Option<Watch>>,
+    /// The last user who signed in.
+    user: RefCell<Option<CurrentUser>>,
+    entered: RefCell<Vec<Starter>>,
 }
 
 impl Shared {
@@ -69,6 +86,10 @@ impl Shared {
             if let Err(error) = crate::navigation::follow_unread(&window, &self.store) {
                 tracing::error!(%error, "the unread count cannot be followed");
             }
+        }
+        *self.user.borrow_mut() = Some(user.clone());
+        for start in self.entered.borrow().iter() {
+            start(user);
         }
     }
 }
@@ -102,7 +123,10 @@ pub fn start(
         connection: connection.clone(),
         store: store.clone(),
         watch: RefCell::default(),
+        user: RefCell::default(),
+        entered: RefCell::default(),
     });
+    let kept = Rc::clone(&shared);
 
     let home_session = session.clone();
     let signed_in = {
@@ -216,6 +240,7 @@ pub fn start(
         api,
         connection,
         localization: localization.clone(),
+        shared: kept,
     })
 }
 

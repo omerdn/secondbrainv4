@@ -13,6 +13,7 @@ pub mod preferences;
 pub mod route;
 pub mod session;
 pub mod state;
+pub mod tags;
 pub mod theme;
 pub mod version;
 

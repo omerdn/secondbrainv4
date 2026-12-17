@@ -256,8 +256,9 @@ pub fn against_reading_order(window: &impl ComponentHandle, order: &[String]) ->
 const CHANNEL_TOLERANCE: u8 = 24;
 /// The same on the edge of a letter or a shape, where every version of the system smooths a little
 /// differently. Only for a few pixels, at most one in [`EDGES_PER_ROUGH_ONE`]: a changed colour
-/// touches all of them.
-const EDGE_TOLERANCE: u8 = 64;
+/// touches all of them. A corner pixel of a letter may differ by half the range (the "E" of a heading
+/// between the macOS of CI and a newer one).
+const EDGE_TOLERANCE: u8 = 128;
 const EDGES_PER_ROUGH_ONE: usize = 100;
 
 /// Compares the window with the reference pictures `tests/screenshots/<name>-<look>-<shape>.png`, in

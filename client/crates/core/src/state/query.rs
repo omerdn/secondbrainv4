@@ -25,6 +25,9 @@ pub enum Topic {
     /// Work sessions and invitations to them. `session.timer` is not here: it carries the timer
     /// itself (ARCHITECTURE §10.1), so the sessions feature takes it from the connection.
     Sessions,
+    /// The tags the user sees and their order. No event says they changed: only the user's own
+    /// changes and a reconnect refresh them.
+    Tags,
 }
 
 impl Topic {

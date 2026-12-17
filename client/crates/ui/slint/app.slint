@@ -18,11 +18,13 @@ import { ExportState, ModuleRow, Settings, SettingsNote, SettingsProblem, Settin
 import { Detail, DetailBody, DetailNote } from "shell/detail.slint";
 import { ActivityRow, LinkRow, MemberRow, PendingRow, ReasonRow, Sharing, SharingNote, SharingWindow, WarnedObject, Warning } from "features/sharing/sharing.slint";
 import { ConfirmDialog } from "components/layers.slint";
+import { TagNote, TagProblem, TagRow, Tags, TagStrip, TagsScreen } from "features/tags/tags.slint";
 
 export { Account, AccountNotice, AccountPage, AccountProblem, LegalText }
 export { LinkState, Status }
 export { ExportState, ModuleRow, Settings, SettingsNote, SettingsProblem, SharedRow }
 export { Detail, DetailNote }
+export { TagNote, TagProblem, TagRow, Tags }
 export { ActivityRow, LinkRow, MemberRow, PendingRow, ReasonRow, Sharing, SharingNote, WarnedObject, Warning }
 export { Appearance, Look, Navigation, TasksModel, Texts, Toasts, ToastRow, ToastTone }
 export { Choice, Choices, Colors, Dates, Day, MaskedDay, Swatch, TimeOfDay, Times, TypedHour }
@@ -107,40 +109,67 @@ export component AppWindow inherits Window {
                 }
             }
 
-            VerticalLayout {
-                if root.wide: TopBar {
-                    height: max(Theme.topbar-h, Theme.leading-body + 24px) + root.safe-area-insets.top;
-                }
+            // The strip lies over the edge of the top bar on a wide screen (`E5`).
+            Rectangle {
+                horizontal-stretch: 1;
 
-                if !root.wide: NarrowTop {
-                    inset: root.safe-area-insets.top;
-                }
+                column := VerticalLayout {
+                    x: 0px;
+                    y: 0px;
+                    width: 100%;
+                    height: 100%;
+                    if root.wide: TopBar {
+                        height: max(Theme.topbar-h, Theme.leading-body + 24px) + root.safe-area-insets.top;
+                    }
 
-                // One element in every width, so what is on the page stays when the window changes.
-                Rectangle {
-                    vertical-stretch: 1;
+                    if !root.wide: NarrowTop {
+                        inset: root.safe-area-insets.top;
+                    }
 
-                    VerticalLayout {
-                        padding: root.wide ? Theme.space-6 : Theme.space-4;
-                        padding-right: (root.wide ? Theme.space-6 : Theme.space-4) + root.safe-area-insets.right;
+                    if !root.wide: TagStrip {
+                        boxed: false;
+                    }
 
-                        if Navigation.screen == "tasks": TasksScreen {
-                            vertical-stretch: 1;
+                    // One element in every width, so what is on the page stays when the window changes.
+                    Rectangle {
+                        vertical-stretch: 1;
+
+                        VerticalLayout {
+                            padding: root.wide ? Theme.space-6 : Theme.space-4;
+                            // Room for the lower half of the strip.
+                            padding-top: root.wide && Tags.rows.length > 0 ? Theme.space-8 + Theme.space-2 : root.wide ? Theme.space-6 : Theme.space-4;
+                            padding-right: (root.wide ? Theme.space-6 : Theme.space-4) + root.safe-area-insets.right;
+
+                            if Navigation.screen == "tasks": TasksScreen {
+                                vertical-stretch: 1;
+                            }
+
+                            if Navigation.screen == "tags": TagsScreen {
+                                titled: root.wide;
+                                vertical-stretch: 1;
+                            }
+
+                            if Navigation.screen != "tasks" && Navigation.screen != "tags": Coming {
+                                titled: root.wide;
+                                vertical-stretch: 1;
+                            }
                         }
+                    }
 
-                        if Navigation.screen != "tasks": Coming {
-                            titled: root.wide;
-                            vertical-stretch: 1;
+                    if !root.wide: BottomTabs {
+                        inset: root.safe-area-insets.bottom;
+                        more-open: drawer.is-open;
+                        more => {
+                            drawer.show();
                         }
                     }
                 }
 
-                if !root.wide: BottomTabs {
-                    inset: root.safe-area-insets.bottom;
-                    more-open: drawer.is-open;
-                    more => {
-                        drawer.show();
-                    }
+                if root.wide: TagStrip {
+                    boxed: true;
+                    width: min(self.preferred-width, parent.width - 2 * Theme.space-6);
+                    x: (parent.width - self.width) / 2;
+                    y: max(Theme.topbar-h, Theme.leading-body + 24px) + root.safe-area-insets.top - self.height / 2;
                 }
             }
         }

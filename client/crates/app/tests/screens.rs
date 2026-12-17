@@ -142,3 +142,66 @@ fn the_detail_looks_as_agreed() {
         .set_detail("0198f0a0-0000-7000-8000-0000000000a1".into());
     ui::assert_screenshots(&window, env!("CARGO_MANIFEST_DIR"), "detail");
 }
+
+/// `E3`–`E6`: the strip over the edge of the top bar on a wide screen and under the top row on a
+/// narrow one, with a tag selected; the Tags screen behind it (T8.4.8).
+#[test]
+fn tags_look_as_agreed() {
+    use client_ui::shell::Navigation;
+    use client_ui::tags::{TagRow, Tags};
+    use slint::{Color, ComponentHandle, ModelRc, VecModel};
+
+    ui::start();
+    let window = client_app::window(Locale::default()).unwrap();
+    let row = |id: &str, name: &str, team: bool, code: &str, color: Color, selected: bool| TagRow {
+        id: id.into(),
+        name: name.into(),
+        team,
+        team_name: if team { "Ev halkı".into() } else { "".into() },
+        color,
+        code: code.into(),
+        selected,
+        own: !team,
+        first: id == "1",
+        last: id == "4",
+    };
+    let rows = vec![
+        row(
+            "1",
+            "okuma",
+            false,
+            "#3b82f6",
+            Color::from_rgb_u8(0x3b, 0x82, 0xf6),
+            true,
+        ),
+        row(
+            "2",
+            "spor",
+            false,
+            "",
+            Color::from_argb_u8(0, 0, 0, 0),
+            false,
+        ),
+        row(
+            "3",
+            "ev",
+            true,
+            "#16a34a",
+            Color::from_rgb_u8(0x16, 0xa3, 0x4a),
+            false,
+        ),
+        row(
+            "4",
+            "iş",
+            false,
+            "#ef4444",
+            Color::from_rgb_u8(0xef, 0x44, 0x44),
+            false,
+        ),
+    ];
+    let tags = window.global::<Tags<'_>>();
+    tags.set_rows(ModelRc::new(VecModel::from(rows)));
+    tags.set_filtering(true);
+    window.global::<Navigation<'_>>().set_screen("tags".into());
+    ui::assert_screenshots(&window, env!("CARGO_MANIFEST_DIR"), "tags");
+}

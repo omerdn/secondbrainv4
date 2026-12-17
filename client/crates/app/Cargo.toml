@@ -30,6 +30,7 @@ client-ui.workspace = true
 feature-account.workspace = true
 feature-settings.workspace = true
 feature-sharing.workspace = true
+feature-tags.workspace = true
 feature-tasks.workspace = true
 # Slint has no public way yet to read the system's text size (`text_size.rs`) or to pass on its wish
 # for less motion (`motion.rs`).

@@ -113,7 +113,8 @@
     "failed": "Could not apply the tag filter. It will retry.",
     "truncated": "Too many items; only the first 5000 are filtered.",
     "active": "Tag filter on",
-    "noMatch": "Nothing here carries the chosen tags"
+    "noMatch": "Nothing here carries the chosen tags",
+    "tooMany": "You can filter by at most 50 tags. Unselect one first."
   },
   "links": {
     "title": "Linked",
@@ -184,7 +185,10 @@
     "dragOf": "Drag {{name}}",
     "dragHint": "Drag to change its place. On a keyboard, use the up and down buttons.",
     "moveUpOf": "Move {{name}} up",
-    "moveDownOf": "Move {{name}} down"
+    "moveDownOf": "Move {{name}} down",
+    "deleteMessage": "{{name}} comes off every object you put it on. This cannot be undone.",
+    "teamManaged": "Managed in the team settings",
+    "orderHint": "The strip follows this order. Move tags up or down with the arrows."
   },
   "archive": {
     "restore": "Restore",

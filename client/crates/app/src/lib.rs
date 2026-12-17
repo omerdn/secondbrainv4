@@ -13,6 +13,7 @@ pub mod settings;
 pub mod sharing;
 pub mod status;
 pub mod system_bars;
+pub mod tags;
 pub mod text_size;
 mod texts;
 mod theme;
@@ -23,6 +24,7 @@ use std::sync::Arc;
 use client_core::clock::SystemClock;
 use client_core::i18n::{Locale, Localization};
 use client_core::preferences::DevicePreferences;
+use client_core::tags::TagFilter;
 use client_platform::folders::Folders;
 use client_platform::logs;
 use client_platform::session::TokenStore;
@@ -100,6 +102,7 @@ fn open(folders: Option<Folders>) -> Result<(), slint::PlatformError> {
         &signing.connection,
         sharing,
     )?;
+    let _tags = tags::start(&window, &signing, preferences.clone(), TagFilter::default());
     // The system's news about the network and waking up (`BP5`).
     client_platform::system::follow(&signing.connection);
     // An address given at the start, until the systems hand links over (T8.8.1, T8.8.6).
