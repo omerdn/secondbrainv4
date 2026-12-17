@@ -242,10 +242,13 @@ fn e6_tags_are_suggested_and_join_the_filter() {
     ui::type_text(&trial.window, "oku");
     trial.until(|trial| search_of(trial).get_state() == SearchState::Done);
     assert_eq!(names(&search_of(&trial).get_tags()), ["okuma", "okul"]);
-    assert_eq!(
-        search_of(&trial).get_tags().row_data(1).unwrap().team_name,
-        "Ev halkı"
-    );
+    // The team's name may come after the results.
+    trial.until(|trial| {
+        search_of(trial)
+            .get_tags()
+            .row_data(1)
+            .is_some_and(|tag| tag.team_name == "Ev halkı")
+    });
     assert!(trial.says("Etiketle süz"));
 
     // The first row is the first tag; Enter adds it to the strip's filter and the box stays open.
