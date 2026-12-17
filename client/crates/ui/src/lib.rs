@@ -70,7 +70,7 @@ pub mod account {
 }
 
 pub mod search {
-    pub use crate::generated::{CommandRow, FoundRow, Search, SearchState};
+    pub use crate::generated::{CommandRow, FoundRow, Search, SearchState, TagChoice};
 }
 
 pub mod tags {

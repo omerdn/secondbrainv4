@@ -210,12 +210,24 @@ fn tags_look_as_agreed() {
 /// screen on a narrow one (T8.4.9).
 #[test]
 fn search_looks_as_agreed() {
-    use client_ui::search::{CommandRow, FoundRow, Search, SearchState};
-    use slint::{ComponentHandle, ModelRc, VecModel};
+    use client_ui::search::{CommandRow, FoundRow, Search, SearchState, TagChoice};
+    use slint::{Color, ComponentHandle, ModelRc, VecModel};
 
     ui::start();
     let window = client_app::window(Locale::default()).unwrap();
     let search = window.global::<Search<'_>>();
+    search.set_chosen_tags(ModelRc::new(VecModel::from(vec![TagChoice {
+        name: "okuma".into(),
+        team: false,
+        team_name: "".into(),
+        color: Color::from_rgb_u8(0x3b, 0x82, 0xf6),
+    }])));
+    search.set_tags(ModelRc::new(VecModel::from(vec![TagChoice {
+        name: "okul".into(),
+        team: true,
+        team_name: "Ev halkı".into(),
+        color: Color::from_rgb_u8(0x16, 0xa3, 0x4a),
+    }])));
     search.set_found(ModelRc::new(VecModel::from(vec![FoundRow {
         title: "Kitap oku".into(),
         kind: "task".into(),

@@ -1,7 +1,8 @@
 //! Search and the command palette (T8.4.9, PRD `AR1`, `AR2`).
 //!
 //! What is typed is searched on the server, which answers only with objects the user can see.
-//! The palette also offers commands; `>` first asks for commands only.
+//! The palette also offers commands; `>` first asks for commands only. It suggests tags for the
+//! app-wide filter too (`E6`); `#` first asks for tags only.
 
 use crate::contracts::search::SearchHit;
 use crate::i18n::{Key, Language, contains};
@@ -9,6 +10,7 @@ use crate::key;
 use crate::route::Screen;
 use crate::shortcuts::Shortcut;
 use crate::state::{Query, Topic};
+use crate::tags::Shown;
 
 /// What the palette looks for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -17,15 +19,50 @@ pub enum Mode {
     All,
     /// Only commands: what is typed starts with `>`.
     Commands,
+    /// Only tags: what is typed starts with `#`.
+    Tags,
 }
 
 /// What is typed, split into the mode and the words to look for.
 pub fn parse(typed: &str) -> (Mode, &str) {
     let trimmed = typed.trim();
-    match trimmed.strip_prefix('>') {
-        Some(rest) => (Mode::Commands, rest.trim()),
-        None => (Mode::All, trimmed),
+    if let Some(rest) = trimmed.strip_prefix('>') {
+        (Mode::Commands, rest.trim())
+    } else if let Some(rest) = trimmed.strip_prefix('#') {
+        (Mode::Tags, rest.trim())
+    } else {
+        (Mode::All, trimmed)
     }
+}
+
+/// After `#`, whether no tag the user sees has a name like what is typed, chosen ones included;
+/// then the box says there is no such tag (`E6`).
+pub fn no_such_tag(tags: &[Shown], typed: &str) -> bool {
+    let (mode, term) = parse(typed);
+    mode == Mode::Tags && !tags.iter().any(|tag| contains(&tag.name, term))
+}
+
+/// The most tags suggested at once.
+pub const MOST_TAGS: usize = 8;
+
+/// The tags to suggest for what is typed (`E6`): those whose name contains it and that are not
+/// selected yet. `#` alone suggests the first ones; nothing typed suggests none. `tags` are only
+/// those the user sees (`E2`, `E3`).
+pub fn suggested_tags(tags: &[Shown], typed: &str) -> Vec<Shown> {
+    let (mode, term) = parse(typed);
+    let wanted = match mode {
+        Mode::Commands => false,
+        Mode::Tags => true,
+        Mode::All => !term.is_empty(),
+    };
+    if !wanted {
+        return Vec::new();
+    }
+    tags.iter()
+        .filter(|tag| !tag.selected && contains(&tag.name, term))
+        .take(MOST_TAGS)
+        .cloned()
+        .collect()
 }
 
 /// The objects the user sees that match `term` (`AR2`). The server takes at most this many letters.
@@ -95,6 +132,9 @@ pub fn matching(
     label: impl Fn(Command) -> String,
 ) -> Vec<Command> {
     let (mode, term) = parse(typed);
+    if mode == Mode::Tags {
+        return Vec::new();
+    }
     if term.is_empty() {
         return commands
             .iter()
@@ -140,6 +180,60 @@ mod tests {
     fn a_greater_than_sign_asks_for_commands_only() {
         assert_eq!(parse("  > tema "), (Mode::Commands, "tema"));
         assert_eq!(parse(" kitap "), (Mode::All, "kitap"));
+        assert_eq!(parse(" #oku "), (Mode::Tags, "oku"));
+    }
+
+    fn tag(n: u128, name: &str, selected: bool) -> Shown {
+        Shown {
+            id: uuid::Uuid::from_u128(n),
+            name: name.to_owned(),
+            team: None,
+            team_name: String::new(),
+            code: String::new(),
+            selected,
+        }
+    }
+
+    #[test]
+    fn e6_tags_that_match_and_are_not_selected_are_suggested() {
+        let tags = [
+            tag(1, "Okuma", false),
+            tag(2, "İş", false),
+            tag(3, "okul", true),
+        ];
+        let names = |typed: &str| -> Vec<String> {
+            suggested_tags(&tags, typed)
+                .into_iter()
+                .map(|tag| tag.name)
+                .collect()
+        };
+        // A part of the name, in any case; a selected tag is not suggested again.
+        assert_eq!(names("oku"), ["Okuma"]);
+        assert_eq!(names("iş"), ["İş"]);
+        // `#` alone offers the tags; nothing typed and `>` offer none.
+        assert_eq!(names("#"), ["Okuma", "İş"]);
+        assert!(names("").is_empty());
+        assert!(names(">oku").is_empty());
+        // At most a handful.
+        let many: Vec<Shown> = (0..20).map(|n| tag(n, "etiket", false)).collect();
+        assert_eq!(suggested_tags(&many, "#").len(), MOST_TAGS);
+    }
+
+    #[test]
+    fn e6_a_chosen_tag_is_not_a_missing_one() {
+        let tags = [tag(1, "Okuma", true)];
+        // Nothing left to suggest, but the tag exists: it is in the filter already.
+        assert!(suggested_tags(&tags, "#oku").is_empty());
+        assert!(!no_such_tag(&tags, "#oku"));
+        assert!(no_such_tag(&tags, "#zzz"));
+        assert!(!no_such_tag(&tags, "zzz"));
+    }
+
+    #[test]
+    fn a_hash_asks_for_tags_and_no_commands() {
+        let label = |command: Command| command.label(Language::Turkish, false);
+        assert!(matching(&Command::all(), "#", label).is_empty());
+        assert!(matching(&Command::all(), "#akş", label).is_empty());
     }
 
     #[test]
