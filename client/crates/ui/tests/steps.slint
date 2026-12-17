@@ -1,0 +1,76 @@
+// Steps and a panel that asks before losing changes, for `steps.rs`.
+
+import { Foreground } from "../slint/components/foreground.slint";
+import { DetailPanel } from "../slint/components/layers.slint";
+import { AppText } from "../slint/components/text.slint";
+import { TextField } from "../slint/components/text-field.slint";
+import { Wizard } from "../slint/components/wizard.slint";
+import { Texts } from "../slint/texts.slint";
+import { Theme } from "theme.slint";
+
+export { Texts }
+
+export component Steps inherits Window {
+    in-out property <string> log;
+    in-out property <bool> changed;
+    in-out property <string> name;
+    in-out property <int> step;
+    out property <bool> reviewing: root.step >= 2;
+    out property <string> open: wizard.is-open ? "adımlar" : panel.is-open ? "panel" : "";
+
+    public function show-wizard() {
+        root.step = 0;
+        wizard.show();
+    }
+
+    public function show-panel() {
+        panel.show();
+    }
+
+    background: Theme.bg;
+    default-font-family: Theme.font-body;
+    preferred-width: 1100px;
+    preferred-height: 720px;
+
+    wizard := Wizard {
+        title: "Yeni görev";
+        steps: 3;
+        step <=> root.step;
+        finish: "Oluştur";
+        ready: self.step != 0 || root.name != "";
+        finished => {
+            root.log += "oluştur:" + root.name;
+            self.close();
+        }
+
+        if self.step == 0 || self.reviewing: TextField {
+            label: "Ad";
+            text <=> root.name;
+        }
+
+        if self.step == 1 || self.reviewing: TextField {
+            label: "Açıklama";
+        }
+    }
+
+    panel := DetailPanel {
+        title: "Görev";
+        guarded: root.changed;
+        discarded => {
+            root.changed = false;
+        }
+
+        TextField {
+            label: "Başlık";
+            edited => {
+                root.changed = true;
+            }
+        }
+    }
+
+    // Measures the window for the layers.
+    Foreground {
+        width: 100%;
+        height: 100%;
+    }
+}

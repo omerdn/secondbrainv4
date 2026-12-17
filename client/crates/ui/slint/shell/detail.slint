@@ -1,0 +1,121 @@
+// The detail of an object (PRD `UX3`–`UX5`, T8.4.7): a panel from the right on a wide screen, the
+// whole screen on a narrow one, over the screen it was opened from. Here is what every object has,
+// its title and description; the modules add their own parts (E8.5). The app fills `Detail` and
+// answers its callbacks.
+
+import { Button, ButtonKind, ButtonSize } from "../components/button.slint";
+import { TextField } from "../components/text-field.slint";
+import { AppText, TextTone } from "../components/text.slint";
+import { Texts } from "../texts.slint";
+import { Theme } from "theme.slint";
+
+export enum DetailNote {
+    none,
+    saved,
+    failed,
+}
+
+export global Detail {
+    // The object's kind, like `task`; empty until it is read.
+    in property <string> kind;
+    // The title as it is saved, for the panel's top.
+    in property <string> heading;
+    in property <bool> loading;
+    // It could not be read.
+    in property <bool> failed;
+    // The caller may change it.
+    in property <bool> editable;
+    // What is in the fields.
+    in-out property <string> title;
+    in-out property <string> description;
+    // The fields differ from what is saved: closing asks first.
+    in property <bool> dirty;
+    in property <bool> saving;
+    in property <DetailNote> note;
+
+    // `Navigation.detail` changed: an object's id, or empty when it closed.
+    callback open(id: string);
+    callback closed();
+    callback edited(title: string, description: string);
+    callback save();
+    callback retry();
+    // The person icon (`UX5`).
+    callback people();
+    // The changes may go.
+    callback discarded();
+}
+
+export component DetailBody inherits VerticalLayout {
+    spacing: Theme.space-4;
+
+    if Detail.loading: AppText {
+        text: Texts.t("common.loading");
+        tone: TextTone.muted;
+    }
+
+    if Detail.failed: VerticalLayout {
+        spacing: Theme.space-2;
+
+        AppText {
+            text: Texts.t("detail.loadFailed");
+            tone: TextTone.danger;
+            wrap: word-wrap;
+        }
+
+        HorizontalLayout {
+            alignment: start;
+
+            Button {
+                text: Texts.t("detail.retry");
+                kind: ButtonKind.secondary;
+                size: ButtonSize.small;
+                clicked => {
+                    Detail.retry();
+                }
+            }
+        }
+    }
+
+    if !Detail.loading && !Detail.failed && Detail.kind != "": VerticalLayout {
+        spacing: Theme.space-4;
+
+        TextField {
+            label: Texts.t("detail.title");
+            text <=> Detail.title;
+            read-only: !Detail.editable;
+            edited(text) => {
+                Detail.edited(text, Detail.description);
+            }
+        }
+
+        TextField {
+            label: Texts.t("detail.description");
+            multiline: true;
+            text <=> Detail.description;
+            read-only: !Detail.editable;
+            edited(text) => {
+                Detail.edited(Detail.title, text);
+            }
+        }
+
+        if Detail.note != DetailNote.none: AppText {
+            text: Detail.note == DetailNote.saved ? Texts.t("detail.saved") : Texts.t("detail.failed");
+            tone: Detail.note == DetailNote.saved ? TextTone.primary : TextTone.danger;
+            wrap: word-wrap;
+        }
+
+        if Detail.editable: HorizontalLayout {
+            alignment: start;
+
+            Button {
+                text: Texts.t("detail.save");
+                loading: Detail.saving;
+                loading-text: Texts.t("detail.saving");
+                disabled: !Detail.dirty;
+                clicked => {
+                    Detail.save();
+                }
+            }
+        }
+    }
+}

@@ -116,6 +116,8 @@ fn the_object_closes_with_its_own_button() {
     let (window, navigator) = open(Shape::Wide);
     navigator.open(Screen::Routines);
     navigator.show_detail(Uuid::parse_str(ID).unwrap());
+    // The panel comes in once it is drawn.
+    let _ = window.window().take_snapshot();
     settle();
     ui::click(&control(&window, "Kapat"));
     settle();

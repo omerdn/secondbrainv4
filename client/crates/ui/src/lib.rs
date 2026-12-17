@@ -47,6 +47,10 @@ pub mod status {
 }
 
 /// Settings and the account (`slint/features/settings`).
+pub mod detail {
+    pub use crate::generated::{Detail, DetailNote};
+}
+
 pub mod sharing {
     pub use crate::generated::{
         ActivityRow, Choice, LinkRow, MemberRow, PendingRow, ReasonRow, Sharing, SharingNote,

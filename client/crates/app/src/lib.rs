@@ -3,6 +3,7 @@
 pub mod account;
 #[cfg(target_os = "android")]
 mod android;
+pub mod detail;
 #[cfg(debug_assertions)]
 pub mod gallery;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
@@ -90,7 +91,15 @@ fn open(folders: Option<Folders>) -> Result<(), slint::PlatformError> {
             client_platform::open_in_browser(address);
         },
     );
-    let _sharing = sharing::start(&window, &signing, &runtime);
+    let sharing = sharing::start(&window, &signing, &runtime);
+    let _detail = detail::DetailView::start(
+        &window,
+        &navigator,
+        &signing.api,
+        runtime.handle(),
+        &signing.connection,
+        sharing,
+    )?;
     // The system's news about the network and waking up (`BP5`).
     client_platform::system::follow(&signing.connection);
     // An address given at the start, until the systems hand links over (T8.8.1, T8.8.6).
