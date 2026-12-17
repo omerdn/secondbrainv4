@@ -28,7 +28,7 @@ fn every_kind_of_value_is_translated() {
         lines,
         [
             "    out property <string> font-body: \"Figtree\";",
-            "    out property <length> text-page: 32px;",
+            "    out property <length> text-page: 32px * Appearance.text-scale;",
             "    out property <float> tracking-page: -0.02;",
             "    out property <easing> ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);",
             "    out property <duration> dur-fast: 150ms;",

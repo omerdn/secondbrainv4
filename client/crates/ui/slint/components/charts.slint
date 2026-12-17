@@ -7,6 +7,7 @@ import { Icon, Icons } from "../icons.slint";
 import { Texts } from "../texts.slint";
 import { FocusRing, Touch } from "pressable.slint";
 import { AppText, TextStep, TextTone } from "text.slint";
+import { Appearance } from "../appearance.slint";
 import { Theme } from "theme.slint";
 
 export enum HeatLevel { off, none, low, middle, high, full }
@@ -122,7 +123,7 @@ export component HeatMap {
                     text: name;
                     step: TextStep.label;
                     tone: TextTone.subtle;
-                    font-size: 10px;
+                    font-size: 10px * Appearance.text-scale;
                     vertical-alignment: center;
                     accessible-role: none;
                 }
@@ -147,7 +148,7 @@ export component HeatMap {
                     text: mark.text;
                     step: TextStep.label;
                     tone: TextTone.subtle;
-                    font-size: 10px;
+                    font-size: 10px * Appearance.text-scale;
                     vertical-alignment: top;
                     accessible-role: none;
                 }

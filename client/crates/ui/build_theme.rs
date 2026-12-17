@@ -9,6 +9,8 @@ pub(crate) const HEADER: &str = r#"// Written from `design/tokens/tokens.css` by
 //
 // Names and values are the design's. A shadow with two layers has a `-1` and a `-2`; `-1` is on top.
 // `tracking-*` is a factor of the font size: `letter-spacing: self.font-size * Theme.tracking-label`.
+// Text sizes and line heights follow the system's text size (`Appearance.text-scale`); controls grow
+// with them but never shrink below the design's height.
 
 import { Appearance } from "appearance.slint";
 
@@ -168,6 +170,20 @@ fn translate(name: &str, value: &str) -> Vec<(&'static str, String)> {
     vec![translated.unwrap_or_else(|| panic!("--{name}: {value} is not understood"))]
 }
 
+/// Sizes that follow the system's text size (T8.3.7).
+fn scaled(name: &str, kind: &str, value: String) -> String {
+    if kind != "length" {
+        return value;
+    }
+    if name.starts_with("text-") || name.starts_with("leading-") {
+        format!("{value} * Appearance.text-scale")
+    } else if name.starts_with("control-h") {
+        format!("{value} * max(1, Appearance.text-scale)")
+    } else {
+        value
+    }
+}
+
 /// `theme.slint` for the design's `tokens.css`.
 pub(crate) fn theme(css: &str) -> String {
     let day = variables(css, ":root");
@@ -193,6 +209,7 @@ pub(crate) fn theme(css: &str) -> String {
             } else {
                 format!("Appearance.evening ? {evening} : {day}")
             };
+            let value = scaled(&name, kind, value);
             writeln!(slint, "    out property <{kind}> {name}: {value};").unwrap();
         }
     }

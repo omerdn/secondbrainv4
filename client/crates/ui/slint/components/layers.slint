@@ -12,6 +12,7 @@ import { LayerForeground } from "foreground.slint";
 import { Hint } from "hint.slint";
 import { Screen } from "screen.slint";
 import { AppText, Lines, TextStep, TextTone } from "text.slint";
+import { Appearance } from "../appearance.slint";
 import { Shadow, Theme } from "theme.slint";
 
 component Layer inherits PopupWindow {
@@ -211,7 +212,7 @@ export component Dialog inherits Layer {
                 AppText {
                     text: root.title;
                     step: TextStep.section;
-                    font-size: 22px;
+                    font-size: 22px * Appearance.text-scale;
                     line-height-factor: Lines.factor(22px, 30px);
                     vertical-alignment: center;
                     overflow: elide;
@@ -308,7 +309,7 @@ export component ConfirmDialog inherits Layer {
             AppText {
                 text: root.title;
                 step: TextStep.section;
-                font-size: 17px;
+                font-size: 17px * Appearance.text-scale;
                 line-height-factor: Lines.factor(17px, 24px);
                 letter-spacing: 0px;
                 wrap: word-wrap;

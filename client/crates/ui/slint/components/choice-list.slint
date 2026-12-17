@@ -24,7 +24,8 @@ export component ChoiceList inherits Rectangle {
 
     property <[int]> shown: Choices.matching(root.choices, root.choices.length, root.query);
     property <length> side: 6px;
-    property <length> row-height: root.people ? 52px : Touch.finger ? Touch.target : 36px;
+    // Grows with the system's text size (T8.3.7).
+    property <length> row-height: root.people ? max(52px, Theme.leading-body + Theme.leading-meta + 8px) : max(Touch.finger ? Touch.target : 36px, Theme.leading-body + 12px);
     // The row the arrow keys or the pointer are on, counted among those that are shown.
     property <int> current: -1;
 

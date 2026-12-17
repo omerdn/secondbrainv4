@@ -1,3 +1,4 @@
+import { Appearance } from "../appearance.slint";
 import { Texts } from "../texts.slint";
 import { AppText, TextStep, TextTone } from "text.slint";
 import { Theme } from "theme.slint";
@@ -38,7 +39,8 @@ export component Avatar {
         if root.picture.width == 0: AppText {
             text: Texts.initials(root.name);
             step: root.size == AvatarSize.large ? TextStep.section : root.size == AvatarSize.small ? TextStep.label : TextStep.small;
-            font-size: root.size == AvatarSize.small ? 10px : root.size == AvatarSize.large ? Theme.text-section : Theme.text-small;
+            // Drawn in a circle of fixed size, so it does not follow the system's text size.
+            font-size: root.size == AvatarSize.small ? 10px : (root.size == AvatarSize.large ? Theme.text-section : Theme.text-small) / Appearance.text-scale;
             font-weight: 600;
             tone: TextTone.muted;
             accessible-role: none;

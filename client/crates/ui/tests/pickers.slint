@@ -8,11 +8,12 @@ import { PeoplePicker } from "../slint/components/people-picker.slint";
 import { Touch } from "../slint/components/pressable.slint";
 import { Select } from "../slint/components/select.slint";
 import { TimeField } from "../slint/components/time-field.slint";
+import { Appearance } from "../slint/appearance.slint";
 import { Texts } from "../slint/texts.slint";
 import { Choice, Choices, Colors, Dates, Day, MaskedDay, Swatch, TimeOfDay, Times, TypedHour } from "../slint/values.slint";
 import { Theme } from "theme.slint";
 
-export { Choice, Choices, Colors, Dates, Day, MaskedDay, Swatch, Texts, TimeOfDay, Times, Touch, TypedHour }
+export { Appearance, Choice, Choices, Colors, Dates, Day, MaskedDay, Swatch, Texts, TimeOfDay, Times, Touch, TypedHour }
 
 export component Pickers inherits Window {
     in property <[Choice]> zones;

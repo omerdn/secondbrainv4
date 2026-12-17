@@ -9,8 +9,11 @@ use std::time::Duration;
 
 use i_slint_backend_testing::{TestingBackend, TestingBackendOptions, mock_elapsed_time};
 use i_slint_core::MotionPreference;
-use i_slint_core::items::ColorScheme;
-use slint::platform::{PointerEventButton, WindowEvent};
+use i_slint_core::accessibility::AccessibleStringProperty;
+use i_slint_core::item_tree::ParentItemTraversalMode;
+use i_slint_core::items::{AccessibleRole as Role, ColorScheme};
+use i_slint_core::window::WindowInner;
+use slint::platform::{Key, PointerEventButton, WindowEvent};
 use slint::{
     ComponentHandle, LogicalPosition, LogicalSize, Rgba8Pixel, SharedPixelBuffer, SharedString,
 };
@@ -151,6 +154,102 @@ pub fn press(window: &impl ComponentHandle, key: impl Into<SharedString>) {
     let window = window.window();
     window.dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
     window.dispatch_event(WindowEvent::KeyReleased { text });
+}
+
+/// What the keyboard is on, as a screen reader names it: the focused element or the nearest one around
+/// it with a name. `None` when nothing has the focus.
+pub fn focused(window: &impl ComponentHandle) -> Option<String> {
+    let inner = WindowInner::from_pub(window.window());
+    let mut item = inner.focus_item.borrow().upgrade()?;
+    loop {
+        if item.accessible_role() != Role::None {
+            let label = item.accessible_string_property(AccessibleStringProperty::Label);
+            if let Some(label) = label.filter(|label| !label.is_empty()) {
+                return Some(label.into());
+            }
+        }
+        item = item.parent_item(ParentItemTraversalMode::FindAllParents)?;
+    }
+}
+
+/// The names the Tab key goes through from where the focus is, once around the window.
+pub fn tab_order(window: &impl ComponentHandle) -> Vec<String> {
+    walk(window, Key::Tab)
+}
+
+/// The same backwards, with Shift+Tab.
+pub fn back_tab_order(window: &impl ComponentHandle) -> Vec<String> {
+    walk(window, Key::Backtab)
+}
+
+fn walk(window: &impl ComponentHandle, key: Key) -> Vec<String> {
+    let mut order: Vec<String> = Vec::new();
+    for _ in 0..300 {
+        press(window, key);
+        let Some(now) = focused(window) else { break };
+        if order.first() == Some(&now) {
+            return order;
+        }
+        order.push(now);
+    }
+    panic!("{key:?} does not come back to where it started: {order:?}");
+}
+
+/// What can be used and is not on the way of the Tab key. A list, a tab bar or a grid counts as one
+/// stop (the arrow keys go inside); their items are not asked for.
+pub fn out_of_keyboard_reach(window: &impl ComponentHandle, order: &[String]) -> Vec<String> {
+    let usable = [
+        AccessibleRole::Button,
+        AccessibleRole::Checkbox,
+        AccessibleRole::Switch,
+        AccessibleRole::TextInput,
+        AccessibleRole::Combobox,
+        AccessibleRole::Slider,
+        AccessibleRole::Spinbox,
+    ];
+    let mut missing: Vec<String> = ElementQuery::from_root(window)
+        .find_all()
+        .into_iter()
+        .filter(|element| {
+            element
+                .accessible_role()
+                .is_some_and(|role| usable.contains(&role))
+        })
+        .filter(|element| element.accessible_enabled() != Some(false))
+        .filter_map(|element| element.accessible_label().map(String::from))
+        .filter(|label| !order.contains(label))
+        .collect();
+    missing.sort();
+    missing.dedup();
+    missing
+}
+
+/// Places in `order` where the focus goes back up or to the left: Tab should read like the page, row
+/// by row. Elements found more than once by name are skipped.
+pub fn against_reading_order(window: &impl ComponentHandle, order: &[String]) -> Vec<String> {
+    let place = |label: &str| {
+        let found: Vec<ElementHandle> = ElementHandle::find_by_accessible_label(window, label)
+            .filter(|element| {
+                element
+                    .accessible_role()
+                    .is_some_and(|role| role != AccessibleRole::None)
+            })
+            .collect();
+        (found.len() == 1).then(|| (found[0].absolute_position(), found[0].size()))
+    };
+    let mut wrong = Vec::new();
+    for pair in order.windows(2) {
+        let (Some((a, a_size)), Some((b, b_size))) = (place(&pair[0]), place(&pair[1])) else {
+            continue;
+        };
+        let b_above = b.y + b_size.height <= a.y + 1.0;
+        let same_row = b.y < a.y + a_size.height && a.y < b.y + b_size.height;
+        let b_left = same_row && b.x + b_size.width <= a.x + 1.0;
+        if b_above || b_left {
+            wrong.push(format!("{} → {}", pair[0], pair[1]));
+        }
+    }
+    wrong
 }
 
 /// How far a colour channel may be off before the pixel counts as different.
