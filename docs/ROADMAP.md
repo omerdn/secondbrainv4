@@ -993,6 +993,8 @@ Navigation, sign-in, settings, search and the shared windows all modules use.
   - Depends on: T8.4.1, T8.2.10
 - **T8.4.9** · Search, command palette and keyboard shortcuts · client · L (#705)
   - Depends on: T8.4.7
+- **T8.4.10** · Tag suggestions in the search box · client · S (#802)
+  - Depends on: T8.4.8, T8.4.9
 
 ### E8.5 · Core screens (#668)
 Task, routine, goal, tracker, Today, calendar and Work Session screens.

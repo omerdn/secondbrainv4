@@ -55,6 +55,17 @@ fn steps() -> Steps {
     window
 }
 
+/// ⌘Return on a Mac, Ctrl+Enter elsewhere: Slint calls both `control`.
+fn command_enter(window: &Steps) {
+    let control: slint::SharedString = Key::Control.into();
+    let events = window.window();
+    events.dispatch_event(slint::platform::WindowEvent::KeyPressed {
+        text: control.clone(),
+    });
+    ui::press(window, Key::Return);
+    events.dispatch_event(slint::platform::WindowEvent::KeyReleased { text: control });
+}
+
 #[test]
 fn ux11_the_last_step_shows_every_field_and_creates() {
     let window = steps();
@@ -74,7 +85,9 @@ fn ux11_the_last_step_shows_every_field_and_creates() {
     assert_eq!(window.get_step(), 0);
     assert_eq!(window.get_open(), "adımlar");
     ui::click(&ui::element(&window, "İleri"));
-    ui::click(&ui::element(&window, "İleri"));
+    // ⌘Return / Ctrl+Enter goes on, as the button does.
+    command_enter(&window);
+    assert_eq!(window.get_step(), 2);
     assert!(window.get_reviewing());
     assert!(!ui::elements(&window, "Adım 3 / 3").is_empty());
     // Everything can still be changed on the last step.

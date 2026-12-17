@@ -63,6 +63,19 @@ export component TopBar inherits Rectangle {
             alignment: center;
 
             IconButton {
+                icon: Icons.search;
+                label: Texts.t("search.open");
+                shortcut: Navigation.search-keys;
+                clicked => {
+                    Navigation.search-asked = true;
+                }
+            }
+        }
+
+        VerticalLayout {
+            alignment: center;
+
+            IconButton {
                 icon: Icons.calendar;
                 label: Texts.t("nav.calendar");
                 selected: Navigation.screen == "calendar";
@@ -125,6 +138,19 @@ export component NarrowTop inherits Rectangle {
             overflow: elide;
             horizontal-stretch: 1;
             accessible-role: none;
+        }
+
+        VerticalLayout {
+            alignment: center;
+
+            IconButton {
+                icon: Icons.search;
+                label: Texts.t("search.open");
+                shortcut: Navigation.search-keys;
+                clicked => {
+                    Navigation.search-asked = true;
+                }
+            }
         }
 
         VerticalLayout {

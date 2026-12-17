@@ -205,3 +205,36 @@ fn tags_look_as_agreed() {
     window.global::<Navigation<'_>>().set_screen("tags".into());
     ui::assert_screenshots(&window, env!("CARGO_MANIFEST_DIR"), "tags");
 }
+
+/// `AR1`: the palette with a result and the commands, a window on a wide screen and the whole
+/// screen on a narrow one (T8.4.9).
+#[test]
+fn search_looks_as_agreed() {
+    use client_ui::search::{CommandRow, FoundRow, Search, SearchState};
+    use slint::{ComponentHandle, ModelRc, VecModel};
+
+    ui::start();
+    let window = client_app::window(Locale::default()).unwrap();
+    let search = window.global::<Search<'_>>();
+    search.set_found(ModelRc::new(VecModel::from(vec![FoundRow {
+        title: "Kitap oku".into(),
+        kind: "task".into(),
+        detail: "Etiket: okuma".into(),
+    }])));
+    search.set_commands(ModelRc::new(VecModel::from(vec![
+        CommandRow {
+            label: "Çalışma oturumu başlat".into(),
+            keys: "O".into(),
+            icon: "session".into(),
+        },
+        CommandRow {
+            label: "Akşam temasına geç".into(),
+            keys: "⇧T".into(),
+            icon: "theme".into(),
+        },
+    ])));
+    search.set_state(SearchState::Done);
+    search.set_keys("⌘K".into());
+    search.set_open(true);
+    ui::assert_screenshots(&window, env!("CARGO_MANIFEST_DIR"), "search");
+}
