@@ -22,7 +22,7 @@ use slint::{ComponentHandle, Global, LogicalPosition};
 mod window {
     include!(concat!(env!("OUT_DIR"), "/components.rs"));
 }
-use window::{CheckState, Controls, Looks, Texts, Touch, WarningWindow};
+use window::{Appearance, CheckState, Controls, Looks, Texts, Touch, WarningWindow};
 
 const CRATE: &str = env!("CARGO_MANIFEST_DIR");
 /// Longer than any change of color.
@@ -438,4 +438,42 @@ fn no_icon_button_is_without_a_label() {
     ] {
         assert_eq!(without_label(source), missing, "{source}");
     }
+}
+
+/// Every control is reached with Tab alone, in the order the page is read, and Shift+Tab goes the
+/// same way back (T8.3.7, PRD `UX1`).
+#[test]
+fn the_keyboard_reaches_everything_in_reading_order() {
+    let window = controls();
+    let order = ui::tab_order(&window);
+    assert!(!order.is_empty());
+    assert_eq!(
+        ui::out_of_keyboard_reach(&window, &order),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        ui::against_reading_order(&window, &order),
+        Vec::<String>::new(),
+        "{order:?}"
+    );
+    let mut back = ui::back_tab_order(&window);
+    back.reverse();
+    back.rotate_right(1);
+    let mut forth = order.clone();
+    forth.rotate_left(order.iter().position(|it| *it == back[0]).unwrap());
+    assert_eq!(back, forth);
+}
+
+/// Twice the usual text, the most the system can ask for (T8.3.7): controls grow with their text.
+#[test]
+fn large_text_still_fits() {
+    let window = controls();
+    window.global::<Appearance<'_>>().set_text_scale(2.0);
+    window
+        .window()
+        .set_size(slint::LogicalSize::new(700.0, 2000.0));
+    window.show().unwrap();
+    ui::advance(SETTLED);
+    let picture = window.window().take_snapshot().unwrap();
+    ui::assert_pictures(CRATE, &[("large-text-controls".to_owned(), picture)]);
 }

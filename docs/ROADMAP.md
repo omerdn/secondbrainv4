@@ -1043,6 +1043,8 @@ Our own editor: on the yrs document, without a WebView and compatible with the o
   - Depends on: T8.6.9, T8.5.7
 - **T8.6.11** · Editor robustness and compatibility tests · client · M (#727)
   - Depends on: T8.6.4, T8.6.5, T8.6.7
+- **T8.6.12** · Editor blocks for the screen reader · client · M (#790)
+  - Depends on: T8.6.2
 
 ### E8.7 · Social, teams and extra modules (#670)
 Moving the remaining screens.
@@ -1087,6 +1089,8 @@ macOS, Windows and Android packages; keeping iOS ready to build and distribute w
   - Depends on: T8.8.6, T8.6.8
 - **T8.8.10** · Resource use check · client, infra · M (#746)
   - Depends on: T8.5.11, T8.6.9, T8.8.3, T8.8.5
+- **T8.8.11** · iOS text fields: suggestions, autocorrect and the edit menu · client · S (#791)
+  - Waits for rust-windowing/winit#4595 to be released
 
 ### E8.9 · The move and removing the old client (#672)
 Feature parity, bringing users to the new app, removing the web and the TypeScript code.

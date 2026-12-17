@@ -517,3 +517,27 @@ fn layers_look_as_agreed() {
     ui::set_look(Look::Day);
     ui::assert_pictures(CRATE, &pictures);
 }
+
+/// Every control is reached with Tab alone, in the order the page is read, and Shift+Tab goes the
+/// same way back (T8.3.7, PRD `UX1`).
+#[test]
+fn the_keyboard_reaches_everything_in_reading_order() {
+    let window = layers();
+    let order = ui::tab_order(&window);
+    assert!(!order.is_empty());
+    assert_eq!(
+        ui::out_of_keyboard_reach(&window, &order),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        ui::against_reading_order(&window, &order),
+        Vec::<String>::new(),
+        "{order:?}"
+    );
+    let mut back = ui::back_tab_order(&window);
+    back.reverse();
+    back.rotate_right(1);
+    let mut forth = order.clone();
+    forth.rotate_left(order.iter().position(|it| *it == back[0]).unwrap());
+    assert_eq!(back, forth);
+}

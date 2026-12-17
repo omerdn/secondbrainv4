@@ -28,8 +28,8 @@ mod window {
     include!(concat!(env!("OUT_DIR"), "/pickers.rs"));
 }
 use window::{
-    Choice, Choices, Colors, Dates, Day, MaskedDay, Pickers, Swatch, Texts, TimeOfDay, Times,
-    Touch, TypedHour,
+    Appearance, Choice, Choices, Colors, Dates, Day, MaskedDay, Pickers, Swatch, Texts, TimeOfDay,
+    Times, Touch, TypedHour,
 };
 
 const CRATE: &str = env!("CARGO_MANIFEST_DIR");
@@ -744,4 +744,39 @@ fn the_pickers_look_as_agreed() {
     ui::click(&field(&window, "Saat dilimi"));
     settle();
     ui::assert_screenshots(&window, CRATE, "pickers-list");
+}
+
+/// Every control is reached with Tab alone, in the order the page is read, and Shift+Tab goes the
+/// same way back (T8.3.7, PRD `UX1`).
+#[test]
+fn the_keyboard_reaches_everything_in_reading_order() {
+    let window = pickers();
+    let order = ui::tab_order(&window);
+    assert!(!order.is_empty());
+    assert_eq!(
+        ui::out_of_keyboard_reach(&window, &order),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        ui::against_reading_order(&window, &order),
+        Vec::<String>::new(),
+        "{order:?}"
+    );
+    let mut back = ui::back_tab_order(&window);
+    back.reverse();
+    back.rotate_right(1);
+    let mut forth = order.clone();
+    forth.rotate_left(order.iter().position(|it| *it == back[0]).unwrap());
+    assert_eq!(back, forth);
+}
+
+/// Twice the usual text (T8.3.7): fields grow with their text, also on a phone.
+#[test]
+fn large_text_still_fits() {
+    let window = pickers();
+    window.global::<Appearance<'_>>().set_text_scale(2.0);
+    ui::set_shape(&window, ui::Shape::Narrow);
+    settle();
+    let picture = window.window().take_snapshot().unwrap();
+    ui::assert_pictures(CRATE, &[("large-text-pickers".to_owned(), picture)]);
 }

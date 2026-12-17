@@ -11,6 +11,9 @@ export enum Look {
 
 export global Appearance {
     in property <Look> look: Look.system;
+    // The system's text size against its usual one (PRD `UX1`): Dynamic Type on iOS, the font size on
+    // Android, the text size on Windows. macOS has none. Rust sets it (`crates/app/src/text_size.rs`).
+    in property <float> text-scale: 1;
     // The palette of Slint's own widgets is never changed, so it always tells the system's look.
     out property <bool> evening: root.look == Look.evening
         || (root.look == Look.system && Palette.color-scheme == ColorScheme.dark);

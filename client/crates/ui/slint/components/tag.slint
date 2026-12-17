@@ -22,7 +22,8 @@ export component TagChip {
 
     min-width: content.min-width;
     preferred-width: content.preferred-width;
-    height: 24px;
+    // Grows with the system's text size (T8.3.7).
+    height: max(24px, Theme.leading-label + 8px);
     horizontal-stretch: 0;
     accessible-role: AccessibleRole.text;
     accessible-label: root.text;

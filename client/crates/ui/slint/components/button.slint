@@ -110,7 +110,8 @@ export component Button inherits Pressable {
     radius: root.small-text ? Theme.radius-sm : Theme.radius-md;
     min-width: max(content.min-width, root.kind != ButtonKind.soft ? 0px : root.small-text ? 56px : 64px);
     preferred-width: max(self.min-width, content.preferred-width);
-    height: root.size == ButtonSize.small ? 36px : root.size == ButtonSize.dense ? Theme.control-h-dense : Theme.control-h;
+    // Grows with the system's text size (T8.3.7).
+    height: root.size == ButtonSize.small ? max(36px, Theme.leading-small + 16px) : root.size == ButtonSize.dense ? Theme.control-h-dense : Theme.control-h;
     horizontal-stretch: 0;
 
     Rectangle {

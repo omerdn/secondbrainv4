@@ -4,6 +4,7 @@
 mod android;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 mod motion;
+pub mod text_size;
 mod texts;
 mod theme;
 mod values;
@@ -44,6 +45,7 @@ fn open(folders: Option<Folders>) -> Result<(), slint::PlatformError> {
     let window = window(localization.current())?;
     follow(&window, &localization)?;
     ThemeSwitch::new(&window, preferences, Arc::new(SystemClock)).follow()?;
+    text_size::follow(&window, text_size::USUAL);
     #[cfg(any(target_os = "macos", target_os = "ios"))]
     motion::follow();
     window.run()
