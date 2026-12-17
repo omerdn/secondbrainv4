@@ -464,16 +464,30 @@ fn the_keyboard_reaches_everything_in_reading_order() {
     assert_eq!(back, forth);
 }
 
-/// Twice the usual text, the most the system can ask for (T8.3.7): controls grow with their text.
+/// Twice the usual text, the most the system can ask for (T8.3.7): what holds text grows with it, and
+/// nothing is smaller than the design. The picture of it is `large-text-pickers.png`.
 #[test]
 fn large_text_still_fits() {
     let window = controls();
-    window.global::<Appearance<'_>>().set_text_scale(2.0);
     window
         .window()
         .set_size(slint::LogicalSize::new(700.0, 2000.0));
     window.show().unwrap();
     ui::advance(SETTLED);
-    let picture = window.window().take_snapshot().unwrap();
-    ui::assert_pictures(CRATE, &[("large-text-controls".to_owned(), picture)]);
+    let measured = ["Kaydet", "Küçük", "ev", "Ad"];
+    let usual: Vec<f32> = measured
+        .iter()
+        .map(|label| ui::element(&window, label).size().height)
+        .collect();
+    window.global::<Appearance<'_>>().set_text_scale(2.0);
+    ui::advance(SETTLED);
+    for (label, before) in measured.iter().zip(usual) {
+        let after = ui::element(&window, label).size().height;
+        assert!(after > before * 1.3, "{label}: {before} became {after}");
+    }
+    // Smaller text never makes a control smaller than the design.
+    window.global::<Appearance<'_>>().set_text_scale(0.85);
+    ui::advance(SETTLED);
+    assert_eq!(ui::element(&window, "Kaydet").size().height, 44.0);
+    assert_eq!(ui::element(&window, "Küçük").size().height, 36.0);
 }

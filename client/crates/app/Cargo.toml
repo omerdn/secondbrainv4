@@ -25,6 +25,9 @@ client-core.workspace = true
 client-platform.workspace = true
 client-ui.workspace = true
 feature-tasks.workspace = true
+# Slint has no public way yet to read the system's text size (`text_size.rs`) or to pass on its wish
+# for less motion (`motion.rs`).
+i-slint-core.workspace = true
 slint.workspace = true
 tokio = { workspace = true, features = ["macros", "sync"] }
 tracing.workspace = true
@@ -32,10 +35,6 @@ tracing.workspace = true
 # ADR-0033: Skia everywhere, the software renderer as the desktop fallback.
 [target.'cfg(any(target_os = "macos", target_os = "windows"))'.dependencies]
 slint = { workspace = true, features = ["accessibility", "backend-winit", "renderer-skia", "renderer-software"] }
-
-# Only to pass on the system's wish for less motion; Slint has no public way yet.
-[target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
-i-slint-core.workspace = true
 
 [target.'cfg(target_os = "ios")'.dependencies]
 slint = { workspace = true, features = ["accessibility", "backend-winit", "renderer-skia"] }
