@@ -50,6 +50,7 @@ const UNSAFE_ALLOWED: &[&str] = &[
     "crates/testing/tests/ui.rs",
     "crates/app/src/android.rs",
     "crates/ui/src/lib.rs",
+    "crates/ui/tests/charts.rs",
     "crates/ui/tests/components.rs",
     "crates/ui/tests/layers.rs",
     "crates/ui/tests/pickers.rs",
