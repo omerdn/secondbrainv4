@@ -34,6 +34,9 @@ pub(crate) struct Trial {
     _settings: SettingsPanel<AppWindow>,
     pub(crate) sharing: SharingPanel<AppWindow>,
     _detail: client_app::detail::DetailView,
+    /// The filter the screens follow.
+    pub(crate) filter: client_core::tags::TagFilter,
+    _tags: feature_tags::TagsPanel<AppWindow>,
     // Kept for the requests.
     _runtime: Runtime,
 }
@@ -61,13 +64,18 @@ pub(crate) fn start() -> Rc<Trial> {
 /// Signed in as [`user`] and connected, in the app.
 pub(crate) fn start_signed_in() -> Rc<Trial> {
     let trial = start();
+    sign_in(&trial);
+    trial
+}
+
+/// Signs in as [`user`] from the sign-in page.
+pub(crate) fn sign_in(trial: &Rc<Trial>) {
     trial.backend.set("POST /auth/login", signed_in());
     trial.backend.set("GET /me", user());
     trial.fill("E-posta", "ada@example.com");
     trial.fill("Şifre", "secret");
     trial.press("Giriş yap");
     trial.until(|trial| trial.page() == AccountPage::None);
-    trial
 }
 
 /// `prepare` sets the server up before the window asks it anything.
@@ -86,6 +94,9 @@ pub(crate) fn start_with(platform: Platform, prepare: impl FnOnce(&Backend)) -> 
             { "kind": "terms", "version": 3, "title": "Kullanım Koşulları" }
         ]),
     );
+    // Nobody has tags unless a test gives them.
+    backend.set("GET /tags", json!([]));
+    backend.set("GET /teams", json!([]));
     prepare(&backend);
     let localization = Localization::new(&["tr-TR".to_owned()]);
     let (window, navigator) = client_app::shell(localization.current()).unwrap();
@@ -139,6 +150,8 @@ pub(crate) fn start_with(platform: Platform, prepare: impl FnOnce(&Backend)) -> 
         sharing.clone(),
     )
     .unwrap();
+    let filter = client_core::tags::TagFilter::default();
+    let tags = client_app::tags::start(&window, &signing, preferences.clone(), filter.clone());
     window.show().unwrap();
     let trial = Rc::new(Trial {
         window,
@@ -150,6 +163,8 @@ pub(crate) fn start_with(platform: Platform, prepare: impl FnOnce(&Backend)) -> 
         _settings: settings,
         sharing,
         _detail: detail,
+        filter,
+        _tags: tags,
         _runtime: runtime,
     });
     trial.until(|trial| trial.page() == AccountPage::Login);

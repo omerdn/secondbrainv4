@@ -69,6 +69,10 @@ pub mod account {
     pub use crate::generated::{Account, AccountNotice, AccountPage, AccountProblem, LegalText};
 }
 
+pub mod tags {
+    pub use crate::generated::{TagNote, TagProblem, TagRow, Tags};
+}
+
 pub mod tasks {
     pub use crate::generated::{TaskRow, TasksModel};
 }

@@ -1,0 +1,452 @@
+// Tags (PRD `E1`–`E7`, T8.4.8): the strip at the top that filters the whole app, and the Tags
+// screen where personal tags are created, renamed, recoloured, ordered and deleted.
+//
+// `feature-tags` fills `Tags` and answers its callbacks. A personal tag is outlined with its own
+// color; a team tag is filled with its team's color, and is managed in the team's settings (`E3`).
+
+import { Button, ButtonKind, ButtonSize, IconButton, IconButtonSize } from "../../components/button.slint";
+import { ColorPicker } from "../../components/color-picker.slint";
+import { Dialog, ConfirmDialog, NarrowDialog } from "../../components/layers.slint";
+import { EmptyState } from "../../components/messages.slint";
+import { TagButton, TagChip } from "../../components/tag.slint";
+import { TextField } from "../../components/text-field.slint";
+import { AppText, TextStep, TextTone } from "../../components/text.slint";
+import { Icons } from "../../icons.slint";
+import { Texts } from "../../texts.slint";
+import { Colors } from "../../values.slint";
+import { Theme } from "theme.slint";
+
+export struct TagRow {
+    id: string,
+    name: string,
+    // A team's tag, in the team's color (`E3`).
+    team: bool,
+    team-name: string,
+    color: color,
+    // `#rrggbb`; empty is no color.
+    code: string,
+    selected: bool,
+    // Only personal tags are managed here (`E4`).
+    own: bool,
+    first: bool,
+    last: bool,
+}
+
+// What the strip says under its tags.
+export enum TagNote {
+    none,
+    // More than the server filters by were chosen (`MOST_SELECTED`).
+    too-many,
+    // The server listed only part of the objects.
+    truncated,
+    // The filter could not be asked for; it is asked again on its own.
+    failed,
+}
+
+export enum TagProblem {
+    none,
+    name-taken,
+    failed,
+}
+
+export global Tags {
+    in property <[TagRow]> rows;
+    in property <bool> loading;
+    in property <bool> load-failed;
+    // Something is selected: the filter is on (`E6`).
+    in property <bool> filtering;
+    in property <TagNote> note;
+    in property <bool> busy;
+    in property <TagProblem> problem;
+    // Goes up after every change the server took, so that the open form closes.
+    in property <int> done;
+    callback toggle(id: string);
+    callback clear();
+    callback retry();
+    callback create(name: string, color: string);
+    callback update(id: string, name: string, color: string);
+    callback remove(id: string);
+    // `by` is -1 for up, 1 for down (`E5a`).
+    callback move(id: string, by: int);
+}
+
+component Muted inherits AppText {
+    tone: TextTone.muted;
+    wrap: word-wrap;
+}
+
+// The strip of every tag the user sees (`E5`). Pressing a tag selects it for the filter; while
+// something is selected the strip says so and clears with one press (`E6`).
+export component TagStrip inherits Rectangle {
+    // On a wide screen it is a box over the edge of the top bar.
+    in property <bool> boxed;
+
+    property <length> page: max(view.width - 48px, 48px);
+
+    function scroll(by: length) {
+        view.content-x = clamp(view.content-x - by, min(0px, view.width - view.content-width), 0px);
+    }
+
+    visible: Tags.rows.length > 0;
+    height: self.visible ? content.preferred-height : 0px;
+    preferred-width: chips.preferred-width + 2 * 32px + (Tags.filtering ? clear.preferred-width : 0px) + 32px;
+    background: root.boxed ? Theme.surface : transparent;
+    border-radius: root.boxed ? Theme.radius-lg : 0px;
+    border-width: root.boxed ? 1px : 0px;
+    border-color: Theme.border;
+    drop-shadow-blur: root.boxed ? 12px : 0px;
+    drop-shadow-offset-y: root.boxed ? 2px : 0px;
+    drop-shadow-color: root.boxed ? #0000001a : transparent;
+    accessible-role: groupbox;
+    accessible-label: Tags.filtering ? Texts.t("tagFilter.active") : Texts.t("tagFilter.label");
+
+    content := VerticalLayout {
+        padding: root.boxed ? Theme.space-1 : 0px;
+        padding-left: Theme.space-2;
+        padding-right: Theme.space-2;
+        spacing: 2px;
+
+        HorizontalLayout {
+            spacing: Theme.space-1;
+
+            VerticalLayout {
+                alignment: center;
+
+                IconButton {
+                    icon: Icons.move-left;
+                    size: IconButtonSize.small;
+                    label: Texts.t("tagFilter.previous");
+                    disabled: view.content-x >= 0px;
+                    clicked => {
+                        root.scroll(-root.page);
+                    }
+                }
+            }
+
+            view := Flickable {
+                height: chips.preferred-height;
+                content-width: chips.preferred-width;
+                content-height: chips.preferred-height;
+                horizontal-stretch: 1;
+
+                chips := HorizontalLayout {
+                    spacing: 6px;
+                    padding-top: 4px;
+                    padding-bottom: 4px;
+
+                    for row in Tags.rows: TagButton {
+                        text: row.name;
+                        team: row.team;
+                        color: row.color;
+                        selected: row.selected;
+                        label: Texts.fill("tagFilter.chip", [{ name: "name", value: row.name }]);
+                        clicked => {
+                            Tags.toggle(row.id);
+                        }
+                    }
+                }
+            }
+
+            VerticalLayout {
+                alignment: center;
+
+                IconButton {
+                    icon: Icons.move-right;
+                    size: IconButtonSize.small;
+                    label: Texts.t("tagFilter.next");
+                    disabled: view.content-x <= view.width - view.content-width;
+                    clicked => {
+                        root.scroll(root.page);
+                    }
+                }
+            }
+
+            clear := VerticalLayout {
+                alignment: center;
+                visible: Tags.filtering;
+                width: Tags.filtering ? self.preferred-width : 0px;
+
+                Button {
+                    text: Texts.t("tagFilter.clear");
+                    kind: ButtonKind.quiet;
+                    size: ButtonSize.small;
+                    icon: Icons.clear;
+                    clicked => {
+                        Tags.clear();
+                    }
+                }
+            }
+        }
+
+        if Tags.note != TagNote.none: AppText {
+            text: Tags.note == TagNote.too-many ? Texts.t("tagFilter.tooMany")
+                : Tags.note == TagNote.truncated ? Texts.t("tagFilter.truncated")
+                : Texts.t("tagFilter.failed");
+            step: TextStep.small;
+            tone: Tags.note == TagNote.truncated ? TextTone.muted : TextTone.danger;
+            wrap: word-wrap;
+            horizontal-alignment: center;
+        }
+    }
+}
+
+// The Tags screen (`E4`).
+export component TagsScreen inherits Rectangle {
+    // A narrow screen names it in its top row.
+    in property <bool> titled: true;
+
+    property <string> new-color;
+    property <string> editing-id;
+    property <string> editing-name;
+    property <string> editing-color;
+    property <string> deleting-id;
+    property <string> deleting-name;
+
+    function create() {
+        if name.text != "" && !Tags.busy {
+            Tags.create(name.text, root.new-color);
+        }
+    }
+
+    property <int> done: Tags.done;
+
+    changed done => {
+        name.text = "";
+        editing.close();
+        deleting.close();
+    }
+
+    Flickable {
+        content-height: page.preferred-height;
+
+        page := VerticalLayout {
+            alignment: start;
+            spacing: Theme.space-4;
+
+            if root.titled: AppText {
+                text: Texts.t("nav.tags");
+                step: TextStep.page;
+            }
+
+            Muted {
+                text: Texts.t("tags.manageHint");
+            }
+
+            VerticalLayout {
+                spacing: Theme.space-3;
+
+                AppText {
+                    text: Texts.t("tags.createTag");
+                    step: TextStep.section;
+                }
+
+                name := TextField {
+                    label: Texts.t("tags.name");
+                    placeholder: Texts.t("tags.newTag");
+                    error: Tags.problem == TagProblem.name-taken && !editing.is-open ? Texts.t("tags.nameTaken") : "";
+                    accepted => {
+                        root.create();
+                    }
+                }
+
+                ColorPicker {
+                    label: Texts.t("tags.color");
+                    colors: Colors.for-tags;
+                    chosen: root.new-color;
+                    none: true;
+                    selected(code) => {
+                        root.new-color = code;
+                    }
+                }
+
+                HorizontalLayout {
+                    alignment: start;
+
+                    Button {
+                        text: Texts.t("tags.createTag");
+                        icon: Icons.add;
+                        disabled: name.text == "";
+                        loading: Tags.busy && !editing.is-open && !deleting.is-open;
+                        clicked => {
+                            root.create();
+                        }
+                    }
+                }
+
+                if Tags.problem == TagProblem.failed && !editing.is-open && !deleting.is-open: AppText {
+                    text: Texts.t("tags.failed");
+                    tone: TextTone.danger;
+                    wrap: word-wrap;
+                }
+            }
+
+            if Tags.loading && Tags.rows.length == 0: Muted {
+                text: Texts.t("common.loading");
+            }
+
+            if Tags.load-failed: HorizontalLayout {
+                spacing: Theme.space-2;
+
+                AppText {
+                    text: Texts.t("tags.loadFailed");
+                    tone: TextTone.danger;
+                    vertical-alignment: center;
+                }
+
+                Button {
+                    text: Texts.t("detail.retry");
+                    kind: ButtonKind.secondary;
+                    size: ButtonSize.small;
+                    clicked => {
+                        Tags.retry();
+                    }
+                }
+            }
+
+            if !Tags.loading && !Tags.load-failed && Tags.rows.length == 0: EmptyState {
+                icon: Icons.tag;
+                title: Texts.t("tags.emptyTitle");
+                description: Texts.t("tags.emptyHint");
+            }
+
+            if Tags.rows.length > 1: Muted {
+                text: Texts.t("tags.orderHint");
+            }
+
+            VerticalLayout {
+                spacing: Theme.space-1;
+
+                for row in Tags.rows: HorizontalLayout {
+                    spacing: Theme.space-2;
+                    min-height: 40px;
+
+                    VerticalLayout {
+                        alignment: center;
+
+                        TagChip {
+                            text: row.name;
+                            team: row.team;
+                            color: row.color;
+                        }
+                    }
+
+                    if row.team: AppText {
+                        text: row.team-name == "" ? Texts.t("tags.teamManaged") : row.team-name + " · " + Texts.t("tags.teamManaged");
+                        tone: TextTone.muted;
+                        step: TextStep.small;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+
+                    Rectangle {
+                        horizontal-stretch: 1;
+                    }
+
+                    HorizontalLayout {
+                        spacing: Theme.space-1;
+
+                        IconButton {
+                            icon: Icons.move-up;
+                            size: IconButtonSize.small;
+                            label: Texts.fill("tags.moveUpOf", [{ name: "name", value: row.name }]);
+                            disabled: row.first || Tags.busy;
+                            clicked => {
+                                Tags.move(row.id, -1);
+                            }
+                        }
+
+                        IconButton {
+                            icon: Icons.move-down;
+                            size: IconButtonSize.small;
+                            label: Texts.fill("tags.moveDownOf", [{ name: "name", value: row.name }]);
+                            disabled: row.last || Tags.busy;
+                            clicked => {
+                                Tags.move(row.id, 1);
+                            }
+                        }
+
+                        // Team rows keep their arrows in line with the others.
+                        if !row.own: Rectangle {
+                            width: 2 * 32px + Theme.space-1;
+                        }
+
+                        if row.own: IconButton {
+                            icon: Icons.edit;
+                            size: IconButtonSize.small;
+                            label: Texts.fill("tags.editOf", [{ name: "name", value: row.name }]);
+                            clicked => {
+                                root.editing-id = row.id;
+                                root.editing-name = row.name;
+                                root.editing-color = row.code;
+                                editing.show();
+                            }
+                        }
+
+                        if row.own: IconButton {
+                            icon: Icons.delete;
+                            size: IconButtonSize.small;
+                            label: Texts.fill("tags.deleteOf", [{ name: "name", value: row.name }]);
+                            clicked => {
+                                root.deleting-id = row.id;
+                                root.deleting-name = row.name;
+                                deleting.show();
+                            }
+                        }
+                    }
+
+                }
+            }
+        }
+    }
+
+    editing := Dialog {
+        title: Texts.t("tags.editTag");
+        narrow: NarrowDialog.sheet;
+        dialog-width: 440px;
+        cancel: Texts.t("tags.cancel");
+        action: Texts.t("tags.save");
+        action-enabled: root.editing-name != "";
+        busy: Tags.busy;
+
+        confirmed => {
+            Tags.update(root.editing-id, root.editing-name, root.editing-color);
+        }
+
+        VerticalLayout {
+            spacing: Theme.space-3;
+
+            TextField {
+                label: Texts.t("tags.name");
+                text <=> root.editing-name;
+                error: Tags.problem == TagProblem.name-taken ? Texts.t("tags.nameTaken") : "";
+            }
+
+            ColorPicker {
+                label: Texts.t("tags.color");
+                colors: Colors.for-tags;
+                chosen: root.editing-color;
+                none: true;
+                selected(code) => {
+                    root.editing-color = code;
+                }
+            }
+
+            if Tags.problem == TagProblem.failed: AppText {
+                text: Texts.t("tags.failed");
+                tone: TextTone.danger;
+                wrap: word-wrap;
+            }
+        }
+    }
+
+    deleting := ConfirmDialog {
+        title: Texts.t("tags.confirmDelete");
+        message: Texts.fill("tags.deleteMessage", [{ name: "name", value: root.deleting-name }]);
+        cancel: Texts.t("tags.cancel");
+        action: Texts.t("tags.delete");
+        busy: Tags.busy;
+        confirmed => {
+            Tags.remove(root.deleting-id);
+        }
+    }
+}

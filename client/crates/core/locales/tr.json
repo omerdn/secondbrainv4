@@ -113,7 +113,8 @@
     "failed": "Etiket filtresi uygulanamadı. Tekrar denenecek.",
     "truncated": "Çok fazla nesne var; yalnız ilk 5000 tanesi süzüldü.",
     "active": "Etiket filtresi açık",
-    "noMatch": "Seçili etiketlerde burada nesne yok"
+    "noMatch": "Seçili etiketlerde burada nesne yok",
+    "tooMany": "En çok 50 etiketle süzebilirsin. Önce birini bırak."
   },
   "links": {
     "title": "Bağlı",
@@ -184,7 +185,10 @@
     "dragOf": "{{name}} etiketini sürükle",
     "dragHint": "Sürükleyerek sırasını değiştir. Klavyede yukarı ve aşağı düğmelerini kullan.",
     "moveUpOf": "{{name}} etiketini yukarı taşı",
-    "moveDownOf": "{{name}} etiketini aşağı taşı"
+    "moveDownOf": "{{name}} etiketini aşağı taşı",
+    "deleteMessage": "{{name}} etiketi taktığın her nesneden kalkar. Bu geri alınamaz.",
+    "teamManaged": "Takım ayarlarında yönetilir",
+    "orderHint": "Şerit bu sırayı izler. Oklarla yukarı ya da aşağı taşı."
   },
   "archive": {
     "restore": "Geri yükle",

@@ -1,0 +1,21 @@
+[package]
+name = "feature-tags"
+description = "The tag strip, the app-wide tag filter and the Tags screen."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+client-core.workspace = true
+client-ui.workspace = true
+slint.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+chrono.workspace = true
