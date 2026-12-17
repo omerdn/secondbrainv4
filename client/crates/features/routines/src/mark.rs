@@ -4,31 +4,34 @@
 use chrono::NaiveDate;
 use client_core::api::{ApiError, Change, Failure, Submission};
 use client_core::contracts::error::ErrorCode;
-use client_core::contracts::routines::{CompleteRoutineRequest, RoutineDay};
+use client_core::contracts::routines::{CompleteRoutineRequest, RoutineDay, TrackerAmount};
 use client_core::i18n::Key;
 use client_core::key;
 use client_core::state::{Mutation, Store, Topic};
 use uuid::Uuid;
 
-/// Adds one to `date` of `routine`.
+/// Adds one to `date` of `routine`, with what it writes to the linked trackers (`R14`).
 pub(crate) async fn plus(
     store: &Store,
     submission: &mut Submission,
     routine: Uuid,
     date: NaiveDate,
+    entries: Vec<TrackerAmount>,
 ) -> Result<RoutineDay, ApiError> {
+    let mut topics = vec![Topic::Item(routine), Topic::Items];
+    if !entries.is_empty() {
+        topics.push(Topic::kind("tracker"));
+        topics.extend(entries.iter().map(|entry| Topic::Item(entry.tracker_id)));
+    }
     let body = CompleteRoutineRequest {
         date: Some(date),
         count: None,
-        // Linked trackers get nothing ("Kaydetme"); amounts are asked in T8.5.4.
-        entries: None,
+        // A tracker left out gets nothing ("Kaydetme").
+        entries: (!entries.is_empty()).then_some(entries),
     };
     let change = Change::post(format!("/routines/{routine}/completions")).json(&body);
     store
-        .submit(
-            submission,
-            Mutation::new(change).affects([Topic::Item(routine), Topic::Items]),
-        )
+        .submit(submission, Mutation::new(change).affects(topics))
         .await
 }
 
@@ -44,7 +47,12 @@ pub(crate) async fn undo(
     store
         .submit(
             submission,
-            Mutation::new(change).affects([Topic::Item(routine), Topic::Items]),
+            // Undoing deletes the tracker entries too (`R14`).
+            Mutation::new(change).affects([
+                Topic::Item(routine),
+                Topic::Items,
+                Topic::kind("tracker"),
+            ]),
         )
         .await
 }

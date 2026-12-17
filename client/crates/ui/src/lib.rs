@@ -80,8 +80,9 @@ pub mod tags {
 /// The Rutinler screen and a routine's detail (`slint/features/routines`).
 pub mod routines {
     pub use crate::generated::{
-        ChartMark, HeatCell, HeatLevel, PeopleDayRow, RoutineCardRow, RoutineDetail, Routines,
-        StripDay, StripState,
+        AmountRow, ChartMark, Choice, Day, GoalWarned, HeatCell, HeatLevel, PeopleDayRow,
+        RoutineAmounts, RoutineCardRow, RoutineDetail, RoutineForm, Routines, StripDay, StripState,
+        TimeOfDay,
     };
 }
 

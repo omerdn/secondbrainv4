@@ -13,15 +13,14 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use chrono::{Datelike, NaiveDate};
-use client_core::api::{ApiError, Change, Nothing, Submission};
+use client_core::api::{ApiError, Change, Submission};
 use client_core::clock::Clock;
-use client_core::contracts::access::{AccessPreview, PreviewRequest};
-use client_core::contracts::items::{Item, Tag};
-use client_core::contracts::page::Page;
+use client_core::contracts::items::Tag;
 use client_core::contracts::tasks::TaskView;
+use client_core::creation;
 use client_core::i18n::{Language, Localization};
 use client_core::key;
-use client_core::state::{Data, Mutation, Query, Status, Store, Topic};
+use client_core::state::{Mutation, Store, Topic};
 use client_core::tags;
 use client_core::task::{self, Draft, Problem};
 use client_ui::tasks::{Choice, Day, GoalWarned, NewTask};
@@ -263,8 +262,8 @@ where
         let me = self.inner.me.get();
         let weak = Rc::downgrade(&self.inner);
         let started = slint::spawn_local(async move {
-            let goals = offered(&store, me).await;
-            let own_tags = once(&store, &tags::tags()).await;
+            let goals = creation::offered_goals(&store, me).await;
+            let own_tags = creation::once(&store, &tags::tags()).await;
             let Some(inner) = weak.upgrade() else {
                 return;
             };
@@ -483,20 +482,13 @@ where
         let store = self.inner.around.store.clone();
         let weak = Rc::downgrade(&self.inner);
         let started = slint::spawn_local(async move {
-            for tag in chosen {
-                let mutation = Mutation::new(Change::put(format!("/items/{task}/tags/{tag}")))
-                    .affects([Topic::Item(task), Topic::Items, Topic::Tags]);
-                let answer: Result<Nothing, ApiError> =
-                    store.submit(&mut Submission::default(), mutation).await;
-                if let Err(error) = answer {
-                    tracing::warn!(area = "tasks", code = ?error.failure, "tagging a task failed");
-                    if let Some(inner) = weak.upgrade() {
-                        let panel = Self { inner };
-                        panel.inner.around.toasts.show(Toast::failed(
-                            panel.language().text(key!("tasks.saveFailed")),
-                        ));
-                    }
-                    return;
+            if let Err(error) = creation::tag(&store, task, chosen).await {
+                tracing::warn!(area = "tasks", code = ?error.failure, "tagging a task failed");
+                if let Some(inner) = weak.upgrade() {
+                    let panel = Self { inner };
+                    panel.inner.around.toasts.show(Toast::failed(
+                        panel.language().text(key!("tasks.saveFailed")),
+                    ));
                 }
             }
         });
@@ -509,16 +501,10 @@ where
 
     /// Asks who would see more; if nobody, it is linked without a question.
     fn preview(&self, linking: Linking) {
-        let body = PreviewRequest::GoalLink {
-            goal_id: linking.goal,
-            item_id: linking.task,
-        };
         let store = self.inner.around.store.clone();
         let weak = Rc::downgrade(&self.inner);
         let started = slint::spawn_local(async move {
-            let mutation = Mutation::new(Change::post("/access/preview").json(&body));
-            let answer: Result<AccessPreview, ApiError> =
-                store.submit(&mut Submission::default(), mutation).await;
+            let answer = creation::preview_goal(&store, linking.goal, linking.task).await;
             let Some(inner) = weak.upgrade() else {
                 return;
             };
@@ -576,17 +562,7 @@ where
         let store = self.inner.around.store.clone();
         let weak = Rc::downgrade(&self.inner);
         let started = slint::spawn_local(async move {
-            let mutation = Mutation::new(Change::put(format!(
-                "/goals/{}/links/{}",
-                linking.goal, linking.task
-            )))
-            .affects([
-                Topic::Item(linking.goal),
-                Topic::Item(linking.task),
-                Topic::Items,
-            ]);
-            let answer: Result<Nothing, ApiError> =
-                store.submit(&mut Submission::default(), mutation).await;
+            let answer = creation::link_goal(&store, linking.goal, linking.task).await;
             let Some(inner) = weak.upgrade() else {
                 return;
             };
@@ -597,7 +573,7 @@ where
                 model.set_warning(false);
             });
             match answer {
-                Ok(_) => {
+                Ok(()) => {
                     if linking.open {
                         (panel.inner.around.open)(linking.task);
                     }
@@ -685,46 +661,6 @@ where
             model.set_busy(state.busy);
             model.set_failed(state.failed);
         });
-    }
-}
-
-/// The goals a new task may go to (`D8`, `D12`).
-async fn offered(store: &Store, me: Option<Uuid>) -> Option<Vec<(Uuid, String)>> {
-    let page: Arc<Page<Item>> = once(store, &task::open_goals()).await?;
-    let me = me.unwrap_or_default();
-    // Another's goal is offered only if the server says the user may link to it.
-    let mut linkable = Vec::new();
-    for goal in &page.items {
-        let others = matches!(goal.owner, client_core::contracts::items::Owner::User { user_id } if user_id != me);
-        if others
-            && once(store, &task::explanation(goal.id))
-                .await
-                .is_some_and(|explanation| task::links(&explanation.permissions))
-        {
-            linkable.push(goal.id);
-        }
-    }
-    Some(
-        task::offered_goals(&page.items, me, |id| linkable.contains(&id))
-            .into_iter()
-            .map(|goal| (goal.id, goal.title.clone()))
-            .collect(),
-    )
-}
-
-/// The first answer to `query`; `None` when it failed or the session ended.
-async fn once<T: Data>(store: &Store, query: &Query<T>) -> Option<Arc<T>> {
-    let mut observer = store.observe(query);
-    loop {
-        let snapshot = observer.snapshot();
-        match (snapshot.status, snapshot.data) {
-            (Status::Failed(_), _) => return None,
-            (Status::Ready, Some(data)) => return Some(data),
-            _ => {}
-        }
-        if !observer.changed().await {
-            return None;
-        }
     }
 }
 

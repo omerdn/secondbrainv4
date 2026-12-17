@@ -476,7 +476,8 @@ fn the_routines_screen_looks_as_agreed() {
     ui::assert_screenshots(&window, env!("CARGO_MANIFEST_DIR"), "routines");
 }
 
-/// `R5`, `R7`, `R8`, `R9`: a shared routine's detail with a day three days back picked (T8.5.3).
+/// `R5`, `R5a`, `R6`, `R7`, `R8`, `R9`, `R14`: a shared routine's detail with a day three days back
+/// picked (T8.5.3), its turns, a turn picked for a swap and its linked tracker (T8.5.4).
 #[test]
 fn a_routine_detail_looks_as_agreed() {
     use client_core::charts::{self, Grid};
@@ -559,8 +560,154 @@ fn a_routine_detail_looks_as_agreed() {
             lines: "Sen: 4 · zeynep: 4".into(),
         },
     ])));
+    part.set_manage(true);
+    let texts = |texts: &[&str]| -> ModelRc<SharedString> {
+        ModelRc::new(VecModel::from(
+            texts
+                .iter()
+                .map(|text| SharedString::from(*text))
+                .collect::<Vec<_>>(),
+        ))
+    };
+    part.set_next(texts(&["Bugün", "Cum 18.12.2026", "Cmt 19.12.2026"]));
+    part.set_manage_shared(true);
+    part.set_turns(true);
+    part.set_modes(choices(&[
+        ("Toplam 8 kez (kim yaparsa)", false),
+        ("Herkes 8'er kez", false),
+        ("Sırayla", true),
+    ]));
+    part.set_rotations(choices(&[("Her tekrarda", true), ("Haftalık", false)]));
+    part.set_mode_applies(
+        "Seçim bugünden geçerli olur; geçmiş günler kendi ayarıyla sayılır.".into(),
+    );
+    part.set_order(texts(&["Sen", "zeynep"]));
+    part.set_upcoming(choices(&[
+        ("Bugün · Sen", true),
+        ("Cum 18.12.2026 · zeynep", false),
+        ("Cmt 19.12.2026 · Sen", false),
+    ]));
+    part.set_picked_turns(1);
+    part.set_linked(texts(&["Su (ml)"]));
+    part.set_link_owner(true);
     window
         .global::<Navigation<'_>>()
         .set_detail("0198f0a0-0000-7000-8000-0000000000e1".into());
     ui::assert_screenshots(&window, env!("CARGO_MANIFEST_DIR"), "routine-detail");
+}
+
+fn choices(items: &[(&str, bool)]) -> slint::ModelRc<client_ui::routines::Choice> {
+    let items: Vec<client_ui::routines::Choice> = items
+        .iter()
+        .map(|(text, chosen)| client_ui::routines::Choice {
+            text: (*text).into(),
+            detail: (*text).into(),
+            picture: slint::Image::default(),
+            chosen: *chosen,
+        })
+        .collect();
+    slint::ModelRc::new(slint::VecModel::from(items))
+}
+
+/// `R1`, `R2`, `UX11`: the new routine window on its plan step: every week on two days, with what
+/// it says and its next days (T8.5.4).
+#[test]
+fn the_new_routine_window_looks_as_agreed() {
+    use client_ui::routines::RoutineForm;
+    use client_ui::shell::Navigation;
+    use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
+
+    ui::start();
+    let window = client_app::window(Locale::default()).unwrap();
+    window
+        .global::<Navigation<'_>>()
+        .set_screen("routines".into());
+    let _ = window.window().take_snapshot();
+    ui::advance(std::time::Duration::from_secs(1));
+    let form = window.global::<RoutineForm<'_>>();
+    form.set_open(true);
+    form.set_step(1);
+    form.set_title("Kitap oku".into());
+    form.set_frequency(1);
+    form.set_interval("1".into());
+    form.set_interval_label("Kaç haftada bir".into());
+    let days = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
+    form.set_weekdays(choices(
+        &days
+            .iter()
+            .enumerate()
+            .map(|(index, day)| (*day, index == 0 || index == 3))
+            .collect::<Vec<_>>(),
+    ));
+    form.set_start(client_ui::routines::Day {
+        year: 2026,
+        month: 12,
+        day: 17,
+    });
+    form.set_plan("Her hafta: Pzt, Per".into());
+    let next: Vec<SharedString> = ["Bugün", "Pzt 21.12.2026", "Per 24.12.2026"]
+        .into_iter()
+        .map(SharedString::from)
+        .collect();
+    form.set_next(ModelRc::new(VecModel::from(next)));
+    ui::assert_screenshots(&window, env!("CARGO_MANIFEST_DIR"), "new-routine");
+}
+
+const MONTH_DAYS: [&str; 31] = [
+    "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17",
+    "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31",
+];
+
+/// `R11`, `R13`: changing a routine's plan says it counts from today (T8.5.4).
+#[test]
+fn the_edit_routine_window_looks_as_agreed() {
+    use client_ui::detail::Detail;
+    use client_ui::routines::RoutineForm;
+    use client_ui::shell::Navigation;
+    use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
+
+    ui::start();
+    let window = client_app::window(Locale::default()).unwrap();
+    let detail = window.global::<Detail<'_>>();
+    detail.set_kind("routine".into());
+    detail.set_heading("Su iç".into());
+    detail.set_title("Su iç".into());
+    // The window is part of the routine's detail.
+    window
+        .global::<client_ui::routines::RoutineDetail<'_>>()
+        .set_shown(true);
+    window
+        .global::<Navigation<'_>>()
+        .set_detail("0198f0a0-0000-7000-8000-0000000000e1".into());
+    let _ = window.window().take_snapshot();
+    ui::advance(std::time::Duration::from_secs(1));
+    let form = window.global::<RoutineForm<'_>>();
+    form.set_editing(true);
+    form.set_applies(
+        "Değişiklikler bugünden geçerli olur; geçmiş günler eski planla kalır.".into(),
+    );
+    form.set_frequency(2);
+    form.set_interval("1".into());
+    form.set_interval_label("Kaç ayda bir".into());
+    form.set_month_days(choices(
+        &(1..=32)
+            .map(|day| {
+                (
+                    if day == 32 {
+                        "Son gün"
+                    } else {
+                        MONTH_DAYS[day - 1]
+                    },
+                    day == 1 || day == 32,
+                )
+            })
+            .collect::<Vec<_>>(),
+    ));
+    form.set_plan("Her ay: 1, Son gün".into());
+    form.set_target("3".into());
+    let reminders: Vec<SharedString> = vec!["09:00".into(), "21:30".into()];
+    form.set_reminders(ModelRc::new(VecModel::from(reminders)));
+    form.set_zone("Europe/Istanbul".into());
+    form.set_end_error("Bitiş bugünden önce olamaz.".into());
+    ui::assert_screenshots(&window, env!("CARGO_MANIFEST_DIR"), "edit-routine");
 }

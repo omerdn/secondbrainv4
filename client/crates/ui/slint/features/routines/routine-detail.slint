@@ -7,7 +7,11 @@ import { Button, ButtonKind, ButtonSize, IconButton } from "../../components/but
 import { Card } from "../../components/card.slint";
 import { ChartMark, HeatCell, HeatMap, Pips } from "../../components/charts.slint";
 import { AppText, TextStep, TextTone } from "../../components/text.slint";
+import { TagButton } from "../../components/tag.slint";
 import { Icons } from "../../icons.slint";
+import { Choice } from "../../values.slint";
+import { AmountsWindow } from "amounts.slint";
+import { EditRoutineWindow, TrackersPart } from "routine-form.slint";
 import { Texts } from "../../texts.slint";
 import { Theme } from "theme.slint";
 
@@ -51,10 +55,51 @@ export global RoutineDetail {
     in property <string> mode;
     in property <[PeopleDayRow]> people;
     in property <bool> people-failed;
+    // The plan may be changed here (T8.5.4).
+    in property <bool> manage;
+    // The next days the plan falls on.
+    in property <[string]> next;
+    // How a shared routine is completed may be chosen (`R5`): a manager of a live routine.
+    in property <bool> manage-shared;
+    // "Biri yapsa yeter", "Herkes yapmalı", "Sırayla".
+    in property <[Choice]> modes;
+    // How turns pass on (`R6`), while "Sırayla" is chosen.
+    in property <bool> turns;
+    in property <[Choice]> rotations;
+    // From when a new choice counts (`R5a`).
+    in property <string> mode-applies;
+    // The people taking turns, in order, and the next turns; picked ones are chosen for a swap.
+    in property <[string]> order;
+    in property <[Choice]> upcoming;
+    in property <int> picked-turns;
+    in property <bool> turns-failed;
+    in property <bool> shared-busy;
+    in property <string> shared-problem;
+    // The trackers a completion writes to (`R14`): "Su (ml)".
+    in property <[string]> linked;
+    in property <bool> linked-failed;
+    // Its owner may change them, here.
+    in property <bool> link-owner;
+    in property <bool> link-editing;
+    // While editing: the user's own trackers, and why none is offered.
+    in property <[Choice]> link-choices;
+    in property <string> link-note;
+    in property <bool> link-busy;
+    in property <string> link-problem;
 
     callback picked(index: int);
     callback plus();
     callback undo();
+    callback edit();
+    callback mode-chosen(index: int);
+    callback rotation-chosen(index: int);
+    callback moved-up(index: int);
+    callback turn-toggled(index: int);
+    callback swap();
+    callback link-edit();
+    callback link-toggled(index: int, on: bool);
+    callback link-save();
+    callback link-cancel();
 }
 
 component Heading inherits AppText {
@@ -199,6 +244,133 @@ export component RoutinePart inherits VerticalLayout {
                 text: RoutineDetail.mode;
             }
 
+            if RoutineDetail.manage-shared: VerticalLayout {
+                spacing: Theme.space-2;
+
+                AppText {
+                    text: Texts.t("routines.shared.mode");
+                    step: TextStep.meta;
+                    tone: TextTone.muted;
+                }
+
+                FlexboxLayout {
+                    spacing: 6px;
+
+                    for mode[index] in RoutineDetail.modes: TagButton {
+                        text: mode.text;
+                        selected: mode.chosen;
+                        enabled: !RoutineDetail.shared-busy;
+                        clicked => {
+                            RoutineDetail.mode-chosen(index);
+                        }
+                    }
+                }
+
+                if RoutineDetail.turns: AppText {
+                    text: Texts.t("routines.shared.turnsHow");
+                    step: TextStep.meta;
+                    tone: TextTone.muted;
+                }
+
+                if RoutineDetail.turns: FlexboxLayout {
+                    spacing: 6px;
+
+                    for rotation[index] in RoutineDetail.rotations: TagButton {
+                        text: rotation.text;
+                        selected: rotation.chosen;
+                        enabled: !RoutineDetail.shared-busy;
+                        clicked => {
+                            RoutineDetail.rotation-chosen(index);
+                        }
+                    }
+                }
+
+                Muted {
+                    text: RoutineDetail.mode-applies;
+                    step: TextStep.meta;
+                }
+            }
+
+            if RoutineDetail.turns: VerticalLayout {
+                spacing: Theme.space-2;
+
+                AppText {
+                    text: Texts.t("routines.shared.turns");
+                    step: TextStep.meta;
+                    tone: TextTone.muted;
+                }
+
+                if RoutineDetail.turns-failed: AppText {
+                    text: Texts.t("routines.loadFailed");
+                    step: TextStep.meta;
+                    tone: TextTone.danger;
+                }
+
+                if RoutineDetail.manage-shared: VerticalLayout {
+                    spacing: 2px;
+
+                    for person[index] in RoutineDetail.order: HorizontalLayout {
+                        spacing: Theme.space-2;
+
+                        AppText {
+                            text: (index + 1) + ". " + person;
+                            vertical-alignment: center;
+                            horizontal-stretch: 1;
+                            overflow: elide;
+                        }
+
+                        if index > 0: IconButton {
+                            icon: Icons.move-up;
+                            label: Texts.fill("routines.shared.moveUpLabel", [{ name: "name", value: person }]);
+                            disabled: RoutineDetail.shared-busy;
+                            clicked => {
+                                RoutineDetail.moved-up(index);
+                            }
+                        }
+                    }
+                }
+
+                FlexboxLayout {
+                    spacing: 6px;
+
+                    for turn[index] in RoutineDetail.upcoming: TagButton {
+                        text: turn.text;
+                        selected: turn.chosen;
+                        enabled: RoutineDetail.manage;
+                        clicked => {
+                            RoutineDetail.turn-toggled(index);
+                        }
+                    }
+                }
+
+                if RoutineDetail.picked-turns == 1: Muted {
+                    text: Texts.t("routines.shared.swapHint");
+                    step: TextStep.meta;
+                }
+
+                if RoutineDetail.picked-turns == 2: HorizontalLayout {
+                    alignment: start;
+
+                    Button {
+                        text: Texts.t("routines.shared.swap");
+                        kind: ButtonKind.secondary;
+                        size: ButtonSize.small;
+                        icon: Icons.move;
+                        loading: RoutineDetail.shared-busy;
+                        clicked => {
+                            RoutineDetail.swap();
+                        }
+                    }
+                }
+            }
+
+            if RoutineDetail.shared-problem != "": AppText {
+                text: RoutineDetail.shared-problem;
+                step: TextStep.meta;
+                tone: TextTone.danger;
+                wrap: word-wrap;
+            }
+
             AppText {
                 text: Texts.t("routines.shared.whoDidIt");
                 step: TextStep.meta;
@@ -231,8 +403,24 @@ export component RoutinePart inherits VerticalLayout {
         VerticalLayout {
             spacing: Theme.space-2;
 
-            Heading {
-                text: Texts.t("routines.plan");
+            HorizontalLayout {
+                spacing: Theme.space-2;
+
+                Heading {
+                    text: Texts.t("routines.plan");
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+
+                if RoutineDetail.manage: Button {
+                    text: Texts.t("routines.edit");
+                    kind: ButtonKind.secondary;
+                    size: ButtonSize.small;
+                    icon: Icons.edit;
+                    clicked => {
+                        RoutineDetail.edit();
+                    }
+                }
             }
 
             AppText {
@@ -259,6 +447,107 @@ export component RoutinePart inherits VerticalLayout {
             Muted {
                 text: RoutineDetail.reminders;
             }
+
+            Heading {
+                text: Texts.t("routines.preview");
+            }
+
+            if RoutineDetail.next.length == 0: Muted {
+                text: Texts.t("routines.noPreview");
+            }
+
+            for day in RoutineDetail.next: Muted {
+                text: day;
+            }
         }
+    }
+
+    Card {
+        VerticalLayout {
+            spacing: Theme.space-2;
+
+            HorizontalLayout {
+                spacing: Theme.space-2;
+
+                Heading {
+                    text: Texts.t("routines.linked.title");
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+
+                if RoutineDetail.link-owner && !RoutineDetail.link-editing: Button {
+                    text: Texts.t("routines.linked.edit");
+                    kind: ButtonKind.secondary;
+                    size: ButtonSize.small;
+                    clicked => {
+                        RoutineDetail.link-edit();
+                    }
+                }
+            }
+
+            if RoutineDetail.linked-failed: AppText {
+                text: Texts.t("routines.linked.loadFailed");
+                step: TextStep.meta;
+                tone: TextTone.danger;
+            }
+
+            if !RoutineDetail.link-editing && !RoutineDetail.linked-failed && RoutineDetail.linked.length == 0: Muted {
+                text: Texts.t("routines.linked.empty");
+            }
+
+            if !RoutineDetail.link-editing: VerticalLayout {
+                for tracker in RoutineDetail.linked: AppText {
+                    text: tracker;
+                    wrap: word-wrap;
+                }
+            }
+
+            if RoutineDetail.link-editing: TrackersPart {
+                switchable: false;
+                on: true;
+                trackers: RoutineDetail.link-choices;
+                note: RoutineDetail.link-note;
+                toggled(index, on) => {
+                    RoutineDetail.link-toggled(index, on);
+                }
+            }
+
+            if RoutineDetail.link-problem != "": AppText {
+                text: RoutineDetail.link-problem;
+                step: TextStep.meta;
+                tone: TextTone.danger;
+                wrap: word-wrap;
+            }
+
+            if RoutineDetail.link-editing: HorizontalLayout {
+                alignment: start;
+                spacing: Theme.space-2;
+
+                Button {
+                    text: Texts.t("routines.linked.save");
+                    size: ButtonSize.small;
+                    loading: RoutineDetail.link-busy;
+                    clicked => {
+                        RoutineDetail.link-save();
+                    }
+                }
+
+                Button {
+                    text: Texts.t("routines.linked.cancel");
+                    kind: ButtonKind.secondary;
+                    size: ButtonSize.small;
+                    clicked => {
+                        RoutineDetail.link-cancel();
+                    }
+                }
+            }
+        }
+    }
+
+    // Layers of the detail panel are declared inside it.
+    EditRoutineWindow { }
+
+    AmountsWindow {
+        in-detail: true;
     }
 }

@@ -1,0 +1,92 @@
+// What a completion writes to the routine's linked trackers (PRD `R14`, T8.5.4): one field per
+// tracker with the user's last value in it. "Kaydetme" completes without recording; an empty field
+// records nothing for its tracker. `feature-routines` fills `RoutineAmounts` before a +1.
+
+import { TextField } from "../../components/text-field.slint";
+import { Dialog, NarrowDialog } from "../../components/layers.slint";
+import { AppText, TextTone } from "../../components/text.slint";
+import { ButtonKind } from "../../components/button.slint";
+import { Texts } from "../../texts.slint";
+import { Theme } from "theme.slint";
+
+// A linked tracker and what is typed for it.
+export struct AmountRow {
+    // "Su (ml)".
+    label: string,
+    text: string,
+    invalid: bool,
+}
+
+export global RoutineAmounts {
+    in-out property <bool> open;
+    // Asked from the detail panel, whose layers close those beside it.
+    in property <bool> in-detail;
+    in property <[AmountRow]> rows;
+    callback edited(index: int, text: string);
+    callback save();
+    // "Kaydetme": the completion without amounts.
+    callback skip();
+    // Closed without either: nothing is completed.
+    callback dismissed();
+}
+
+export component AmountsWindow {
+    // Where this one is: on the Rutinler screen or in the detail panel.
+    in property <bool> in-detail;
+
+    width: 0px;
+    height: 0px;
+
+    dialog := Dialog {
+        title: Texts.t("routines.amounts.title");
+        narrow: NarrowDialog.sheet;
+        dialog-width: 480px;
+        cancel: Texts.t("routines.amounts.skip");
+        cancel-stays: true;
+        action: Texts.t("routines.amounts.save");
+        cancelled => {
+            RoutineAmounts.skip();
+        }
+        confirmed => {
+            RoutineAmounts.save();
+        }
+
+        VerticalLayout {
+            spacing: Theme.space-3;
+
+            AppText {
+                text: Texts.t("routines.amounts.hint");
+                tone: TextTone.muted;
+                wrap: word-wrap;
+            }
+
+            for row[index] in RoutineAmounts.rows: TextField {
+                label: row.label;
+                text: row.text;
+                input-type: decimal;
+                error: row.invalid ? Texts.t("routines.amounts.invalid") : "";
+                edited(text) => {
+                    RoutineAmounts.edited(index, text);
+                }
+                accepted => {
+                    RoutineAmounts.save();
+                }
+            }
+        }
+    }
+
+    property <bool> wanted: RoutineAmounts.open && RoutineAmounts.in-detail == root.in-detail;
+    changed wanted => {
+        if self.wanted {
+            dialog.show();
+        } else {
+            dialog.close();
+        }
+    }
+    property <bool> shown: dialog.is-open;
+    changed shown => {
+        if !self.shown && self.wanted {
+            RoutineAmounts.dismissed();
+        }
+    }
+}

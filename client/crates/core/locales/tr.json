@@ -2031,7 +2031,12 @@
       "save": "Kaydet",
       "cancel": "Vazgeç",
       "rules": "Yalnız sana ait ve rutinle aynı üyelere sahip takipler bağlanabilir.",
-      "failed": "Kaydedilemedi. Tekrar dene."
+      "failed": "Kaydedilemedi. Tekrar dene.",
+      "sameOwner": "Takip sana ait değil. Yalnız kendi takiplerin bağlanabilir.",
+      "sameMembers": "Takibin üyeleri rutinin üyeleriyle aynı değil. Önce üyeleri eşitle.",
+      "tooMany": "Bir rutin en fazla 10 takibe işleyebilir.",
+      "createdWithout": "Rutin oluşturuldu, ama takiplere bağlanamadı: {{reason}}",
+      "ownerOnly": "Takipleri yalnız rutinin sahibi bağlayabilir."
     },
     "loadFailed": "Rutinler yüklenemedi",
     "saveFailed": "Kaydedilemedi. Tekrar dene.",
@@ -2153,7 +2158,10 @@
       "moveUpLabel": "{{name}} sırada bir öne",
       "swapHint": "Takas için iki nöbet seç.",
       "swap": "Seçilenleri takas et",
-      "swapOwnOnly": "Yalnız kendi nöbetini takas edebilirsin."
+      "swapOwnOnly": "Yalnız kendi nöbetini takas edebilirsin.",
+      "appliesToday": "Seçim bugünden geçerli olur; geçmiş günler kendi ayarıyla sayılır.",
+      "appliesFrom": "Seçim {{day}} gününden geçerli olur; geçmiş günler kendi ayarıyla sayılır.",
+      "swapped": "Nöbetler takas edildi."
     },
     "errors": {
       "required": "Bu alan gerekli.",
@@ -2167,8 +2175,17 @@
       "endBeforeStart": "Bitiş, başlangıçtan önce olamaz.",
       "tooManyReminders": "En fazla 24 hatırlatma eklenebilir.",
       "invalidTime": "Saat 00–23, dakika 00–59 arasında olmalı.",
-      "invalidDate": "Geçerli bir ay ve gün seç."
-    }
+      "invalidDate": "Geçerli bir ay ve gün seç.",
+      "endInPast": "Bitiş bugünden önce olamaz.",
+      "unknownZone": "Böyle bir saat dilimi yok. Örn. Europe/Istanbul"
+    },
+    "edit": "Düzenle",
+    "editTitle": "Rutini düzenle",
+    "zoneHint": "Günün ne zaman bittiğini belirler. Örn. Europe/Istanbul",
+    "appliesToday": "Değişiklikler bugünden geçerli olur; geçmiş günler eski planla kalır.",
+    "appliesFrom": "Değişiklikler {{day}} gününden geçerli olur; geçmiş günler eski planla kalır.",
+    "created": "\"{{title}}\" oluşturuldu.",
+    "saved": "Rutin kaydedildi."
   },
   "auth": {
     "legal": {

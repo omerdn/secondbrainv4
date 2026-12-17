@@ -7,7 +7,7 @@
 import { Button, ButtonKind, ButtonSize, IconButton, IconButtonSize } from "../../components/button.slint";
 import { DateField } from "../../components/date-field.slint";
 import { FieldMessage } from "../../components/field.slint";
-import { Dialog, NarrowDialog } from "../../components/layers.slint";
+import { GoalWarned, GoalWarningDialog } from "../../components/goal-warning.slint";
 import { Select } from "../../components/select.slint";
 import { TextField } from "../../components/text-field.slint";
 import { AppText, TextStep, TextTone } from "../../components/text.slint";
@@ -17,13 +17,6 @@ import { Icons } from "../../icons.slint";
 import { Texts } from "../../texts.slint";
 import { Choice, Day } from "../../values.slint";
 import { Theme } from "theme.slint";
-
-// An object whose viewers the goal link would widen (`V7`).
-export struct GoalWarned {
-    // Written out, like "Görev".
-    kind: string,
-    title: string,
-}
 
 export global NewTask {
     // The window is wanted; it says so back when it closes.
@@ -277,48 +270,12 @@ component PlansPart inherits VerticalLayout {
 
 // Who would see what if the task joins the goal (`D9`, `V7`). Nothing is linked until it is
 // confirmed; without it the task stays as it is.
-component GoalWarning inherits Dialog {
-    title: Texts.t("share.title");
-    narrow: NarrowDialog.sheet;
-    dialog-width: 480px;
-    cancel: Texts.t("share.cancel");
-    action: Texts.t("links.confirm");
+component GoalWarning inherits GoalWarningDialog {
+    people: NewTask.warned-people;
+    objects: NewTask.warned-objects;
     busy: NewTask.linking;
     confirmed => {
         NewTask.warning-confirmed();
-    }
-
-    VerticalLayout {
-        spacing: Theme.space-3;
-
-        VerticalLayout {
-            spacing: Theme.space-1;
-
-            AppText {
-                text: Texts.t("share.people");
-                wrap: word-wrap;
-            }
-
-            for person in NewTask.warned-people: AppText {
-                text: person == "" ? Texts.t("share.unknownPerson") : person;
-                font-weight: 600;
-                overflow: elide;
-            }
-        }
-
-        VerticalLayout {
-            spacing: Theme.space-1;
-
-            AppText {
-                text: Texts.count("share.objects", NewTask.warned-objects.length, []);
-                wrap: word-wrap;
-            }
-
-            for object in NewTask.warned-objects: AppText {
-                text: Texts.fill("share.object", [{ name: "kind", value: object.kind }, { name: "title", value: object.title }]);
-                wrap: word-wrap;
-            }
-        }
     }
 }
 

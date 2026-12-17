@@ -8,6 +8,7 @@ use client_core::i18n::{Language, Locale, Width};
 use client_core::key;
 use client_core::routine::{self, Completion, Plan};
 use client_ui::routines::{ChartMark, HeatCell, HeatLevel, StripDay, StripState};
+use slint::SharedString;
 
 /// The plan in force on `today`, with the daily target when it is more than one:
 /// "Her hafta: Pzt, Per · günde 2 kez".
@@ -67,13 +68,7 @@ pub(crate) fn plan_sentence(rrule: &str, language: Language) -> String {
         Plan::Yearly(every, days) => {
             let days = joined(
                 days.iter()
-                    .map(|(month, day)| {
-                        format!(
-                            "{} {}",
-                            month_day(*day, language),
-                            language.month(*month, Width::Long)
-                        )
-                    })
+                    .map(|(month, day)| year_day(*month, *day, language))
                     .collect(),
             );
             language.count(
@@ -96,9 +91,18 @@ fn month_day(day: i32, language: Language) -> String {
 
 /// How a shared routine's day is completed (`R5`): "Toplam 3 kez (kim yaparsa)", "Herkes 2'şer kez".
 pub(crate) fn mode_line(view: &RoutineView, language: Language) -> String {
-    let target = view.daily_target.max(1);
+    completion_text(
+        routine::completion(view.completion_mode, view.rotation),
+        view.daily_target,
+        language,
+    )
+}
+
+/// One way of completing a day, said for a daily target of `target` (`R5`).
+pub(crate) fn completion_text(completion: Completion, target: i32, language: Language) -> String {
+    let target = target.max(1);
     let count = i64::from(target);
-    match routine::completion(view.completion_mode, view.rotation) {
+    match completion {
         Completion::Turns => language
             .text(key!("routines.shared.choice.turns"))
             .to_owned(),
@@ -122,6 +126,45 @@ pub(crate) fn mode_line(view: &RoutineView, language: Language) -> String {
                 &[("count", &count.to_string()), ("each", &each)],
             )
         }
+    }
+}
+
+/// "8 Mart": a day of a yearly plan.
+pub(crate) fn year_day(month: u32, day: i32, language: Language) -> String {
+    format!(
+        "{} {}",
+        month_day(day, language),
+        language.month(month, Width::Long)
+    )
+}
+
+/// The next days a plan falls on: "Bugün", then "Pzt 21.12.2026".
+pub(crate) fn next_days(days: &[NaiveDate], today: NaiveDate, locale: Locale) -> Vec<SharedString> {
+    days.iter()
+        .map(|day| {
+            if *day == today {
+                locale.language.text(key!("routines.today")).into()
+            } else {
+                locale.day_with_weekday(*day).into()
+            }
+        })
+        .collect()
+}
+
+/// From when a change made today counts (`R5a`, `R11`).
+pub(crate) fn applies(
+    from: NaiveDate,
+    today: NaiveDate,
+    locale: Locale,
+    today_key: client_core::i18n::Key,
+    from_key: client_core::i18n::Key,
+) -> String {
+    if from <= today {
+        locale.language.text(today_key).to_owned()
+    } else {
+        locale
+            .language
+            .fill(from_key, &[("day", &locale.day_with_weekday(from))])
     }
 }
 
