@@ -1,0 +1,59 @@
+// Who would see what if an object joins a goal (PRD `D9`, `V7`), after it is created (`D12`).
+// Nothing is linked until it is confirmed; the window that created the object decides the rest.
+
+import { Texts } from "../texts.slint";
+import { Dialog, NarrowDialog } from "layers.slint";
+import { AppText } from "text.slint";
+import { Theme } from "theme.slint";
+
+// An object whose viewers the goal link would widen.
+export struct GoalWarned {
+    // Written out, like "Görev".
+    kind: string,
+    title: string,
+}
+
+export component GoalWarningDialog inherits Dialog {
+    // Who would see more; "" for someone without a name.
+    in property <[string]> people;
+    in property <[GoalWarned]> objects;
+
+    title: Texts.t("share.title");
+    narrow: NarrowDialog.sheet;
+    dialog-width: 480px;
+    cancel: Texts.t("share.cancel");
+    action: Texts.t("links.confirm");
+
+    VerticalLayout {
+        spacing: Theme.space-3;
+
+        VerticalLayout {
+            spacing: Theme.space-1;
+
+            AppText {
+                text: Texts.t("share.people");
+                wrap: word-wrap;
+            }
+
+            for person in root.people: AppText {
+                text: person == "" ? Texts.t("share.unknownPerson") : person;
+                font-weight: 600;
+                overflow: elide;
+            }
+        }
+
+        VerticalLayout {
+            spacing: Theme.space-1;
+
+            AppText {
+                text: Texts.count("share.objects", root.objects.length, []);
+                wrap: word-wrap;
+            }
+
+            for object in root.objects: AppText {
+                text: Texts.fill("share.object", [{ name: "kind", value: object.kind }, { name: "title", value: object.title }]);
+                wrap: word-wrap;
+            }
+        }
+    }
+}

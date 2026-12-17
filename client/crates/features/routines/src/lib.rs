@@ -11,11 +11,15 @@
 //!
 //! Everything runs on the interface thread; the [`Store`] does the waiting.
 
+mod amounts;
 mod detail;
+mod form;
 mod mark;
 mod words;
 
+pub use amounts::{AmountsPrompt, Answer, Ask};
 pub use detail::{DetailSurroundings, RoutineDetailPanel};
+pub use form::{FormSurroundings, RoutineFormPanel};
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -26,7 +30,7 @@ use chrono::NaiveDate;
 use client_core::api::Submission;
 use client_core::contracts::items::Item;
 use client_core::contracts::page::Page;
-use client_core::contracts::routines::{RoutineDay, RoutineStreak, RoutineView};
+use client_core::contracts::routines::{RoutineDay, RoutineStreak, RoutineView, TrackerAmount};
 use client_core::i18n::{Language, Localization};
 use client_core::key;
 use client_core::routine::{self, TodayState};
@@ -72,6 +76,8 @@ pub struct Surroundings {
     pub toasts: Toasts,
     /// Opens a routine in the detail panel.
     pub open: Rc<dyn Fn(Uuid)>,
+    /// Asks what a +1 writes to the linked trackers (`R14`).
+    pub ask: amounts::Ask,
 }
 
 /// Fills `Routines` and answers it. Clones share the same state.
@@ -142,9 +148,9 @@ where
         let on = with.clone();
         model.on_open(move |index| on(&|panel| panel.open(index)));
         let on = with.clone();
-        model.on_plus(move |index| on(&|panel| panel.mark(index, true)));
+        model.on_plus(move |index| on(&|panel| panel.plus(index)));
         let on = with.clone();
-        model.on_undo(move |index| on(&|panel| panel.mark(index, false)));
+        model.on_undo(move |index| on(&|panel| panel.mark(index, false, Vec::new())));
         model.on_retry(move || with(&|panel| panel.follow()));
         panel
     }
@@ -303,8 +309,35 @@ where
         routine::today_of(days)
     }
 
-    /// +1 (`plus`) or "Geri al" on the card at `index`, for the routine's today.
-    fn mark(&self, index: i32, plus: bool) {
+    /// +1 on the card at `index`, once the linked trackers' amounts are known.
+    fn plus(&self, index: i32) {
+        let Some(item) = self.item_at(index) else {
+            return;
+        };
+        let weak = Rc::downgrade(&self.inner);
+        (self.inner.around.ask)(
+            item.id,
+            Box::new(move |entries| {
+                if let (Some(entries), Some(inner)) = (entries, weak.upgrade()) {
+                    let panel = Self { inner };
+                    // The cards may have moved while it asked.
+                    if let Some(index) = panel.index_of(item.id) {
+                        panel.mark(index, true, entries);
+                    }
+                }
+            }),
+        );
+    }
+
+    fn index_of(&self, id: Uuid) -> Option<i32> {
+        let state = self.inner.state.borrow();
+        let index = state.shown.iter().position(|item| item.id == id)?;
+        i32::try_from(index).ok()
+    }
+
+    /// +1 (`plus`, with what it writes to the trackers) or "Geri al" on the card at `index`, for
+    /// the routine's today.
+    fn mark(&self, index: i32, plus: bool, entries: Vec<TrackerAmount>) {
         let Some(item) = self.item_at(index) else {
             return;
         };
@@ -329,7 +362,7 @@ where
         let weak = Rc::downgrade(&self.inner);
         let sent = slint::spawn_local(async move {
             let answer = if plus {
-                mark::plus(&store, &mut submission, id, before.date).await
+                mark::plus(&store, &mut submission, id, before.date, entries).await
             } else {
                 mark::undo(&store, &mut submission, id, before.date).await
             };

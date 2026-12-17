@@ -11,6 +11,8 @@ import { AppText, TextStep, TextTone } from "../../components/text.slint";
 import { Icon, Icons } from "../../icons.slint";
 import { Texts } from "../../texts.slint";
 import { Theme } from "theme.slint";
+import { AmountsWindow } from "amounts.slint";
+import { NewRoutineWindow, RoutineForm } from "routine-form.slint";
 
 export struct RoutineCardRow {
     // Its place in `Routines.rows`.
@@ -272,17 +274,36 @@ export component RoutinesScreen inherits Rectangle {
             alignment: start;
             spacing: Theme.space-4;
 
-            VerticalLayout {
-                if root.titled: AppText {
-                    text: Texts.t("nav.routines");
-                    step: TextStep.page;
-                    accessible-role: none;
+            HorizontalLayout {
+                spacing: Theme.space-3;
+
+                VerticalLayout {
+                    alignment: start;
+                    horizontal-stretch: 1;
+
+                    if root.titled: AppText {
+                        text: Texts.t("nav.routines");
+                        step: TextStep.page;
+                        accessible-role: none;
+                    }
+
+                    AppText {
+                        text: Routines.summary;
+                        step: TextStep.small;
+                        tone: TextTone.muted;
+                    }
                 }
 
-                AppText {
-                    text: Routines.summary;
-                    step: TextStep.small;
-                    tone: TextTone.muted;
+                VerticalLayout {
+                    alignment: start;
+
+                    Button {
+                        text: Texts.t("routines.new");
+                        icon: Icons.add;
+                        clicked => {
+                            RoutineForm.open = true;
+                        }
+                    }
                 }
             }
 
@@ -359,5 +380,11 @@ export component RoutinesScreen inherits Rectangle {
                 }
             }
         }
+    }
+
+    NewRoutineWindow { }
+
+    AmountsWindow {
+        in-detail: false;
     }
 }

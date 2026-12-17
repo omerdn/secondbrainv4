@@ -2,6 +2,10 @@
 //! a day is picked and marked (`R4`, `R7`), the streak (`R9`, `R10`), who did what on a shared
 //! routine (`R5`) and the plan. The part is `ui/slint/features/routines/routine-detail.slint`.
 //!
+//! Its manager changes the plan (`R11`) and how a shared routine is completed (`R5`, `R5a`), with
+//! its turns (`R6`); a member swaps their own turns. Its owner chooses the trackers each
+//! completion writes to (`R14`); a refusal says which rule was not met (T8.5.4).
+//!
 //! The routine's today is the last day the server gives without a range; the heat map's days are
 //! asked for from there. Only the last 3 days offer a +1, and the server decides: a refusal is said
 //! under the buttons.
@@ -11,24 +15,40 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use chrono::{Days, NaiveDate};
-use client_core::api::Submission;
+use client_core::api::{ApiError, Change, Failure, Submission};
 use client_core::charts::Grid;
-use client_core::contracts::items::ItemMembers;
-use client_core::contracts::routines::{PeopleDays, RoutineDay, RoutineStreak, RoutineView};
-use client_core::i18n::{Key, Localization};
+use client_core::contracts::error::ErrorCode;
+use client_core::contracts::items::{Item, ItemMembers};
+use client_core::contracts::page::Page;
+use client_core::contracts::routines::{
+    LinkedTracker, PeopleDays, RotationView, RoutineDay, RoutineStreak, RoutineView, SwapRequest,
+    TrackerAmount, UpdateRoutineRequest,
+};
+use client_core::creation;
+use client_core::i18n::{Key, Language, Localization};
 use client_core::key;
-use client_core::routine::{self, HEAT_WEEKS, STRIP_DAYS};
-use client_core::state::{Status, Store};
-use client_ui::routines::{PeopleDayRow, RoutineDetail};
+use client_core::routine::form::Draft;
+use client_core::routine::turns::{self, COMPLETIONS, ROTATIONS, TURNS_SHOWN};
+use client_core::routine::{self, Completion, HEAT_WEEKS, STRIP_DAYS};
+use client_core::state::{Mutation, Status, Store, Topic};
+use client_ui::routines::{Choice, PeopleDayRow, RoutineDetail};
+use client_ui::toasts::{Toast, Toasts};
 use slint::{ComponentHandle, Global, JoinHandle, ModelRc, SharedString, VecModel, Weak};
 use uuid::Uuid;
 
+use crate::amounts::Ask;
+use crate::form::{at, choice, link_refusal, link_trackers};
 use crate::{follow, mark, words};
 
 /// What the routine's part needs from the app.
 pub struct DetailSurroundings {
     pub store: Store,
     pub localization: Localization,
+    pub toasts: Toasts,
+    /// Asks what a +1 writes to the linked trackers (`R14`).
+    pub ask: Ask,
+    /// Opens the window that changes the routine's plan, with the routine's today (`R11`).
+    pub edit: Rc<dyn Fn(Arc<RoutineView>, NaiveDate)>,
 }
 
 /// Fills `RoutineDetail` while a routine is open. Clones share the same state.
@@ -72,6 +92,24 @@ struct State {
     ranged: Vec<JoinHandle<()>>,
     plus: Submission,
     undo: Submission,
+    /// Who takes the next turns, followed while the routine has turns (`R6`).
+    rotation: Option<Arc<RotationView>>,
+    rotation_followed: bool,
+    rotation_failed: bool,
+    /// The turns picked for a swap.
+    picked_turns: Vec<NaiveDate>,
+    /// A choice of mode, rotation or order, or a swap, is on its way.
+    shared_busy: bool,
+    shared_problem: Option<Key>,
+    /// The trackers each completion writes to (`R14`).
+    linked: Option<Arc<Vec<LinkedTracker>>>,
+    linked_failed: bool,
+    /// The owner is choosing them: their own trackers, once read.
+    link_editing: bool,
+    link_choices: Option<Vec<(Item, bool)>>,
+    link_choices_failed: bool,
+    link_busy: bool,
+    link_problem: Option<Key>,
 }
 
 impl<W> RoutineDetailPanel<W>
@@ -98,8 +136,37 @@ where
         let on = with.clone();
         model.on_picked(move |index| on(&|panel| panel.pick(index)));
         let on = with.clone();
-        model.on_plus(move || on(&|panel| panel.mark(true)));
-        model.on_undo(move || with(&|panel| panel.mark(false)));
+        model.on_plus(move || on(&|panel| panel.plus()));
+        let on = with.clone();
+        model.on_undo(move || on(&|panel| panel.mark(false, Vec::new())));
+        let on = with.clone();
+        model.on_edit(move || on(&|panel| panel.edit()));
+        let on = with.clone();
+        model.on_mode_chosen(move |index| on(&|panel| panel.choose_mode(index)));
+        let on = with.clone();
+        model.on_rotation_chosen(move |index| on(&|panel| panel.choose_rotation(index)));
+        let on = with.clone();
+        model.on_moved_up(move |index| on(&|panel| panel.move_up(index)));
+        let on = with.clone();
+        model.on_turn_toggled(move |index| on(&|panel| panel.toggle_turn(index)));
+        let on = with.clone();
+        model.on_swap(move || on(&|panel| panel.swap()));
+        let on = with.clone();
+        model.on_link_edit(move || on(&|panel| panel.edit_links()));
+        let on = with.clone();
+        model.on_link_toggled(move |index, chosen| on(&|panel| panel.toggle_link(index, chosen)));
+        let on = with.clone();
+        model.on_link_save(move || on(&|panel| panel.save_links()));
+        model.on_link_cancel(move || {
+            with(&|panel| {
+                {
+                    let mut state = panel.inner.state.borrow_mut();
+                    state.link_editing = false;
+                    state.link_problem = None;
+                }
+                panel.show();
+            });
+        });
         panel
     }
 
@@ -132,8 +199,33 @@ where
             return;
         };
         let store = &self.inner.around.store;
-        let view = self.follow_into(store, &routine::routine(id), |state, data| {
-            state.view = data;
+        let weak = Rc::downgrade(&self.inner);
+        let view = follow(store, &routine::routine(id), move |snapshot| {
+            let Some(inner) = weak.upgrade() else {
+                return false;
+            };
+            if snapshot.data.is_some() {
+                inner.state.borrow_mut().view = snapshot.data;
+            }
+            let panel = Self { inner };
+            panel.follow_rotation();
+            panel.show();
+            true
+        });
+        let weak = Rc::downgrade(&self.inner);
+        let linked = follow(store, &turns::linked(id), move |snapshot| {
+            let Some(inner) = weak.upgrade() else {
+                return false;
+            };
+            {
+                let mut state = inner.state.borrow_mut();
+                state.linked_failed = matches!(snapshot.status, Status::Failed(_));
+                if snapshot.data.is_some() {
+                    state.linked = snapshot.data;
+                }
+            }
+            Self { inner }.show();
+            true
         });
         let streak = self.follow_into(store, &routine::streak(id), |state, data| {
             state.streak = data;
@@ -176,11 +268,11 @@ where
             panel.show();
             true
         });
-        self.inner
-            .state
-            .borrow_mut()
-            .following
-            .extend([view, streak, members, recent].into_iter().flatten());
+        self.inner.state.borrow_mut().following.extend(
+            [view, streak, members, recent, linked]
+                .into_iter()
+                .flatten(),
+        );
     }
 
     /// Follows `query` while the routine is open, keeping the last answer.
@@ -267,6 +359,43 @@ where
         self.inner.state.borrow_mut().ranged.extend(people);
     }
 
+    /// Who takes the next turns, once the routine is known to have them.
+    fn follow_rotation(&self) {
+        let id = {
+            let mut state = self.inner.state.borrow_mut();
+            let turns = state.view.as_deref().is_some_and(|view| {
+                routine::completion(view.completion_mode, view.rotation) == Completion::Turns
+            });
+            match state.id {
+                Some(id) if turns && !state.rotation_followed => {
+                    state.rotation_followed = true;
+                    id
+                }
+                _ => return,
+            }
+        };
+        let weak = Rc::downgrade(&self.inner);
+        let rotation = follow(
+            &self.inner.around.store,
+            &turns::rotation(id),
+            move |snapshot| {
+                let Some(inner) = weak.upgrade() else {
+                    return false;
+                };
+                {
+                    let mut state = inner.state.borrow_mut();
+                    state.rotation_failed = matches!(snapshot.status, Status::Failed(_));
+                    if snapshot.data.is_some() {
+                        state.rotation = snapshot.data;
+                    }
+                }
+                Self { inner }.show();
+                true
+            },
+        );
+        self.inner.state.borrow_mut().following.extend(rotation);
+    }
+
     fn grid(&self) -> Option<Grid> {
         let today = self.inner.state.borrow().today?;
         Some(Grid::ending(today, HEAT_WEEKS))
@@ -292,8 +421,28 @@ where
         state.picked.or(state.today)
     }
 
-    /// +1 or "Geri al" on the picked day.
-    fn mark(&self, plus: bool) {
+    /// +1 on the picked day, once the linked trackers' amounts are known.
+    fn plus(&self) {
+        let (Some(id), Some(date)) = (self.inner.state.borrow().id, self.picked()) else {
+            return;
+        };
+        let weak = Rc::downgrade(&self.inner);
+        (self.inner.around.ask)(
+            id,
+            Box::new(move |entries| {
+                if let (Some(entries), Some(inner)) = (entries, weak.upgrade()) {
+                    let panel = Self { inner };
+                    // Still the same routine and day.
+                    if panel.inner.state.borrow().id == Some(id) && panel.picked() == Some(date) {
+                        panel.mark(true, entries);
+                    }
+                }
+            }),
+        );
+    }
+
+    /// +1 (with what it writes to the trackers) or "Geri al" on the picked day.
+    fn mark(&self, plus: bool, entries: Vec<TrackerAmount>) {
         let (Some(id), Some(date)) = (self.inner.state.borrow().id, self.picked()) else {
             return;
         };
@@ -315,7 +464,7 @@ where
         let weak = Rc::downgrade(&self.inner);
         let sent = slint::spawn_local(async move {
             let answer = if plus {
-                mark::plus(&store, &mut submission, id, date).await
+                mark::plus(&store, &mut submission, id, date, entries).await
             } else {
                 mark::undo(&store, &mut submission, id, date).await
             };
@@ -342,6 +491,304 @@ where
         });
         if let Err(error) = sent {
             tracing::error!(%error, "a mark cannot be sent");
+        }
+    }
+
+    // ---- The plan (`R11`) ----
+
+    fn edit(&self) {
+        let (view, today) = {
+            let state = self.inner.state.borrow();
+            (state.view.clone(), state.today)
+        };
+        if let (Some(view), Some(today)) = (view, today) {
+            (self.inner.around.edit)(view, today);
+        }
+    }
+
+    // ---- A shared routine (`R5`, `R5a`, `R6`) ----
+
+    fn choose_mode(&self, index: i32) {
+        let Some(chosen) = at(index).and_then(|index| COMPLETIONS.get(index).copied()) else {
+            return;
+        };
+        let current = self
+            .inner
+            .state
+            .borrow()
+            .view
+            .as_deref()
+            .map(|view| routine::completion(view.completion_mode, view.rotation));
+        if current != Some(chosen) {
+            self.change(turns::choose(chosen));
+        }
+    }
+
+    fn choose_rotation(&self, index: i32) {
+        let Some(chosen) = at(index).and_then(|index| ROTATIONS.get(index).copied()) else {
+            return;
+        };
+        let current = self
+            .inner
+            .state
+            .borrow()
+            .view
+            .as_deref()
+            .and_then(|view| view.rotation);
+        if current != Some(chosen) {
+            self.change(UpdateRoutineRequest {
+                rotation: Some(Some(chosen)),
+                ..UpdateRoutineRequest::default()
+            });
+        }
+    }
+
+    fn move_up(&self, index: i32) {
+        let order = {
+            let state = self.inner.state.borrow();
+            let (Some(rotation), Some(index)) = (state.rotation.as_deref(), at(index)) else {
+                return;
+            };
+            turns::moved_up(&rotation.members, index)
+        };
+        if let Some(order) = order {
+            self.change(UpdateRoutineRequest {
+                rotation_order: Some(order),
+                ..UpdateRoutineRequest::default()
+            });
+        }
+    }
+
+    /// Sends a change of how the routine is completed; it counts from today (`R5a`).
+    fn change(&self, request: UpdateRoutineRequest) {
+        let Some(id) = self.start_shared() else {
+            return;
+        };
+        let change = Change::patch(format!("/routines/{id}")).json(&request);
+        let mutation =
+            Mutation::new(change).affects([Topic::Item(id), Topic::Items, Topic::kind("routine")]);
+        let store = self.inner.around.store.clone();
+        let weak = Rc::downgrade(&self.inner);
+        let sent = slint::spawn_local(async move {
+            let answer: Result<RoutineView, ApiError> =
+                store.submit(&mut Submission::default(), mutation).await;
+            if let Some(inner) = weak.upgrade() {
+                Self { inner }.shared_done(id, answer.map(drop), None);
+            }
+        });
+        if let Err(error) = sent {
+            tracing::error!(%error, "a routine's mode cannot be sent");
+        }
+    }
+
+    fn toggle_turn(&self, index: i32) {
+        {
+            let mut state = self.inner.state.borrow_mut();
+            let Some(today) = state.today else {
+                return;
+            };
+            let date = state.rotation.as_deref().and_then(|rotation| {
+                upcoming(rotation, today)
+                    .nth(at(index)?)
+                    .map(|turn| turn.date)
+            });
+            if let Some(date) = date {
+                turns::pick_turn(&mut state.picked_turns, date);
+                state.shared_problem = None;
+            }
+        }
+        self.show();
+    }
+
+    /// Swaps the two picked turns; only one's own, unless a manager (`R6`).
+    fn swap(&self) {
+        let picked = self.inner.state.borrow().picked_turns.clone();
+        let [first, second] = picked[..] else {
+            return;
+        };
+        let Some(id) = self.start_shared() else {
+            return;
+        };
+        let change = Change::post(format!("/routines/{id}/rotation/swaps"))
+            .json(&SwapRequest { first, second });
+        let mutation = Mutation::new(change).affects([Topic::Item(id)]);
+        let store = self.inner.around.store.clone();
+        let weak = Rc::downgrade(&self.inner);
+        let sent = slint::spawn_local(async move {
+            let answer: Result<RotationView, ApiError> =
+                store.submit(&mut Submission::default(), mutation).await;
+            if let Some(inner) = weak.upgrade() {
+                Self { inner }.shared_done(
+                    id,
+                    answer.map(drop),
+                    Some(key!("routines.shared.swapped")),
+                );
+            }
+        });
+        if let Err(error) = sent {
+            tracing::error!(%error, "a swap cannot be sent");
+        }
+    }
+
+    fn start_shared(&self) -> Option<Uuid> {
+        let id = {
+            let mut state = self.inner.state.borrow_mut();
+            if state.shared_busy {
+                return None;
+            }
+            state.shared_busy = true;
+            state.shared_problem = None;
+            state.id?
+        };
+        self.show();
+        Some(id)
+    }
+
+    fn shared_done(&self, id: Uuid, answer: Result<(), ApiError>, done: Option<Key>) {
+        {
+            let mut state = self.inner.state.borrow_mut();
+            if state.id != Some(id) {
+                return;
+            }
+            state.shared_busy = false;
+            match &answer {
+                Ok(()) => state.picked_turns.clear(),
+                Err(error) => {
+                    tracing::warn!(area = "routines", code = ?error.failure, "a shared change failed");
+                    state.shared_problem = Some(match error.failure {
+                        Failure::Server(ErrorCode::Forbidden) if done.is_some() => {
+                            key!("routines.shared.swapOwnOnly")
+                        }
+                        Failure::Server(ErrorCode::Forbidden) => key!("tasks.notAllowed"),
+                        _ => key!("routines.saveFailed"),
+                    });
+                }
+            }
+        }
+        // Turns may have begun.
+        self.follow_rotation();
+        if let (Ok(()), Some(done)) = (&answer, done) {
+            self.inner
+                .around
+                .toasts
+                .show(Toast::done(self.language().text(done)));
+        }
+        self.show();
+    }
+
+    fn language(&self) -> Language {
+        self.inner.around.localization.current().language
+    }
+
+    // ---- Linked trackers (`R14`) ----
+
+    /// The owner chooses the trackers: their own are read, the linked ones are chosen.
+    fn edit_links(&self) {
+        let me = {
+            let mut state = self.inner.state.borrow_mut();
+            state.link_editing = true;
+            state.link_problem = None;
+            state.link_choices = None;
+            state.link_choices_failed = false;
+            state.me
+        };
+        self.show();
+        let store = self.inner.around.store.clone();
+        let weak = Rc::downgrade(&self.inner);
+        let started = slint::spawn_local(async move {
+            let page: Option<Arc<Page<Item>>> = creation::once(&store, &turns::trackers()).await;
+            let Some(inner) = weak.upgrade() else {
+                return;
+            };
+            {
+                let mut state = inner.state.borrow_mut();
+                if !state.link_editing {
+                    return;
+                }
+                match page {
+                    Some(page) => {
+                        let linked: Vec<Uuid> = state
+                            .linked
+                            .iter()
+                            .flat_map(|linked| linked.iter().map(|tracker| tracker.item.id))
+                            .collect();
+                        state.link_choices = Some(
+                            turns::own_trackers(&page.items, me.unwrap_or_default())
+                                .into_iter()
+                                .map(|item| (item.clone(), linked.contains(&item.id)))
+                                .collect(),
+                        );
+                    }
+                    None => state.link_choices_failed = true,
+                }
+            }
+            Self { inner }.show();
+        });
+        if let Err(error) = started {
+            tracing::error!(%error, "the trackers cannot be read");
+        }
+    }
+
+    fn toggle_link(&self, index: i32, chosen: bool) {
+        if let Some(index) = at(index)
+            && let Some(choice) = self
+                .inner
+                .state
+                .borrow_mut()
+                .link_choices
+                .as_mut()
+                .and_then(|choices| choices.get_mut(index))
+        {
+            choice.1 = chosen;
+        }
+        self.inner.state.borrow_mut().link_problem = None;
+        self.show();
+    }
+
+    fn save_links(&self) {
+        let (id, trackers) = {
+            let mut state = self.inner.state.borrow_mut();
+            let (Some(id), Some(choices)) = (state.id, state.link_choices.as_ref()) else {
+                return;
+            };
+            if state.link_busy {
+                return;
+            }
+            let trackers: Vec<Uuid> = choices
+                .iter()
+                .filter(|(_, chosen)| *chosen)
+                .map(|(item, _)| item.id)
+                .collect();
+            state.link_busy = true;
+            state.link_problem = None;
+            (id, trackers)
+        };
+        self.show();
+        let store = self.inner.around.store.clone();
+        let weak = Rc::downgrade(&self.inner);
+        let sent = slint::spawn_local(async move {
+            let answer = link_trackers(&store, id, trackers).await;
+            let Some(inner) = weak.upgrade() else {
+                return;
+            };
+            {
+                let mut state = inner.state.borrow_mut();
+                if state.id != Some(id) {
+                    return;
+                }
+                state.link_busy = false;
+                match &answer {
+                    Ok(_) => state.link_editing = false,
+                    Err(error) => {
+                        tracing::warn!(area = "routines", code = ?error.failure, "linking trackers failed");
+                        state.link_problem = Some(link_refusal(error));
+                    }
+                }
+            }
+            Self { inner }.show();
+        });
+        if let Err(error) = sent {
+            tracing::error!(%error, "the trackers cannot be linked");
         }
     }
 
@@ -520,6 +967,174 @@ where
             _ => Vec::new(),
         };
         model.set_people(ModelRc::new(VecModel::from(people)));
+        self.show_settings(&model, &state, view, today);
         model.set_shown(true);
     }
+
+    /// The plan's next days, the shared routine's choices and turns, and the linked trackers.
+    fn show_settings(
+        &self,
+        model: &RoutineDetail<'_>,
+        state: &State,
+        view: &RoutineView,
+        today: NaiveDate,
+    ) {
+        let locale = self.inner.around.localization.current();
+        let language = locale.language;
+        let members = state.members.as_deref();
+        let live = routine::is_live(&view.item);
+        let manage = live && state.editable && members.is_some_and(|members| members.can_manage);
+        let shared = members.is_some_and(|members| members.members.len() > 1);
+        model.set_manage(manage);
+        model.set_next(ModelRc::new(VecModel::from(words::next_days(
+            &Draft::of(view, today).next(today),
+            today,
+            locale,
+        ))));
+        let completion = routine::completion(view.completion_mode, view.rotation);
+        let has_turns = completion == Completion::Turns;
+        model.set_manage_shared(manage && shared);
+        model.set_turns(shared && has_turns);
+        let modes: Vec<Choice> = COMPLETIONS
+            .iter()
+            .map(|mode| {
+                let text = words::completion_text(*mode, view.daily_target, language);
+                choice(&text, "", *mode == completion)
+            })
+            .collect();
+        model.set_modes(ModelRc::new(VecModel::from(modes)));
+        let rotations: Vec<Choice> = ROTATIONS
+            .iter()
+            .map(|rotation| {
+                let text = language.text(match rotation {
+                    client_core::contracts::routines::RoutineRotation::Weekly => {
+                        key!("routines.shared.rotations.weekly")
+                    }
+                    _ => key!("routines.shared.rotations.every_occurrence"),
+                });
+                choice(text, "", view.rotation == Some(*rotation))
+            })
+            .collect();
+        model.set_rotations(ModelRc::new(VecModel::from(rotations)));
+        model.set_mode_applies(
+            words::applies(
+                view.start_date.max(today),
+                today,
+                locale,
+                key!("routines.shared.appliesToday"),
+                key!("routines.shared.appliesFrom"),
+            )
+            .into(),
+        );
+        let name_of = |user: Uuid| -> String {
+            if Some(user) == state.me {
+                language.text(key!("routines.shared.you")).to_owned()
+            } else {
+                members
+                    .and_then(|members| {
+                        members.members.iter().find(|member| member.user_id == user)
+                    })
+                    .map_or_else(
+                        || language.text(key!("routines.shared.former")).to_owned(),
+                        |member| member.display_name.clone(),
+                    )
+            }
+        };
+        let rotation = state.rotation.as_deref().filter(|_| has_turns);
+        let order: Vec<SharedString> = rotation
+            .map(|rotation| {
+                rotation
+                    .members
+                    .iter()
+                    .map(|user| name_of(*user).into())
+                    .collect()
+            })
+            .unwrap_or_default();
+        model.set_order(ModelRc::new(VecModel::from(order)));
+        let turns: Vec<Choice> = rotation
+            .map(|rotation| {
+                upcoming(rotation, today)
+                    .map(|turn| {
+                        let day = if turn.date == today {
+                            language.text(key!("routines.today")).to_owned()
+                        } else {
+                            locale.day_with_weekday(turn.date)
+                        };
+                        let text = language.fill(
+                            key!("routines.shared.turn"),
+                            &[("day", &day), ("name", &name_of(turn.user_id))],
+                        );
+                        choice(&text, "", state.picked_turns.contains(&turn.date))
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        model.set_upcoming(ModelRc::new(VecModel::from(turns)));
+        model.set_picked_turns(i32::try_from(state.picked_turns.len()).unwrap_or(0));
+        model.set_turns_failed(has_turns && state.rotation_failed);
+        model.set_shared_busy(state.shared_busy);
+        model.set_shared_problem(
+            state
+                .shared_problem
+                .map(|key| language.text(key))
+                .unwrap_or_default()
+                .into(),
+        );
+        let linked: Vec<SharedString> = state
+            .linked
+            .iter()
+            .flat_map(|linked| linked.iter())
+            .map(|tracker| {
+                language
+                    .fill(
+                        key!("routines.amounts.field"),
+                        &[("title", &tracker.item.title), ("unit", &tracker.unit)],
+                    )
+                    .into()
+            })
+            .collect();
+        model.set_linked(ModelRc::new(VecModel::from(linked)));
+        model.set_linked_failed(state.linked_failed);
+        model.set_link_owner(
+            live && state.editable && state.me.is_some_and(|me| turns::owns(&view.item, me)),
+        );
+        model.set_link_editing(state.link_editing);
+        let choices: Vec<Choice> = state
+            .link_choices
+            .iter()
+            .flatten()
+            .map(|(item, chosen)| choice(&item.title, "", *chosen))
+            .collect();
+        let note = if state.link_choices_failed {
+            language.text(key!("routines.linked.loadFailed"))
+        } else if state.link_choices.is_none() {
+            language.text(key!("common.loading"))
+        } else if choices.is_empty() {
+            language.text(key!("routines.linked.none"))
+        } else {
+            ""
+        };
+        model.set_link_choices(ModelRc::new(VecModel::from(choices)));
+        model.set_link_note(note.into());
+        model.set_link_busy(state.link_busy);
+        model.set_link_problem(
+            state
+                .link_problem
+                .map(|key| language.text(key))
+                .unwrap_or_default()
+                .into(),
+        );
+    }
+}
+
+/// The next turns, from today on.
+fn upcoming(
+    rotation: &RotationView,
+    today: NaiveDate,
+) -> impl Iterator<Item = &client_core::contracts::routines::AssignmentView> {
+    rotation
+        .assignments
+        .iter()
+        .filter(move |turn| turn.date >= today)
+        .take(TURNS_SHOWN)
 }

@@ -173,6 +173,7 @@ pub(crate) fn start_with(platform: Platform, prepare: impl FnOnce(&Backend)) -> 
         &detail,
         filter.clone(),
         toasts.clone(),
+        Arc::new(client_testing::TestClock::at("2026-12-17T09:00:00+03:00")),
     );
     let tasks = client_app::tasks::start(
         &window,

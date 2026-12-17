@@ -2031,7 +2031,12 @@
       "save": "Save",
       "cancel": "Cancel",
       "rules": "Only your own trackers with the same members as the routine can be linked.",
-      "failed": "Could not save. Try again."
+      "failed": "Could not save. Try again.",
+      "sameOwner": "You do not own this tracker. Only your own trackers can be linked.",
+      "sameMembers": "The tracker has other members than the routine. Make them the same first.",
+      "tooMany": "A routine can record to at most 10 trackers.",
+      "createdWithout": "The routine was created, but not linked to the trackers: {{reason}}",
+      "ownerOnly": "Only the routine's owner can link trackers."
     },
     "loadFailed": "Couldn't load routines",
     "saveFailed": "Couldn't save. Try again.",
@@ -2153,7 +2158,10 @@
       "moveUpLabel": "Move {{name}} one place earlier",
       "swapHint": "Pick two turns to swap.",
       "swap": "Swap the selected turns",
-      "swapOwnOnly": "You can only swap your own turns."
+      "swapOwnOnly": "You can only swap your own turns.",
+      "appliesToday": "The choice applies from today; past days are counted as they were.",
+      "appliesFrom": "The choice applies from {{day}}; past days are counted as they were.",
+      "swapped": "Turns swapped."
     },
     "errors": {
       "required": "This field is required.",
@@ -2167,8 +2175,17 @@
       "endBeforeStart": "The end can't be before the start.",
       "tooManyReminders": "At most 24 reminders.",
       "invalidTime": "Hour must be 00–23 and minute 00–59.",
-      "invalidDate": "Pick a valid month and day."
-    }
+      "invalidDate": "Pick a valid month and day.",
+      "endInPast": "The end cannot be before today.",
+      "unknownZone": "Unknown time zone. E.g. Europe/Istanbul"
+    },
+    "edit": "Edit",
+    "editTitle": "Edit routine",
+    "zoneHint": "Decides when the day ends. E.g. Europe/Istanbul",
+    "appliesToday": "Changes apply from today; past days keep the old plan.",
+    "appliesFrom": "Changes apply from {{day}}; past days keep the old plan.",
+    "created": "\"{{title}}\" created.",
+    "saved": "Routine saved."
   },
   "auth": {
     "legal": {

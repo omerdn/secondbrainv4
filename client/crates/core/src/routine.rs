@@ -5,6 +5,12 @@
 //! A routine's days are in its own time zone, which only the server knows how to read: its
 //! answer without a range ends with the routine's today, and every other day is counted from it.
 //! Counts, streaks and limits all come from the server (`R4`, `R5`, `R7`, `R9`).
+//!
+//! [`form`] is for creating a routine and changing its plan, [`turns`] for how a shared one is
+//! completed and for the linked trackers (T8.5.4).
+
+pub mod form;
+pub mod turns;
 
 use chrono::{Days, NaiveDate};
 use uuid::Uuid;

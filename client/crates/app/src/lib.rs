@@ -115,6 +115,7 @@ fn open(folders: Option<Folders>) -> Result<(), slint::PlatformError> {
         &_detail,
         filter.clone(),
         toasts.clone(),
+        Arc::new(SystemClock),
     );
     let _tasks = tasks::start(
         &window,
