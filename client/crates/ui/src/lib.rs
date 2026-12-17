@@ -77,6 +77,14 @@ pub mod tags {
     pub use crate::generated::{TagNote, TagProblem, TagRow, Tags};
 }
 
+/// The Rutinler screen and a routine's detail (`slint/features/routines`).
+pub mod routines {
+    pub use crate::generated::{
+        ChartMark, HeatCell, HeatLevel, PeopleDayRow, RoutineCardRow, RoutineDetail, Routines,
+        StripDay, StripState,
+    };
+}
+
 pub mod tasks {
     pub use crate::generated::{
         Board, BoardCardRow, BoardColumnRow, BoardMetrics, Choice, Day, GoalWarned, NewTask,

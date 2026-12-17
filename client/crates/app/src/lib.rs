@@ -9,6 +9,7 @@ pub mod gallery;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 mod motion;
 pub mod navigation;
+pub mod routines;
 pub mod search;
 pub mod settings;
 pub mod sharing;
@@ -105,13 +106,23 @@ fn open(folders: Option<Folders>) -> Result<(), slint::PlatformError> {
     )?;
     let filter = TagFilter::default();
     let tags = tags::start(&window, &signing, preferences.clone(), filter.clone());
+    // One list of toasts for the window: a second would take the first one's place.
+    let toasts = client_ui::toasts::Toasts::new(&window);
+    let _routines = routines::start(
+        &window,
+        &navigator,
+        &signing,
+        &_detail,
+        filter.clone(),
+        toasts.clone(),
+    );
     let _tasks = tasks::start(
         &window,
         &navigator,
         &signing,
         &_detail,
         filter,
-        client_ui::toasts::Toasts::new(&window),
+        toasts,
         Arc::new(SystemClock),
     );
     let _search = search::start(

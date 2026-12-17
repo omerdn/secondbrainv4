@@ -20,6 +20,9 @@ import { ActivityRow, LinkRow, MemberRow, PendingRow, ReasonRow, Sharing, Sharin
 import { ConfirmDialog } from "components/layers.slint";
 import { TagNote, TagProblem, TagRow, Tags, TagStrip, TagsScreen } from "features/tags/tags.slint";
 import { CommandRow, FoundRow, Search, SearchState, SearchWindow, TagChoice } from "features/search/search.slint";
+import { RoutineCardRow, Routines, RoutinesScreen } from "features/routines/routines.slint";
+import { PeopleDayRow, RoutineDetail, RoutinePart } from "features/routines/routine-detail.slint";
+import { ChartMark, HeatCell, HeatLevel, StripDay, StripState } from "components/charts.slint";
 
 export { Account, AccountNotice, AccountPage, AccountProblem, LegalText }
 export { LinkState, Status }
@@ -29,6 +32,7 @@ export { TagNote, TagProblem, TagRow, Tags }
 export { CommandRow, FoundRow, Search, SearchState, TagChoice }
 export { ActivityRow, LinkRow, MemberRow, PendingRow, ReasonRow, Sharing, SharingNote, WarnedObject, Warning }
 export { Appearance, Board, BoardCardRow, BoardColumnRow, BoardMetrics, GoalWarned, Look, NewTask, TaskDetail, TaskStepRow, Navigation, Texts, Toasts, ToastRow, ToastTone }
+export { ChartMark, HeatCell, HeatLevel, PeopleDayRow, RoutineCardRow, RoutineDetail, Routines, StripDay, StripState }
 export { Choice, Choices, Colors, Dates, Day, MaskedDay, Swatch, TimeOfDay, Times, TypedHour }
 
 // A screen that is not built yet.
@@ -158,7 +162,12 @@ export component AppWindow inherits Window {
                                 vertical-stretch: 1;
                             }
 
-                            if Navigation.screen != "tasks" && Navigation.screen != "tags": Coming {
+                            if Navigation.screen == "routines": RoutinesScreen {
+                                titled: root.wide;
+                                vertical-stretch: 1;
+                            }
+
+                            if Navigation.screen != "tasks" && Navigation.screen != "tags" && Navigation.screen != "routines": Coming {
                                 titled: root.wide;
                                 vertical-stretch: 1;
                             }
@@ -330,6 +339,11 @@ export component AppWindow inherits Window {
 
         // A task's dates and steps (T8.5.2).
         if Detail.kind == "task" && !Detail.loading && !Detail.failed && TaskDetail.shown: TaskPart {
+            padding-top: Theme.space-5;
+        }
+
+        // A routine's days, streak and plan (T8.5.3).
+        if Detail.kind == "routine" && !Detail.loading && !Detail.failed && RoutineDetail.shown: RoutinePart {
             padding-top: Theme.space-5;
         }
 

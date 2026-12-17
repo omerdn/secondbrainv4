@@ -57,10 +57,10 @@ export global Routines {
 }
 
 component RoutineCard inherits CardButton {
-    in property <RoutineCardRow> row;
-    property <int> index: root.row.index;
+    in property <RoutineCardRow> card;
+    property <int> index: root.card.index;
 
-    label: root.row.title;
+    label: root.card.title;
     clicked => {
         Routines.open(root.index);
     }
@@ -94,22 +94,22 @@ component RoutineCard inherits CardButton {
                 horizontal-stretch: 1;
 
                 AppText {
-                    text: root.row.title;
+                    text: root.card.title;
                     step: TextStep.item;
                     font-weight: 700;
                     wrap: word-wrap;
                     accessible-role: none;
                 }
 
-                if root.row.plan != "": AppText {
-                    text: root.row.plan;
+                if root.card.plan != "": AppText {
+                    text: root.card.plan;
                     step: TextStep.small;
                     tone: TextTone.muted;
                     wrap: word-wrap;
                 }
 
-                if root.row.mode != "": AppText {
-                    text: root.row.mode;
+                if root.card.mode != "": AppText {
+                    text: root.card.mode;
                     step: TextStep.small;
                     tone: TextTone.muted;
                     wrap: word-wrap;
@@ -134,56 +134,56 @@ component RoutineCard inherits CardButton {
                     spacing: 6px;
                     horizontal-stretch: 1;
 
-                    if !root.row.known: AppText {
+                    if !root.card.known: AppText {
                         text: Texts.t("common.loading");
                         step: TextStep.meta;
                         tone: TextTone.muted;
                     }
 
-                    if root.row.known && !root.row.scheduled: AppText {
+                    if root.card.known && !root.card.scheduled: AppText {
                         text: Texts.t("routines.card.off");
                         step: TextStep.meta;
                         tone: TextTone.muted;
                         font-weight: 600;
                     }
 
-                    if root.row.known && root.row.scheduled: AppText {
-                        text: Texts.fill("routines.card.today", [{ name: "done", value: root.row.done }, { name: "target", value: root.row.target }]);
+                    if root.card.known && root.card.scheduled: AppText {
+                        text: Texts.fill("routines.card.today", [{ name: "done", value: root.card.done }, { name: "target", value: root.card.target }]);
                         step: TextStep.meta;
                         tone: TextTone.strong;
                         font-weight: 600;
                     }
 
-                    if root.row.known && root.row.scheduled: Pips {
-                        done: root.row.done;
-                        count: root.row.target;
+                    if root.card.known && root.card.scheduled: Pips {
+                        done: root.card.done;
+                        count: root.card.target;
                         label: Texts.t("routines.today");
-                        value-text: Texts.fill("today.routineDots", [{ name: "done", value: root.row.done }, { name: "target", value: root.row.target }]);
+                        value-text: Texts.fill("today.routineDots", [{ name: "done", value: root.card.done }, { name: "target", value: root.card.target }]);
                     }
                 }
 
-                if root.row.known && root.row.scheduled && root.row.live && root.row.done > 0: VerticalLayout {
+                if root.card.known && root.card.scheduled && root.card.live && root.card.done > 0: VerticalLayout {
                     alignment: center;
 
                     IconButton {
                         icon: Icons.undo;
-                        label: Texts.fill("today.undoOf", [{ name: "title", value: root.row.title }]);
-                        disabled: root.row.busy;
+                        label: Texts.fill("today.undoOf", [{ name: "title", value: root.card.title }]);
+                        disabled: root.card.busy;
                         clicked => {
                             Routines.undo(root.index);
                         }
                     }
                 }
 
-                if root.row.known && root.row.scheduled && root.row.live: VerticalLayout {
+                if root.card.known && root.card.scheduled && root.card.live: VerticalLayout {
                     alignment: center;
 
                     Button {
                         text: Texts.t("routines.plusOne");
-                        label: Texts.fill("today.markOf", [{ name: "title", value: root.row.title }]);
-                        kind: root.row.complete ? ButtonKind.secondary : ButtonKind.soft;
+                        label: Texts.fill("today.markOf", [{ name: "title", value: root.card.title }]);
+                        kind: root.card.complete ? ButtonKind.secondary : ButtonKind.soft;
                         size: ButtonSize.small;
-                        disabled: root.row.busy;
+                        disabled: root.card.busy;
                         clicked => {
                             Routines.plus(root.index);
                         }
@@ -192,7 +192,7 @@ component RoutineCard inherits CardButton {
             }
         }
 
-        if root.row.celebrate: HorizontalLayout {
+        if root.card.celebrate: HorizontalLayout {
             spacing: Theme.space-2;
 
             Rectangle {
@@ -219,15 +219,15 @@ component RoutineCard inherits CardButton {
             }
         }
 
-        if root.row.failed: AppText {
+        if root.card.failed: AppText {
             text: Texts.t("routines.markFailed");
             step: TextStep.meta;
             tone: TextTone.danger;
             wrap: word-wrap;
         }
 
-        if root.row.strip.length > 0: WeekStrip {
-            days: root.row.strip;
+        if root.card.strip.length > 0: WeekStrip {
+            days: root.card.strip;
         }
 
         Rectangle {
@@ -239,12 +239,12 @@ component RoutineCard inherits CardButton {
             spacing: Theme.space-5;
 
             AppText {
-                text: root.row.streak;
+                text: root.card.streak;
                 step: TextStep.meta;
                 tone: TextTone.muted;
             }
 
-            if root.row.pending: AppText {
+            if root.card.pending: AppText {
                 text: Texts.t("routines.streakPending");
                 step: TextStep.meta;
                 tone: TextTone.subtle;
@@ -252,7 +252,7 @@ component RoutineCard inherits CardButton {
                 horizontal-stretch: 1;
             }
 
-            if !root.row.pending: Rectangle {
+            if !root.card.pending: Rectangle {
                 horizontal-stretch: 1;
             }
         }
@@ -331,7 +331,7 @@ export component RoutinesScreen inherits Rectangle {
                 spacing: Theme.space-5;
 
                 for row in Routines.rows: RoutineCard {
-                    row: row;
+                    card: row;
                 }
             }
 
@@ -341,20 +341,20 @@ export component RoutinesScreen inherits Rectangle {
                 VerticalLayout {
                     alignment: start;
                     spacing: Theme.space-5;
-                    width: (parent.width - Theme.space-5) / 2;
+                    width: (root.width - Theme.space-5) / 2;
 
                     for row in Routines.left: RoutineCard {
-                        row: row;
+                        card: row;
                     }
                 }
 
                 VerticalLayout {
                     alignment: start;
                     spacing: Theme.space-5;
-                    width: (parent.width - Theme.space-5) / 2;
+                    width: (root.width - Theme.space-5) / 2;
 
                     for row in Routines.right: RoutineCard {
-                        row: row;
+                        card: row;
                     }
                 }
             }

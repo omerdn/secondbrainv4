@@ -40,6 +40,7 @@ pub(crate) struct Trial {
     _tags: feature_tags::TagsPanel<AppWindow>,
     _search: feature_search::SearchPanel<AppWindow>,
     _tasks: client_app::tasks::Tasks,
+    _routines: client_app::routines::Routines,
     // Kept for the requests.
     _runtime: Runtime,
 }
@@ -164,13 +165,22 @@ pub(crate) fn start_with(platform: Platform, prepare: impl FnOnce(&Backend)) -> 
         preferences.clone(),
         &tags,
     );
+    let toasts = client_ui::toasts::Toasts::new(&window);
+    let routines = client_app::routines::start(
+        &window,
+        &navigator,
+        &signing,
+        &detail,
+        filter.clone(),
+        toasts.clone(),
+    );
     let tasks = client_app::tasks::start(
         &window,
         &navigator,
         &signing,
         &detail,
         filter.clone(),
-        client_ui::toasts::Toasts::new(&window),
+        toasts,
         Arc::new(client_core::clock::SystemClock),
     );
     window.show().unwrap();
@@ -188,6 +198,7 @@ pub(crate) fn start_with(platform: Platform, prepare: impl FnOnce(&Backend)) -> 
         _tags: tags,
         _search: search,
         _tasks: tasks,
+        _routines: routines,
         _runtime: runtime,
     });
     trial.until(|trial| trial.page() == AccountPage::Login);

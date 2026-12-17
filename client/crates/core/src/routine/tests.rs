@@ -54,7 +54,10 @@ proptest! {
 #[test]
 fn the_page_says_how_today_goes() {
     assert_eq!(today_state(&[]), TodayState::None);
-    assert_eq!(today_state(&[day(date(1, 1), false, 0, 1)]), TodayState::None);
+    assert_eq!(
+        today_state(&[day(date(1, 1), false, 0, 1)]),
+        TodayState::None
+    );
     let none = day(date(1, 1), true, 0, 2);
     let some = day(date(1, 1), true, 1, 2);
     let full = day(date(1, 1), true, 2, 2);

@@ -109,7 +109,10 @@ pub enum TodayState {
     None,
     NotStarted,
     /// `done` of `total` are complete.
-    Partly { done: usize, total: usize },
+    Partly {
+        done: usize,
+        total: usize,
+    },
     AllDone,
 }
 
@@ -192,8 +195,14 @@ fn rule(line: &str) -> Option<Rule> {
                     })
                     .collect::<Option<_>>()?;
             }
-            "BYMONTHDAY" => rule.month_days = list.map(|day| day.parse().ok()).collect::<Option<_>>()?,
-            "BYMONTH" => rule.months = list.map(|month| month.parse().ok()).collect::<Option<_>>()?,
+            "BYMONTHDAY" => {
+                rule.month_days = list.map(|day| day.parse().ok()).collect::<Option<_>>()?
+            }
+            "BYMONTH" => {
+                rule.months = list
+                    .map(|month| month.parse().ok())
+                    .collect::<Option<_>>()?
+            }
             _ => return None,
         }
     }
@@ -248,9 +257,9 @@ pub fn plan(rrule: &str) -> Plan {
             rules
                 .iter()
                 .flat_map(|rule| {
-                    rule.months.iter().flat_map(|month| {
-                        rule.month_days.iter().map(move |day| (*month, *day))
-                    })
+                    rule.months
+                        .iter()
+                        .flat_map(|month| rule.month_days.iter().map(move |day| (*month, *day)))
                 })
                 .collect(),
         ),
@@ -282,9 +291,9 @@ pub fn completion(mode: CompletionMode, rotation: Option<RoutineRotation>) -> Co
 pub fn distributive_tr(number: u32) -> String {
     const UNITS: [&str; 10] = ["", "er", "şer", "er", "er", "er", "şar", "şer", "er", "ar"];
     const TENS: [&str; 10] = ["", "ar", "şer", "ar", "ar", "şer", "ar", "er", "er", "ar"];
-    let suffix = if number % 10 != 0 {
+    let suffix = if !number.is_multiple_of(10) {
         UNITS[(number % 10) as usize]
-    } else if number % 100 != 0 {
+    } else if !number.is_multiple_of(100) {
         TENS[((number % 100) / 10) as usize]
     } else {
         "er"
