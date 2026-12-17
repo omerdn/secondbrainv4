@@ -153,8 +153,14 @@ pub(crate) fn start_with(platform: Platform, prepare: impl FnOnce(&Backend)) -> 
     .unwrap();
     let filter = client_core::tags::TagFilter::default();
     let tags = client_app::tags::start(&window, &signing, preferences.clone(), filter.clone());
-    let search =
-        client_app::search::start(&window, &navigator, &signing, platform, preferences.clone());
+    let search = client_app::search::start(
+        &window,
+        &navigator,
+        &signing,
+        platform,
+        preferences.clone(),
+        &tags,
+    );
     window.show().unwrap();
     let trial = Rc::new(Trial {
         window,

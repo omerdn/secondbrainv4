@@ -11,6 +11,7 @@ use tokio::sync::watch;
 use uuid::Uuid;
 
 use crate::contracts::items::{Tag, TaggedItemIds};
+use crate::contracts::teams::Team;
 use crate::state::{Query, Topic};
 
 /// The most tags the server filters by at once (`TAGGED_IDS_MAX_TAGS`).
@@ -85,6 +86,51 @@ pub fn in_order(tags: &mut [Tag], order: &[Uuid]) {
             .position(|id| *id == tag.id)
             .unwrap_or(usize::MAX)
     });
+}
+
+/// A tag as the strip, the Tags screen and the search box show it (`E3`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Shown {
+    pub id: Uuid,
+    pub name: String,
+    /// The team it belongs to; `None` for a personal tag, or while the team is not known.
+    pub team: Option<Uuid>,
+    pub team_name: String,
+    /// Its color code: the team's for a team tag, its own (or empty) for a personal one.
+    pub code: String,
+    pub selected: bool,
+}
+
+impl Shown {
+    /// The color to draw it with. A team's tag needs one to be filled with, so until the team is
+    /// known it is grey; a personal tag without a color has none.
+    pub fn rgb(&self) -> Option<[u8; 3]> {
+        crate::colors::channels(&self.code).or(self.team.map(|_| [0x8a, 0x84, 0x7a]))
+    }
+}
+
+/// `tags` with their team and whether they are selected, in the user's order (`E3`, `E5a`).
+pub fn shown(tags: &[Tag], teams: &[Team], selected: &BTreeSet<Uuid>) -> Vec<Shown> {
+    tags.iter()
+        .map(|tag| {
+            let team = tag
+                .team_id
+                .and_then(|id| teams.iter().find(|team| team.id == id));
+            // A team tag takes its team's color; a personal one its own, or none.
+            let code = match tag.team_id {
+                Some(_) => team.map(|team| team.color.clone()).unwrap_or_default(),
+                None => tag.color.clone().unwrap_or_default(),
+            };
+            Shown {
+                id: tag.id,
+                name: tag.name.clone(),
+                team: tag.team_id,
+                team_name: team.map(|team| team.name.clone()).unwrap_or_default(),
+                code,
+                selected: selected.contains(&tag.id),
+            }
+        })
+        .collect()
 }
 
 /// The filter the screens apply.
@@ -179,6 +225,45 @@ mod tests {
             created_at: at,
             updated_at: at,
         }
+    }
+
+    #[test]
+    fn e3_a_team_tag_takes_its_team_s_color_and_a_personal_one_its_own() {
+        let at = Utc.with_ymd_and_hms(2026, 12, 17, 8, 0, 0).unwrap();
+        let mut team_tag = tag(1);
+        team_tag.team_id = Some(Uuid::from_u128(9));
+        let mut own = tag(2);
+        own.color = Some("#ff0000".into());
+        let team = Team {
+            id: Uuid::from_u128(9),
+            name: "Ev".into(),
+            color: "#00ff00".into(),
+            logo_url: None,
+            created_at: at,
+            role: crate::contracts::teams::TeamRole::Member,
+        };
+        let shown = shown(
+            &[team_tag, own, tag(3)],
+            &[team],
+            &BTreeSet::from([Uuid::from_u128(2)]),
+        );
+        assert_eq!(
+            (shown[0].code.as_str(), shown[0].team_name.as_str()),
+            ("#00ff00", "Ev")
+        );
+        assert_eq!(shown[1].code, "#ff0000");
+        assert!(shown[1].selected && !shown[0].selected);
+        assert_eq!(shown[2].code, "");
+        assert_eq!(shown[1].rgb(), Some([0xff, 0, 0]));
+        assert_eq!(shown[2].rgb(), None);
+        let unknown = super::shown(&[shown_team_tag()], &[], &BTreeSet::new());
+        assert_eq!(unknown[0].rgb(), Some([0x8a, 0x84, 0x7a]));
+    }
+
+    fn shown_team_tag() -> Tag {
+        let mut tag = tag(4);
+        tag.team_id = Some(Uuid::from_u128(8));
+        tag
     }
 
     #[test]

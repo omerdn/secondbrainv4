@@ -1,4 +1,5 @@
-//! Search, the command palette and the shortcuts (T8.4.9), with what their commands do here.
+//! Search, the command palette and the shortcuts (T8.4.9), with what their commands do here; the
+//! tags it suggests join the strip's filter (T8.4.10).
 
 use std::rc::Rc;
 
@@ -9,6 +10,7 @@ use client_core::search::{Command, screen_of};
 use client_core::shortcuts::{self, Shortcut};
 use client_ui::shell::AppWindow;
 use feature_search::{SearchPanel, Surroundings};
+use feature_tags::TagsPanel;
 use slint::ComponentHandle;
 
 use crate::account::Signing;
@@ -21,6 +23,7 @@ pub fn start(
     signing: &Signing,
     platform: Platform,
     preferences: DevicePreferences,
+    tags: &TagsPanel<AppWindow>,
 ) -> SearchPanel<AppWindow> {
     let evening = {
         let window = window.as_weak();
@@ -78,6 +81,14 @@ pub fn start(
             open: Rc::new(open),
             run: Rc::new(run),
             evening: Rc::new(evening),
+            tags: {
+                let tags = tags.clone();
+                Rc::new(move || tags.shown())
+            },
+            toggle_tag: {
+                let tags = tags.clone();
+                Rc::new(move |tag| tags.toggle_tag(tag))
+            },
         },
     )
 }

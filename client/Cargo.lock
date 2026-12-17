@@ -1485,6 +1485,7 @@ dependencies = [
  "client-ui",
  "slint",
  "tracing",
+ "uuid",
 ]
 
 [[package]]

@@ -1,10 +1,13 @@
 // Search and the command palette (PRD `AR1`, `AR2`, T8.4.9): ⌘K / Ctrl+K or "/" opens it, the
 // search button in the top bar too. A window on a wide screen, the whole screen on a narrow one.
-// The arrows move through the results and the commands, Enter opens the chosen one.
+// The arrows move through the tags, the results and the commands, Enter opens the chosen one.
+// Tags whose name matches are suggested first, only tags after "#"; a chosen one joins the strip's
+// filter and shows as a chip under the box, where it can be taken off (`E6`).
 //
 // `feature-search` fills `Search` and answers it. The server says what the user may see.
 
 import { Pressable, Touch } from "../../components/pressable.slint";
+import { TagButton } from "../../components/tag.slint";
 import { Dialog, NarrowDialog } from "../../components/layers.slint";
 import { TextField } from "../../components/text-field.slint";
 import { AppText, TextStep, TextTone } from "../../components/text.slint";
@@ -30,6 +33,14 @@ export struct CommandRow {
     icon: string,
 }
 
+export struct TagChoice {
+    name: string,
+    team: bool,
+    team-name: string,
+    // Transparent for a personal tag without a color.
+    color: color,
+}
+
 export enum SearchState {
     // Nothing typed.
     idle,
@@ -42,6 +53,13 @@ export global Search {
     in-out property <bool> open;
     in property <[FoundRow]> found;
     in property <[CommandRow]> commands;
+    // Tags to add to the filter, and those in it (`E6`).
+    in property <[TagChoice]> tags;
+    in property <[TagChoice]> chosen-tags;
+    // What is typed starts with "#".
+    in property <bool> tags-only;
+    // The filter holds as many as it can.
+    in property <bool> too-many;
     in property <SearchState> state;
     // What the results are for.
     in property <string> searched;
@@ -54,6 +72,8 @@ export global Search {
     callback typed(text: string);
     callback open-found(index: int);
     callback run(index: int);
+    callback add-tag(index: int);
+    callback remove-tag(index: int);
     // A shortcut pressed on the page. `true` when it was one.
     callback pressed(text: string, command: bool, alt: bool, shift: bool, repeat: bool) -> bool;
 
@@ -163,15 +183,18 @@ export component SearchWindow inherits Dialog {
     dialog-width: 600px;
     forward-focus: field;
 
-    // Through the results, then the commands.
+    // Through the tags, the results, then the commands.
     property <int> chosen: 0;
-    property <int> total: Search.found.length + Search.commands.length;
+    property <int> tagged: Search.tags.length;
+    property <int> total: root.tagged + Search.found.length + Search.commands.length;
 
     function pick() {
-        if root.chosen < Search.found.length {
-            Search.open-found(root.chosen);
+        if root.chosen < root.tagged {
+            Search.add-tag(root.chosen);
+        } else if root.chosen < root.tagged + Search.found.length {
+            Search.open-found(root.chosen - root.tagged);
         } else if root.chosen < root.total {
-            Search.run(root.chosen - Search.found.length);
+            Search.run(root.chosen - root.tagged - Search.found.length);
         }
     }
 
@@ -204,8 +227,60 @@ export component SearchWindow inherits Dialog {
             }
         }
 
+        if Search.chosen-tags.length > 0: Flickable {
+            height: chips.preferred-height;
+            content-width: chips.preferred-width;
+            content-height: chips.preferred-height;
+            accessible-role: groupbox;
+            accessible-label: Texts.t("search.chosenTags");
+
+            chips := HorizontalLayout {
+                spacing: 6px;
+                alignment: start;
+
+                for tag[index] in Search.chosen-tags: TagButton {
+                    text: tag.name;
+                    team: tag.team;
+                    color: tag.color;
+                    selected: true;
+                    removable: true;
+                    label: Texts.fill("search.removeTag", [{ name: "name", value: tag.name }]);
+                    clicked => {
+                        Search.remove-tag(index);
+                    }
+                }
+            }
+        }
+
         VerticalLayout {
             spacing: 2px;
+
+            if Search.tags.length > 0: Heading {
+                text: Texts.t("search.tags");
+            }
+
+            for tag[index] in Search.tags: Line {
+                icon: Icons.tag;
+                text: tag.name;
+                note: tag.team-name;
+                label: Texts.fill("search.addTag", [{ name: "name", value: tag.name }]);
+                chosen: index == root.chosen;
+                clicked => {
+                    Search.add-tag(index);
+                }
+            }
+
+            if Search.too-many: AppText {
+                text: Texts.t("tagFilter.tooMany");
+                tone: TextTone.danger;
+                wrap: word-wrap;
+            }
+
+            if Search.tags-only && Search.tags.length == 0: AppText {
+                text: Texts.t("search.noTags");
+                tone: TextTone.muted;
+                wrap: word-wrap;
+            }
 
             if Search.found.length > 0: Heading {
                 text: Texts.t("palette.results");
@@ -217,7 +292,7 @@ export component SearchWindow inherits Dialog {
                 note: row.detail;
                 end: Search.kind-name(row.kind);
                 label: row.title + ", " + Search.kind-name(row.kind);
-                chosen: index == root.chosen;
+                chosen: root.tagged + index == root.chosen;
                 clicked => {
                     Search.open-found(index);
                 }
@@ -249,7 +324,7 @@ export component SearchWindow inherits Dialog {
                 text: command.label;
                 end: command.keys;
                 label: command.label;
-                chosen: Search.found.length + index == root.chosen;
+                chosen: root.tagged + Search.found.length + index == root.chosen;
                 clicked => {
                     Search.run(index);
                 }

@@ -15,7 +15,6 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use client_core::api::{ApiError, Change, Failure, Nothing, Submission};
-use client_core::colors;
 use client_core::contracts::error::ErrorCode;
 use client_core::contracts::items::{CreateTagRequest, SetTagOrderRequest, Tag, UpdateTagRequest};
 use client_core::contracts::teams::Team;
@@ -278,13 +277,19 @@ where
         self.show();
     }
 
-    fn toggle(&self, id: &str) {
-        let Ok(id) = Uuid::parse_str(id) else {
-            return;
-        };
+    /// The tags the user sees, as the strip shows them; empty until they are known.
+    pub fn shown(&self) -> Vec<tags::Shown> {
+        let state = self.inner.state.borrow();
+        let tags = state.tags.as_deref().map_or(&[][..], Vec::as_slice);
+        let teams = state.teams.as_deref().map_or(&[][..], Vec::as_slice);
+        tags::shown(tags, teams, &state.selected)
+    }
+
+    /// Selects `tag` on the strip, or unselects it, as a press on its chip does (`E6`).
+    pub fn toggle_tag(&self, tag: Uuid) -> Toggled {
         let toggled = {
             let mut state = self.inner.state.borrow_mut();
-            let toggled = tags::toggle(&mut state.selected, id);
+            let toggled = tags::toggle(&mut state.selected, tag);
             state.too_many = toggled == Toggled::TooMany;
             toggled
         };
@@ -293,6 +298,13 @@ where
             self.refilter();
         }
         self.show();
+        toggled
+    }
+
+    fn toggle(&self, id: &str) {
+        if let Ok(id) = Uuid::parse_str(id) {
+            self.toggle_tag(id);
+        }
     }
 
     fn clear(&self) {
@@ -445,38 +457,28 @@ where
 /// The rows of the strip and the screen, in the user's order (`E3`, `E5a`).
 fn rows(tags: &[Tag], teams: &[Team], selected: &BTreeSet<Uuid>) -> Vec<TagRow> {
     let last = tags.len().saturating_sub(1);
-    tags.iter()
+    tags::shown(tags, teams, selected)
+        .into_iter()
         .enumerate()
-        .map(|(place, tag)| {
-            let team = tag
-                .team_id
-                .and_then(|id| teams.iter().find(|team| team.id == id));
-            // A team tag takes its team's color; a personal one its own, or none.
-            let code = match tag.team_id {
-                Some(_) => team.map(|team| team.color.clone()).unwrap_or_default(),
-                None => tag.color.clone().unwrap_or_default(),
-            };
-            TagRow {
-                id: tag.id.to_string().into(),
-                name: tag.name.as_str().into(),
-                team: tag.team_id.is_some(),
-                team_name: team.map(|team| team.name.as_str()).unwrap_or("").into(),
-                color: color_of(&code, tag.team_id.is_some()),
-                code: code.into(),
-                selected: selected.contains(&tag.id),
-                own: tag.team_id.is_none(),
-                first: place == 0,
-                last: place == last,
-            }
+        .map(|(place, tag)| TagRow {
+            id: tag.id.to_string().into(),
+            name: tag.name.as_str().into(),
+            team: tag.team.is_some(),
+            team_name: tag.team_name.as_str().into(),
+            color: color_of(&tag),
+            code: tag.code.as_str().into(),
+            selected: tag.selected,
+            own: tag.team.is_none(),
+            first: place == 0,
+            last: place == last,
         })
         .collect()
 }
 
-/// A team's tag needs a color to be filled with; until the team is known it is grey.
-fn color_of(code: &str, team: bool) -> Color {
-    match colors::channels(code) {
+/// The color a chip is drawn with; transparent when it has none.
+fn color_of(tag: &tags::Shown) -> Color {
+    match tag.rgb() {
         Some([red, green, blue]) => Color::from_rgb_u8(red, green, blue),
-        None if team => Color::from_rgb_u8(0x8a, 0x84, 0x7a),
         None => Color::from_argb_u8(0, 0, 0, 0),
     }
 }

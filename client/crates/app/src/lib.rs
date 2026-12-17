@@ -103,13 +103,14 @@ fn open(folders: Option<Folders>) -> Result<(), slint::PlatformError> {
         &signing.connection,
         sharing,
     )?;
-    let _tags = tags::start(&window, &signing, preferences.clone(), TagFilter::default());
+    let tags = tags::start(&window, &signing, preferences.clone(), TagFilter::default());
     let _search = search::start(
         &window,
         &navigator,
         &signing,
         client_platform::current(),
         preferences.clone(),
+        &tags,
     );
     // The system's news about the network and waking up (`BP5`).
     client_platform::system::follow(&signing.connection);
