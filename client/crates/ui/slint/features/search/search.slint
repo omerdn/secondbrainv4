@@ -56,8 +56,8 @@ export global Search {
     // Tags to add to the filter, and those in it (`E6`).
     in property <[TagChoice]> tags;
     in property <[TagChoice]> chosen-tags;
-    // What is typed starts with "#".
-    in property <bool> tags-only;
+    // After "#", no tag has a name like what is typed.
+    in property <bool> no-such-tag;
     // The filter holds as many as it can.
     in property <bool> too-many;
     in property <SearchState> state;
@@ -276,7 +276,7 @@ export component SearchWindow inherits Dialog {
                 wrap: word-wrap;
             }
 
-            if Search.tags-only && Search.tags.length == 0: AppText {
+            if Search.no-such-tag: AppText {
                 text: Texts.t("search.noTags");
                 tone: TextTone.muted;
                 wrap: word-wrap;

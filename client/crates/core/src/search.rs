@@ -35,6 +35,13 @@ pub fn parse(typed: &str) -> (Mode, &str) {
     }
 }
 
+/// After `#`, whether no tag the user sees has a name like what is typed, chosen ones included;
+/// then the box says there is no such tag (`E6`).
+pub fn no_such_tag(tags: &[Shown], typed: &str) -> bool {
+    let (mode, term) = parse(typed);
+    mode == Mode::Tags && !tags.iter().any(|tag| contains(&tag.name, term))
+}
+
 /// The most tags suggested at once.
 pub const MOST_TAGS: usize = 8;
 
@@ -210,6 +217,16 @@ mod tests {
         // At most a handful.
         let many: Vec<Shown> = (0..20).map(|n| tag(n, "etiket", false)).collect();
         assert_eq!(suggested_tags(&many, "#").len(), MOST_TAGS);
+    }
+
+    #[test]
+    fn e6_a_chosen_tag_is_not_a_missing_one() {
+        let tags = [tag(1, "Okuma", true)];
+        // Nothing left to suggest, but the tag exists: it is in the filter already.
+        assert!(suggested_tags(&tags, "#oku").is_empty());
+        assert!(!no_such_tag(&tags, "#oku"));
+        assert!(no_such_tag(&tags, "#zzz"));
+        assert!(!no_such_tag(&tags, "zzz"));
     }
 
     #[test]

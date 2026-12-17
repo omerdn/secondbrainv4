@@ -268,6 +268,10 @@ fn e6_tags_are_suggested_and_join_the_filter() {
     assert_eq!(names(&search_of(&trial).get_tags()), ["okul", "spor"]);
     assert_eq!(search_of(&trial).get_commands().row_count(), 0);
     assert_eq!(search_of(&trial).get_found().row_count(), 0);
+    // "okuma" is in the filter already: nothing to suggest, but it is not missing either.
+    search_of(&trial).invoke_typed("#okuma".into());
+    assert_eq!(search_of(&trial).get_tags().row_count(), 0);
+    assert!(!search_of(&trial).get_no_such_tag());
     search_of(&trial).invoke_typed("#zzz".into());
     trial.until(|trial| trial.says("Bu adla bir etiketin yok."));
 

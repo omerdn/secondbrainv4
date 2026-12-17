@@ -73,6 +73,7 @@ struct State {
     /// Tags to add to the filter, and those in it.
     suggested: Vec<Shown>,
     chosen: Vec<Shown>,
+    no_such_tag: bool,
     too_many: bool,
     commands: Vec<Command>,
     found: Vec<SearchHit>,
@@ -204,6 +205,7 @@ where
         let tags = (self.inner.around.tags)();
         let mut state = self.inner.state.borrow_mut();
         state.suggested = search::suggested_tags(&tags, &state.typed);
+        state.no_such_tag = search::no_such_tag(&tags, &state.typed);
         state.chosen = tags.into_iter().filter(|tag| tag.selected).collect();
     }
 
@@ -334,7 +336,7 @@ where
         };
         model.set_tags(choices(&state.suggested));
         model.set_chosen_tags(choices(&state.chosen));
-        model.set_tags_only(search::parse(&state.typed).0 == Mode::Tags);
+        model.set_no_such_tag(state.no_such_tag);
         model.set_too_many(state.too_many);
         model.set_found(ModelRc::new(VecModel::from(found)));
         model.set_commands(ModelRc::new(VecModel::from(commands)));
