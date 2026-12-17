@@ -162,6 +162,7 @@ export component AppWindow inherits Window {
         label: Texts.t("shell.menu");
 
         SidebarContent {
+            inset-bottom: root.safe-area-insets.bottom;
             version: root.version;
         }
     }
