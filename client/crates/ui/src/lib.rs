@@ -69,6 +69,10 @@ pub mod account {
     pub use crate::generated::{Account, AccountNotice, AccountPage, AccountProblem, LegalText};
 }
 
+pub mod search {
+    pub use crate::generated::{CommandRow, FoundRow, Search, SearchState};
+}
+
 pub mod tags {
     pub use crate::generated::{TagNote, TagProblem, TagRow, Tags};
 }

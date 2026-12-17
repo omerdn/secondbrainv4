@@ -41,6 +41,7 @@ client-testing = { path = "crates/testing" }
 client-ui = { path = "crates/ui" }
 feature-account = { path = "crates/features/account" }
 feature-settings = { path = "crates/features/settings" }
+feature-search = { path = "crates/features/search" }
 feature-sharing = { path = "crates/features/sharing" }
 feature-tags = { path = "crates/features/tags" }
 feature-tasks = { path = "crates/features/tasks" }

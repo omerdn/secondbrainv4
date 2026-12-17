@@ -27,6 +27,8 @@ component Layer inherits PopupWindow {
     // From 0 to 1 while it comes.
     out property <float> entered;
     callback close-asked();
+    // ⌘Return / Ctrl+Enter: `true` when the layer went on with it.
+    callback submit-pressed() -> bool;
 
     // Closes it, or asks first when something would be lost.
     public function dismiss() {
@@ -56,6 +58,10 @@ component Layer inherits PopupWindow {
         accessible-label: root.label;
         capture-key-pressed(event) => {
             Hint.hide();
+            // Before a field takes the Enter for itself.
+            if event.modifiers.control && event.text == Key.Return && !event.repeat && root.submit-pressed() {
+                return accept;
+            }
             return reject;
         }
         key-pressed(event) => {
@@ -183,6 +189,15 @@ export component Dialog inherits Layer {
     // The cancel button calls `cancelled` instead of closing, like "Geri" in steps.
     in property <bool> cancel-stays;
     callback confirmed();
+
+    // ⌘Return goes on or finishes, as the action button would.
+    submit-pressed => {
+        if root.action != "" && root.action-enabled && !root.busy {
+            root.confirmed();
+            return true;
+        }
+        return false;
+    }
     callback cancelled();
 
     property <bool> full: !Screen.wide && root.narrow == NarrowDialog.full;
@@ -272,7 +287,8 @@ export component Dialog inherits Layer {
 
             footer := LayerFooter {
                 visible: root.footed;
-                max-height: root.footed ? 1000px : 0px;
+                // Without buttons it takes no room; its padding would otherwise cut the body.
+                height: root.footed ? self.preferred-height : 0px;
                 cancel: root.cancel;
                 action: root.action;
                 action-kind: root.action-kind;

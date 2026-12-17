@@ -1,0 +1,259 @@
+// Search and the command palette (PRD `AR1`, `AR2`, T8.4.9): ⌘K / Ctrl+K or "/" opens it, the
+// search button in the top bar too. A window on a wide screen, the whole screen on a narrow one.
+// The arrows move through the results and the commands, Enter opens the chosen one.
+//
+// `feature-search` fills `Search` and answers it. The server says what the user may see.
+
+import { Pressable, Touch } from "../../components/pressable.slint";
+import { Dialog, NarrowDialog } from "../../components/layers.slint";
+import { TextField } from "../../components/text-field.slint";
+import { AppText, TextStep, TextTone } from "../../components/text.slint";
+import { Icon, Icons, IconShape } from "../../icons.slint";
+import { Navigation } from "../../shell/navigation.slint";
+import { Screen } from "../../components/screen.slint";
+import { Texts } from "../../texts.slint";
+import { Theme } from "theme.slint";
+
+export struct FoundRow {
+    title: string,
+    // `task`, `routine`, … as the server names it.
+    kind: string,
+    // Where it matched: "Etiket: okuma", or an excerpt of the page.
+    detail: string,
+}
+
+export struct CommandRow {
+    label: string,
+    // As written on this system; empty on a touch screen.
+    keys: string,
+    // `session`, `theme`, `settings` or a screen's key.
+    icon: string,
+}
+
+export enum SearchState {
+    // Nothing typed.
+    idle,
+    searching,
+    done,
+    failed,
+}
+
+export global Search {
+    in-out property <bool> open;
+    in property <[FoundRow]> found;
+    in property <[CommandRow]> commands;
+    in property <SearchState> state;
+    // What the results are for.
+    in property <string> searched;
+    // How ⌘K is written here; empty on a touch screen.
+    in property <string> keys;
+    // The name of the Enter key here (the app's letters have no ↵).
+    in property <string> enter: "Enter";
+    // The window opened: it starts empty.
+    callback opened();
+    callback typed(text: string);
+    callback open-found(index: int);
+    callback run(index: int);
+    // A shortcut pressed on the page. `true` when it was one.
+    callback pressed(text: string, command: bool, alt: bool, shift: bool, repeat: bool) -> bool;
+
+    public pure function kind-name(kind: string) -> string {
+        return kind == "task" ? Texts.t("items.kinds.task")
+            : kind == "routine" ? Texts.t("items.kinds.routine")
+            : kind == "goal" ? Texts.t("items.kinds.goal")
+            : kind == "tracker" ? Texts.t("items.kinds.tracker")
+            : kind == "notebook" ? Texts.t("items.kinds.notebook")
+            : kind == "page" ? Texts.t("items.kinds.page")
+            : Texts.t("items.kinds.module");
+    }
+
+    public pure function kind-icon(kind: string) -> IconShape {
+        return kind == "task" ? Icons.task
+            : kind == "routine" ? Icons.routine
+            : kind == "goal" ? Icons.goal
+            : kind == "tracker" ? Icons.tracker
+            : kind == "notebook" ? Icons.notebook
+            : kind == "page" ? Icons.page
+            : Icons.module;
+    }
+
+    public pure function command-icon(key: string) -> IconShape {
+        return key == "session" ? Icons.session
+            : key == "theme" ? Icons.theme
+            : key == "settings" ? Icons.settings
+            : Navigation.icon-of(key);
+    }
+}
+
+component Heading inherits AppText {
+    step: TextStep.small;
+    tone: TextTone.muted;
+    font-weight: 600;
+}
+
+// One line to open: what it is, its name, and why it was found.
+component Line inherits Pressable {
+    in property <IconShape> icon;
+    in property <string> text;
+    in property <string> note;
+    // On the right: the kind or the keys.
+    in property <string> end;
+    in property <bool> chosen;
+
+    min-height: max(Touch.target, content.preferred-height);
+    preferred-height: self.min-height;
+    accessible-item-selected: root.chosen;
+
+    Rectangle {
+        border-radius: Theme.radius-md;
+        background: root.held ? Theme.surface-pressed : root.chosen || root.has-hover ? Theme.surface-2 : transparent;
+    }
+
+    content := HorizontalLayout {
+        padding-left: Theme.space-3;
+        padding-right: Theme.space-3;
+        padding-top: Theme.space-2;
+        padding-bottom: Theme.space-2;
+        spacing: Theme.space-3;
+
+        VerticalLayout {
+            alignment: center;
+
+            Icon {
+                icon: root.icon;
+                size: 18px;
+                color: Theme.ink-2;
+            }
+        }
+
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+
+            AppText {
+                text: root.text;
+                overflow: elide;
+                accessible-role: none;
+            }
+
+            if root.note != "": AppText {
+                text: root.note;
+                step: TextStep.small;
+                tone: TextTone.muted;
+                overflow: elide;
+                accessible-role: none;
+            }
+        }
+
+        if root.end != "": AppText {
+            text: root.end;
+            step: TextStep.small;
+            tone: TextTone.muted;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+}
+
+export component SearchWindow inherits Dialog {
+    title: Texts.t("palette.title");
+    // How to move with the keyboard, where there is one.
+    subtitle: Screen.wide ? "↑↓ " + Texts.t("palette.hints.move") + " · " + Search.enter + " " + Texts.t("palette.hints.open") + " · " + Texts.t("palette.hints.only") : "";
+    narrow: NarrowDialog.full;
+    dialog-width: 600px;
+    forward-focus: field;
+
+    // Through the results, then the commands.
+    property <int> chosen: 0;
+    property <int> total: Search.found.length + Search.commands.length;
+
+    function pick() {
+        if root.chosen < Search.found.length {
+            Search.open-found(root.chosen);
+        } else if root.chosen < root.total {
+            Search.run(root.chosen - Search.found.length);
+        }
+    }
+
+    VerticalLayout {
+        spacing: Theme.space-3;
+
+        field := TextField {
+            height: 48px;
+            label: Texts.t("search.label");
+            hide-label: true;
+            placeholder: Texts.t("palette.placeholder");
+            icon: Icons.search;
+            edited(text) => {
+                root.chosen = 0;
+                Search.typed(text);
+            }
+            accepted => {
+                root.pick();
+            }
+            key-pressed(event) => {
+                if event.text == Key.DownArrow {
+                    root.chosen = min(root.total - 1, root.chosen + 1);
+                    return accept;
+                }
+                if event.text == Key.UpArrow {
+                    root.chosen = max(0, root.chosen - 1);
+                    return accept;
+                }
+                return reject;
+            }
+        }
+
+        VerticalLayout {
+            spacing: 2px;
+
+            if Search.found.length > 0: Heading {
+                text: Texts.t("palette.results");
+            }
+
+            for row[index] in Search.found: Line {
+                icon: Search.kind-icon(row.kind);
+                text: row.title;
+                note: row.detail;
+                end: Search.kind-name(row.kind);
+                label: row.title + ", " + Search.kind-name(row.kind);
+                chosen: index == root.chosen;
+                clicked => {
+                    Search.open-found(index);
+                }
+            }
+
+            if Search.state == SearchState.searching && Search.found.length == 0: AppText {
+                text: Texts.t("common.loading");
+                tone: TextTone.muted;
+            }
+
+            if Search.state == SearchState.failed: AppText {
+                text: Texts.t("search.failed");
+                tone: TextTone.danger;
+                wrap: word-wrap;
+            }
+
+            if Search.state == SearchState.done && Search.found.length == 0: AppText {
+                text: Texts.fill("search.none", [{ name: "query", value: Search.searched }]);
+                tone: TextTone.muted;
+                wrap: word-wrap;
+            }
+
+            if Search.commands.length > 0: Heading {
+                text: Texts.t("palette.commands");
+            }
+
+            for command[index] in Search.commands: Line {
+                icon: Search.command-icon(command.icon);
+                text: command.label;
+                end: command.keys;
+                label: command.label;
+                chosen: Search.found.length + index == root.chosen;
+                clicked => {
+                    Search.run(index);
+                }
+            }
+        }
+    }
+}

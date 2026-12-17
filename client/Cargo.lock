@@ -852,6 +852,7 @@ dependencies = [
  "client-testing",
  "client-ui",
  "feature-account",
+ "feature-search",
  "feature-settings",
  "feature-sharing",
  "feature-tags",
@@ -1473,6 +1474,16 @@ dependencies = [
  "serde",
  "slint",
  "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "feature-search"
+version = "0.3.0"
+dependencies = [
+ "client-core",
+ "client-ui",
+ "slint",
  "tracing",
 ]
 

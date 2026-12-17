@@ -37,6 +37,7 @@ pub(crate) struct Trial {
     /// The filter the screens follow.
     pub(crate) filter: client_core::tags::TagFilter,
     _tags: feature_tags::TagsPanel<AppWindow>,
+    _search: feature_search::SearchPanel<AppWindow>,
     // Kept for the requests.
     _runtime: Runtime,
 }
@@ -152,6 +153,8 @@ pub(crate) fn start_with(platform: Platform, prepare: impl FnOnce(&Backend)) -> 
     .unwrap();
     let filter = client_core::tags::TagFilter::default();
     let tags = client_app::tags::start(&window, &signing, preferences.clone(), filter.clone());
+    let search =
+        client_app::search::start(&window, &navigator, &signing, platform, preferences.clone());
     window.show().unwrap();
     let trial = Rc::new(Trial {
         window,
@@ -165,6 +168,7 @@ pub(crate) fn start_with(platform: Platform, prepare: impl FnOnce(&Backend)) -> 
         _detail: detail,
         filter,
         _tags: tags,
+        _search: search,
         _runtime: runtime,
     });
     trial.until(|trial| trial.page() == AccountPage::Login);

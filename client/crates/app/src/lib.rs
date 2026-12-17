@@ -9,6 +9,7 @@ pub mod gallery;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 mod motion;
 pub mod navigation;
+pub mod search;
 pub mod settings;
 pub mod sharing;
 pub mod status;
@@ -103,6 +104,13 @@ fn open(folders: Option<Folders>) -> Result<(), slint::PlatformError> {
         sharing,
     )?;
     let _tags = tags::start(&window, &signing, preferences.clone(), TagFilter::default());
+    let _search = search::start(
+        &window,
+        &navigator,
+        &signing,
+        client_platform::current(),
+        preferences.clone(),
+    );
     // The system's news about the network and waking up (`BP5`).
     client_platform::system::follow(&signing.connection);
     // An address given at the start, until the systems hand links over (T8.8.1, T8.8.6).

@@ -1,0 +1,83 @@
+//! Search, the command palette and the shortcuts (T8.4.9), with what their commands do here.
+
+use std::rc::Rc;
+
+use client_core::api::Platform;
+use client_core::preferences::{DevicePreferences, Theme};
+use client_core::route::Screen;
+use client_core::search::{Command, screen_of};
+use client_core::shortcuts::{self, Shortcut};
+use client_ui::shell::AppWindow;
+use feature_search::{SearchPanel, Surroundings};
+use slint::ComponentHandle;
+
+use crate::account::Signing;
+use crate::navigation::Navigator;
+
+/// Connects the palette and the shortcuts to `window`.
+pub fn start(
+    window: &AppWindow,
+    navigator: &Navigator,
+    signing: &Signing,
+    platform: Platform,
+    preferences: DevicePreferences,
+) -> SearchPanel<AppWindow> {
+    let evening = {
+        let window = window.as_weak();
+        move || {
+            window.upgrade().is_some_and(|window| {
+                window
+                    .global::<client_ui::shell::Appearance<'_>>()
+                    .get_evening()
+            })
+        }
+    };
+    let open = {
+        let navigator = navigator.clone();
+        move |item: &client_core::contracts::items::Item| match screen_of(&item.kind) {
+            Some(screen) => {
+                navigator.open(screen);
+                navigator.show_detail(item.id);
+            }
+            None => tracing::warn!(area = "search", "a found object has no screen yet"),
+        }
+    };
+    let run = {
+        let navigator = navigator.clone();
+        let window = window.as_weak();
+        let evening = evening.clone();
+        move |command: Command| match command {
+            Command::Session => navigator.open(Screen::Session),
+            Command::GoTo(screen) => navigator.open(screen),
+            Command::Settings => {
+                if let Some(window) = window.upgrade() {
+                    window
+                        .global::<client_ui::settings::Settings<'_>>()
+                        .set_open(true);
+                }
+            }
+            Command::Theme => {
+                let theme = if evening() {
+                    Theme::Day
+                } else {
+                    Theme::Evening
+                };
+                preferences.update(|preferences| preferences.theme = theme);
+            }
+        }
+    };
+    window
+        .global::<client_ui::shell::Navigation<'_>>()
+        .set_search_keys(shortcuts::keys(Shortcut::Search, platform).into());
+    SearchPanel::attach(
+        window,
+        Surroundings {
+            store: signing.store.clone(),
+            localization: signing.localization.clone(),
+            platform,
+            open: Rc::new(open),
+            run: Rc::new(run),
+            evening: Rc::new(evening),
+        },
+    )
+}

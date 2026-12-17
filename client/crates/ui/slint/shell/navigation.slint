@@ -16,6 +16,10 @@ export global Navigation {
     in property <string> screen: "today";
     // The id of the object open over it; empty when none.
     in property <string> detail;
+    // The search button was pressed; the window opens search and sets it back.
+    in-out property <bool> search-asked;
+    // How the search shortcut is written here (⌘K, Ctrl+K); empty on a touch screen.
+    in property <string> search-keys;
     // The screen at hand has a bottom tab of its own.
     in property <bool> on-tab: true;
     // Back goes somewhere; without it the system's back leaves the app.
