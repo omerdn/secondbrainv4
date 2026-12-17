@@ -299,7 +299,8 @@ fn r7_only_the_last_three_days_take_a_mark_and_the_server_decides() {
     // Today is picked first.
     assert_eq!(part(&trial).get_selected(), index_of(17));
     assert_eq!(part(&trial).get_day(), "Bugün");
-    assert!(part(&trial).get_markable());
+    // Whether it may be changed comes with the detail, maybe after the days.
+    trial.until(|trial| part(trial).get_markable());
     assert_eq!((part(&trial).get_done(), part(&trial).get_target()), (1, 3));
     assert_eq!(part(&trial).get_streak(), "Seri: 1 tekrar");
     assert_eq!(part(&trial).get_plan(), "Her gün");
@@ -489,7 +490,7 @@ fn r11_a_changed_plan_counts_from_today() {
         view(WATER, "Su iç", "FREQ=DAILY", 4, "pool"),
     );
     open_water(&trial, only_me());
-    assert!(part(&trial).get_manage());
+    trial.until(|trial| part(trial).get_manage());
     assert_eq!(part(&trial).get_next().row_data(0).unwrap(), "Bugün");
     part(&trial).invoke_edit();
     trial.until(|trial| form(trial).get_editing());
