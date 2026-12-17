@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use slint::{ComponentHandle, Model, ModelRc, SharedString, Timer, TimerMode, VecModel};
 
-use crate::generated::{AppWindow, ToastRow, ToastTone, Toasts as Shown};
+use crate::generated::{ToastRow, ToastTone, Toasts as Shown};
 
 /// Older ones make room.
 const MOST: usize = 3;
@@ -73,7 +73,11 @@ struct Open {
 
 impl Toasts {
     /// For the window the application has; call it once.
-    pub fn new(window: &AppWindow) -> Self {
+    pub fn new<W>(window: &W) -> Self
+    where
+        W: ComponentHandle,
+        for<'a> Shown<'a>: slint::Global<'a, W>,
+    {
         let toasts = Self(Rc::new(Inner {
             rows: Rc::default(),
             open: RefCell::default(),

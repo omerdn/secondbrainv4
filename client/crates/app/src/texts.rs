@@ -6,7 +6,12 @@ use client_ui::shell::{AppWindow, TextValue, Texts};
 use slint::{ComponentHandle, Model, ModelRc, SharedString};
 
 /// Connects `Texts` of the window.
-pub(crate) fn connect(window: &AppWindow, locale: Locale) {
+pub(crate) fn connect<W>(window: &W, locale: Locale)
+where
+    W: ComponentHandle,
+    for<'a> Texts<'a>: slint::Global<'a, W>,
+    for<'a> Dates<'a>: slint::Global<'a, W>,
+{
     let texts = window.global::<Texts<'_>>();
     texts.on_lookup(|language, key, values| {
         write(&key, &values, |key, values| {
@@ -40,7 +45,12 @@ pub fn follow(window: &AppWindow, localization: &Localization) -> Result<(), sli
     Ok(())
 }
 
-fn set_locale(window: &AppWindow, locale: Locale) {
+fn set_locale<W>(window: &W, locale: Locale)
+where
+    W: ComponentHandle,
+    for<'a> Texts<'a>: slint::Global<'a, W>,
+    for<'a> Dates<'a>: slint::Global<'a, W>,
+{
     let texts = window.global::<Texts<'_>>();
     texts.set_language(locale.language.tag().into());
     let dates = window.global::<Dates<'_>>();

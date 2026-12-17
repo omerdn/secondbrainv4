@@ -6,7 +6,6 @@ use chrono::{Datelike, Local, NaiveDate, Timelike};
 use client_core::clock::Clock;
 use client_core::i18n::{self, DayStyle, Locale, Width};
 use client_core::{colors, key};
-use client_ui::shell::AppWindow;
 use client_ui::shell::values::{
     Choice, Choices, Colors, Dates, Day, MaskedDay, Swatch, TimeOfDay, Times, TypedHour,
 };
@@ -15,7 +14,14 @@ use slint::{ComponentHandle, Model, ModelRc, SharedString};
 use crate::texts::language_of;
 
 /// Connects `Dates`, `Times`, `Choices` and `Colors` of the window.
-pub(crate) fn connect(window: &AppWindow, clock: Arc<dyn Clock>) {
+pub(crate) fn connect<W>(window: &W, clock: Arc<dyn Clock>)
+where
+    W: ComponentHandle,
+    for<'a> Dates<'a>: slint::Global<'a, W>,
+    for<'a> Times<'a>: slint::Global<'a, W>,
+    for<'a> Choices<'a>: slint::Global<'a, W>,
+    for<'a> Colors<'a>: slint::Global<'a, W>,
+{
     dates(&window.global::<Dates<'_>>(), clock);
     times(&window.global::<Times<'_>>());
     let choices = window.global::<Choices<'_>>();
