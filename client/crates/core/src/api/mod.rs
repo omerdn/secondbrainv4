@@ -171,8 +171,17 @@ impl Api {
         change: Change,
         key: &str,
     ) -> Result<T, ApiError> {
-        let Change { method, path, body } = change;
-        self.send(method, &path, &[], body, Some(key)).await
+        let Change {
+            method,
+            path,
+            query,
+            body,
+        } = change;
+        let query: Vec<(&str, &str)> = query
+            .iter()
+            .map(|(name, value)| (*name, value.as_str()))
+            .collect();
+        self.send(method, &path, &query, body, Some(key)).await
     }
 
     async fn send<T: DeserializeOwned>(
