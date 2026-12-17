@@ -9,6 +9,7 @@ use client_core::api::{Api, Platform};
 use client_core::connection::{Connection, Timing};
 use client_core::contracts::search::SearchHit;
 use client_core::i18n::Locale;
+use client_core::route::Screen;
 use client_core::session::{Session, Token};
 use client_core::state::{Query, Status, Store, Topic};
 use client_testing::backend::Backend;
@@ -58,7 +59,8 @@ fn a_live_event_changes_the_list_in_the_window() {
         (store, connection)
     };
 
-    let window = client_app::window(Locale::default()).unwrap();
+    let (window, navigator) = client_app::shell(Locale::default()).unwrap();
+    navigator.open(Screen::Tasks);
     let rows = Rc::new(Rows::new());
     window.global::<TasksModel<'_>>().set_rows(rows.model());
 

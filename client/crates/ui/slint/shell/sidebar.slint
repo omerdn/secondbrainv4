@@ -1,0 +1,180 @@
+// The sidebar (PRD `UX6`): the mark, the three groups Odak, Takip and Düzen, and quietly at the
+// bottom Arşiv and Çöp kutusu. On a narrow screen the same content fills the drawer.
+
+import { Pressable, Touch } from "../components/pressable.slint";
+import { AppText, LabelText, TextStep, TextTone } from "../components/text.slint";
+import { Icon, Icons } from "../icons.slint";
+import { Texts } from "../texts.slint";
+import { Navigation } from "navigation.slint";
+import { Theme } from "theme.slint";
+
+// A number on an entry, like unread notifications.
+export component Badge inherits Rectangle {
+    in property <int> count;
+
+    visible: root.count > 0;
+    height: 18px;
+    width: max(18px, text.preferred-width + 10px);
+    border-radius: 9px;
+    background: Theme.danger;
+
+    text := Text {
+        text: root.count > 99 ? "99+" : root.count;
+        color: Theme.on-primary;
+        font-size: 11px;
+        font-weight: 700;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+export component NavItem inherits Pressable {
+    in property <string> key;
+    in property <bool> quiet;
+    out property <bool> current: Navigation.screen == root.key;
+
+    label: Navigation.label-of(root.key);
+    height: max(Touch.finger ? 44px : 36px, Theme.leading-body + 12px);
+    radius: Theme.radius-md;
+    accessible-item-selected: root.current;
+    clicked => {
+        Navigation.open(root.key);
+    }
+
+    Rectangle {
+        border-radius: root.radius;
+        background: root.current ? Theme.surface
+            : root.held ? Theme.surface-pressed
+            : root.has-hover ? Theme.surface-hover
+            : transparent;
+        drop-shadow-blur: root.current ? Theme.shadow-active-nav.blur : 0px;
+        drop-shadow-offset-y: root.current ? Theme.shadow-active-nav.y : 0px;
+        drop-shadow-color: root.current ? Theme.shadow-active-nav.color : transparent;
+
+        HorizontalLayout {
+            padding-left: Theme.space-3;
+            padding-right: Theme.space-3;
+            spacing: Theme.space-3;
+
+            VerticalLayout {
+                alignment: center;
+
+                Icon {
+                    icon: Navigation.icon-of(root.key);
+                    size: 18px;
+                    color: root.current ? Theme.primary : root.quiet ? Theme.ink-subtle : Theme.ink-muted;
+                }
+            }
+
+            AppText {
+                text: Navigation.label-of(root.key);
+                accessible-role: none;
+                tone: root.current ? TextTone.normal : root.quiet ? TextTone.subtle : TextTone.muted;
+                vertical-alignment: center;
+                overflow: elide;
+                horizontal-stretch: 1;
+            }
+
+        }
+    }
+}
+
+
+component Group inherits VerticalLayout {
+    in property <string> label;
+    in property <[string]> keys;
+
+    spacing: 2px;
+
+    LabelText {
+        label: root.label;
+    }
+
+    for key in root.keys: NavItem {
+        key: key;
+    }
+}
+
+// Scrolls when the window is lower than it.
+export component SidebarContent inherits Flickable {
+    in property <string> version;
+    in property <length> inset-top;
+    in property <length> inset-bottom;
+    in property <length> inset-left;
+
+    content-height: max(self.height, content.preferred-height);
+
+    content := VerticalLayout {
+    height: root.content-height;
+    padding: Theme.space-4;
+    padding-top: Theme.space-5 + root.inset-top;
+    padding-bottom: Theme.space-4 + root.inset-bottom;
+    padding-left: Theme.space-4 + root.inset-left;
+    spacing: Theme.space-5;
+
+    HorizontalLayout {
+        padding-left: Theme.space-2;
+        spacing: Theme.space-3;
+        alignment: start;
+
+        Rectangle {
+            width: 32px;
+            height: 32px;
+            border-radius: 10px;
+            background: Theme.primary;
+
+            Icon {
+                icon: Icons.logo;
+                size: 18px;
+                weight: 2.2;
+                color: Theme.on-primary;
+            }
+        }
+
+        AppText {
+            text: "Routune";
+            step: TextStep.section;
+            vertical-alignment: center;
+        }
+    }
+
+    Group {
+        label: Texts.t("shell.groups.focus");
+        keys: Navigation.focus;
+    }
+
+    Group {
+        label: Texts.t("shell.groups.track");
+        keys: Navigation.track;
+    }
+
+    Group {
+        label: Texts.t("shell.groups.organize");
+        keys: Navigation.organize;
+    }
+
+    Rectangle {
+        vertical-stretch: 1;
+    }
+
+    Rectangle {
+        height: 1px;
+        background: Theme.border;
+    }
+
+    VerticalLayout {
+        spacing: 2px;
+
+        for key in Navigation.bottom: NavItem {
+            key: key;
+            quiet: true;
+        }
+    }
+
+    AppText {
+        text: "Routune \{root.version}";
+        step: TextStep.meta;
+        tone: TextTone.subtle;
+    }
+}
+}

@@ -9,6 +9,7 @@ pub mod colors;
 pub mod connection;
 pub mod i18n;
 pub mod preferences;
+pub mod route;
 pub mod session;
 pub mod state;
 pub mod theme;

@@ -31,6 +31,7 @@ i-slint-core.workspace = true
 slint.workspace = true
 tokio = { workspace = true, features = ["macros", "sync"] }
 tracing.workspace = true
+uuid.workspace = true
 
 # ADR-0033: Skia everywhere, the software renderer as the desktop fallback. `unstable-winit-030` gives the
 # title and status bar the chosen look (`system_bars.rs`).

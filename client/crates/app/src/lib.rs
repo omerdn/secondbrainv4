@@ -6,6 +6,7 @@ mod android;
 pub mod gallery;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 mod motion;
+pub mod navigation;
 pub mod system_bars;
 pub mod text_size;
 mod texts;
@@ -23,6 +24,7 @@ use client_ui::shell::AppWindow;
 use client_ui::tasks::TasksModel;
 use slint::ComponentHandle;
 
+pub use navigation::Navigator;
 pub use texts::follow;
 pub use theme::ThemeSwitch;
 
@@ -56,10 +58,16 @@ fn open(folders: Option<Folders>) -> Result<(), slint::PlatformError> {
 
 /// The window with everything in it, not shown yet.
 pub fn window(locale: Locale) -> Result<AppWindow, slint::PlatformError> {
+    shell(locale).map(|(window, _)| window)
+}
+
+/// The window and what moves between its screens.
+pub fn shell(locale: Locale) -> Result<(AppWindow, Navigator), slint::PlatformError> {
     let window = AppWindow::new()?;
+    let navigator = Navigator::new(&window);
     texts::connect(&window, locale);
     values::connect(&window, Arc::new(SystemClock));
     window.set_version(client_core::VERSION.into());
     feature_tasks::attach(&window.global::<TasksModel<'_>>());
-    Ok(window)
+    Ok((window, navigator))
 }

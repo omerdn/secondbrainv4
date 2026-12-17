@@ -1,17 +1,43 @@
 import { Appearance, Look } from "appearance.slint";
+import { Drawer, DetailPanel } from "components/layers.slint";
 import { Foreground } from "components/foreground.slint";
-import { AppText } from "components/text.slint";
+import { AppText, TextStep, TextTone } from "components/text.slint";
 import { ToastRow, Toasts, ToastTone } from "components/toasts.slint";
+import { NarrowTop, BottomTabs, TopBar } from "shell/bars.slint";
+import { Navigation } from "shell/navigation.slint";
+import { SidebarContent } from "shell/sidebar.slint";
 import { Texts } from "texts.slint";
 import { Theme } from "theme.slint";
 import { Choice, Choices, Colors, Dates, Day, MaskedDay, Swatch, TimeOfDay, Times, TypedHour } from "values.slint";
 import { TasksScreen, TasksModel } from "features/tasks/tasks.slint";
 
-export { Appearance, Look, TasksModel, Texts, Toasts, ToastRow, ToastTone }
+export { Appearance, Look, Navigation, TasksModel, Texts, Toasts, ToastRow, ToastTone }
 export { Choice, Choices, Colors, Dates, Day, MaskedDay, Swatch, TimeOfDay, Times, TypedHour }
+
+// A screen that is not built yet.
+component Coming inherits VerticalLayout {
+    // A narrow screen names it in its top row.
+    in property <bool> titled: true;
+
+    alignment: start;
+    spacing: Theme.space-2;
+
+    if root.titled: AppText {
+        text: Navigation.label-of(Navigation.screen);
+        step: TextStep.page;
+    }
+
+    AppText {
+        text: Texts.t("common.comingSoon.description");
+        tone: TextTone.muted;
+        wrap: word-wrap;
+    }
+}
 
 export component AppWindow inherits Window {
     in property <string> version;
+    // Room for the sidebar (PRD `UX6`); the same width as `Screen.wide`.
+    out property <bool> wide: root.width >= 768px;
 
     title: "Routune";
     preferred-width: 1100px;
@@ -19,20 +45,131 @@ export component AppWindow inherits Window {
     background: Theme.bg;
     default-font-family: Theme.font-body;
     default-font-size: Theme.text-body;
+    forward-focus: keys;
 
-    VerticalLayout {
-        padding: Theme.space-6;
-        padding-top: Theme.space-6 + root.safe-area-insets.top;
-        padding-bottom: Theme.space-6 + root.safe-area-insets.bottom;
-        spacing: Theme.space-4;
+    // Back from anywhere: Esc and the back button of the mouse on a desktop, the system's back on
+    // Android. What is open over the page handles them first. Unhandled, Android leaves the app.
+    keys := FocusScope {
+        // It only hears what the page lets through.
+        focus-on-tab-navigation: false;
+        key-pressed(event) => {
+            if (event.text == Key.Back || (event.modifiers.alt && event.text == Key.LeftArrow)
+                    || (event.modifiers.meta && event.text == "["))
+                && Navigation.can-go-back {
+                Navigation.back();
+                return accept;
+            }
+            return reject;
+        }
+
+        TouchArea {
+            pointer-event(event) => {
+                if event.kind == PointerEventKind.down && event.button == PointerEventButton.back
+                    && Navigation.can-go-back {
+                    Navigation.back();
+                }
+            }
+        }
+
+        // Placed, so the window's size does not come from what the width chooses.
+        HorizontalLayout {
+            x: 0px;
+            y: 0px;
+            width: 100%;
+            height: 100%;
+
+            if root.wide: Rectangle {
+                width: Theme.sidebar-w + root.safe-area-insets.left;
+                background: Theme.surface-2;
+                accessible-role: groupbox;
+                accessible-label: Texts.t("shell.menu");
+
+                SidebarContent {
+                    inset-left: root.safe-area-insets.left;
+                    inset-top: root.safe-area-insets.top;
+                    inset-bottom: root.safe-area-insets.bottom;
+                    version: root.version;
+                }
+            }
+
+            VerticalLayout {
+                if root.wide: TopBar {
+                    height: max(Theme.topbar-h, Theme.leading-body + 24px) + root.safe-area-insets.top;
+                }
+
+                if !root.wide: NarrowTop {
+                    inset: root.safe-area-insets.top;
+                }
+
+                // One element in every width, so what is on the page stays when the window changes.
+                Rectangle {
+                    vertical-stretch: 1;
+
+                    VerticalLayout {
+                        padding: root.wide ? Theme.space-6 : Theme.space-4;
+                        padding-right: (root.wide ? Theme.space-6 : Theme.space-4) + root.safe-area-insets.right;
+
+                        if Navigation.screen == "tasks": TasksScreen {
+                            vertical-stretch: 1;
+                        }
+
+                        if Navigation.screen != "tasks": Coming {
+                            titled: root.wide;
+                            vertical-stretch: 1;
+                        }
+                    }
+                }
+
+                if !root.wide: BottomTabs {
+                    inset: root.safe-area-insets.bottom;
+                    more-open: drawer.is-open;
+                    more => {
+                        drawer.show();
+                    }
+                }
+            }
+        }
+    }
+
+    // The object at hand, over its screen (PRD `UX3`). The history decides; closing it here is a
+    // step back there.
+    detail := DetailPanel {
+        title: Navigation.label-of(Navigation.screen);
 
         AppText {
-            text: "Routune \{root.version}";
+            text: Texts.t("common.comingSoon.description");
+            tone: TextTone.muted;
+            wrap: word-wrap;
         }
+    }
 
-        TasksScreen {
-            vertical-stretch: 1;
+    property <bool> detail-wanted: Navigation.detail != "";
+    changed detail-wanted => {
+        if root.detail-wanted {
+            detail.show();
+        } else {
+            detail.close();
         }
+    }
+    property <bool> detail-shown: detail.is-open;
+    changed detail-shown => {
+        if !root.detail-shown && root.detail-wanted {
+            Navigation.close-detail();
+        }
+    }
+
+    drawer := Drawer {
+        label: Texts.t("shell.menu");
+
+        SidebarContent {
+            version: root.version;
+        }
+    }
+
+    // A screen chosen in the drawer closes it.
+    property <string> screen: Navigation.screen;
+    changed screen => {
+        drawer.close();
     }
 
     Foreground {

@@ -23,7 +23,7 @@ pub mod toasts;
 
 /// The window that holds the whole application.
 pub mod shell {
-    pub use crate::generated::{AppWindow, Appearance, Look, TextValue, Texts};
+    pub use crate::generated::{AppWindow, Appearance, Look, Navigation, TextValue, Texts};
     /// What the pickers ask `client-core` for (`slint/values.slint`).
     pub mod values {
         pub use crate::generated::{

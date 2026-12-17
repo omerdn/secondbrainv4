@@ -105,7 +105,7 @@ fn the_language_changes_while_the_window_is_open() {
     let window = client_app::window(localization.current()).unwrap();
     client_app::follow(&window, &localization).unwrap();
     let shows = |window: &AppWindow, text: &str| {
-        ElementHandle::find_by_accessible_label(window, text).count() == 1
+        ElementHandle::find_by_accessible_label(window, text).count() > 0
     };
     assert!(shows(&window, "Görevler"));
 

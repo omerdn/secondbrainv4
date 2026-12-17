@@ -1,0 +1,73 @@
+// Where the user is and where they can go (PRD `UX6`, T8.4.1). `client_app::navigation` keeps the
+// history (`client_core::route`) and writes it here; the shell only shows it and reports presses.
+
+import { Icons, IconShape } from "../icons.slint";
+import { Texts } from "../texts.slint";
+
+export global Navigation {
+    // The keys of the screens (`today`, `tasks`…: their address and their text, `nav.<key>`) in each
+    // group of the sidebar, in order, and those with a bottom tab of their own on a phone.
+    in property <[string]> focus;
+    in property <[string]> track;
+    in property <[string]> organize;
+    in property <[string]> bottom;
+    in property <[string]> tabs;
+    // The key of the screen at hand.
+    in property <string> screen: "today";
+    // The id of the object open over it; empty when none.
+    in property <string> detail;
+    // The screen at hand has a bottom tab of its own.
+    in property <bool> on-tab: true;
+    // Back goes somewhere; without it the system's back leaves the app.
+    in property <bool> can-go-back;
+    // Unread notifications (PRD `BL1`).
+    in property <int> unread;
+    // For the user menu.
+    in property <string> user-name;
+
+    callback open(key: string);
+    callback back();
+    callback close-detail();
+
+    // The name of a screen.
+    public pure function label-of(key: string) -> string {
+        return key == "today" ? Texts.t("nav.today")
+            : key == "tasks" ? Texts.t("nav.tasks")
+            : key == "routines" ? Texts.t("nav.routines")
+            : key == "goals" ? Texts.t("nav.goals")
+            : key == "trackers" ? Texts.t("nav.trackers")
+            : key == "session" ? Texts.t("nav.session")
+            : key == "notebooks" ? Texts.t("nav.notebooks")
+            : key == "teams" ? Texts.t("nav.teams")
+            : key == "friends" ? Texts.t("nav.friends")
+            : key == "templates" ? Texts.t("nav.templates")
+            : key == "tags" ? Texts.t("nav.tags")
+            : key == "views" ? Texts.t("nav.views")
+            : key == "archive" ? Texts.t("nav.archive")
+            : key == "trash" ? Texts.t("nav.trash")
+            : key == "calendar" ? Texts.t("nav.calendar")
+            : key == "notifications" ? Texts.t("nav.notifications")
+            : key;
+    }
+
+    // The drawing of a screen's entry.
+    public pure function icon-of(key: string) -> IconShape {
+        return key == "today" ? Icons.today
+            : key == "tasks" ? Icons.task
+            : key == "routines" ? Icons.routine
+            : key == "goals" ? Icons.goal
+            : key == "trackers" ? Icons.tracker
+            : key == "session" ? Icons.session
+            : key == "notebooks" ? Icons.notebook
+            : key == "teams" ? Icons.teams
+            : key == "friends" ? Icons.friends
+            : key == "templates" ? Icons.templates
+            : key == "tags" ? Icons.tag
+            : key == "views" ? Icons.views
+            : key == "archive" ? Icons.archive
+            : key == "trash" ? Icons.trash
+            : key == "calendar" ? Icons.calendar
+            : key == "notifications" ? Icons.notifications
+            : Icons.module;
+    }
+}
