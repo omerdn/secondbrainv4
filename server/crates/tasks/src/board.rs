@@ -21,6 +21,33 @@ pub use contracts::tasks::{
 use crate::fractional::{MAX_KEY_LEN, even_keys, key_between};
 use crate::service::TasksService;
 
+/// The live event a user's other devices refresh their board on (T8.5.1). It carries nothing:
+/// the board is the user's own, so only they hear it, and the client asks for the board again.
+pub const BOARD_CHANGED_EVENT: &str = "board.changed";
+
+/// Tells `user`'s connections that their board changed, when `conn`'s transaction commits.
+async fn announce(
+    notifier: &realtime::Notifier,
+    conn: &mut PgConnection,
+    user: Uuid,
+) -> sqlx::Result<()> {
+    let event = realtime::Event {
+        name: BOARD_CHANGED_EVENT.into(),
+        data: serde_json::json!({}),
+    };
+    notifier
+        .publish(
+            &mut *conn,
+            &realtime::Channel::User(identity::UserId::from_uuid(user)),
+            &event,
+        )
+        .await
+        .map_err(|err| match err {
+            realtime::PublishError::Database(err) => err,
+            other => sqlx::Error::Protocol(other.to_string()),
+        })
+}
+
 /// Most columns one board may have.
 pub const COLUMN_LIMIT: usize = 30;
 const COLUMN_NAME_MAX_CHARS: usize = 60;
@@ -351,6 +378,9 @@ impl TasksService {
         .execute(&mut *tx)
         .await
         .map_err(internal)?;
+        announce(&self.notifier, &mut tx, actor)
+            .await
+            .map_err(internal)?;
         tx.commit().await.map_err(internal)?;
         self.board(actor).await
     }
@@ -419,6 +449,9 @@ impl TasksService {
         .execute(&mut *tx)
         .await
         .map_err(internal)?;
+        announce(&self.notifier, &mut tx, actor)
+            .await
+            .map_err(internal)?;
         tx.commit().await.map_err(internal)?;
         self.board(actor).await
     }
@@ -452,6 +485,9 @@ impl TasksService {
             .bind(id)
             .bind(actor)
             .execute(&mut *tx)
+            .await
+            .map_err(internal)?;
+        announce(&self.notifier, &mut tx, actor)
             .await
             .map_err(internal)?;
         tx.commit().await.map_err(internal)
@@ -521,6 +557,9 @@ impl TasksService {
                 .await
                 .map_err(internal)?;
         }
+        announce(&self.notifier, &mut tx, actor)
+            .await
+            .map_err(internal)?;
         tx.commit().await.map_err(internal)?;
         self.board(actor).await
     }

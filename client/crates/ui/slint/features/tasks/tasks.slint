@@ -1,42 +1,7 @@
-import { Texts } from "../../texts.slint";
-import { AppText, TextStep } from "../../components/text.slint";
-import { Icon, Icons } from "../../icons.slint";
-import { Theme } from "theme.slint";
+// The Görevler screen (E8.5): the personal board (T8.5.1, `board.slint`).
 
-export struct TaskRow {
-    title: string,
-}
+import { Board, BoardCardRow, BoardColumnRow, BoardMetrics, BoardScreen } from "board.slint";
 
-export global TasksModel {
-    in property <[TaskRow]> rows;
-}
+export { Board, BoardCardRow, BoardColumnRow, BoardMetrics }
 
-export component TasksScreen inherits VerticalLayout {
-    alignment: start;
-    spacing: Theme.space-2;
-
-    HorizontalLayout {
-        alignment: start;
-        spacing: Theme.space-2;
-
-        VerticalLayout {
-            alignment: center;
-
-            Icon {
-                icon: Icons.task;
-                size: 28px;
-                color: Theme.type-gorev;
-            }
-        }
-
-        AppText {
-            text: Texts.t("nav.tasks");
-            step: TextStep.page;
-        }
-    }
-
-    for row in TasksModel.rows: AppText {
-        text: row.title;
-        overflow: elide;
-    }
-}
+export component TasksScreen inherits BoardScreen { }

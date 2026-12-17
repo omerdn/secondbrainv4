@@ -14,7 +14,7 @@ use client_core::session::{Session, Token};
 use client_core::state::{Query, Status, Store, Topic};
 use client_testing::backend::Backend;
 use client_ui::rows::Rows;
-use client_ui::tasks::{TaskRow, TasksModel};
+use client_ui::search::{FoundRow, Search};
 use i_slint_backend_testing::ElementHandle;
 use serde_json::{Value, json};
 use slint::ComponentHandle;
@@ -62,15 +62,18 @@ fn a_live_event_changes_the_list_in_the_window() {
     let (window, navigator) = client_app::shell(Locale::default()).unwrap();
     navigator.open(Screen::Tasks);
     let rows = Rc::new(Rows::new());
-    window.global::<TasksModel<'_>>().set_rows(rows.model());
+    // The palette's results draw the rows.
+    window.global::<Search<'_>>().set_found(rows.model());
+    window.global::<Search<'_>>().set_open(true);
 
     let query: Query<Vec<SearchHit>> = Query::new("/search").param("q", "a").about(Topic::Items);
     // Outside the runtime, as on the real interface thread.
     let mut observer = store.observe(&query);
     let handle = window.clone_strong();
     slint::spawn_local(async move {
-        let shows =
-            |text: &str| ElementHandle::find_by_accessible_label(&handle, text).count() == 1;
+        let shows = |text: &str| {
+            ElementHandle::find_by_accessible_label(&handle, &format!("{text}, Görev")).count() == 1
+        };
         let mut changed = false;
         while observer.changed().await {
             let snapshot = observer.snapshot();
@@ -83,7 +86,15 @@ fn a_live_event_changes_the_list_in_the_window() {
             };
             rows.set(hits.iter().map(|hit| {
                 let title = hit.item.title.as_str().into();
-                (hit.item.id, TaskRow { title })
+                let kind = "task".into();
+                (
+                    hit.item.id,
+                    FoundRow {
+                        title,
+                        kind,
+                        detail: "".into(),
+                    },
+                )
             }));
             if !changed && shows("Rapor") && shows("Fatura") {
                 changed = true;

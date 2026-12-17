@@ -250,3 +250,68 @@ fn search_looks_as_agreed() {
     search.set_open(true);
     ui::assert_screenshots(&window, env!("CARGO_MANIFEST_DIR"), "search");
 }
+
+/// `G6`, `G7`: the board with its columns, a late card, a finished one and an empty column, on a
+/// wide and a narrow screen (T8.5.1).
+#[test]
+fn the_board_looks_as_agreed() {
+    use client_ui::shell::Navigation;
+    use client_ui::tasks::{Board, BoardCardRow, BoardColumnRow};
+    use slint::{Color, ComponentHandle, ModelRc, VecModel};
+
+    ui::start();
+    let window = client_app::window(Locale::default()).unwrap();
+    let card = |id: &str, title: &str, steps: (i32, i32), due: &str, late: bool| BoardCardRow {
+        id: id.into(),
+        title: title.into(),
+        progress: if steps.0 == steps.1 {
+            format!("{}/{} · tamam", steps.0, steps.1).into()
+        } else {
+            format!("{}/{} alt adım", steps.0, steps.1).into()
+        },
+        share: steps.0 as f32 / steps.1 as f32,
+        done: steps.0 == steps.1,
+        late,
+        due: due.into(),
+        dated: due != "Tarih yok",
+    };
+    let column =
+        |id: &str, name: &str, inbox: bool, code: &str, cards: Vec<BoardCardRow>| BoardColumnRow {
+            id: id.into(),
+            name: name.into(),
+            inbox,
+            code: code.into(),
+            tint: if code.is_empty() {
+                Color::from_argb_u8(0, 0, 0, 0)
+            } else {
+                Color::from_rgb_u8(0x3b, 0x82, 0xf6)
+            },
+            cards: ModelRc::new(VecModel::from(cards)),
+        };
+    let columns = vec![
+        column(
+            "1",
+            "Gelen kutusu",
+            true,
+            "",
+            vec![
+                card("a", "Raporu bitir", (1, 3), "3 gün geçti", true),
+                card("b", "Faturaları öde", (0, 1), "Tarih yok", false),
+            ],
+        ),
+        column(
+            "2",
+            "Yapılıyor",
+            false,
+            "#3b82f6",
+            vec![card("c", "Sabah koşusu", (2, 2), "Bugün", false)],
+        ),
+        column("3", "Sonra", false, "", vec![]),
+    ];
+    let board = window.global::<Board<'_>>();
+    board.set_columns(ModelRc::new(VecModel::from(columns)));
+    board.set_summary("3 görev · 1 tanesi geride kaldı".into());
+    board.set_late(1);
+    window.global::<Navigation<'_>>().set_screen("tasks".into());
+    ui::assert_screenshots(&window, env!("CARGO_MANIFEST_DIR"), "board");
+}

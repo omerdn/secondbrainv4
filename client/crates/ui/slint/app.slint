@@ -10,7 +10,7 @@ import { SidebarContent } from "shell/sidebar.slint";
 import { Texts } from "texts.slint";
 import { Theme } from "theme.slint";
 import { Choice, Choices, Colors, Dates, Day, MaskedDay, Swatch, TimeOfDay, Times, TypedHour } from "values.slint";
-import { TasksScreen, TasksModel } from "features/tasks/tasks.slint";
+import { Board, BoardCardRow, BoardColumnRow, BoardMetrics, TasksScreen } from "features/tasks/tasks.slint";
 import { Account, AccountNotice, AccountPage, AccountProblem, AccountScreen, LegalText } from "features/account/account.slint";
 import { Dialog } from "components/layers.slint";
 import { LinkState, ReconnectingLayer, Status, StatusScreen } from "shell/status.slint";
@@ -28,7 +28,7 @@ export { Detail, DetailNote }
 export { TagNote, TagProblem, TagRow, Tags }
 export { CommandRow, FoundRow, Search, SearchState, TagChoice }
 export { ActivityRow, LinkRow, MemberRow, PendingRow, ReasonRow, Sharing, SharingNote, WarnedObject, Warning }
-export { Appearance, Look, Navigation, TasksModel, Texts, Toasts, ToastRow, ToastTone }
+export { Appearance, Board, BoardCardRow, BoardColumnRow, BoardMetrics, Look, Navigation, Texts, Toasts, ToastRow, ToastTone }
 export { Choice, Choices, Colors, Dates, Day, MaskedDay, Swatch, TimeOfDay, Times, TypedHour }
 
 // A screen that is not built yet.
@@ -149,6 +149,7 @@ export component AppWindow inherits Window {
                             padding-right: (root.wide ? Theme.space-6 : Theme.space-4) + root.safe-area-insets.right;
 
                             if Navigation.screen == "tasks": TasksScreen {
+                                titled: root.wide;
                                 vertical-stretch: 1;
                             }
 
