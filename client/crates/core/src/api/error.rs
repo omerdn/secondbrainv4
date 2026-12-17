@@ -62,7 +62,7 @@ impl ApiError {
     }
 
     /// Reads the body of an answer that is not 2xx.
-    pub(super) fn from_answer(
+    pub(crate) fn from_answer(
         status: StatusCode,
         retry_after: Option<Duration>,
         body: &[u8],

@@ -1,5 +1,6 @@
 //! Application shell: creates the window and connects features to it.
 
+pub mod account;
 #[cfg(target_os = "android")]
 mod android;
 #[cfg(debug_assertions)]
@@ -20,6 +21,7 @@ use client_core::i18n::{Locale, Localization};
 use client_core::preferences::DevicePreferences;
 use client_platform::folders::Folders;
 use client_platform::logs;
+use client_platform::session::TokenStore;
 use client_ui::shell::AppWindow;
 use client_ui::tasks::TasksModel;
 use slint::ComponentHandle;
@@ -47,8 +49,30 @@ fn open(folders: Option<Folders>) -> Result<(), slint::PlatformError> {
     // The selected tags are used with the strip.
     let preferences = DevicePreferences::load(folders.map(|folders| folders.preferences()));
     let localization = Localization::new(&client_platform::languages());
-    let window = window(localization.current())?;
+    let (window, navigator) = shell(localization.current())?;
     follow(&window, &localization)?;
+    // Requests, the live channel and the secure storage work here; the window never waits for them.
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(2)
+        .enable_all()
+        .build()
+        .map_err(|error| slint::PlatformError::Other(error.to_string()))?;
+    let signing = account::start(
+        &window,
+        &navigator,
+        &localization,
+        &runtime,
+        client_platform::current(),
+        account::server(),
+        Some(TokenStore::default()),
+    )?;
+    // An address given at the start, until the systems hand links over (T8.8.1, T8.8.6).
+    if let Some(address) = std::env::args()
+        .skip(1)
+        .find(|arg| arg.starts_with("routune:"))
+    {
+        account::open_address(&signing, &navigator, &address);
+    }
     ThemeSwitch::new(&window, preferences, Arc::new(SystemClock)).follow()?;
     text_size::follow(&window, text_size::USUAL);
     #[cfg(any(target_os = "macos", target_os = "ios"))]
