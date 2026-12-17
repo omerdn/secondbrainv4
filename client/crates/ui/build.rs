@@ -39,5 +39,11 @@ fn main() -> Result<(), slint_build::CompileError> {
             slint_build::compile_with_output_path(manifest_dir.join(source), code, config())?;
         }
     }
-    slint_build::compile_with_config("slint/app.slint", config())
+    // The gallery is only in debug builds (T8.3.8).
+    let root = if debug {
+        "slint/dev.slint"
+    } else {
+        "slint/app.slint"
+    };
+    slint_build::compile_with_config(root, config())
 }

@@ -32,6 +32,14 @@ pub mod shell {
     }
 }
 
+/// Every component in every state (T8.3.8); only in debug builds, like `slint/dev.slint`.
+#[cfg(debug_assertions)]
+pub mod gallery {
+    pub use crate::generated::{
+        Bar, ChartMark, Gallery, HeatCell, HeatLevel, StripDay, StripState, ToastTone, Touch,
+    };
+}
+
 /// View model of the tasks feature (`slint/features/tasks`).
 pub mod tasks {
     pub use crate::generated::{TaskRow, TasksModel};

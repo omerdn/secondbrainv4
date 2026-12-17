@@ -1,0 +1,863 @@
+// Every component in every state, in both looks and at every text size (T8.3.8). Only debug builds
+// have it (`build.rs` compiles `dev.slint` then); `cargo run -p client-app -- --gallery` opens it.
+// The texts are examples, not the application's, so they are written here.
+
+import { Avatar, AvatarSize } from "../components/avatar.slint";
+import { Button, ButtonKind, ButtonSize, IconButton, IconButtonSize } from "../components/button.slint";
+import { Card, CardButton, CardShape } from "../components/card.slint";
+import { Bar, BarChart, ChartMark, HeatCell, HeatLevel, HeatMap, Pips, ProgressBar, ProgressRing, StripDay, StripState, WeekStrip } from "../components/charts.slint";
+import { ColorMenu, ColorPicker } from "../components/color-picker.slint";
+import { DateField } from "../components/date-field.slint";
+import { Anchor } from "../components/hint.slint";
+import { Foreground } from "../components/foreground.slint";
+import { ConfirmDialog, DetailPanel, Dialog, Drawer, NarrowDialog } from "../components/layers.slint";
+import { MenuButton } from "../components/menu.slint";
+import { EmptyState, InlineWarning } from "../components/messages.slint";
+import { PeoplePicker } from "../components/people-picker.slint";
+import { Touch } from "../components/pressable.slint";
+import { Select } from "../components/select.slint";
+import { TagButton, TagChip } from "../components/tag.slint";
+import { AppText, LabelText, TextStep, TextTone } from "../components/text.slint";
+import { TextField } from "../components/text-field.slint";
+import { TimeField } from "../components/time-field.slint";
+import { ToastTone } from "../components/toasts.slint";
+import { Checkbox, CheckState, Switch, Tabs } from "../components/toggles.slint";
+import { Icon, Icons } from "../icons.slint";
+import { Choice, Colors, Day, TimeOfDay } from "../values.slint";
+import { Theme } from "theme.slint";
+
+export { Bar, ChartMark, HeatCell, HeatLevel, StripDay, StripState, Touch }
+
+component Row inherits HorizontalLayout {
+    alignment: start;
+    spacing: Theme.space-4;
+}
+
+component Heading inherits AppText {
+    step: TextStep.section;
+}
+
+// A page that scrolls both ways when the window is smaller than it.
+component Page inherits Flickable {
+    in property <length> inset;
+
+    content-width: max(self.width, page.preferred-width);
+    content-height: page.preferred-height;
+
+    page := VerticalLayout {
+        alignment: start;
+        padding: Theme.space-4;
+        padding-bottom: Theme.space-6 + root.inset;
+        spacing: Theme.space-4;
+
+        @children
+    }
+}
+
+export component Gallery inherits Window {
+    // Of the switches at the top; Rust passes them on to `Appearance` and `Touch`.
+    in-out property <int> look;
+    in-out property <int> scale: 1;
+    in-out property <bool> finger: Touch.finger;
+    in-out property <bool> disabled;
+    in-out property <bool> loading;
+    in-out property <int> page;
+    callback look-chosen(index: int);
+    callback scale-chosen(index: int);
+    callback finger-changed(on: bool);
+    callback toast(tone: ToastTone);
+    callback person-toggled(index: int, on: bool);
+
+    // Examples to show.
+    in property <[Choice]> zones;
+    in property <[Choice]> priorities;
+    in property <[Choice]> people;
+    in property <[HeatCell]> year;
+    in property <[ChartMark]> months;
+    in property <[string]> weekdays;
+    in property <[StripDay]> week;
+    in property <[Bar]> days;
+    in property <[Bar]> month;
+    in property <image> picture;
+
+    in-out property <CheckState> check;
+    in-out property <bool> on;
+    in-out property <int> tab;
+    in-out property <Day> day;
+    in-out property <TimeOfDay> time;
+    in-out property <int> zone: -1;
+    in-out property <int> priority: 1;
+    in-out property <string> tint;
+    in-out property <int> picked: -1;
+    property <Anchor> column-anchor;
+
+    title: "Routune galeri";
+    background: Theme.bg;
+    default-font-family: Theme.font-body;
+    default-font-size: Theme.text-body;
+    preferred-width: 1100px;
+    preferred-height: 760px;
+
+    VerticalLayout {
+        padding-top: root.safe-area-insets.top;
+
+        Rectangle {
+            background: Theme.surface;
+            height: switches.preferred-height;
+
+            Flickable {
+                content-width: max(self.width, switches.preferred-width);
+                content-height: switches.preferred-height;
+
+                switches := VerticalLayout {
+                    padding: Theme.space-3;
+                    spacing: Theme.space-3;
+
+                    Row {
+                        Tabs {
+                            label: "Görünüm";
+                            items: [{ text: "Sistem" }, { text: "Gündüz" }, { text: "Akşam" }];
+                            current: root.look;
+                            selected(index) => {
+                                root.look = index;
+                                root.look-chosen(index);
+                            }
+                        }
+
+                        Tabs {
+                            label: "Yazı boyutu";
+                            items: [{ text: "%85" }, { text: "%100" }, { text: "%150" }, { text: "%200" }];
+                            current: root.scale;
+                            selected(index) => {
+                                root.scale = index;
+                                root.scale-chosen(index);
+                            }
+                        }
+                    }
+
+                    Row {
+                        Switch {
+                            text: "Parmak";
+                            on: root.finger;
+                            toggled(on) => {
+                                root.finger = on;
+                                root.finger-changed(on);
+                            }
+                        }
+
+                        Switch {
+                            text: "Kapalı";
+                            on: root.disabled;
+                            toggled(on) => {
+                                root.disabled = on;
+                            }
+                        }
+
+                        Switch {
+                            text: "Yükleniyor";
+                            on: root.loading;
+                            toggled(on) => {
+                                root.loading = on;
+                            }
+                        }
+                    }
+
+                    Tabs {
+                        label: "Sayfa";
+                        items: [{ text: "Yazı" }, { text: "Düğmeler" }, { text: "Alanlar" }, { text: "Seçiciler" }, { text: "Katmanlar" }, { text: "Grafikler" }];
+                        current: root.page;
+                        selected(index) => {
+                            root.page = index;
+                        }
+                    }
+                }
+            }
+        }
+
+        Rectangle {
+            vertical-stretch: 1;
+
+            if root.page == 0: Page {
+                inset: root.safe-area-insets.bottom;
+
+                AppText {
+                    text: "İyi günler, Ömer";
+                    step: TextStep.display;
+                }
+
+                AppText {
+                    text: "Görevler";
+                    step: TextStep.page;
+                }
+
+                AppText {
+                    text: "Bugünün ğüşiöçı İĞÜŞÖÇ";
+                    step: TextStep.section;
+                }
+
+                AppText {
+                    text: "Sunum taslağını hazırla";
+                    step: TextStep.item;
+                }
+
+                AppText {
+                    text: "Uzun bir açıklama satıra sığmazsa alttaki satırda sürer ve satırlar tasarımın aralığında kalır.";
+                    wrap: word-wrap;
+                    max-width: 560px;
+                }
+
+                AppText {
+                    text: "Yarın bitecek";
+                    step: TextStep.small;
+                    tone: TextTone.muted;
+                }
+
+                AppText {
+                    text: "Dün bitecekti";
+                    step: TextStep.meta;
+                    tone: TextTone.danger;
+                }
+
+                LabelText {
+                    label: "Bitiş tarihi";
+                }
+
+                Heading {
+                    text: "Kişiler ve etiketler";
+                }
+
+                Row {
+                    Avatar {
+                        name: "ilker şahin";
+                        size: AvatarSize.small;
+                    }
+
+                    Avatar {
+                        name: "Ada Lovelace";
+                    }
+
+                    Avatar {
+                        name: "Ömer";
+                        size: AvatarSize.large;
+                    }
+
+                    Avatar {
+                        name: "Resimli";
+                        size: AvatarSize.large;
+                        picture: root.picture;
+                    }
+
+                    TagChip {
+                        text: "kişisel";
+                        color: #2F5FA8;
+                    }
+
+                    TagChip {
+                        text: "sprint";
+                        team: true;
+                        color: #1E3A8A;
+                    }
+                }
+
+                Heading {
+                    text: "Kartlar ve iletiler";
+                }
+
+                Card {
+                    max-width: 560px;
+
+                    AppText {
+                        text: "Düz kart";
+                    }
+                }
+
+                Card {
+                    shape: CardShape.board;
+                    accent: true;
+                    max-width: 560px;
+
+                    AppText {
+                        text: "Vurgulu pano kartı";
+                    }
+                }
+
+                EmptyState {
+                    icon: Icons.task;
+                    title: "Henüz görev yok";
+                    description: "Aklındaki ilk işi yaz; tarih ve etiket sonra da eklenir.";
+                    action: "Görev ekle";
+                    fresh: true;
+                    framed: true;
+                    max-width: 560px;
+                }
+
+                warning := InlineWarning {
+                    message: "Bitiş, başlangıçtan önce olamaz.";
+                    max-width: 560px;
+                    init => {
+                        self.show();
+                    }
+                }
+            }
+
+            if root.page == 1: Page {
+                inset: root.safe-area-insets.bottom;
+
+                for item in [
+                    { text: "Kaydet", kind: ButtonKind.primary },
+                    { text: "İptal", kind: ButtonKind.secondary },
+                    { text: "Vazgeç", kind: ButtonKind.quiet },
+                    { text: "+ 1", kind: ButtonKind.soft },
+                    { text: "Kalıcı sil", kind: ButtonKind.danger },
+                    { text: "Çöpe at", kind: ButtonKind.danger-quiet },
+                ]: Row {
+                    Button {
+                        text: item.text;
+                        kind: item.kind;
+                        disabled: root.disabled;
+                        loading: root.loading;
+                    }
+
+                    Button {
+                        text: item.text;
+                        kind: item.kind;
+                        icon: Icons.add;
+                        size: ButtonSize.dense;
+                        disabled: root.disabled;
+                        loading: root.loading;
+                    }
+
+                    Button {
+                        text: item.text;
+                        kind: item.kind;
+                        size: ButtonSize.small;
+                        disabled: root.disabled;
+                        loading: root.loading;
+                    }
+                }
+
+                Row {
+                    IconButton {
+                        icon: Icons.edit;
+                        label: "Düzenle";
+                        disabled: root.disabled;
+                        loading: root.loading;
+                    }
+
+                    IconButton {
+                        icon: Icons.pin;
+                        label: "Sabitle";
+                        selected: true;
+                        disabled: root.disabled;
+                    }
+
+                    IconButton {
+                        icon: Icons.delete;
+                        label: "Sil";
+                        danger: true;
+                        disabled: root.disabled;
+                    }
+
+                    IconButton {
+                        icon: Icons.close;
+                        label: "Kapat";
+                        size: IconButtonSize.small;
+                        disabled: root.disabled;
+                    }
+
+                    IconButton {
+                        icon: Icons.more;
+                        label: "Diğer";
+                        size: IconButtonSize.large;
+                        disabled: root.disabled;
+                    }
+                }
+
+                CardButton {
+                    label: "Haftalık plan kartı";
+                    enabled: !root.disabled;
+                    max-width: 560px;
+
+                    Row {
+                        AppText {
+                            text: "Haftalık plan";
+                            step: TextStep.item;
+                        }
+                    }
+                }
+
+                Row {
+                    TagButton {
+                        text: "ev";
+                        color: #B4432F;
+                        enabled: !root.disabled;
+                    }
+
+                    TagButton {
+                        text: "iş";
+                        selected: true;
+                        enabled: !root.disabled;
+                    }
+
+                    TagButton {
+                        text: "tasarım";
+                        label: "tasarım etiketini kaldır";
+                        team: true;
+                        color: #FDE047;
+                        removable: true;
+                        enabled: !root.disabled;
+                    }
+                }
+
+                Row {
+                    Checkbox {
+                        text: "Tekrarla";
+                        state: root.check;
+                        enabled: !root.disabled;
+                        toggled(on) => {
+                            root.check = on ? CheckState.on : CheckState.off;
+                        }
+                    }
+
+                    Checkbox {
+                        label: "Bitti";
+                        hide-text: true;
+                        state: CheckState.on;
+                        enabled: !root.disabled;
+                    }
+
+                    Checkbox {
+                        text: "Kısmen";
+                        state: CheckState.partly;
+                        enabled: !root.disabled;
+                    }
+                }
+
+                Row {
+                    Switch {
+                        text: "Bildirimler";
+                        on: root.on;
+                        enabled: !root.disabled;
+                        toggled(on) => {
+                            root.on = on;
+                        }
+                    }
+
+                    Switch {
+                        text: "E-posta";
+                        on: true;
+                        enabled: !root.disabled;
+                    }
+                }
+
+                Row {
+                    Tabs {
+                        label: "Görünüm";
+                        items: [{ text: "Pano", icon: Icons.task }, { text: "Liste" }, { text: "Takvim" }];
+                        current: root.tab;
+                        enabled: !root.disabled;
+                        selected(index) => {
+                            root.tab = index;
+                        }
+                    }
+                }
+
+                Tabs {
+                    label: "Görünüm, tüm genişlik";
+                    items: [{ text: "Pano" }, { text: "Liste" }];
+                    current: root.tab;
+                    fill: true;
+                    enabled: !root.disabled;
+                    max-width: 560px;
+                    selected(index) => {
+                        root.tab = index;
+                    }
+                }
+            }
+
+            if root.page == 2: Page {
+                inset: root.safe-area-insets.bottom;
+
+                VerticalLayout {
+                    spacing: Theme.space-4;
+                    max-width: 560px;
+
+                    TextField {
+                        label: "Ad";
+                        placeholder: "Ne yapılacak?";
+                        hint: "Kısa bir ad yeter.";
+                        enabled: !root.disabled;
+                    }
+
+                    TextField {
+                        label: "Adsız";
+                        placeholder: "Ne yapılacak?";
+                        error: "Görevin bir adı olmalı.";
+                        enabled: !root.disabled;
+                    }
+
+                    TextField {
+                        label: "Not";
+                        multiline: true;
+                        text: "İlk satır oldukça uzun olduğu için alttaki satıra geçer.\nİkinci satır";
+                        enabled: !root.disabled;
+                    }
+                }
+            }
+
+            if root.page == 3: Page {
+                inset: root.safe-area-insets.bottom;
+
+                VerticalLayout {
+                    spacing: Theme.space-4;
+                    max-width: 560px;
+
+                    DateField {
+                        label: "Bitiş";
+                        day <=> root.day;
+                        enabled: !root.disabled;
+                    }
+
+                    TimeField {
+                        label: "Hatırlatma";
+                        time <=> root.time;
+                        enabled: !root.disabled;
+                    }
+
+                    Select {
+                        label: "Saat dilimi";
+                        placeholder: "Seç";
+                        choices: root.zones;
+                        chosen: root.zone;
+                        enabled: !root.disabled;
+                        selected(index) => {
+                            root.zone = index;
+                        }
+                    }
+
+                    Row {
+                        Select {
+                            label: "Öncelik";
+                            chip: true;
+                            choices: root.priorities;
+                            chosen: root.priority;
+                            enabled: !root.disabled;
+                            selected(index) => {
+                                root.priority = index;
+                            }
+                        }
+
+                        Button {
+                            text: "Sütun rengi";
+                            size: ButtonSize.small;
+                            kind: ButtonKind.secondary;
+                            disabled: root.disabled;
+                            clicked => {
+                                root.column-anchor = {
+                                    x: self.absolute-position.x,
+                                    y: self.absolute-position.y,
+                                    width: self.width,
+                                    height: self.height,
+                                };
+                                column.show();
+                            }
+                        }
+                    }
+
+                    ColorPicker {
+                        label: "Renk";
+                        colors: Colors.for-tags;
+                        none: true;
+                        chosen: root.tint;
+                        enabled: !root.disabled;
+                        selected(code) => {
+                            root.tint = code;
+                        }
+                    }
+
+                    PeoplePicker {
+                        label: "Arkadaşlar";
+                        people: root.people;
+                        toggled(index, on) => {
+                            root.person-toggled(index, on);
+                        }
+                    }
+                }
+
+            }
+
+            if root.page == 4: Page {
+                inset: root.safe-area-insets.bottom;
+
+                Row {
+                    Button {
+                        text: "Pencere";
+                        clicked => {
+                            dialog.show();
+                        }
+                    }
+
+                    Button {
+                        text: "Alt sayfa";
+                        kind: ButtonKind.secondary;
+                        clicked => {
+                            sheet.show();
+                        }
+                    }
+
+                    Button {
+                        text: "Onay";
+                        kind: ButtonKind.danger;
+                        clicked => {
+                            confirm.show();
+                        }
+                    }
+
+                    Button {
+                        text: "Panel";
+                        kind: ButtonKind.secondary;
+                        clicked => {
+                            panel.show();
+                        }
+                    }
+
+                    Button {
+                        text: "Çekmece";
+                        kind: ButtonKind.secondary;
+                        clicked => {
+                            drawer.show();
+                        }
+                    }
+
+                    MenuButton {
+                        icon: Icons.more;
+                        label: "Menü";
+                        entries: [
+                            { text: "Aç", shortcut: "Enter" },
+                            { text: "Sil…", icon: Icons.delete },
+                            { text: "Sütuna taşı", icon: Icons.move, disabled: true },
+                            { separator: true },
+                            { text: "Çöpe at", shortcut: "Del", danger: true },
+                        ];
+                    }
+                }
+
+                Row {
+                    Button {
+                        text: "Bilgi";
+                        kind: ButtonKind.quiet;
+                        clicked => {
+                            root.toast(ToastTone.info);
+                        }
+                    }
+
+                    Button {
+                        text: "Tamam";
+                        kind: ButtonKind.quiet;
+                        clicked => {
+                            root.toast(ToastTone.done);
+                        }
+                    }
+
+                    Button {
+                        text: "Olmadı";
+                        kind: ButtonKind.quiet;
+                        clicked => {
+                            root.toast(ToastTone.failed);
+                        }
+                    }
+
+                    IconButton {
+                        icon: Icons.calendar;
+                        label: "Takvim";
+                        shortcut: "T";
+                    }
+                }
+            }
+
+            if root.page == 5: Page {
+                inset: root.safe-area-insets.bottom;
+
+                HeatMap {
+                    label: "Son bir yıl";
+                    cells: root.year;
+                    months: root.months;
+                    weekdays: root.weekdays;
+                    interactive: true;
+                    selected: root.picked;
+                    picked(index) => {
+                        root.picked = index;
+                    }
+                }
+
+                WeekStrip {
+                    days: root.week;
+                    max-width: 420px;
+                }
+
+                Row {
+                    ProgressRing {
+                        value: 0.4;
+                        label: "İlerleme";
+                        value-text: "%40";
+
+                        Icon {
+                            icon: Icons.pin;
+                            size: 22px;
+                            weight: 2;
+                            color: Theme.type-hedef;
+                        }
+                    }
+
+                    ProgressRing {
+                        value: 1;
+                        label: "Tamamlanan";
+                        value-text: "%100";
+                    }
+
+                    ProgressRing {
+                        value: 0;
+                        label: "Başlanmamış";
+                        value-text: "%0";
+                    }
+                }
+
+                VerticalLayout {
+                    spacing: Theme.space-3;
+                    max-width: 320px;
+
+                    ProgressBar {
+                        value: 0.4;
+                        label: "Plana göre";
+                        value-text: "%40";
+                    }
+
+                    Pips {
+                        done: 2;
+                        count: 5;
+                        label: "Bugün";
+                        value-text: "2 / 5";
+                    }
+
+                    Pips {
+                        done: 7;
+                        count: 20;
+                        label: "Bu ay";
+                        value-text: "7 / 20";
+                    }
+                }
+
+                Row {
+                    BarChart {
+                        label: "Son 7 gün";
+                        bars: root.days;
+                    }
+                }
+
+                Row {
+                    BarChart {
+                        label: "Son 30 gün";
+                        bars: root.month;
+                        width: 320px;
+                        chart-height: 96px;
+                    }
+                }
+            }
+        }
+    }
+
+    // Outside the pages, which are only there while they are shown.
+    column := ColorMenu {
+        label: "Sütun rengi";
+        colors: Colors.for-tags;
+        chosen: root.tint;
+        anchor: root.column-anchor;
+        selected(code) => {
+            root.tint = code;
+        }
+    }
+
+    dialog := Dialog {
+        title: "Yeni görev";
+        subtitle: "Gelen kutusuna eklenecek";
+        cancel: "Vazgeç";
+        action: "Görev oluştur";
+        busy: root.loading;
+
+        VerticalLayout {
+            spacing: Theme.space-4;
+
+            TextField {
+                label: "Başlık";
+                placeholder: "Ne yapılacak?";
+            }
+
+            for index in 3: AppText {
+                text: "Alt görev \{index + 1}";
+            }
+        }
+    }
+
+    sheet := Dialog {
+        title: "Görünüm";
+        narrow: NarrowDialog.sheet;
+        dialog-width: 420px;
+
+        for text in ["Pano", "Liste", "Takvim"]: AppText {
+            text: text;
+            height: 44px;
+            vertical-alignment: center;
+        }
+    }
+
+    confirm := ConfirmDialog {
+        title: "“Sürüyor” sütunu silinsin mi?";
+        message: "İçindeki 1 görev Gelen kutusuna taşınır. Bu işlem geri alınamaz.";
+        cancel: "Vazgeç";
+        action: "Sütunu sil";
+        busy: root.loading;
+        confirmed => {
+            self.close();
+        }
+    }
+
+    panel := DetailPanel {
+        title: "Görevler";
+        tools: [{ icon: Icons.members, label: "Üyeler" }, { icon: Icons.settings, label: "Ayarlar" }];
+
+        AppText {
+            text: "Sunum taslağını hazırla";
+            step: TextStep.section;
+            wrap: word-wrap;
+        }
+
+        for index in 3: AppText {
+            text: "Alt görev \{index + 1}";
+        }
+    }
+
+    drawer := Drawer {
+        label: "Gezinme";
+
+        VerticalLayout {
+            padding: Theme.space-4;
+            alignment: start;
+
+            for text in ["Bugün", "Görevler", "Rutinler"]: Button {
+                text: text;
+                kind: ButtonKind.quiet;
+            }
+        }
+    }
+
+    Foreground {
+        width: 100%;
+        height: 100%;
+        inset-top: root.safe-area-insets.top;
+        inset-bottom: root.safe-area-insets.bottom;
+        inset-left: root.safe-area-insets.left;
+        inset-right: root.safe-area-insets.right;
+        keyboard-top: root.virtual-keyboard-position.y;
+        keyboard-height: root.virtual-keyboard-size.height;
+    }
+}

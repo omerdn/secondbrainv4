@@ -110,6 +110,8 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       # No `+crt-static`: there is no prebuilt Skia for it and building Skia here fails.
       - run: cargo build --release --locked
+      # T8.3.8: the component gallery is only in debug builds.
+      - run: "! grep -aq 'Routune galeri' target/release/routune.exe"
       # Against the real Credential Manager. `--release` uses what the build above compiled.
       - run: cargo test --release --locked -p client-platform
       - uses: actions/upload-artifact@v5
