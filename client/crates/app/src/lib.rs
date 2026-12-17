@@ -6,6 +6,7 @@ mod android;
 pub mod gallery;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 mod motion;
+pub mod system_bars;
 pub mod text_size;
 mod texts;
 mod theme;

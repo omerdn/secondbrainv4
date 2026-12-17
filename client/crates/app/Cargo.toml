@@ -32,12 +32,13 @@ slint.workspace = true
 tokio = { workspace = true, features = ["macros", "sync"] }
 tracing.workspace = true
 
-# ADR-0033: Skia everywhere, the software renderer as the desktop fallback.
+# ADR-0033: Skia everywhere, the software renderer as the desktop fallback. `unstable-winit-030` gives the
+# title and status bar the chosen look (`system_bars.rs`).
 [target.'cfg(any(target_os = "macos", target_os = "windows"))'.dependencies]
-slint = { workspace = true, features = ["accessibility", "backend-winit", "renderer-skia", "renderer-software"] }
+slint = { workspace = true, features = ["accessibility", "backend-winit", "renderer-skia", "renderer-software", "unstable-winit-030"] }
 
 [target.'cfg(target_os = "ios")'.dependencies]
-slint = { workspace = true, features = ["accessibility", "backend-winit", "renderer-skia"] }
+slint = { workspace = true, features = ["accessibility", "backend-winit", "renderer-skia", "unstable-winit-030"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
 slint = { workspace = true, features = ["backend-android-activity-06", "unstable-fontique-012"] }
