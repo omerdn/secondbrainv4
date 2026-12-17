@@ -40,7 +40,7 @@ fn text_grows_with_the_system_and_when_it_changes() {
     let appearance = window.global::<Appearance<'_>>();
     assert_eq!(appearance.get_text_scale(), 1.0);
     window.show().unwrap();
-    let title = ui::element(&window, "Görevler");
+    let title = ui::element(&window, "Bu bölüm sonraki sürümlerde gelecek.");
     let usual = title.size().height;
 
     system_size(21.0);
@@ -49,6 +49,6 @@ fn text_grows_with_the_system_and_when_it_changes() {
     let larger = title.size().height;
     assert!(
         (larger - usual * 1.5).abs() < 1.0,
-        "the title went from {usual} to {larger}"
+        "the text went from {usual} to {larger}"
     );
 }

@@ -2,6 +2,7 @@
   "common": {
     "loading": "Yükleniyor",
     "close": "Kapat",
+    "back": "Geri",
     "cut": "Kes",
     "copy": "Kopyala",
     "paste": "Yapıştır",
