@@ -1,0 +1,663 @@
+// Charts (T8.3.6): the heat map (PRD `R8`), the last seven days (`R15`), progress (`D4`) and bars
+// (`K3`). They draw what they are given; levels and shares come from `client_core::charts`, texts from
+// the screen. States differ in shape, not only in color, and every value reaches the screen reader as
+// text.
+
+import { Icon, Icons } from "../icons.slint";
+import { Texts } from "../texts.slint";
+import { FocusRing, Touch } from "pressable.slint";
+import { AppText, TextStep, TextTone } from "text.slint";
+import { Theme } from "theme.slint";
+
+export enum HeatLevel { off, none, low, middle, high, full }
+
+// `label` is what the screen reader says, such as "Pazartesi 15 Aralık: 1 / 2".
+export struct HeatCell {
+    level: HeatLevel,
+    label: string,
+}
+
+// A text at a column or a place, such as a month's name above a heat map.
+export struct ChartMark {
+    at: int,
+    text: string,
+}
+
+component HeatSquare {
+    in property <HeatLevel> level;
+    in property <length> size;
+
+    width: root.size;
+    height: root.size;
+
+    Rectangle {
+        border-radius: 3px;
+        // No occurrence: only an outline.
+        border-width: root.level == HeatLevel.off ? 1px : 0px;
+        border-color: Theme.border-strong;
+        background: root.level == HeatLevel.off ? transparent
+            : root.level == HeatLevel.none ? Theme.border
+            : root.level == HeatLevel.low ? Theme.primary.with-alpha(0.4)
+            : root.level == HeatLevel.middle ? Theme.primary.with-alpha(0.6)
+            : root.level == HeatLevel.high ? Theme.primary.with-alpha(0.8)
+            : Theme.primary;
+    }
+
+    // A full day also has a mark of its own.
+    if root.level == HeatLevel.full: Rectangle {
+        width: root.size / 3;
+        height: self.width;
+        border-radius: self.width / 2;
+        background: Theme.on-primary;
+    }
+}
+
+// The days of a period in columns of seven, Monday first, as `client_core::charts::Grid` gives them;
+// the last column may be short. Too wide for the space, it scrolls and starts at the end, today.
+// With `interactive`, a day is picked by pressing it or with the keyboard: the arrows go through the
+// days and weeks, Space and Enter pick. `picked` reports it; the owner sets `selected`.
+export component HeatMap {
+    in property <string> label;
+    in property <[HeatCell]> cells;
+    // Above the columns.
+    in property <[ChartMark]> months;
+    // Seven, Monday first; an empty one is left out.
+    in property <[string]> weekdays;
+    in property <bool> interactive;
+    in property <int> selected: -1;
+    out property <bool> has-focus: keys.has-focus;
+    callback picked(index: int);
+
+    property <length> cell: 12px;
+    property <length> gap: 3px;
+    property <length> step: root.cell + root.gap;
+    property <int> columns: ceil(root.cells.length / 7);
+    property <length> grid-width: max(0px, root.columns * root.step - root.gap);
+    property <length> side: root.weekdays.length > 0 ? 32px : 0px;
+    property <length> head: root.months.length > 0 ? 20px : 0px;
+    // The day the keys are on.
+    property <int> current: root.selected >= 0 ? root.selected : root.cells.length - 1;
+    // The ring shows only once the keys are used.
+    property <bool> by-keys;
+
+    preferred-width: root.side + root.grid-width;
+    min-width: root.side + 7 * root.step;
+    preferred-height: content.preferred-height;
+    forward-focus: keys;
+    accessible-role: none;
+
+    function go(by: int) {
+        root.by-keys = true;
+        root.current = max(0, min(root.cells.length - 1, root.current + by));
+        root.reveal();
+    }
+
+    // Brings the column of the current day into view.
+    function reveal() {
+        let left = floor(root.current / 7) * root.step;
+        if left + root.cell > -scroller.content-x + scroller.width {
+            scroller.content-x = scroller.width - left - root.cell;
+        }
+        if left < -scroller.content-x {
+            scroller.content-x = -left;
+        }
+    }
+
+    function to-end() {
+        scroller.content-x = min(0px, scroller.width - scroller.content-width);
+    }
+
+    content := VerticalLayout {
+        spacing: Theme.space-2;
+
+        HorizontalLayout {
+            Rectangle {
+                width: root.side;
+
+                for name[index] in root.weekdays: AppText {
+                    x: 0;
+                    y: root.head + index * root.step - 2px;
+                    width: root.side - 6px;
+                    height: root.cell + 4px;
+                    text: name;
+                    step: TextStep.label;
+                    tone: TextTone.subtle;
+                    font-size: 10px;
+                    vertical-alignment: center;
+                    accessible-role: none;
+                }
+            }
+
+            scroller := Flickable {
+                height: root.head + 7 * root.step - root.gap;
+                content-width: max(self.width, root.grid-width);
+                content-height: self.height;
+                interactive: self.content-width > self.width;
+                init => {
+                    root.to-end();
+                }
+                changed width => {
+                    root.to-end();
+                }
+
+                for mark in root.months: AppText {
+                    x: mark.at * root.step;
+                    y: 0;
+                    height: root.head;
+                    text: mark.text;
+                    step: TextStep.label;
+                    tone: TextTone.subtle;
+                    font-size: 10px;
+                    vertical-alignment: top;
+                    accessible-role: none;
+                }
+
+                keys := FocusScope {
+                    x: 0;
+                    y: root.head;
+                    width: root.grid-width;
+                    height: 7 * root.step - root.gap;
+                    enabled: root.interactive;
+                    accessible-role: AccessibleRole.list;
+                    accessible-label: root.label;
+                    key-pressed(event) => {
+                        if event.text == Key.LeftArrow {
+                            root.go(-7);
+                            return accept;
+                        }
+                        if event.text == Key.RightArrow {
+                            root.go(7);
+                            return accept;
+                        }
+                        if event.text == Key.UpArrow {
+                            root.go(-1);
+                            return accept;
+                        }
+                        if event.text == Key.DownArrow {
+                            root.go(1);
+                            return accept;
+                        }
+                        if event.text == Key.Home {
+                            root.go(-root.cells.length);
+                            return accept;
+                        }
+                        if event.text == Key.End {
+                            root.go(root.cells.length);
+                            return accept;
+                        }
+                        if event.text == Key.Space || event.text == Key.Return {
+                            if !event.repeat && root.current >= 0 {
+                                root.picked(root.current);
+                            }
+                            return accept;
+                        }
+                        return reject;
+                    }
+
+                    // Placed by their index, without a layout: a year is drawn as quickly as a week.
+                    for day[index] in root.cells: area := TouchArea {
+                        x: floor(index / 7) * root.step;
+                        y: mod(index, 7) * root.step;
+                        width: root.cell;
+                        height: root.cell;
+                        enabled: root.interactive;
+                        mouse-cursor: root.interactive ? pointer : default;
+                        accessible-role: list-item;
+                        accessible-label: day.label;
+                        accessible-item-index: index;
+                        accessible-item-count: root.cells.length;
+                        accessible-item-selectable: root.interactive;
+                        accessible-item-selected: index == root.selected;
+                        accessible-action-default => {
+                            if root.interactive {
+                                root.current = index;
+                                root.picked(index);
+                            }
+                        }
+                        clicked => {
+                            root.by-keys = false;
+                            root.current = index;
+                            keys.focus();
+                            root.picked(index);
+                        }
+
+                        HeatSquare {
+                            level: day.level;
+                            size: root.cell;
+                        }
+
+                        if index == root.selected: Rectangle {
+                            x: -2px;
+                            y: -2px;
+                            width: root.cell + 4px;
+                            height: root.cell + 4px;
+                            border-radius: 4px;
+                            border-width: 2px;
+                            border-color: Theme.ink;
+                        }
+
+                        if root.by-keys && keys.has-focus && index == root.current: FocusRing {
+                            radius: 3px;
+                        }
+                    }
+                }
+            }
+        }
+
+        // The scale: from nothing done to all done, ending with the grid.
+        Rectangle {
+            height: scale.preferred-height;
+
+            scale := HorizontalLayout {
+                x: max(0px, min(parent.width, root.side + root.grid-width) - self.preferred-width);
+                width: self.preferred-width;
+                spacing: root.gap;
+
+                AppText {
+                    text: Texts.t("routines.less");
+                    step: TextStep.meta;
+                    tone: TextTone.muted;
+                    vertical-alignment: center;
+                    accessible-role: none;
+                }
+
+                for level in [HeatLevel.none, HeatLevel.low, HeatLevel.middle, HeatLevel.high, HeatLevel.full]: HeatSquare {
+                    y: (parent.height - root.cell) / 2;
+                    level: level;
+                    size: root.cell;
+                }
+
+                AppText {
+                    text: Texts.t("routines.more");
+                    step: TextStep.meta;
+                    tone: TextTone.muted;
+                    vertical-alignment: center;
+                    accessible-role: none;
+                }
+            }
+        }
+    }
+}
+
+export enum StripState { full, partial, missed, off }
+
+// `name` is written under the day, `label` is what the screen reader says, such as "Pazartesi
+// tamamlandı". `share` is how much a partial day is filled.
+export struct StripDay {
+    state: StripState,
+    share: float,
+    name: string,
+    label: string,
+    today: bool,
+}
+
+// A box with a dashed edge, for a day that is not over yet.
+component DashedBox {
+    in property <length> radius;
+    in property <color> color;
+    in property <length> thickness: 2px;
+
+    property <float> w: root.width / 1px;
+    property <float> h: root.height / 1px;
+    property <float> r: root.radius / 1px;
+    property <float> half: root.thickness / 2px;
+
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: root.w;
+        viewbox-height: root.h;
+        stroke: root.color;
+        stroke-width: root.thickness;
+        stroke-dash-array: [4px, 3px];
+
+        MoveTo {
+            x: root.r;
+            y: root.half;
+        }
+
+        LineTo {
+            x: root.w - root.r;
+            y: root.half;
+        }
+
+        ArcTo {
+            x: root.w - root.half;
+            y: root.r;
+            radius-x: root.r - root.half;
+            radius-y: root.r - root.half;
+            sweep: true;
+        }
+
+        LineTo {
+            x: root.w - root.half;
+            y: root.h - root.r;
+        }
+
+        ArcTo {
+            x: root.w - root.r;
+            y: root.h - root.half;
+            radius-x: root.r - root.half;
+            radius-y: root.r - root.half;
+            sweep: true;
+        }
+
+        LineTo {
+            x: root.r;
+            y: root.h - root.half;
+        }
+
+        ArcTo {
+            x: root.half;
+            y: root.h - root.r;
+            radius-x: root.r - root.half;
+            radius-y: root.r - root.half;
+            sweep: true;
+        }
+
+        LineTo {
+            x: root.half;
+            y: root.r;
+        }
+
+        ArcTo {
+            x: root.r;
+            y: root.half;
+            radius-x: root.r - root.half;
+            radius-y: root.r - root.half;
+            sweep: true;
+        }
+    }
+}
+
+// The last seven days ending today (`R15`): a check, a box filled as far as was done, an empty box or
+// a dash. Today, while not complete, has a dashed edge. It only shows.
+export component WeekStrip {
+    in property <[StripDay]> days;
+
+    property <length> gap: 6px;
+    property <length> box: 28px;
+    property <length> column: (root.width - (root.days.length - 1) * root.gap) / max(1, root.days.length);
+
+    min-width: 7 * 28px + 6 * root.gap;
+    preferred-width: 7 * 44px + 6 * root.gap;
+    height: root.box + 4px + 16px;
+    accessible-role: none;
+
+    for day[index] in root.days: Rectangle {
+        x: index * (root.column + root.gap);
+        width: root.column;
+
+        Rectangle {
+            y: 0;
+            height: root.box;
+            border-radius: Theme.radius-xs;
+            clip: true;
+            background: day.state == StripState.full ? Theme.primary
+                : day.state == StripState.off ? transparent
+                : day.today ? Theme.surface
+                : Theme.surface-2;
+            accessible-role: image;
+            accessible-label: day.label;
+
+            if day.state == StripState.partial: Rectangle {
+                y: parent.height - self.height;
+                height: parent.height * max(0, min(1, day.share));
+                background: Theme.primary;
+            }
+
+            if day.state == StripState.full: Icon {
+                icon: Icons.confirm;
+                size: 14px;
+                weight: 3;
+                color: Theme.on-primary;
+            }
+
+            if day.state == StripState.off: Rectangle {
+                width: 10px;
+                height: 2px;
+                border-radius: 1px;
+                background: Theme.ink-muted;
+            }
+
+            if day.today && day.state != StripState.full: DashedBox {
+                width: 100%;
+                height: 100%;
+                radius: Theme.radius-xs;
+                color: Theme.border-hover;
+            }
+        }
+
+        AppText {
+            y: root.box + 4px;
+            height: 16px;
+            text: day.name;
+            step: TextStep.label;
+            tone: day.today ? TextTone.normal : TextTone.muted;
+            font-weight: day.today ? 700 : 400;
+            horizontal-alignment: center;
+            overflow: elide;
+            accessible-role: none;
+        }
+    }
+}
+
+// A ring filled as far as `value` (0 to 1) from the top, clockwise (`D4`), with anything inside it.
+// `label` names it, `value-text` says the value, such as "%30".
+export component ProgressRing {
+    in property <float> value;
+    in property <string> label;
+    in property <string> value-text;
+    in property <length> size: 64px;
+    in property <length> thickness: 7px;
+    in property <color> tint: Theme.type-hedef;
+    in property <color> track: Theme.type-hedef-soft;
+
+    property <float> share: max(0, min(1, root.value));
+    property <float> center: root.size / 2px;
+    property <float> radius: (root.size - root.thickness) / 2px;
+    property <angle> turn: root.share * 360deg;
+
+    width: root.size;
+    height: root.size;
+    accessible-role: progress-indicator;
+    accessible-label: root.label;
+    accessible-value: root.value-text;
+    accessible-value-minimum: 0;
+    accessible-value-maximum: 1;
+
+    // The track, and the whole ring when it is full: an arc cannot end where it starts.
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: root.size / 1px;
+        viewbox-height: root.size / 1px;
+        stroke: root.share >= 1 ? root.tint : root.track;
+        stroke-width: root.thickness;
+
+        MoveTo {
+            x: root.center;
+            y: root.center - root.radius;
+        }
+
+        ArcTo {
+            x: root.center;
+            y: root.center + root.radius;
+            radius-x: root.radius;
+            radius-y: root.radius;
+            sweep: true;
+        }
+
+        ArcTo {
+            x: root.center;
+            y: root.center - root.radius;
+            radius-x: root.radius;
+            radius-y: root.radius;
+            sweep: true;
+        }
+    }
+
+    if root.share > 0 && root.share < 1: Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: root.size / 1px;
+        viewbox-height: root.size / 1px;
+        stroke: root.tint;
+        stroke-width: root.thickness;
+        stroke-line-cap: round;
+
+        MoveTo {
+            x: root.center;
+            y: root.center - root.radius;
+        }
+
+        ArcTo {
+            x: root.center + root.radius * sin(root.turn);
+            y: root.center - root.radius * cos(root.turn);
+            radius-x: root.radius;
+            radius-y: root.radius;
+            large-arc: root.share > 0.5;
+            sweep: true;
+        }
+    }
+
+    @children
+}
+
+// A bar filled as far as `value` (0 to 1).
+export component ProgressBar {
+    in property <float> value;
+    in property <string> label;
+    in property <string> value-text;
+    in property <length> thickness: 8px;
+    in property <color> tint: Theme.primary;
+    in property <color> track: Theme.surface-2;
+
+    property <float> share: max(0, min(1, root.value));
+
+    min-width: 48px;
+    height: root.thickness;
+    accessible-role: progress-indicator;
+    accessible-label: root.label;
+    accessible-value: root.value-text;
+    accessible-value-minimum: 0;
+    accessible-value-maximum: 1;
+
+    Rectangle {
+        border-radius: root.height / 2;
+        background: root.track;
+    }
+
+    // Something done is never thinner than round.
+    if root.share > 0: Rectangle {
+        x: 0;
+        width: max(root.height, root.width * root.share);
+        border-radius: root.height / 2;
+        background: root.tint;
+    }
+}
+
+// One piece per repeat of the day, the done ones filled (as "Bugün · 1 / 2"). More than twelve do not
+// fit as pieces and become a bar.
+export component Pips {
+    in property <int> done;
+    in property <int> count;
+    in property <string> label;
+    in property <string> value-text;
+
+    property <length> gap: 4px;
+    property <length> piece: (root.width - (root.count - 1) * root.gap) / max(1, root.count);
+
+    min-width: 48px;
+    height: 6px;
+    accessible-role: progress-indicator;
+    accessible-label: root.label;
+    accessible-value: root.value-text;
+    accessible-value-minimum: 0;
+    accessible-value-maximum: root.count;
+
+    if root.count <= 12: Rectangle {
+        for index in root.count: Rectangle {
+            x: index * (root.piece + root.gap);
+            width: root.piece;
+            border-radius: root.height / 2;
+            background: index < root.done ? Theme.primary : Theme.border;
+        }
+    }
+
+    if root.count > 12: ProgressBar {
+        width: 100%;
+        thickness: root.height;
+        track: Theme.border;
+        value: root.done / root.count;
+        accessible-role: none;
+    }
+}
+
+// A bar of `BarChart`. `given` is false for a day without a value, `share` its height against the
+// highest (`client_core::charts::bar_shares`). `name` is written under it and may be empty; `label`
+// is what the screen reader says. `strong` writes the name in bold, as for today.
+export struct Bar {
+    given: bool,
+    share: float,
+    name: string,
+    label: string,
+    strong: bool,
+}
+
+// Bars from the bottom (`K3`). A value is a bar, zero a flat line and a day without a value a dot.
+export component BarChart {
+    in property <string> label;
+    in property <[Bar]> bars;
+    in property <length> chart-height: 64px;
+    in property <color> tint: Theme.primary;
+
+    property <length> slot: min(30px, root.width / max(1, root.bars.length));
+    property <length> gap: root.slot > 12px ? 8px : 2px;
+    property <length> bar-width: max(2px, root.slot - root.gap);
+
+    min-width: 7 * 12px;
+    preferred-width: root.bars.length * 30px;
+    height: root.chart-height + 20px;
+    accessible-role: list;
+    accessible-label: root.label;
+
+    for bar[index] in root.bars: Rectangle {
+        x: index * root.slot;
+        width: root.bar-width;
+        accessible-role: list-item;
+        accessible-label: bar.label;
+        accessible-item-index: index;
+        accessible-item-count: root.bars.length;
+
+        if bar.given: Rectangle {
+            property <length> tall: bar.share > 0 ? max(4px, root.chart-height * min(1, bar.share)) : 4px;
+
+            y: root.chart-height - self.tall;
+            height: self.tall;
+            border-radius: min(6px, root.bar-width / 2);
+            background: bar.share > 0 ? root.tint : Theme.border;
+        }
+
+        if !bar.given: Rectangle {
+            y: root.chart-height - 4px;
+            width: 4px;
+            height: 4px;
+            border-radius: 2px;
+            background: Theme.border-strong;
+        }
+
+        if bar.name != "": AppText {
+            x: (root.bar-width - 40px) / 2;
+            y: root.chart-height + 4px;
+            width: 40px;
+            height: 16px;
+            text: bar.name;
+            step: TextStep.label;
+            tone: bar.strong ? TextTone.normal : TextTone.muted;
+            font-weight: bar.strong ? 700 : 400;
+            horizontal-alignment: center;
+            accessible-role: none;
+        }
+    }
+}

@@ -1,0 +1,135 @@
+// Every chart for `charts.rs`, filled by it.
+
+import { BarChart, Bar, ChartMark, HeatCell, HeatLevel, HeatMap, Pips, ProgressBar, ProgressRing, StripDay, StripState, WeekStrip } from "../slint/components/charts.slint";
+import { Icon, Icons } from "../slint/icons.slint";
+import { AppText, TextStep } from "../slint/components/text.slint";
+import { Texts } from "../slint/texts.slint";
+import { Theme } from "theme.slint";
+
+export { Bar, ChartMark, HeatCell, HeatLevel, StripDay, StripState, Texts }
+
+export component Charts inherits Window {
+    in property <[HeatCell]> year;
+    in property <[ChartMark]> months;
+    in property <[string]> weekdays;
+    in property <[StripDay]> week;
+    in property <[Bar]> days;
+    in property <[Bar]> month;
+    in property <float> progress;
+    in property <int> done;
+    in property <int> target;
+    in-out property <int> selected: -1;
+    // What was told, in order.
+    in-out property <string> log;
+    out property <bool> map-focused: map.has-focus;
+
+    background: Theme.bg;
+    default-font-family: Theme.font-body;
+    preferred-width: 1100px;
+    preferred-height: 720px;
+
+    Flickable {
+        content-height: page.preferred-height;
+
+        page := VerticalLayout {
+            padding: 16px;
+            spacing: 20px;
+            alignment: start;
+
+            map := HeatMap {
+                label: "Son bir yıl";
+                cells: root.year;
+                months: root.months;
+                weekdays: root.weekdays;
+                interactive: true;
+                selected: root.selected;
+                picked(index) => {
+                    root.selected = index;
+                    root.log += "gün \{index} ";
+                }
+            }
+
+            WeekStrip {
+                days: root.week;
+                max-width: 420px;
+            }
+
+            HorizontalLayout {
+                spacing: 16px;
+                alignment: start;
+
+                ProgressRing {
+                    value: root.progress;
+                    label: "İlerleme";
+                    value-text: "%\{round(root.progress * 100)}";
+
+                    Icon {
+                        icon: Icons.pin;
+                        size: 22px;
+                        weight: 2;
+                        color: Theme.type-hedef;
+                    }
+                }
+
+                ProgressRing {
+                    value: 1;
+                    label: "Tamamlanan";
+                    value-text: "%100";
+                }
+
+                ProgressRing {
+                    value: 0;
+                    label: "Başlanmamış";
+                    value-text: "%0";
+                }
+
+            }
+
+            VerticalLayout {
+                spacing: 12px;
+                alignment: center;
+                max-width: 320px;
+
+                    ProgressBar {
+                        value: root.progress;
+                        label: "Plana göre";
+                        value-text: "%\{round(root.progress * 100)}";
+                    }
+
+                    Pips {
+                        done: root.done;
+                        count: root.target;
+                        label: "Bugün";
+                        value-text: "\{root.done} / \{root.target}";
+                    }
+
+                    Pips {
+                        done: 7;
+                        count: 20;
+                        label: "Bu ay";
+                        value-text: "7 / 20";
+                    }
+            }
+
+            HorizontalLayout {
+                alignment: start;
+
+                BarChart {
+                    label: "Son 7 gün";
+                    bars: root.days;
+                }
+            }
+
+            HorizontalLayout {
+                alignment: start;
+
+                BarChart {
+                    label: "Son 30 gün";
+                    bars: root.month;
+                    width: 320px;
+                    chart-height: 96px;
+                }
+            }
+        }
+    }
+}

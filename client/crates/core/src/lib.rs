@@ -3,6 +3,7 @@
 //! Never depends on Slint, so everything here is tested without opening a window.
 
 pub mod api;
+pub mod charts;
 pub mod clock;
 pub mod colors;
 pub mod connection;
