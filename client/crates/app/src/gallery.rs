@@ -59,6 +59,8 @@ fn switches(window: &Gallery) {
                 _ => Look::System,
             };
             window.global::<Appearance<'_>>().set_look(look);
+            crate::system_bars::update(&window);
+            crate::system_bars::update(&window);
         }
     });
     let weak = window.as_weak();

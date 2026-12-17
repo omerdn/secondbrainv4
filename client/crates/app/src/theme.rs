@@ -50,6 +50,7 @@ impl ThemeSwitch {
             Look::Day => shell::Look::Day,
             Look::Evening => shell::Look::Evening,
         });
+        crate::system_bars::update(&window);
         let Some(wait) = wait else {
             self.0.next.stop();
             return;
