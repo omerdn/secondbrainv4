@@ -20,6 +20,11 @@ export component Wizard inherits Dialog {
     in property <string> finish;
     // The last step: everything on one screen.
     out property <bool> reviewing: root.step >= root.steps - 1;
+    // The owner checks each step when it is left forward, and on the review before `finished`:
+    // `check` says whether it may go on and shows why not next to the field (`UX2`). It may move
+    // `step` itself, back to where something is missing.
+    in property <bool> checking;
+    callback check(step: int) -> bool;
     callback finished();
 
     narrow: NarrowDialog.full;
@@ -34,6 +39,9 @@ export component Wizard inherits Dialog {
         root.step = max(0, root.step - 1);
     }
     confirmed => {
+        if root.checking && !root.check(root.step) {
+            return;
+        }
         if root.reviewing {
             root.finished();
         } else {

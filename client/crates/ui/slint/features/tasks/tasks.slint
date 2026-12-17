@@ -1,7 +1,16 @@
-// The Görevler screen (E8.5): the personal board (T8.5.1, `board.slint`).
+// The Görevler screen (E8.5): the personal board (T8.5.1, `board.slint`), creating a task
+// (T8.5.2, `new-task.slint`) and a task's part of its detail (`task-detail.slint`).
 
 import { Board, BoardCardRow, BoardColumnRow, BoardMetrics, BoardScreen } from "board.slint";
+import { GoalWarned, NewTask, NewTaskWindow } from "new-task.slint";
+import { TaskDetail, TaskPart, TaskStepRow } from "task-detail.slint";
 
-export { Board, BoardCardRow, BoardColumnRow, BoardMetrics }
+export { Board, BoardCardRow, BoardColumnRow, BoardMetrics, GoalWarned, NewTask, TaskDetail, TaskPart, TaskStepRow }
 
-export component TasksScreen inherits BoardScreen { }
+export component TasksScreen inherits BoardScreen {
+    create => {
+        NewTask.open = true;
+    }
+
+    NewTaskWindow { }
+}

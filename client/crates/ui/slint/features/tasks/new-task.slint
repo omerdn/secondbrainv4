@@ -1,0 +1,406 @@
+// Creating a task step by step (T8.5.2, PRD `G1`, `G2`, `D12`, `UX2`, `UX11`): the title, the
+// steps, then dates, a goal and tags, and the review where everything can still be changed.
+// `feature-tasks` fills `NewTask`, checks each step and creates the task; what is wrong is said
+// next to its field when "İleri" is pressed. A goal with other members is linked only after the
+// warning (`V7`); the task stays if it is not.
+
+import { Button, ButtonKind, ButtonSize, IconButton, IconButtonSize } from "../../components/button.slint";
+import { DateField } from "../../components/date-field.slint";
+import { FieldMessage } from "../../components/field.slint";
+import { Dialog, NarrowDialog } from "../../components/layers.slint";
+import { Select } from "../../components/select.slint";
+import { TextField } from "../../components/text-field.slint";
+import { AppText, TextStep, TextTone } from "../../components/text.slint";
+import { Checkbox, CheckState } from "../../components/toggles.slint";
+import { Wizard } from "../../components/wizard.slint";
+import { Icons } from "../../icons.slint";
+import { Texts } from "../../texts.slint";
+import { Choice, Day } from "../../values.slint";
+import { Theme } from "theme.slint";
+
+// An object whose viewers the goal link would widen (`V7`).
+export struct GoalWarned {
+    // Written out, like "Görev".
+    kind: string,
+    title: string,
+}
+
+export global NewTask {
+    // The window is wanted; it says so back when it closes.
+    in-out property <bool> open;
+    in-out property <int> step;
+    in-out property <string> title;
+    in-out property <string> description;
+    in-out property <Day> start;
+    in-out property <Day> due;
+    // One per row, blank ones too.
+    in property <[string]> steps;
+    // What is wrong, next to its field (`UX2`).
+    in property <bool> no-title;
+    in property <bool> no-step;
+    in property <bool> due-before-start;
+    // Today, tomorrow and the weekend, written out.
+    in property <[string]> quick;
+    // "Hedefsiz" first, then the goals it may go to (`D12`).
+    in property <[Choice]> goals;
+    in property <int> goal;
+    // Why no goal is offered, when none is.
+    in property <string> goals-note;
+    in property <[Choice]> tags;
+    in property <bool> busy;
+    in property <bool> failed;
+    in-out property <bool> another;
+    // The goal has other members: who would see what (`V7`).
+    in-out property <bool> warning;
+    in property <[string]> warned-people;
+    in property <[GoalWarned]> warned-objects;
+    in property <bool> linking;
+
+    // The window opened: it starts empty.
+    callback begin();
+    callback text-edited(title: string, description: string);
+    callback step-edited(index: int, text: string);
+    callback step-added();
+    callback step-removed(index: int);
+    callback step-moved(index: int, by: int);
+    callback dates-edited(start: Day, due: Day);
+    callback quick-chosen(index: int);
+    callback goal-chosen(index: int);
+    callback tag-toggled(index: int, on: bool);
+    // May the wizard leave `step`? On the review: may it create.
+    callback check(step: int) -> bool;
+    callback create();
+    callback warning-confirmed();
+    callback warning-cancelled();
+}
+
+component Section inherits AppText {
+    step: TextStep.small;
+    font-weight: 600;
+}
+
+// The title and the description.
+component TextPart inherits VerticalLayout {
+    spacing: Theme.space-3;
+
+    TextField {
+        label: Texts.t("tasks.fields.title");
+        placeholder: Texts.t("tasks.titlePlaceholder");
+        text <=> NewTask.title;
+        error: NewTask.no-title ? Texts.t("tasks.errors.required") : "";
+        edited(text) => {
+            NewTask.text-edited(text, NewTask.description);
+        }
+    }
+
+    TextField {
+        label: Texts.t("tasks.fields.description");
+        placeholder: Texts.t("tasks.descriptionPlaceholder");
+        multiline: true;
+        text <=> NewTask.description;
+        edited(text) => {
+            NewTask.text-edited(NewTask.title, text);
+        }
+    }
+}
+
+// The steps, in the order they are written (`G2`).
+component StepsPart inherits VerticalLayout {
+    spacing: Theme.space-2;
+
+    for row[index] in NewTask.steps: HorizontalLayout {
+        spacing: Theme.space-1;
+
+        TextField {
+            horizontal-stretch: 1;
+            label: Texts.fill("tasks.subtaskNumber", [{ name: "number", value: index + 1 }]);
+            hide-label: true;
+            placeholder: Texts.t("tasks.newSubtask");
+            text: row;
+            edited(text) => {
+                NewTask.step-edited(index, text);
+            }
+            accepted => {
+                NewTask.step-added();
+            }
+        }
+
+        VerticalLayout {
+            alignment: center;
+
+            IconButton {
+                icon: Icons.move-up;
+                label: Texts.fill("tasks.stepUp", [{ name: "number", value: index + 1 }]);
+                disabled: index == 0;
+                clicked => {
+                    NewTask.step-moved(index, -1);
+                }
+            }
+        }
+
+        VerticalLayout {
+            alignment: center;
+
+            IconButton {
+                icon: Icons.move-down;
+                label: Texts.fill("tasks.stepDown", [{ name: "number", value: index + 1 }]);
+                disabled: index == NewTask.steps.length - 1;
+                clicked => {
+                    NewTask.step-moved(index, 1);
+                }
+            }
+        }
+
+        VerticalLayout {
+            alignment: center;
+
+            IconButton {
+                icon: Icons.remove;
+                label: Texts.fill("tasks.removeNumber", [{ name: "number", value: index + 1 }]);
+                disabled: NewTask.steps.length == 1;
+                clicked => {
+                    NewTask.step-removed(index);
+                }
+            }
+        }
+    }
+
+    if NewTask.no-step: FieldMessage {
+        text: Texts.t("tasks.subtasksRequired");
+        invalid: true;
+    }
+
+    HorizontalLayout {
+        alignment: start;
+
+        Button {
+            text: Texts.t("tasks.addSubtask");
+            kind: ButtonKind.secondary;
+            size: ButtonSize.small;
+            icon: Icons.add;
+            clicked => {
+                NewTask.step-added();
+            }
+        }
+    }
+}
+
+// The dates, the goal and the tags.
+component PlansPart inherits VerticalLayout {
+    spacing: Theme.space-3;
+
+    HorizontalLayout {
+        spacing: Theme.space-3;
+
+        DateField {
+            horizontal-stretch: 1;
+            label: Texts.t("tasks.fields.startDate");
+            day <=> NewTask.start;
+            edited(day) => {
+                NewTask.dates-edited(day, NewTask.due);
+            }
+        }
+
+        DateField {
+            horizontal-stretch: 1;
+            label: Texts.t("tasks.fields.dueDate");
+            day <=> NewTask.due;
+            error: NewTask.due-before-start ? Texts.t("tasks.errors.dueBeforeStart") : "";
+            edited(day) => {
+                NewTask.dates-edited(NewTask.start, day);
+            }
+        }
+    }
+
+    HorizontalLayout {
+        alignment: start;
+        spacing: Theme.space-2;
+
+        AppText {
+            text: Texts.t("tasks.quickDue.label");
+            step: TextStep.small;
+            tone: TextTone.muted;
+            vertical-alignment: center;
+        }
+
+        for day[index] in NewTask.quick: Button {
+            text: day;
+            kind: ButtonKind.secondary;
+            size: ButtonSize.small;
+            accessible-label: Texts.fill("tasks.quickDue.for", [{ name: "day", value: day }]);
+            clicked => {
+                NewTask.quick-chosen(index);
+            }
+        }
+    }
+
+    if NewTask.goals.length > 1: Select {
+        label: Texts.t("creation.goal.label");
+        placeholder: Texts.t("creation.goal.pick");
+        choices: NewTask.goals;
+        chosen: NewTask.goal;
+        selected(index) => {
+            NewTask.goal-chosen(index);
+        }
+    }
+
+    if NewTask.goals.length <= 1 && NewTask.goals-note != "": VerticalLayout {
+        spacing: Theme.space-1;
+
+        Section {
+            text: Texts.t("creation.goal.label");
+        }
+
+        AppText {
+            text: NewTask.goals-note;
+            tone: TextTone.muted;
+            wrap: word-wrap;
+        }
+    }
+
+    if NewTask.tags.length > 0: VerticalLayout {
+        spacing: Theme.space-1;
+
+        Section {
+            text: Texts.t("tasks.fields.tags");
+        }
+
+        for tag[index] in NewTask.tags: Checkbox {
+            text: tag.text;
+            state: tag.chosen ? CheckState.on : CheckState.off;
+            toggled(on) => {
+                NewTask.tag-toggled(index, on);
+            }
+        }
+    }
+}
+
+// Who would see what if the task joins the goal (`D9`, `V7`). Nothing is linked until it is
+// confirmed; without it the task stays as it is.
+component GoalWarning inherits Dialog {
+    title: Texts.t("share.title");
+    narrow: NarrowDialog.sheet;
+    dialog-width: 480px;
+    cancel: Texts.t("share.cancel");
+    action: Texts.t("links.confirm");
+    busy: NewTask.linking;
+    confirmed => {
+        NewTask.warning-confirmed();
+    }
+
+    VerticalLayout {
+        spacing: Theme.space-3;
+
+        VerticalLayout {
+            spacing: Theme.space-1;
+
+            AppText {
+                text: Texts.t("share.people");
+                wrap: word-wrap;
+            }
+
+            for person in NewTask.warned-people: AppText {
+                text: person == "" ? Texts.t("share.unknownPerson") : person;
+                font-weight: 600;
+                overflow: elide;
+            }
+        }
+
+        VerticalLayout {
+            spacing: Theme.space-1;
+
+            AppText {
+                text: Texts.count("share.objects", NewTask.warned-objects.length, []);
+                wrap: word-wrap;
+            }
+
+            for object in NewTask.warned-objects: AppText {
+                text: Texts.fill("share.object", [{ name: "kind", value: object.kind }, { name: "title", value: object.title }]);
+                wrap: word-wrap;
+            }
+        }
+    }
+}
+
+// The window, and the warning that may follow it. It opens when `NewTask.open` is set.
+export component NewTaskWindow {
+    width: 0px;
+    height: 0px;
+
+    wizard := Wizard {
+        title: Texts.t("tasks.new");
+        steps: 4;
+        step <=> NewTask.step;
+        finish: Texts.t("tasks.create");
+        checking: true;
+        busy: NewTask.busy;
+        check(step) => {
+            return NewTask.check(step);
+        }
+        finished => {
+            NewTask.create();
+        }
+
+        VerticalLayout {
+            spacing: Theme.space-4;
+
+            if wizard.step == 0 || wizard.reviewing: TextPart { }
+
+            if wizard.reviewing: Section {
+                text: Texts.t("tasks.subtasks");
+            }
+
+            if wizard.step == 1 || wizard.reviewing: StepsPart { }
+
+            if wizard.step == 2 || wizard.reviewing: PlansPart { }
+
+            if wizard.reviewing: Checkbox {
+                text: Texts.t("tasks.another");
+                state: NewTask.another ? CheckState.on : CheckState.off;
+                toggled(on) => {
+                    NewTask.another = on;
+                }
+            }
+
+            if NewTask.failed: AppText {
+                text: Texts.t("tasks.saveFailed");
+                tone: TextTone.danger;
+                wrap: word-wrap;
+            }
+        }
+    }
+
+    warning := GoalWarning { }
+
+    property <bool> wanted: NewTask.open;
+    changed wanted => {
+        if self.wanted {
+            NewTask.begin();
+            wizard.show();
+        } else {
+            wizard.close();
+        }
+    }
+    property <bool> shown: wizard.is-open;
+    changed shown => {
+        if !self.shown {
+            NewTask.open = false;
+        }
+    }
+
+    property <bool> warning-wanted: NewTask.warning;
+    changed warning-wanted => {
+        if self.warning-wanted {
+            warning.show();
+        } else {
+            warning.close();
+        }
+    }
+    property <bool> warning-shown: warning.is-open;
+    changed warning-shown => {
+        if !self.warning-shown && NewTask.warning {
+            // Closed beside it, or with Esc: the same as "Vazgeç".
+            NewTask.warning-cancelled();
+        }
+    }
+}

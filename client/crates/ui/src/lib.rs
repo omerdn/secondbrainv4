@@ -78,5 +78,8 @@ pub mod tags {
 }
 
 pub mod tasks {
-    pub use crate::generated::{Board, BoardCardRow, BoardColumnRow, BoardMetrics};
+    pub use crate::generated::{
+        Board, BoardCardRow, BoardColumnRow, BoardMetrics, Choice, Day, GoalWarned, NewTask,
+        TaskDetail, TaskStepRow,
+    };
 }

@@ -109,6 +109,7 @@ fn open(folders: Option<Folders>) -> Result<(), slint::PlatformError> {
         &window,
         &navigator,
         &signing,
+        &_detail,
         filter,
         client_ui::toasts::Toasts::new(&window),
         Arc::new(SystemClock),

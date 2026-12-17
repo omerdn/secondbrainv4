@@ -37,6 +37,8 @@ struct Shared {
     frames: broadcast::Sender<Option<String>>,
     sockets: watch::Sender<usize>,
     offline: AtomicBool,
+    /// The last body each request came with.
+    bodies: Mutex<HashMap<String, String>>,
 }
 
 impl Backend {
@@ -52,6 +54,7 @@ impl Backend {
                 frames: broadcast::Sender::new(64),
                 sockets: watch::Sender::default(),
                 offline: AtomicBool::new(false),
+                bodies: Mutex::default(),
             }),
         };
         let shared = Arc::clone(&backend.shared);
@@ -102,6 +105,17 @@ impl Backend {
         self.shared.held.send_modify(|held| {
             held.remove(request);
         });
+    }
+
+    /// The body `request` last came with, as JSON; `Null` if it has not come or had none.
+    pub fn body(&self, request: &str) -> Value {
+        self.shared
+            .bodies
+            .lock()
+            .unwrap()
+            .get(request)
+            .and_then(|body| serde_json::from_str(body).ok())
+            .unwrap_or(Value::Null)
     }
 
     /// How often `request` has arrived.
@@ -175,6 +189,10 @@ impl Shared {
         if name == "GET /health" && self.offline.load(Ordering::SeqCst) {
             return;
         }
+        self.bodies
+            .lock()
+            .unwrap()
+            .insert(name.clone(), request.body().to_owned());
         let answer = self.answers.lock().unwrap().get(&name).cloned();
         self.asked
             .send_modify(|asked| *asked.entry(name.clone()).or_default() += 1);
