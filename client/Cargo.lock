@@ -852,6 +852,7 @@ dependencies = [
  "client-testing",
  "client-ui",
  "feature-account",
+ "feature-routines",
  "feature-search",
  "feature-settings",
  "feature-sharing",
@@ -1475,6 +1476,18 @@ dependencies = [
  "slint",
  "tokio",
  "tracing",
+]
+
+[[package]]
+name = "feature-routines"
+version = "0.3.0"
+dependencies = [
+ "chrono",
+ "client-core",
+ "client-ui",
+ "slint",
+ "tracing",
+ "uuid",
 ]
 
 [[package]]

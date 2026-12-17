@@ -12,6 +12,7 @@ use super::ApiError;
 pub struct Change {
     pub(super) method: Method,
     pub(super) path: String,
+    pub(super) query: Vec<(&'static str, String)>,
     pub(super) body: Option<Vec<u8>>,
 }
 
@@ -40,8 +41,15 @@ impl Change {
         Self {
             method,
             path: path.into(),
+            query: Vec::new(),
             body: None,
         }
+    }
+
+    /// Adds `name=value` to the address; the value is encoded when it is sent.
+    pub fn query(mut self, name: &'static str, value: impl Into<String>) -> Self {
+        self.query.push((name, value.into()));
+        self
     }
 
     /// Sets the JSON body.

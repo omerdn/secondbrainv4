@@ -383,3 +383,184 @@ fn a_task_detail_looks_as_agreed() {
         .set_detail("0198f0a0-0000-7000-8000-0000000000a1".into());
     ui::assert_screenshots(&window, env!("CARGO_MANIFEST_DIR"), "task-detail");
 }
+
+/// A strip day for the screenshots: (state, share, name, today).
+#[cfg(test)]
+fn strip_days(
+    days: &[(client_ui::routines::StripState, f32, &str)],
+) -> slint::ModelRc<client_ui::routines::StripDay> {
+    use client_ui::routines::StripDay;
+    let last = days.len().saturating_sub(1);
+    let days: Vec<StripDay> = days
+        .iter()
+        .enumerate()
+        .map(|(index, (state, share, name))| StripDay {
+            state: *state,
+            share: *share,
+            name: (*name).into(),
+            label: (*name).into(),
+            today: index == last,
+        })
+        .collect();
+    slint::ModelRc::new(slint::VecModel::from(days))
+}
+
+/// `R4`, `R5`, `R9`, `R15`: the Rutinler screen with a partial day, a finished one and a shared
+/// routine (T8.5.3).
+#[test]
+fn the_routines_screen_looks_as_agreed() {
+    use client_ui::routines::{RoutineCardRow, Routines, StripState as S};
+    use client_ui::shell::Navigation;
+    use slint::{ComponentHandle, ModelRc, VecModel};
+
+    ui::start();
+    let window = client_app::window(Locale::default()).unwrap();
+    let week = |today: (S, f32)| {
+        strip_days(&[
+            (S::Full, 1.0, "Cum"),
+            (S::Partial, 0.34, "Cmt"),
+            (S::Missed, 0.0, "Paz"),
+            (S::Off, 0.0, "Pzt"),
+            (S::Full, 1.0, "Sal"),
+            (S::Partial, 0.67, "Çar"),
+            (today.0, today.1, "Bugün"),
+        ])
+    };
+    let row =
+        |index: i32, title: &str, plan: &str, mode: &str, done: i32, target: i32| RoutineCardRow {
+            index,
+            id: index.to_string().into(),
+            title: title.into(),
+            plan: plan.into(),
+            mode: mode.into(),
+            known: true,
+            scheduled: target > 0,
+            done,
+            target,
+            complete: target > 0 && done >= target,
+            live: true,
+            busy: false,
+            celebrate: target > 0 && done >= target,
+            failed: false,
+            strip: week(if target == 0 {
+                (S::Off, 0.0)
+            } else if done >= target {
+                (S::Full, 1.0)
+            } else {
+                (S::Partial, done as f32 / target as f32)
+            }),
+            streak: "Seri: 4 tekrar".into(),
+            pending: target > 0 && done < target,
+        };
+    let rows = vec![
+        row(0, "Su iç", "Her gün · günde 8 kez", "", 5, 8),
+        row(1, "Sabah esnemesi", "Her gün", "", 1, 1),
+        row(
+            2,
+            "Kitap oku",
+            "Her hafta: Pzt, Per · günde 2 kez",
+            "Herkes 2'şer kez",
+            0,
+            0,
+        ),
+    ];
+    let (left, right): (Vec<_>, Vec<_>) = rows.iter().cloned().partition(|row| row.index % 2 == 0);
+    let model = window.global::<Routines<'_>>();
+    model.set_rows(ModelRc::new(VecModel::from(rows)));
+    model.set_left(ModelRc::new(VecModel::from(left)));
+    model.set_right(ModelRc::new(VecModel::from(right)));
+    model.set_summary("3 rutin · bugün 1 / 2 tamam".into());
+    window
+        .global::<Navigation<'_>>()
+        .set_screen("routines".into());
+    ui::assert_screenshots(&window, env!("CARGO_MANIFEST_DIR"), "routines");
+}
+
+/// `R5`, `R7`, `R8`, `R9`: a shared routine's detail with a day three days back picked (T8.5.3).
+#[test]
+fn a_routine_detail_looks_as_agreed() {
+    use client_core::charts::{self, Grid};
+    use client_ui::detail::Detail;
+    use client_ui::routines::{ChartMark, HeatCell, HeatLevel, PeopleDayRow, RoutineDetail};
+    use client_ui::shell::Navigation;
+    use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
+
+    ui::start();
+    let window = client_app::window(Locale::default()).unwrap();
+    let detail = window.global::<Detail<'_>>();
+    detail.set_kind("routine".into());
+    detail.set_heading("Su iç".into());
+    detail.set_title("Su iç".into());
+    detail.set_editable(true);
+    let today = chrono::NaiveDate::from_ymd_opt(2026, 12, 17).unwrap();
+    let grid = Grid::ending(today, 15);
+    let cells: Vec<HeatCell> = (0..grid.days)
+        .map(|index| {
+            let done = (index * 7 + 3) % 9;
+            let level = match charts::heat_level(index % 7 != 3, done.min(8), 8) {
+                charts::HeatLevel::Off => HeatLevel::Off,
+                charts::HeatLevel::None => HeatLevel::None,
+                charts::HeatLevel::Low => HeatLevel::Low,
+                charts::HeatLevel::Middle => HeatLevel::Middle,
+                charts::HeatLevel::High => HeatLevel::High,
+                charts::HeatLevel::Full => HeatLevel::Full,
+            };
+            HeatCell {
+                level,
+                label: SharedString::new(),
+            }
+        })
+        .collect();
+    let part = window.global::<RoutineDetail<'_>>();
+    part.set_shown(true);
+    part.set_cells(ModelRc::new(VecModel::from(cells)));
+    part.set_months(ModelRc::new(VecModel::from(vec![
+        ChartMark {
+            at: 4,
+            text: "Eki".into(),
+        },
+        ChartMark {
+            at: 8,
+            text: "Kas".into(),
+        },
+        ChartMark {
+            at: 12,
+            text: "Ara".into(),
+        },
+    ])));
+    let weekdays: Vec<SharedString> = ["Pzt", "", "Çar", "", "Cum", "", "Paz"]
+        .into_iter()
+        .map(SharedString::from)
+        .collect();
+    part.set_weekdays(ModelRc::new(VecModel::from(weekdays)));
+    part.set_selected(i32::try_from(grid.days).unwrap() - 3);
+    part.set_day("Pzt 15.12.2026".into());
+    part.set_day_known(true);
+    part.set_scheduled(true);
+    part.set_done(5);
+    part.set_target(8);
+    part.set_markable(true);
+    part.set_streak("Seri: 4 tekrar".into());
+    part.set_pending(true);
+    part.set_plan("Her gün".into());
+    part.set_per_day("Günde 8 kez".into());
+    part.set_dates("Pzt 01.12.2026 başlangıç".into());
+    part.set_zone("Saat dilimi: Europe/Istanbul".into());
+    part.set_reminders("09:00, 15:00".into());
+    part.set_shared(true);
+    part.set_mode("Toplam 8 kez (kim yaparsa)".into());
+    part.set_people(ModelRc::new(VecModel::from(vec![
+        PeopleDayRow {
+            day: "Bugün".into(),
+            lines: "Sen: 3 · zeynep: 2".into(),
+        },
+        PeopleDayRow {
+            day: "Sal 16.12.2026".into(),
+            lines: "Sen: 4 · zeynep: 4".into(),
+        },
+    ])));
+    window
+        .global::<Navigation<'_>>()
+        .set_detail("0198f0a0-0000-7000-8000-0000000000e1".into());
+    ui::assert_screenshots(&window, env!("CARGO_MANIFEST_DIR"), "routine-detail");
+}

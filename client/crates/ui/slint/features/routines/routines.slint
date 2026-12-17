@@ -1,0 +1,363 @@
+// The Rutinler screen (T8.5.3, PRD `R3`–`R5`, `R9`, `R10`, `R15`): a card per routine with today's
+// count and its +1, the last seven days and the streak. `feature-routines` fills `Routines` and
+// answers it; counts, the streak and what may be marked come from the server.
+//
+// Cards sit in one column, or two on a wide screen, filled left and right in turn.
+
+import { Button, ButtonKind, ButtonSize, IconButton } from "../../components/button.slint";
+import { CardButton, CardShape } from "../../components/card.slint";
+import { Pips, StripDay, WeekStrip } from "../../components/charts.slint";
+import { AppText, TextStep, TextTone } from "../../components/text.slint";
+import { Icon, Icons } from "../../icons.slint";
+import { Texts } from "../../texts.slint";
+import { Theme } from "theme.slint";
+
+export struct RoutineCardRow {
+    // Its place in `Routines.rows`.
+    index: int,
+    id: string,
+    title: string,
+    // "Her hafta: Pzt, Per · günde 2 kez".
+    plan: string,
+    // How a shared routine is completed, such as "Herkes 2'şer kez"; empty for one person.
+    mode: string,
+    // Today was read.
+    known: bool,
+    scheduled: bool,
+    done: int,
+    target: int,
+    complete: bool,
+    // Takes marks: not archived or deleted.
+    live: bool,
+    busy: bool,
+    // The last +1 finished the day.
+    celebrate: bool,
+    // The last +1 or "Geri al" failed.
+    failed: bool,
+    strip: [StripDay],
+    // "Seri: 4 tekrar".
+    streak: string,
+    // Today is not done yet but does not break the streak.
+    pending: bool,
+}
+
+export global Routines {
+    in property <[RoutineCardRow]> rows;
+    // The same, split for two columns: first, third… on the left.
+    in property <[RoutineCardRow]> left;
+    in property <[RoutineCardRow]> right;
+    in property <bool> loading;
+    in property <bool> failed;
+    // "3 rutin · bugün 1 / 2 tamam".
+    in property <string> summary;
+    callback open(index: int);
+    callback plus(index: int);
+    callback undo(index: int);
+    callback retry();
+}
+
+component RoutineCard inherits CardButton {
+    in property <RoutineCardRow> card;
+    property <int> index: root.card.index;
+
+    label: root.card.title;
+    clicked => {
+        Routines.open(root.index);
+    }
+
+    VerticalLayout {
+        spacing: Theme.space-4;
+
+        HorizontalLayout {
+            spacing: Theme.space-3;
+
+            VerticalLayout {
+                alignment: start;
+
+                Rectangle {
+                    width: 44px;
+                    height: 44px;
+                    border-radius: Theme.radius-md;
+                    background: Theme.type-rutin-soft;
+                    accessible-role: none;
+
+                    Icon {
+                        icon: Icons.routine;
+                        size: 20px;
+                        color: Theme.type-rutin;
+                    }
+                }
+            }
+
+            VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 1;
+
+                AppText {
+                    text: root.card.title;
+                    step: TextStep.item;
+                    font-weight: 700;
+                    wrap: word-wrap;
+                    accessible-role: none;
+                }
+
+                if root.card.plan != "": AppText {
+                    text: root.card.plan;
+                    step: TextStep.small;
+                    tone: TextTone.muted;
+                    wrap: word-wrap;
+                }
+
+                if root.card.mode != "": AppText {
+                    text: root.card.mode;
+                    step: TextStep.small;
+                    tone: TextTone.muted;
+                    wrap: word-wrap;
+                }
+            }
+        }
+
+        Rectangle {
+            border-radius: Theme.radius-md;
+            background: Theme.bg;
+            min-height: 64px;
+
+            HorizontalLayout {
+                padding-left: Theme.space-4;
+                padding-right: Theme.space-2;
+                padding-top: Theme.space-2;
+                padding-bottom: Theme.space-2;
+                spacing: Theme.space-3;
+
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 6px;
+                    horizontal-stretch: 1;
+
+                    if !root.card.known: AppText {
+                        text: Texts.t("common.loading");
+                        step: TextStep.meta;
+                        tone: TextTone.muted;
+                    }
+
+                    if root.card.known && !root.card.scheduled: AppText {
+                        text: Texts.t("routines.card.off");
+                        step: TextStep.meta;
+                        tone: TextTone.muted;
+                        font-weight: 600;
+                    }
+
+                    if root.card.known && root.card.scheduled: AppText {
+                        text: Texts.fill("routines.card.today", [{ name: "done", value: root.card.done }, { name: "target", value: root.card.target }]);
+                        step: TextStep.meta;
+                        tone: TextTone.strong;
+                        font-weight: 600;
+                    }
+
+                    if root.card.known && root.card.scheduled: Pips {
+                        done: root.card.done;
+                        count: root.card.target;
+                        label: Texts.t("routines.today");
+                        value-text: Texts.fill("today.routineDots", [{ name: "done", value: root.card.done }, { name: "target", value: root.card.target }]);
+                    }
+                }
+
+                if root.card.known && root.card.scheduled && root.card.live && root.card.done > 0: VerticalLayout {
+                    alignment: center;
+
+                    IconButton {
+                        icon: Icons.undo;
+                        label: Texts.fill("today.undoOf", [{ name: "title", value: root.card.title }]);
+                        disabled: root.card.busy;
+                        clicked => {
+                            Routines.undo(root.index);
+                        }
+                    }
+                }
+
+                if root.card.known && root.card.scheduled && root.card.live: VerticalLayout {
+                    alignment: center;
+
+                    Button {
+                        text: Texts.t("routines.plusOne");
+                        label: Texts.fill("today.markOf", [{ name: "title", value: root.card.title }]);
+                        kind: root.card.complete ? ButtonKind.secondary : ButtonKind.soft;
+                        size: ButtonSize.small;
+                        disabled: root.card.busy;
+                        clicked => {
+                            Routines.plus(root.index);
+                        }
+                    }
+                }
+            }
+        }
+
+        if root.card.celebrate: HorizontalLayout {
+            spacing: Theme.space-2;
+
+            Rectangle {
+                width: 24px;
+                height: 24px;
+                border-radius: 12px;
+                background: Theme.primary;
+
+                Icon {
+                    icon: Icons.confirm;
+                    size: 14px;
+                    weight: 2.4;
+                    color: Theme.on-primary;
+                }
+            }
+
+            AppText {
+                text: Texts.t("routines.card.celebrate");
+                tone: TextTone.primary;
+                font-weight: 600;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+                accessible-role: text;
+            }
+        }
+
+        if root.card.failed: AppText {
+            text: Texts.t("routines.markFailed");
+            step: TextStep.meta;
+            tone: TextTone.danger;
+            wrap: word-wrap;
+        }
+
+        if root.card.strip.length > 0: WeekStrip {
+            days: root.card.strip;
+        }
+
+        Rectangle {
+            height: 1px;
+            background: Theme.divider;
+        }
+
+        HorizontalLayout {
+            spacing: Theme.space-5;
+
+            AppText {
+                text: root.card.streak;
+                step: TextStep.meta;
+                tone: TextTone.muted;
+            }
+
+            if root.card.pending: AppText {
+                text: Texts.t("routines.streakPending");
+                step: TextStep.meta;
+                tone: TextTone.subtle;
+                wrap: word-wrap;
+                horizontal-stretch: 1;
+            }
+
+            if !root.card.pending: Rectangle {
+                horizontal-stretch: 1;
+            }
+        }
+    }
+}
+
+export component RoutinesScreen inherits Rectangle {
+    // A narrow screen names it in its top row.
+    in property <bool> titled: true;
+
+    property <bool> two: root.width >= 880px;
+
+    Flickable {
+        content-height: page.preferred-height;
+
+        page := VerticalLayout {
+            alignment: start;
+            spacing: Theme.space-4;
+
+            VerticalLayout {
+                if root.titled: AppText {
+                    text: Texts.t("nav.routines");
+                    step: TextStep.page;
+                    accessible-role: none;
+                }
+
+                AppText {
+                    text: Routines.summary;
+                    step: TextStep.small;
+                    tone: TextTone.muted;
+                }
+            }
+
+            if Routines.loading && Routines.rows.length == 0: AppText {
+                text: Texts.t("common.loading");
+                tone: TextTone.muted;
+            }
+
+            if Routines.failed && Routines.rows.length == 0: HorizontalLayout {
+                alignment: start;
+                spacing: Theme.space-3;
+
+                AppText {
+                    text: Texts.t("routines.loadFailed");
+                    tone: TextTone.danger;
+                    vertical-alignment: center;
+                }
+
+                Button {
+                    text: Texts.t("items.detail.retry");
+                    kind: ButtonKind.secondary;
+                    size: ButtonSize.small;
+                    icon: Icons.retry;
+                    clicked => {
+                        Routines.retry();
+                    }
+                }
+            }
+
+            if !Routines.loading && !Routines.failed && Routines.rows.length == 0: VerticalLayout {
+                spacing: Theme.space-2;
+
+                AppText {
+                    text: Texts.t("routines.emptyTitle");
+                    step: TextStep.section;
+                }
+
+                AppText {
+                    text: Texts.t("routines.emptyHint");
+                    tone: TextTone.muted;
+                    wrap: word-wrap;
+                }
+            }
+
+            if !root.two: VerticalLayout {
+                spacing: Theme.space-5;
+
+                for row in Routines.rows: RoutineCard {
+                    card: row;
+                }
+            }
+
+            if root.two: HorizontalLayout {
+                spacing: Theme.space-5;
+
+                VerticalLayout {
+                    alignment: start;
+                    spacing: Theme.space-5;
+                    width: (root.width - Theme.space-5) / 2;
+
+                    for row in Routines.left: RoutineCard {
+                        card: row;
+                    }
+                }
+
+                VerticalLayout {
+                    alignment: start;
+                    spacing: Theme.space-5;
+                    width: (root.width - Theme.space-5) / 2;
+
+                    for row in Routines.right: RoutineCard {
+                        card: row;
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,264 @@
+// A routine's own part of its detail (T8.5.3, PRD `R3`–`R5`, `R7`–`R10`): the heat map of the last
+// weeks, where a day is picked and marked, the streak, who did what on a shared routine, and the
+// plan. Only the last 3 days take marks (`R7`); the server decides, this only says so.
+// `feature-routines` fills `RoutineDetail` while a routine is open.
+
+import { Button, ButtonKind, ButtonSize, IconButton } from "../../components/button.slint";
+import { Card } from "../../components/card.slint";
+import { ChartMark, HeatCell, HeatMap, Pips } from "../../components/charts.slint";
+import { AppText, TextStep, TextTone } from "../../components/text.slint";
+import { Icons } from "../../icons.slint";
+import { Texts } from "../../texts.slint";
+import { Theme } from "theme.slint";
+
+// A day of "Kim, ne zaman yaptı".
+export struct PeopleDayRow {
+    // "Bugün", or "Pzt 15.12.2026".
+    day: string,
+    // "Sen: 1/2 · Ayşe: 0/2".
+    lines: string,
+}
+
+export global RoutineDetail {
+    // A routine is open and read.
+    in property <bool> shown;
+    in property <[HeatCell]> cells;
+    in property <[ChartMark]> months;
+    in property <[string]> weekdays;
+    in property <int> selected: -1;
+    // The picked day: "Bugün" or "Pzt 15.12.2026".
+    in property <string> day;
+    in property <bool> day-known;
+    in property <bool> scheduled;
+    in property <int> done;
+    in property <int> target;
+    // The day takes a +1 (`R7`), and the routine takes marks.
+    in property <bool> markable;
+    // Older than 3 days.
+    in property <bool> too-old;
+    in property <bool> busy;
+    in property <string> problem;
+    // "Seri: 4 tekrar".
+    in property <string> streak;
+    in property <bool> pending;
+    in property <string> plan;
+    in property <string> per-day;
+    in property <string> dates;
+    in property <string> zone;
+    in property <string> reminders;
+    // More than one member (`R5`, `R10`).
+    in property <bool> shared;
+    in property <string> mode;
+    in property <[PeopleDayRow]> people;
+    in property <bool> people-failed;
+
+    callback picked(index: int);
+    callback plus();
+    callback undo();
+}
+
+component Heading inherits AppText {
+    step: TextStep.small;
+    font-weight: 600;
+}
+
+component Muted inherits AppText {
+    tone: TextTone.muted;
+    wrap: word-wrap;
+}
+
+export component RoutinePart inherits VerticalLayout {
+    spacing: Theme.space-4;
+
+    Card {
+        VerticalLayout {
+            spacing: Theme.space-4;
+
+            HeatMap {
+                label: Texts.t("routines.heatmap");
+                cells: RoutineDetail.cells;
+                months: RoutineDetail.months;
+                weekdays: RoutineDetail.weekdays;
+                interactive: true;
+                selected: RoutineDetail.selected;
+                picked(index) => {
+                    RoutineDetail.picked(index);
+                }
+            }
+
+            HorizontalLayout {
+                spacing: Theme.space-3;
+
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 6px;
+                    horizontal-stretch: 1;
+
+                    AppText {
+                        text: RoutineDetail.day;
+                        font-weight: 600;
+                    }
+
+                    if RoutineDetail.day-known && !RoutineDetail.scheduled: Muted {
+                        text: Texts.t("routines.notScheduled");
+                    }
+
+                    if RoutineDetail.day-known && RoutineDetail.scheduled: AppText {
+                        text: Texts.fill("routines.doneOf", [{ name: "done", value: RoutineDetail.done }, { name: "target", value: RoutineDetail.target }]);
+                        step: TextStep.meta;
+                        tone: TextTone.strong;
+                    }
+
+                    if RoutineDetail.day-known && RoutineDetail.scheduled: Pips {
+                        done: RoutineDetail.done;
+                        count: RoutineDetail.target;
+                        label: RoutineDetail.day;
+                        value-text: Texts.fill("routines.doneOf", [{ name: "done", value: RoutineDetail.done }, { name: "target", value: RoutineDetail.target }]);
+                    }
+                }
+
+                if RoutineDetail.markable && RoutineDetail.done > 0: VerticalLayout {
+                    alignment: center;
+
+                    IconButton {
+                        icon: Icons.undo;
+                        label: Texts.t("routines.undo");
+                        disabled: RoutineDetail.busy;
+                        clicked => {
+                            RoutineDetail.undo();
+                        }
+                    }
+                }
+
+                if RoutineDetail.markable: VerticalLayout {
+                    alignment: center;
+
+                    Button {
+                        text: Texts.t("routines.plusOne");
+                        label: Texts.fill("routines.plusOneFor", [{ name: "day", value: RoutineDetail.day }]);
+                        kind: RoutineDetail.done >= RoutineDetail.target ? ButtonKind.secondary : ButtonKind.soft;
+                        size: ButtonSize.small;
+                        disabled: RoutineDetail.busy;
+                        clicked => {
+                            RoutineDetail.plus();
+                        }
+                    }
+                }
+            }
+
+            if RoutineDetail.too-old: Muted {
+                text: Texts.t("routines.tooOld");
+                step: TextStep.meta;
+            }
+
+            if RoutineDetail.problem != "": AppText {
+                text: RoutineDetail.problem;
+                step: TextStep.meta;
+                tone: TextTone.danger;
+                wrap: word-wrap;
+            }
+
+            Rectangle {
+                height: 1px;
+                background: Theme.divider;
+            }
+
+            HorizontalLayout {
+                spacing: Theme.space-5;
+
+                AppText {
+                    text: RoutineDetail.streak;
+                    step: TextStep.meta;
+                    tone: TextTone.muted;
+                }
+
+                if RoutineDetail.pending: AppText {
+                    text: Texts.t("routines.streakPending");
+                    step: TextStep.meta;
+                    tone: TextTone.subtle;
+                    wrap: word-wrap;
+                    horizontal-stretch: 1;
+                }
+
+                if !RoutineDetail.pending: Rectangle {
+                    horizontal-stretch: 1;
+                }
+            }
+        }
+    }
+
+    if RoutineDetail.shared: Card {
+        VerticalLayout {
+            spacing: Theme.space-3;
+
+            Heading {
+                text: Texts.t("routines.shared.title");
+            }
+
+            Muted {
+                text: RoutineDetail.mode;
+            }
+
+            AppText {
+                text: Texts.t("routines.shared.whoDidIt");
+                step: TextStep.meta;
+                tone: TextTone.muted;
+            }
+
+            if RoutineDetail.people-failed: AppText {
+                text: Texts.t("routines.loadFailed");
+                step: TextStep.meta;
+                tone: TextTone.danger;
+            }
+
+            for day in RoutineDetail.people: VerticalLayout {
+                spacing: 2px;
+
+                AppText {
+                    text: day.day;
+                    step: TextStep.meta;
+                }
+
+                AppText {
+                    text: day.lines;
+                    wrap: word-wrap;
+                }
+            }
+        }
+    }
+
+    Card {
+        VerticalLayout {
+            spacing: Theme.space-2;
+
+            Heading {
+                text: Texts.t("routines.plan");
+            }
+
+            AppText {
+                text: RoutineDetail.plan;
+                wrap: word-wrap;
+            }
+
+            Muted {
+                text: RoutineDetail.per-day;
+            }
+
+            Muted {
+                text: RoutineDetail.dates;
+            }
+
+            Muted {
+                text: RoutineDetail.zone;
+            }
+
+            Heading {
+                text: Texts.t("routines.reminders");
+            }
+
+            Muted {
+                text: RoutineDetail.reminders;
+            }
+        }
+    }
+}

@@ -12,6 +12,7 @@ pub mod connection;
 pub mod i18n;
 pub mod preferences;
 pub mod route;
+pub mod routine;
 pub mod search;
 pub mod session;
 pub mod shortcuts;
