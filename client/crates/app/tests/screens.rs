@@ -106,6 +106,39 @@ fn sharing_looks_as_agreed() {
         SharedString::from("view"),
         SharedString::from("edit"),
     ])));
+    // It opens from the detail of an object.
+    let detail = window.global::<client_ui::detail::Detail<'_>>();
+    detail.set_kind("task".into());
+    detail.set_heading("Kitap oku".into());
+    window
+        .global::<client_ui::shell::Navigation<'_>>()
+        .set_detail("0198f0a0-0000-7000-8000-0000000000a1".into());
+    // The panel is drawn before its people are opened.
+    let _ = window.window().take_snapshot();
+    ui::advance(std::time::Duration::from_secs(1));
     sharing.set_open(true);
     ui::assert_screenshots(&window, env!("CARGO_MANIFEST_DIR"), "sharing");
+}
+
+/// `UX3`: the detail of an object, a panel from the right on a wide screen and the whole screen on a
+/// narrow one, with what every object has (T8.4.7).
+#[test]
+fn the_detail_looks_as_agreed() {
+    use client_ui::detail::Detail;
+    use client_ui::shell::Navigation;
+    use slint::ComponentHandle;
+
+    ui::start();
+    let window = client_app::window(Locale::default()).unwrap();
+    let detail = window.global::<Detail<'_>>();
+    detail.set_kind("task".into());
+    detail.set_heading("Kitap oku".into());
+    detail.set_title("Kitap oku".into());
+    detail.set_description("Her gün yirmi sayfa.".into());
+    detail.set_editable(true);
+    detail.set_dirty(true);
+    window
+        .global::<Navigation<'_>>()
+        .set_detail("0198f0a0-0000-7000-8000-0000000000a1".into());
+    ui::assert_screenshots(&window, env!("CARGO_MANIFEST_DIR"), "detail");
 }

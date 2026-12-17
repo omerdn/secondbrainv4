@@ -21,8 +21,21 @@ component Layer inherits PopupWindow {
     in property <duration> entrance: Theme.dur-base;
     // Where the toasts are, above the bottom.
     in property <length> lift;
+    // Something would be lost: Esc, the back key and a press beside it ask with `close-asked`
+    // instead of closing. Only a layer that does not close by itself (`no-auto-close`) sees Esc.
+    in property <bool> guarded;
     // From 0 to 1 while it comes.
     out property <float> entered;
+    callback close-asked();
+
+    // Closes it, or asks first when something would be lost.
+    public function dismiss() {
+        if root.guarded {
+            root.close-asked();
+        } else {
+            root.close();
+        }
+    }
 
     width: Screen.width;
     height: Screen.height;
@@ -46,9 +59,9 @@ component Layer inherits PopupWindow {
             return reject;
         }
         key-pressed(event) => {
-            // Android; Esc is Slint's.
-            if event.text == Key.Back {
-                root.close();
+            // Android; Esc is Slint's, unless the layer keeps it.
+            if event.text == Key.Back || event.text == Key.Escape {
+                root.dismiss();
                 return accept;
             }
             return reject;
@@ -61,7 +74,7 @@ component Layer inherits PopupWindow {
 
         TouchArea {
             clicked => {
-                root.close();
+                root.dismiss();
             }
         }
 
@@ -167,7 +180,10 @@ export component Dialog inherits Layer {
     in property <ButtonKind> action-kind: ButtonKind.primary;
     in property <bool> action-enabled: true;
     in property <bool> busy;
+    // The cancel button calls `cancelled` instead of closing, like "Geri" in steps.
+    in property <bool> cancel-stays;
     callback confirmed();
+    callback cancelled();
 
     property <bool> full: !Screen.wide && root.narrow == NarrowDialog.full;
     property <bool> sheet: !Screen.wide && root.narrow == NarrowDialog.sheet;
@@ -266,7 +282,11 @@ export component Dialog inherits Layer {
                 below: root.below;
                 radius: root.full || root.sheet ? 0px : surface.radius;
                 cancelled => {
-                    root.close();
+                    if root.cancel-stays {
+                        root.cancelled();
+                    } else {
+                        root.close();
+                    }
                 }
                 confirmed => {
                     root.confirmed();
@@ -364,10 +384,17 @@ export component DetailPanel inherits Layer {
     // Icon buttons before the close button, like members and settings (`UX5`).
     in property <[PanelTool]> tools;
     callback tool-clicked(index: int);
+    // Closing with `guarded` set asks first; this is called when the changes may go.
+    callback discarded();
 
     label: root.title;
     veil: Theme.overlay-light;
     entrance: Theme.dur-page;
+    // Esc, too, goes through `dismiss`, so that unsaved changes are asked about.
+    close-policy: no-auto-close;
+    close-asked => {
+        discarding.show();
+    }
 
     LayerSurface {
         shadow: Theme.shadow-drawer;
@@ -413,7 +440,7 @@ export component DetailPanel inherits Layer {
                         icon: Icons.close;
                         label: Texts.t("common.close");
                         clicked => {
-                            root.close();
+                            root.dismiss();
                         }
                     }
                 }
@@ -438,10 +465,21 @@ export component DetailPanel inherits Layer {
             }
         }
     }
+
+    // Inside the panel: a layer opened beside another closes it.
+    discarding := ConfirmDialog {
+        title: Texts.t("detail.discard.title");
+        message: Texts.t("detail.discard.message");
+        cancel: Texts.t("detail.discard.keep");
+        action: Texts.t("detail.discard.action");
+        confirmed => {
+            self.close();
+            root.discarded();
+            root.close();
+        }
+    }
 }
 
-// The navigation of a narrow screen (PRD `UX6`): from the left, with a strip of the page left to
-// press on. It draws nothing of its own.
 export component Drawer inherits Layer {
     in property <length> drawer-width: 280px;
 

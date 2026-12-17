@@ -2261,5 +2261,21 @@
     "someone": "Biri",
     "you": "Sen",
     "noMembers": "Henüz kimse yok."
+  },
+  "detail": {
+    "title": "Başlık",
+    "description": "Açıklama",
+    "save": "Kaydet",
+    "saving": "Kaydediliyor",
+    "saved": "Kaydedildi.",
+    "failed": "Kaydedilemedi. Tekrar dene.",
+    "loadFailed": "Bu nesne açılamadı.",
+    "retry": "Tekrar dene",
+    "discard": {
+      "title": "Değişiklikler kaydedilmedi",
+      "message": "Kapatırsan yaptığın değişiklikler kaybolur.",
+      "keep": "Düzenlemeye dön",
+      "action": "Kaydetmeden kapat"
+    }
   }
 }

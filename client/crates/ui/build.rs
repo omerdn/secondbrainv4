@@ -10,7 +10,7 @@ mod theme;
 
 const TOKENS: &str = "../../../design/tokens/tokens.css";
 /// The windows of `tests/<name>.rs`.
-const SAMPLES: [&str; 4] = ["charts", "components", "layers", "pickers"];
+const SAMPLES: [&str; 5] = ["charts", "components", "layers", "pickers", "steps"];
 
 fn main() -> Result<(), slint_build::CompileError> {
     println!("cargo::rerun-if-changed={TOKENS}");

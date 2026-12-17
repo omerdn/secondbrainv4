@@ -6,6 +6,8 @@ mod support;
 
 use std::rc::Rc;
 
+use client_core::route::Screen;
+use client_ui::detail::Detail;
 use client_ui::sharing::{Sharing, SharingNote, Warning};
 use serde_json::{Value, json};
 use slint::{ComponentHandle, Model, SharedString};
@@ -112,8 +114,13 @@ fn serve(trial: &Trial, permissions: Value, can_manage: bool) {
     );
 }
 
+/// From the task's detail, as the person icon does (`UX5`).
 fn open(trial: &Rc<Trial>) {
-    trial.sharing.open(Uuid::parse_str(TASK).unwrap());
+    let id = Uuid::parse_str(TASK).unwrap();
+    trial.navigator.open(Screen::Tasks);
+    trial.navigator.show_detail(id);
+    trial.until(|trial| trial.window.global::<Detail<'_>>().get_kind() == "task");
+    trial.sharing.open(id);
     trial.until(|trial| sharing(trial).get_members().row_count() == 2);
     trial.until(|trial| !sharing(trial).get_loading());
 }

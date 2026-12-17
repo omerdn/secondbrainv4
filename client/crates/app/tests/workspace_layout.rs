@@ -54,6 +54,7 @@ const UNSAFE_ALLOWED: &[&str] = &[
     "crates/ui/tests/components.rs",
     "crates/ui/tests/layers.rs",
     "crates/ui/tests/pickers.rs",
+    "crates/ui/tests/steps.rs",
 ];
 const TARGET_OS_ALLOWED: &[&str] = &["crates/platform/", "crates/app/"];
 

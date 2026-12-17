@@ -1,0 +1,43 @@
+// Creating step by step (PRD `UX11`): a window with "Adım 2 / 4" beside the title, "Geri" and
+// "İleri" below, and the content of the step at hand. The last step is the review: everything is
+// on one screen there and can still be changed, and its button creates.
+//
+// The content is the owner's: it shows a part for each step with `if wizard.step == n`, and on the
+// last one every field. Nothing is created until `finished`.
+
+import { Texts } from "../texts.slint";
+import { ButtonKind } from "button.slint";
+import { Dialog, NarrowDialog } from "layers.slint";
+
+export component Wizard inherits Dialog {
+    // How many steps there are; the last is the review.
+    in property <int> steps: 1;
+    // The step at hand, from 0.
+    in-out property <int> step;
+    // The step at hand is filled in enough to go on.
+    in property <bool> ready: true;
+    // What the last step's button says, like "Oluştur".
+    in property <string> finish;
+    // The last step: everything on one screen.
+    out property <bool> reviewing: root.step >= root.steps - 1;
+    callback finished();
+
+    narrow: NarrowDialog.full;
+    subtitle: Texts.fill("wizard.progress", [{ name: "current", value: root.step + 1 }, { name: "total", value: root.steps }]);
+    cancel: root.step == 0 ? Texts.t("wizard.cancel") : Texts.t("wizard.back");
+    cancel-stays: root.step > 0;
+    action: root.reviewing ? root.finish : Texts.t("wizard.next");
+    action-kind: ButtonKind.primary;
+    action-enabled: root.ready;
+
+    cancelled => {
+        root.step = max(0, root.step - 1);
+    }
+    confirmed => {
+        if root.reviewing {
+            root.finished();
+        } else {
+            root.step += 1;
+        }
+    }
+}

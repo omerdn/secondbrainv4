@@ -33,6 +33,7 @@ pub(crate) struct Trial {
     pub(crate) preferences: DevicePreferences,
     _settings: SettingsPanel<AppWindow>,
     pub(crate) sharing: SharingPanel<AppWindow>,
+    _detail: client_app::detail::DetailView,
     // Kept for the requests.
     _runtime: Runtime,
 }
@@ -129,6 +130,15 @@ pub(crate) fn start_with(platform: Platform, prepare: impl FnOnce(&Backend)) -> 
         )
     };
     let sharing = client_app::sharing::start(&window, &signing, &runtime);
+    let detail = client_app::detail::DetailView::start(
+        &window,
+        &navigator,
+        &signing.api,
+        runtime.handle(),
+        &signing.connection,
+        sharing.clone(),
+    )
+    .unwrap();
     window.show().unwrap();
     let trial = Rc::new(Trial {
         window,
@@ -139,6 +149,7 @@ pub(crate) fn start_with(platform: Platform, prepare: impl FnOnce(&Backend)) -> 
         preferences,
         _settings: settings,
         sharing,
+        _detail: detail,
         _runtime: runtime,
     });
     trial.until(|trial| trial.page() == AccountPage::Login);

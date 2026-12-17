@@ -2261,5 +2261,21 @@
     "someone": "Someone",
     "you": "You",
     "noMembers": "Nobody yet."
+  },
+  "detail": {
+    "title": "Title",
+    "description": "Description",
+    "save": "Save",
+    "saving": "Saving",
+    "saved": "Saved.",
+    "failed": "Could not save. Try again.",
+    "loadFailed": "This item could not be opened.",
+    "retry": "Try again",
+    "discard": {
+      "title": "Unsaved changes",
+      "message": "If you close it, your changes are lost.",
+      "keep": "Keep editing",
+      "action": "Close without saving"
+    }
   }
 }
