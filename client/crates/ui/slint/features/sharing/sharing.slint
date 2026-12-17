@@ -1,0 +1,650 @@
+// An object's people and sharing (PRD `V1`–`V13`, `UX5`, `UX12`, `UX13`, T8.4.6): its members and
+// invitations, its links, its activity and "Bunu neden görüyorum?". A window over the app on a wide
+// screen, the whole screen on a narrow one; the object detail (T8.4.7) opens it from the person icon.
+//
+// `feature-sharing` fills `Sharing` and answers its callbacks. What may be done comes from the
+// server: nothing here decides who may do what.
+
+import { Button, ButtonKind, ButtonSize } from "../../components/button.slint";
+import { ChoiceList } from "../../components/choice-list.slint";
+import { Dialog, ConfirmDialog, NarrowDialog } from "../../components/layers.slint";
+import { PeoplePicker } from "../../components/people-picker.slint";
+import { Select } from "../../components/select.slint";
+import { TextField } from "../../components/text-field.slint";
+import { AppText, TextStep, TextTone } from "../../components/text.slint";
+import { Icons } from "../../icons.slint";
+import { Texts } from "../../texts.slint";
+import { Choice } from "../../values.slint";
+import { Theme } from "theme.slint";
+
+export enum SharingNote {
+    none,
+    // A change was refused.
+    failed,
+    // A link to a goal was refused by the goal's rules (`D8`).
+    not-goal-manager,
+    outside-goal,
+    members-differ,
+    network,
+    // The object could not be read.
+    load-failed,
+}
+
+// Where the warning before widening who sees what (`V7`) is.
+export enum Warning {
+    none,
+    // The server is asked who would gain access.
+    checking,
+    // It could not answer.
+    failed,
+    // Someone would: the window asks.
+    shown,
+}
+
+export struct MemberRow {
+    name: string,
+    you: bool,
+    owner: bool,
+    assignee: bool,
+    editor: bool,
+    watcher: bool,
+    viewer: bool,
+    // On the object through a goal (`D9`): nobody removes them here.
+    via-goal: bool,
+    // The caller may take them off, or leave when it is themselves.
+    removable: bool,
+    // The caller may make them the owner (ADR-0029).
+    heir: bool,
+}
+
+export struct PendingRow {
+    name: string,
+    // `assignee`, `watcher`, `editor` or `viewer`.
+    role: string,
+}
+
+export struct LinkRow {
+    // `task`, `routine`, `goal`, `tracker`, `notebook` or `page`.
+    kind: string,
+    title: string,
+    removable: bool,
+}
+
+export struct ActivityRow {
+    // `created`, `completed`, `assigned`, `shared`, `linked`, `unlinked`, `recorded` or
+    // `owner_changed`.
+    kind: string,
+    // Empty when the system did it or the name is not known.
+    who: string,
+    you: bool,
+    title: string,
+    when: string,
+}
+
+export struct ReasonRow {
+    // `owner`, `assignee`, `watcher`, `editor`, `viewer`, `team_role`, `notebook` or `linked`.
+    kind: string,
+    // For `team_role`: `admin`, `manager`, `member` or `guest`.
+    role: string,
+    // For `linked`: the object it comes through, when the caller sees it.
+    title: string,
+}
+
+export struct WarnedObject {
+    kind: string,
+    title: string,
+}
+
+export global Sharing {
+    in-out property <bool> open;
+    in property <string> title;
+    in property <bool> loading;
+    in property <SharingNote> note;
+    in property <bool> busy;
+
+    in property <[MemberRow]> members;
+    in property <[PendingRow]> pending;
+    // The titles of the objects whose members change together with this one's.
+    in property <string> synced-with;
+    in property <bool> can-invite;
+    // The roles a friend can be invited with, like `assignee` and `watcher`.
+    in property <[string]> roles;
+    // Friends who are neither members nor invited.
+    in property <[Choice]> friends;
+
+    in property <[LinkRow]> links;
+    in property <bool> can-link;
+    // What can be linked to this object.
+    in property <[Choice]> link-choices;
+
+    in property <[ActivityRow]> activity;
+
+    in property <[ReasonRow]> reasons;
+    // `view`, `edit`, `share`, `link`, `manage` and `delete`, those the caller has.
+    in property <[string]> permissions;
+
+    in property <Warning> warning;
+    in property <[string]> warned-people;
+    in property <[WarnedObject]> warned-objects;
+    // Linking a page: who sees the page but not what it is linked to (`V3`).
+    in property <[string]> not-seeing;
+    // What "Onayla" does: `invite` or `link`.
+    in property <string> warned-action;
+
+    // Making a member the owner asks first.
+    in property <string> heir-name;
+    in-out property <bool> asking-transfer;
+
+    callback opened();
+    callback retry();
+    callback friend-toggled(index: int, on: bool);
+    // The chosen friends with the role at `role`.
+    callback invite(role: int);
+    callback link-to(index: int);
+    callback warning-confirmed();
+    callback warning-cancelled();
+    callback warning-retry();
+    callback remove(index: int);
+    callback make-owner(index: int);
+    callback transfer-confirmed();
+    callback unlink(index: int);
+
+    public pure function role-name(role: string) -> string {
+        return role == "owner" ? Texts.t("items.roles.owner")
+            : role == "assignee" ? Texts.t("items.roles.assignee")
+            : role == "watcher" ? Texts.t("items.roles.watcher")
+            : role == "editor" ? Texts.t("items.roles.editor")
+            : role == "viewer" ? Texts.t("items.roles.viewer")
+            : role;
+    }
+
+    public pure function roles-of(member: MemberRow) -> string {
+        return root.join(root.join(root.join(root.join(
+            member.owner ? Texts.t("items.roles.owner") : "",
+            member.assignee ? Texts.t("items.roles.assignee") : ""),
+            member.editor ? Texts.t("items.roles.editor") : ""),
+            member.watcher ? Texts.t("items.roles.watcher") : ""),
+            member.viewer ? Texts.t("items.roles.viewer") : "");
+    }
+
+    pure function join(a: string, b: string) -> string {
+        return a == "" ? b : b == "" ? a : a + ", " + b;
+    }
+
+    public pure function kind-name(kind: string) -> string {
+        return kind == "task" ? Texts.t("items.kinds.task")
+            : kind == "routine" ? Texts.t("items.kinds.routine")
+            : kind == "goal" ? Texts.t("items.kinds.goal")
+            : kind == "tracker" ? Texts.t("items.kinds.tracker")
+            : kind == "notebook" ? Texts.t("items.kinds.notebook")
+            : kind == "page" ? Texts.t("items.kinds.page")
+            : Texts.t("items.kinds.module");
+    }
+
+    pure function who-of(row: ActivityRow) -> string {
+        return row.you ? Texts.t("sharing.you") : row.who == "" ? Texts.t("sharing.someone") : row.who;
+    }
+
+    public pure function activity-text(row: ActivityRow) -> string {
+        return row.kind == "created" ? Texts.fill("teams.dashboard.activity.created", [{ name: "who", value: root.who-of(row) }, { name: "title", value: row.title }])
+            : row.kind == "completed" ? Texts.fill("teams.dashboard.activity.completed", [{ name: "who", value: root.who-of(row) }, { name: "title", value: row.title }])
+            : row.kind == "assigned" ? Texts.fill("teams.dashboard.activity.assigned", [{ name: "who", value: root.who-of(row) }, { name: "title", value: row.title }])
+            : row.kind == "shared" ? Texts.fill("teams.dashboard.activity.shared", [{ name: "who", value: root.who-of(row) }, { name: "title", value: row.title }])
+            : row.kind == "linked" ? Texts.fill("teams.dashboard.activity.linked", [{ name: "who", value: root.who-of(row) }, { name: "title", value: row.title }])
+            : row.kind == "unlinked" ? Texts.fill("teams.dashboard.activity.unlinked", [{ name: "who", value: root.who-of(row) }, { name: "title", value: row.title }])
+            : row.kind == "recorded" ? Texts.fill("teams.dashboard.activity.recorded", [{ name: "who", value: root.who-of(row) }, { name: "title", value: row.title }])
+            : Texts.fill("teams.dashboard.activity.owner_changed", [{ name: "who", value: root.who-of(row) }, { name: "title", value: row.title }]);
+    }
+
+    public pure function reason-text(reason: ReasonRow) -> string {
+        return reason.kind == "owner" ? Texts.t("items.why.reasons.owner")
+            : reason.kind == "assignee" ? Texts.t("items.why.reasons.assignee")
+            : reason.kind == "watcher" ? Texts.t("items.why.reasons.watcher")
+            : reason.kind == "editor" ? Texts.t("items.why.reasons.editor")
+            : reason.kind == "viewer" ? Texts.t("items.why.reasons.viewer")
+            : reason.kind == "team_role" ? Texts.fill("items.why.reasons.team_role", [{ name: "role", value: root.team-role(reason.role) }])
+            : reason.kind == "notebook" ? Texts.t("items.why.reasons.notebook")
+            : reason.title != "" ? Texts.fill("items.why.reasons.linkedTo", [{ name: "title", value: reason.title }])
+            : Texts.t("items.why.reasons.linked");
+    }
+
+    pure function team-role(role: string) -> string {
+        return role == "admin" ? Texts.t("items.why.teamRoles.admin")
+            : role == "manager" ? Texts.t("items.why.teamRoles.manager")
+            : role == "member" ? Texts.t("items.why.teamRoles.member")
+            : Texts.t("items.why.teamRoles.guest");
+    }
+
+    public pure function permission-name(permission: string) -> string {
+        return permission == "view" ? Texts.t("items.why.permissions.view")
+            : permission == "edit" ? Texts.t("items.why.permissions.edit")
+            : permission == "share" ? Texts.t("items.why.permissions.share")
+            : permission == "link" ? Texts.t("items.why.permissions.link")
+            : permission == "manage" ? Texts.t("items.why.permissions.manage")
+            : Texts.t("items.why.permissions.delete");
+    }
+
+    public pure function note-text(note: SharingNote) -> string {
+        return note == SharingNote.failed ? Texts.t("members.failed")
+            : note == SharingNote.not-goal-manager ? Texts.t("links.refusals.not_goal_manager")
+            : note == SharingNote.outside-goal ? Texts.t("links.refusals.outside_goal")
+            : note == SharingNote.members-differ ? Texts.t("links.refusals.members_differ")
+            : note == SharingNote.network ? Texts.t("connectivity.reconnecting.description")
+            : note == SharingNote.load-failed ? Texts.t("sharing.loadFailed")
+            : "";
+    }
+}
+
+// A part of the window, with its title.
+component Part inherits VerticalLayout {
+    in property <string> title;
+
+    spacing: Theme.space-2;
+    padding-bottom: Theme.space-6;
+
+    AppText {
+        text: root.title;
+        step: TextStep.section;
+    }
+
+    @children
+}
+
+// A line of text with a quiet line below it and a button at the end.
+component Row inherits HorizontalLayout {
+    in property <string> text;
+    in property <string> detail;
+
+    spacing: Theme.space-2;
+
+    VerticalLayout {
+        alignment: center;
+        horizontal-stretch: 1;
+
+        AppText {
+            text: root.text;
+            overflow: elide;
+        }
+
+        if root.detail != "": AppText {
+            text: root.detail;
+            step: TextStep.meta;
+            tone: TextTone.muted;
+            overflow: elide;
+        }
+    }
+
+    @children
+}
+
+component Muted inherits AppText {
+    tone: TextTone.muted;
+    wrap: word-wrap;
+}
+
+// Who will gain access to what, before it happens (`V7`). Nothing happens until it is confirmed.
+component WarningDialog inherits Dialog {
+    title: Texts.t("share.title");
+    narrow: NarrowDialog.sheet;
+    dialog-width: 480px;
+    cancel: Texts.t("share.cancel");
+    action: Sharing.warned-action == "link" ? Texts.t("links.confirm") : Texts.t("members.invite");
+    action-enabled: Sharing.warning == Warning.shown;
+    busy: Sharing.busy;
+
+    VerticalLayout {
+        spacing: Theme.space-3;
+
+        if Sharing.warning == Warning.failed: VerticalLayout {
+            spacing: Theme.space-2;
+
+            AppText {
+                text: Texts.t("share.failed");
+                tone: TextTone.danger;
+                wrap: word-wrap;
+            }
+
+            HorizontalLayout {
+                alignment: start;
+
+                Button {
+                    text: Texts.t("share.retry");
+                    kind: ButtonKind.secondary;
+                    size: ButtonSize.small;
+                    clicked => {
+                        Sharing.warning-retry();
+                    }
+                }
+            }
+        }
+
+        if Sharing.warned-objects.length > 0: VerticalLayout {
+            spacing: Theme.space-1;
+
+            AppText {
+                text: Texts.t("share.people");
+                wrap: word-wrap;
+            }
+
+            for person in Sharing.warned-people: AppText {
+                text: person == "" ? Texts.t("share.unknownPerson") : person;
+                font-weight: 600;
+                overflow: elide;
+            }
+        }
+
+        if Sharing.warned-objects.length > 0: VerticalLayout {
+            spacing: Theme.space-1;
+
+            AppText {
+                text: Texts.count("share.objects", Sharing.warned-objects.length, []);
+                wrap: word-wrap;
+            }
+
+            for object in Sharing.warned-objects: AppText {
+                text: Texts.fill("share.object", [{ name: "kind", value: Sharing.kind-name(object.kind) }, { name: "title", value: object.title }]);
+                wrap: word-wrap;
+            }
+        }
+
+        if Sharing.not-seeing.length > 0: VerticalLayout {
+            spacing: Theme.space-1;
+
+            AppText {
+                text: Texts.t("share.notSeeing");
+                wrap: word-wrap;
+            }
+
+            for person in Sharing.not-seeing: AppText {
+                text: person == "" ? Texts.t("share.unknownPerson") : person;
+                font-weight: 600;
+                overflow: elide;
+            }
+        }
+    }
+}
+
+export component SharingWindow inherits Dialog {
+    title: Texts.t("sharing.title");
+    subtitle: Sharing.title;
+    narrow: NarrowDialog.full;
+    dialog-width: 600px;
+
+    // The windows inside are opened by what the server answers, too.
+    property <bool> warning-wanted: Sharing.warning == Warning.shown || Sharing.warning == Warning.failed;
+    changed warning-wanted => {
+        if root.warning-wanted {
+            adding.close();
+            picking.close();
+            warning.show();
+        } else {
+            warning.close();
+        }
+    }
+    property <bool> warning-shown: warning.is-open;
+    changed warning-shown => {
+        if !root.warning-shown && root.warning-wanted {
+            Sharing.warning-cancelled();
+        }
+    }
+    property <bool> transfer-wanted: Sharing.asking-transfer;
+    changed transfer-wanted => {
+        if root.transfer-wanted {
+            transferring.show();
+        } else {
+            transferring.close();
+        }
+    }
+    property <bool> transfer-shown: transferring.is-open;
+    changed transfer-shown => {
+        if !root.transfer-shown {
+            Sharing.asking-transfer = false;
+        }
+    }
+
+    VerticalLayout {
+        spacing: Theme.space-2;
+
+        if Sharing.note != SharingNote.none: VerticalLayout {
+            spacing: Theme.space-2;
+            padding-bottom: Theme.space-2;
+
+            AppText {
+                text: Sharing.note-text(Sharing.note);
+                tone: TextTone.danger;
+                wrap: word-wrap;
+            }
+
+            if Sharing.note == SharingNote.load-failed: HorizontalLayout {
+                alignment: start;
+
+                Button {
+                    text: Texts.t("share.retry");
+                    kind: ButtonKind.secondary;
+                    size: ButtonSize.small;
+                    clicked => {
+                        Sharing.retry();
+                    }
+                }
+            }
+        }
+
+        if Sharing.loading: Muted {
+            text: Texts.t("common.loading");
+        }
+
+        Part {
+            title: Texts.t("members.title");
+
+            if Sharing.synced-with != "": Muted {
+                text: Texts.fill("members.synced", [{ name: "titles", value: Sharing.synced-with }]);
+            }
+
+            for member[index] in Sharing.members: Row {
+                text: member.you ? Texts.fill("members.you", [{ name: "name", value: member.name }]) : member.name;
+                detail: member.via-goal ? Texts.fill("members.viaGoal", [{ name: "roles", value: Sharing.roles-of(member) }]) : Sharing.roles-of(member);
+
+                if member.heir: Button {
+                    text: Texts.t("members.makeOwner");
+                    label: Texts.fill("members.makeOwnerOf", [{ name: "name", value: member.name }]);
+                    kind: ButtonKind.quiet;
+                    size: ButtonSize.small;
+                    disabled: Sharing.busy;
+                    clicked => {
+                        Sharing.make-owner(index);
+                    }
+                }
+
+                if member.removable: Button {
+                    text: member.you ? Texts.t("members.leave") : Texts.t("members.remove");
+                    label: member.you ? Texts.t("members.leave") : Texts.fill("members.removeOf", [{ name: "name", value: member.name }]);
+                    kind: ButtonKind.quiet;
+                    size: ButtonSize.small;
+                    disabled: Sharing.busy;
+                    clicked => {
+                        Sharing.remove(index);
+                    }
+                }
+            }
+
+            for invitation in Sharing.pending: Row {
+                text: invitation.name;
+                detail: Texts.fill("members.pending", [{ name: "role", value: Sharing.role-name(invitation.role) }]);
+            }
+
+            if Sharing.can-invite: HorizontalLayout {
+                alignment: start;
+
+                Button {
+                    text: Texts.t("members.add");
+                    icon: Icons.person-add;
+                    kind: ButtonKind.secondary;
+                    size: ButtonSize.small;
+                    clicked => {
+                        adding.show();
+                    }
+                }
+            }
+        }
+
+        Part {
+            title: Texts.t("links.title");
+
+            if Sharing.links.length == 0 && !Sharing.loading: Muted {
+                text: Texts.t("links.none");
+            }
+
+            for link[index] in Sharing.links: Row {
+                text: link.title;
+                detail: Sharing.kind-name(link.kind);
+
+                if link.removable: Button {
+                    text: Texts.t("links.remove");
+                    label: Texts.fill("links.removeOf", [{ name: "title", value: link.title }]);
+                    kind: ButtonKind.quiet;
+                    size: ButtonSize.small;
+                    disabled: Sharing.busy;
+                    clicked => {
+                        Sharing.unlink(index);
+                    }
+                }
+            }
+
+            if Sharing.can-link: HorizontalLayout {
+                alignment: start;
+
+                Button {
+                    text: Texts.t("links.addAny");
+                    icon: Icons.link;
+                    kind: ButtonKind.secondary;
+                    size: ButtonSize.small;
+                    clicked => {
+                        picking.show();
+                    }
+                }
+            }
+        }
+
+        Part {
+            title: Texts.t("sharing.activity");
+
+            if Sharing.activity.length == 0 && !Sharing.loading: Muted {
+                text: Texts.t("sharing.noActivity");
+            }
+
+            for row in Sharing.activity: Row {
+                text: Sharing.activity-text(row);
+                detail: row.when;
+            }
+        }
+
+        Part {
+            title: Texts.t("items.why.title");
+
+            for reason in Sharing.reasons: AppText {
+                text: Sharing.reason-text(reason);
+                wrap: word-wrap;
+            }
+
+            if Sharing.permissions.length > 0: AppText {
+                text: Texts.t("items.why.canDo");
+                step: TextStep.meta;
+                tone: TextTone.muted;
+            }
+
+            for permission in Sharing.permissions: AppText {
+                text: Sharing.permission-name(permission);
+            }
+        }
+    }
+
+    adding := Dialog {
+        title: Texts.t("members.add");
+        narrow: NarrowDialog.full;
+        dialog-width: 480px;
+        cancel: Texts.t("share.cancel");
+        action: Texts.t("members.invite");
+        busy: Sharing.warning == Warning.checking || Sharing.busy;
+
+        property <int> role: 0;
+
+        confirmed => {
+            Sharing.invite(self.role);
+        }
+
+        VerticalLayout {
+            spacing: Theme.space-3;
+
+            Select {
+                label: Texts.t("members.role");
+                choices: Sharing.roles.length == 2 ? [{ text: Sharing.role-name(Sharing.roles[0]) }, { text: Sharing.role-name(Sharing.roles[1]) }] : [];
+                chosen: adding.role;
+                selected(index) => {
+                    adding.role = index;
+                }
+            }
+
+            if Sharing.friends.length == 0: Muted {
+                text: Texts.t("members.noFriends");
+            }
+
+            if Sharing.friends.length > 0: PeoplePicker {
+                label: Texts.t("members.friends");
+                people: Sharing.friends;
+                toggled(index, on) => {
+                    Sharing.friend-toggled(index, on);
+                }
+            }
+        }
+    }
+
+    picking := Dialog {
+        title: Texts.t("links.addAny");
+        narrow: NarrowDialog.full;
+        dialog-width: 480px;
+
+        VerticalLayout {
+            spacing: Theme.space-2;
+
+            search := TextField {
+                height: 48px;
+                label: Texts.t("links.search");
+                hide-label: true;
+                placeholder: Texts.t("links.search");
+                icon: Icons.search;
+                key-pressed(event) => {
+                    return list.use-key(event);
+                }
+            }
+
+            list := ChoiceList {
+                height: min(self.wanted-height, 360px);
+                label: Texts.t("links.addAny");
+                choices: Sharing.link-choices;
+                query: search.text;
+                nothing: Sharing.link-choices.length == 0 ? Texts.t("links.noItems") : Texts.t("common.noOption");
+                picked(index) => {
+                    Sharing.link-to(index);
+                }
+            }
+        }
+    }
+
+    warning := WarningDialog {
+        confirmed => {
+            Sharing.warning-confirmed();
+        }
+    }
+
+    transferring := ConfirmDialog {
+        title: Texts.t("members.transferTitle");
+        message: Texts.fill("members.transferBody", [{ name: "name", value: Sharing.heir-name }, { name: "title", value: Sharing.title }]) + "\n\n" + Texts.t("members.transferHint");
+        cancel: Texts.t("share.cancel");
+        action: Texts.t("members.transferConfirm");
+        action-kind: ButtonKind.primary;
+        busy: Sharing.busy;
+        confirmed => {
+            Sharing.transfer-confirmed();
+        }
+    }
+}

@@ -134,7 +134,9 @@
       "not_goal_manager": "Bu hedefe yalnız sahibi ve sorumluları nesne bağlayabilir.",
       "outside_goal": "Bu nesneyi hedefte olmayan biri görüyor, bağlanamaz.",
       "members_differ": "Nesnenin üyeleri hedefin üyeleriyle aynı olmalı. Yalnız kendi, kimseyle paylaşılmamış nesneni üyeler olmadan bağlayabilirsin."
-    }
+    },
+    "addAny": "Bağlantı ekle",
+    "noItems": "Bağlanabilecek nesne yok."
   },
   "tags": {
     "noneOnItem": "Bu nesnede etiket yok.",
@@ -208,7 +210,8 @@
     "objects_one": "Erişecekleri nesne:",
     "objects_other": "Erişecekleri {{count}} nesne:",
     "object": "{{kind}} · {{title}}",
-    "unknownPerson": "Bir kişi"
+    "unknownPerson": "Bir kişi",
+    "notSeeing": "Bağlı nesneyi göremeyecek kişiler:"
   },
   "views": {
     "pinned": "Sabitlenenler",
@@ -2249,5 +2252,14 @@
       "network": "Sunucuya ulaşılamadı. Bağlantını kontrol et.",
       "generic": "Bir şeyler ters gitti. Tekrar dene."
     }
+  },
+  "sharing": {
+    "title": "Kişiler ve paylaşım",
+    "activity": "Aktivite",
+    "noActivity": "Henüz aktivite yok.",
+    "loadFailed": "Yüklenemedi. Tekrar dene.",
+    "someone": "Biri",
+    "you": "Sen",
+    "noMembers": "Henüz kimse yok."
   }
 }
