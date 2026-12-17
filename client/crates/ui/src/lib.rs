@@ -41,6 +41,11 @@ pub mod gallery {
 }
 
 /// View model of the tasks feature (`slint/features/tasks`).
+/// Signing up and in (`slint/features/account`).
+pub mod account {
+    pub use crate::generated::{Account, AccountNotice, AccountPage, AccountProblem, LegalText};
+}
+
 pub mod tasks {
     pub use crate::generated::{TaskRow, TasksModel};
 }

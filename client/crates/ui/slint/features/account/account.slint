@@ -1,0 +1,549 @@
+// Signing up, signing in, a forgotten password, the links of the e-mails and the legal texts
+// (PRD `HS1`, `HS5`, `AK6`, T8.4.2). `feature-account` decides; these pages only show it.
+
+import { Button, ButtonKind, Spinner } from "../../components/button.slint";
+import { TextField } from "../../components/text-field.slint";
+import { AppText, TextStep, TextTone } from "../../components/text.slint";
+import { Checkbox, CheckState } from "../../components/toggles.slint";
+import { Screen } from "../../components/screen.slint";
+import { Icon, Icons } from "../../icons.slint";
+import { Texts } from "../../texts.slint";
+import { Theme } from "theme.slint";
+
+export enum AccountPage {
+    // Signed in: the app.
+    none,
+    // The stored session is being read.
+    starting,
+    login,
+    register,
+    forgot,
+    // "If there is an account, we sent a link."
+    forgot-sent,
+    reset,
+    reset-done,
+    verify,
+    consent,
+}
+
+// What is wrong with a field.
+export enum AccountProblem {
+    none,
+    required,
+    email,
+    password-short,
+    password-long,
+    too-long,
+    mismatch,
+    invalid,
+    username-chars,
+    username-short,
+    username-long,
+    username-taken,
+    email-taken,
+}
+
+// What a page says above its button.
+export enum AccountNotice {
+    none,
+    bad-credentials,
+    rate-limited,
+    network,
+    link-invalid,
+    link-missing,
+    legal-required,
+    consent-expired,
+    generic,
+    verifying,
+    verified,
+}
+
+export struct LegalText {
+    kind: string,
+    title: string,
+}
+
+export global Account {
+    in-out property <AccountPage> page;
+    in property <bool> busy;
+    in property <AccountProblem> username-problem;
+    in property <AccountProblem> email-problem;
+    in property <AccountProblem> password-problem;
+    in property <AccountProblem> confirm-problem;
+    in property <AccountNotice> notice;
+    // With `rate-limited`: seconds to wait, when the server said.
+    in property <int> wait;
+    // The texts to accept (`HS5`).
+    in property <[LegalText]> legal;
+    // The text being read; empty when none.
+    in property <string> reading-title;
+    in property <string> reading-body;
+
+    callback go(page: AccountPage);
+    callback login(email: string, password: string);
+    callback register(username: string, email: string, password: string, accepted: bool);
+    callback forgot(email: string);
+    callback reset(password: string, confirm: string);
+    callback consent(accepted: bool);
+    // While typing, to show the rules before the button.
+    callback username-edited(text: string);
+    callback read(kind: string);
+    callback stop-reading();
+
+    public pure function problem(problem: AccountProblem) -> string {
+        return problem == AccountProblem.required ? Texts.t("auth.validation.required")
+            : problem == AccountProblem.email ? Texts.t("auth.validation.email")
+            : problem == AccountProblem.password-short ? Texts.t("auth.validation.passwordShort")
+            : problem == AccountProblem.password-long ? Texts.t("auth.validation.passwordLong")
+            : problem == AccountProblem.too-long ? Texts.t("auth.validation.tooLong")
+            : problem == AccountProblem.mismatch ? Texts.t("auth.validation.mismatch")
+            : problem == AccountProblem.invalid ? Texts.t("auth.validation.invalid")
+            : problem == AccountProblem.username-chars ? Texts.t("auth.validation.usernameChars")
+            : problem == AccountProblem.username-short ? Texts.t("auth.validation.usernameShort")
+            : problem == AccountProblem.username-long ? Texts.t("auth.validation.usernameLong")
+            : problem == AccountProblem.username-taken ? Texts.t("auth.validation.usernameTaken")
+            : problem == AccountProblem.email-taken ? Texts.t("auth.errors.emailTaken")
+            : "";
+    }
+
+    public pure function notice-text(notice: AccountNotice, page: AccountPage) -> string {
+        return notice == AccountNotice.bad-credentials ? Texts.t("auth.errors.badCredentials")
+            : notice == AccountNotice.rate-limited ? (root.wait > 0
+                ? Texts.count("auth.errors.rateLimitedSeconds", root.wait, [])
+                : Texts.t("auth.errors.rateLimited"))
+            : notice == AccountNotice.network ? Texts.t("auth.errors.network")
+            : notice == AccountNotice.link-invalid ? (page == AccountPage.reset
+                ? Texts.t("auth.reset.invalidToken")
+                : Texts.t("auth.verify.invalidToken"))
+            : notice == AccountNotice.link-missing ? (page == AccountPage.reset
+                ? Texts.t("auth.reset.missingToken")
+                : Texts.t("auth.verify.missingToken"))
+            : notice == AccountNotice.legal-required ? Texts.t("auth.legal.required")
+            : notice == AccountNotice.consent-expired ? Texts.t("auth.legal.expired")
+            : notice == AccountNotice.generic ? Texts.t("auth.errors.generic")
+            : notice == AccountNotice.verifying ? Texts.t("auth.verify.verifying")
+            : notice == AccountNotice.verified ? Texts.t("auth.verify.done")
+            : "";
+    }
+}
+
+// A line under the title, or a problem of the whole form.
+component Notice inherits Rectangle {
+    in property <string> text;
+    in property <bool> problem: true;
+
+    height: row.preferred-height + 2 * Theme.space-3;
+    border-radius: Theme.radius-md;
+    background: root.problem ? Theme.danger-soft : Theme.primary-soft;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.text;
+
+    row := HorizontalLayout {
+        padding: Theme.space-3;
+        spacing: Theme.space-2;
+
+        VerticalLayout {
+            alignment: start;
+
+            Icon {
+                icon: root.problem ? Icons.warning : Icons.confirm;
+                size: 18px;
+                color: root.problem ? Theme.danger-ink : Theme.primary-ink;
+            }
+        }
+
+        AppText {
+            text: root.text;
+            tone: root.problem ? TextTone.danger : TextTone.normal;
+            wrap: word-wrap;
+            horizontal-stretch: 1;
+            accessible-role: none;
+        }
+    }
+}
+
+// A question and a quiet answer: "Hesabın yok mu? Kayıt ol".
+component Elsewhere inherits HorizontalLayout {
+    in property <string> question;
+    in property <string> answer;
+    callback clicked();
+
+    alignment: center;
+    spacing: Theme.space-1;
+
+    if root.question != "": AppText {
+        text: root.question;
+        tone: TextTone.muted;
+        vertical-alignment: center;
+    }
+
+    Button {
+        text: root.answer;
+        kind: ButtonKind.quiet;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+// The texts with a tick to accept them all.
+component Acceptance inherits VerticalLayout {
+    in-out property <bool> accepted;
+
+    spacing: Theme.space-2;
+
+    for text in Account.legal: Button {
+        text: text.title;
+        kind: ButtonKind.quiet;
+        icon: Icons.book;
+        clicked => {
+            Account.read(text.kind);
+        }
+    }
+
+    // The sentence is long: it wraps beside the box, and pressing it ticks the box too.
+    HorizontalLayout {
+        spacing: Theme.space-2;
+
+        VerticalLayout {
+            alignment: start;
+
+            Checkbox {
+                text: Texts.t("auth.legal.accept");
+                hide-text: true;
+                state: root.accepted ? CheckState.on : CheckState.off;
+                toggled(on) => {
+                    root.accepted = on;
+                }
+            }
+        }
+
+        AppText {
+            text: Texts.t("auth.legal.accept");
+            wrap: word-wrap;
+            horizontal-stretch: 1;
+            accessible-role: none;
+
+            TouchArea {
+                clicked => {
+                    root.accepted = !root.accepted;
+                }
+            }
+        }
+    }
+}
+
+component Page inherits VerticalLayout {
+    in property <string> title;
+    in property <string> intro;
+
+    spacing: Theme.space-4;
+
+    AppText {
+        text: root.title;
+        step: TextStep.page;
+        accessible-role: none;
+    }
+
+    if root.intro != "": AppText {
+        text: root.intro;
+        tone: TextTone.muted;
+        wrap: word-wrap;
+    }
+
+    if Account.notice != AccountNotice.none: Notice {
+        text: Account.notice-text(Account.notice, Account.page);
+        problem: Account.notice != AccountNotice.verified && Account.notice != AccountNotice.verifying;
+    }
+
+    @children
+}
+
+export component AccountScreen inherits Rectangle {
+    // Some forms are opened from a link, before anything is typed.
+    property <AccountPage> page: Account.page;
+
+    background: Theme.bg;
+    accessible-role: groupbox;
+    accessible-label: Texts.t("auth.login.title");
+
+    Flickable {
+        content-height: max(self.height, column.preferred-height + 2 * self.padding-y);
+        property <length> padding-y: Screen.wide ? 88px : Screen.inset-top + Theme.space-6;
+
+        column := VerticalLayout {
+            x: (parent.width - self.width) / 2;
+            y: parent.padding-y;
+            width: min(420px, parent.width - 2 * Theme.space-5);
+            height: self.preferred-height;
+            spacing: Theme.space-6;
+
+            HorizontalLayout {
+                alignment: start;
+                spacing: Theme.space-3;
+
+                Rectangle {
+                    width: 36px;
+                    height: 36px;
+                    border-radius: 11px;
+                    background: Theme.primary;
+
+                    Icon {
+                        icon: Icons.logo;
+                        size: 20px;
+                        color: Theme.on-primary;
+                    }
+                }
+
+                AppText {
+                    text: "Routune";
+                    step: TextStep.section;
+                    vertical-alignment: center;
+                }
+            }
+
+            if root.page == AccountPage.starting: HorizontalLayout {
+                alignment: center;
+
+                Spinner {
+                    size: 24px;
+                }
+            }
+
+            if root.page == AccountPage.login: Page {
+                title: Texts.t("auth.login.title");
+
+                email := TextField {
+                    label: Texts.t("auth.email");
+                    input-type: InputType.text;
+                    error: Account.problem(Account.email-problem);
+                    accepted => {
+                        password.focus();
+                    }
+                }
+
+                password := TextField {
+                    label: Texts.t("auth.password");
+                    input-type: InputType.password;
+                    error: Account.problem(Account.password-problem);
+                    accepted => {
+                        Account.login(email.text, password.text);
+                    }
+                }
+
+                Button {
+                    text: Texts.t("auth.login.submit");
+                    loading: Account.busy;
+                    clicked => {
+                        Account.login(email.text, password.text);
+                    }
+                }
+
+                Elsewhere {
+                    answer: Texts.t("auth.login.forgot");
+                    clicked => {
+                        Account.go(AccountPage.forgot);
+                    }
+                }
+
+                Elsewhere {
+                    question: Texts.t("auth.login.noAccount");
+                    answer: Texts.t("auth.login.toRegister");
+                    clicked => {
+                        Account.go(AccountPage.register);
+                    }
+                }
+            }
+
+            if root.page == AccountPage.register: Page {
+                property <bool> accepted;
+
+                title: Texts.t("auth.register.title");
+
+                username := TextField {
+                    label: Texts.t("auth.username");
+                    // The rules beside the field, before anything goes wrong (`AK6`).
+                    hint: Texts.t("auth.usernameHint");
+                    error: Account.problem(Account.username-problem);
+                    edited(text) => {
+                        Account.username-edited(text);
+                    }
+                }
+
+                TextField {
+                    label: Texts.t("auth.email");
+                    error: Account.problem(Account.email-problem);
+                    text <=> email-text;
+                }
+
+                TextField {
+                    label: Texts.t("auth.password");
+                    input-type: InputType.password;
+                    hint: Texts.t("auth.passwordHint");
+                    error: Account.problem(Account.password-problem);
+                    text <=> password-text;
+                }
+
+                Acceptance {
+                    accepted <=> parent.accepted;
+                }
+
+                Button {
+                    text: Texts.t("auth.register.submit");
+                    loading: Account.busy;
+                    clicked => {
+                        Account.register(username.text, email-text, password-text, parent.accepted);
+                    }
+                }
+
+                Elsewhere {
+                    question: Texts.t("auth.register.haveAccount");
+                    answer: Texts.t("auth.register.toLogin");
+                    clicked => {
+                        Account.go(AccountPage.login);
+                    }
+                }
+
+                property <string> email-text;
+                property <string> password-text;
+            }
+
+            if root.page == AccountPage.forgot: Page {
+                title: Texts.t("auth.forgot.title");
+                intro: Texts.t("auth.forgot.intro");
+
+                address := TextField {
+                    label: Texts.t("auth.email");
+                    error: Account.problem(Account.email-problem);
+                    accepted => {
+                        Account.forgot(address.text);
+                    }
+                }
+
+                Button {
+                    text: Texts.t("auth.forgot.submit");
+                    loading: Account.busy;
+                    clicked => {
+                        Account.forgot(address.text);
+                    }
+                }
+
+                Elsewhere {
+                    answer: Texts.t("auth.forgot.back");
+                    clicked => {
+                        Account.go(AccountPage.login);
+                    }
+                }
+            }
+
+            if root.page == AccountPage.forgot-sent: Page {
+                title: Texts.t("auth.forgot.title");
+                intro: Texts.t("auth.forgot.sent");
+
+                Elsewhere {
+                    answer: Texts.t("auth.forgot.back");
+                    clicked => {
+                        Account.go(AccountPage.login);
+                    }
+                }
+            }
+
+            if root.page == AccountPage.reset: Page {
+                title: Texts.t("auth.reset.title");
+
+                if Account.notice != AccountNotice.link-missing && Account.notice != AccountNotice.link-invalid: VerticalLayout {
+                    spacing: Theme.space-4;
+
+                    new := TextField {
+                        label: Texts.t("auth.newPassword");
+                        input-type: InputType.password;
+                        hint: Texts.t("auth.passwordHint");
+                        error: Account.problem(Account.password-problem);
+                    }
+
+                    again := TextField {
+                        label: Texts.t("auth.confirmPassword");
+                        input-type: InputType.password;
+                        error: Account.problem(Account.confirm-problem);
+                        accepted => {
+                            Account.reset(new.text, again.text);
+                        }
+                    }
+
+                    Button {
+                        text: Texts.t("auth.reset.submit");
+                        loading: Account.busy;
+                        clicked => {
+                            Account.reset(new.text, again.text);
+                        }
+                    }
+                }
+
+                if Account.notice == AccountNotice.link-missing || Account.notice == AccountNotice.link-invalid: Button {
+                    text: Texts.t("auth.reset.requestNew");
+                    kind: ButtonKind.secondary;
+                    clicked => {
+                        Account.go(AccountPage.forgot);
+                    }
+                }
+            }
+
+            if root.page == AccountPage.reset-done: Page {
+                title: Texts.t("auth.reset.title");
+                intro: Texts.t("auth.reset.done");
+
+                Button {
+                    text: Texts.t("auth.verify.toLogin");
+                    clicked => {
+                        Account.go(AccountPage.login);
+                    }
+                }
+            }
+
+            if root.page == AccountPage.verify: Page {
+                title: Texts.t("auth.verify.title");
+
+                if Account.busy: HorizontalLayout {
+                    alignment: start;
+
+                    Spinner {
+                        size: 20px;
+                    }
+                }
+
+                if !Account.busy: Button {
+                    text: Texts.t("auth.verify.continue");
+                    clicked => {
+                        Account.go(AccountPage.none);
+                    }
+                }
+            }
+
+            if root.page == AccountPage.consent: Page {
+                property <bool> accepted;
+
+                title: Texts.t("auth.legal.title");
+                intro: Texts.t("auth.legal.intro");
+
+                Acceptance {
+                    accepted <=> parent.accepted;
+                }
+
+                Button {
+                    text: Texts.t("auth.legal.continue");
+                    loading: Account.busy;
+                    clicked => {
+                        Account.consent(parent.accepted);
+                    }
+                }
+
+                Elsewhere {
+                    answer: Texts.t("auth.legal.back");
+                    clicked => {
+                        Account.go(AccountPage.login);
+                    }
+                }
+            }
+        }
+    }
+}

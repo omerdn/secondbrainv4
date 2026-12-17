@@ -72,6 +72,11 @@ impl Backend {
     }
 
     /// From now on `request` is refused with this status and error code.
+    /// Any answer: a status with a JSON body.
+    pub fn reply(&self, request: &str, status: u16, body: Value) {
+        self.put(request, answer(status, &body.to_string()));
+    }
+
     pub fn refuse(&self, request: &str, status: u16, code: &str) {
         self.put(request, refusal(status, code));
     }

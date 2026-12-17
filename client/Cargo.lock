@@ -851,6 +851,7 @@ dependencies = [
  "client-platform",
  "client-testing",
  "client-ui",
+ "feature-account",
  "feature-tasks",
  "i-slint-backend-testing",
  "i-slint-core",
@@ -1457,6 +1458,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1e6853b52649d4ac5c0bd02320cddc5ba956bdb407c4b75a2c6b75bf51500f8c"
 dependencies = [
  "simd-adler32",
+]
+
+[[package]]
+name = "feature-account"
+version = "0.1.0"
+dependencies = [
+ "client-core",
+ "client-ui",
+ "serde",
+ "slint",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]

@@ -10,7 +10,10 @@ import { Texts } from "texts.slint";
 import { Theme } from "theme.slint";
 import { Choice, Choices, Colors, Dates, Day, MaskedDay, Swatch, TimeOfDay, Times, TypedHour } from "values.slint";
 import { TasksScreen, TasksModel } from "features/tasks/tasks.slint";
+import { Account, AccountNotice, AccountPage, AccountProblem, AccountScreen, LegalText } from "features/account/account.slint";
+import { Dialog } from "components/layers.slint";
 
+export { Account, AccountNotice, AccountPage, AccountProblem, LegalText }
 export { Appearance, Look, Navigation, TasksModel, Texts, Toasts, ToastRow, ToastTone }
 export { Choice, Choices, Colors, Dates, Day, MaskedDay, Swatch, TimeOfDay, Times, TypedHour }
 
@@ -77,6 +80,8 @@ export component AppWindow inherits Window {
             y: 0px;
             width: 100%;
             height: 100%;
+            // Nothing of the app before signing in.
+            visible: Account.page == AccountPage.none;
 
             if root.wide: Rectangle {
                 width: Theme.sidebar-w + root.safe-area-insets.left;
@@ -128,6 +133,37 @@ export component AppWindow inherits Window {
                     }
                 }
             }
+        }
+    }
+
+    if Account.page != AccountPage.none: AccountScreen {
+        width: 100%;
+        height: 100%;
+    }
+
+    // A legal text, from the sign-up or the consent page.
+    reading := Dialog {
+        title: Account.reading-title;
+        cancel: Texts.t("auth.legal.close");
+
+        AppText {
+            text: Account.reading-body;
+            wrap: word-wrap;
+        }
+    }
+
+    property <bool> reading-wanted: Account.reading-title != "";
+    changed reading-wanted => {
+        if root.reading-wanted {
+            reading.show();
+        } else {
+            reading.close();
+        }
+    }
+    property <bool> reading-shown: reading.is-open;
+    changed reading-shown => {
+        if !root.reading-shown && root.reading-wanted {
+            Account.stop-reading();
         }
     }
 

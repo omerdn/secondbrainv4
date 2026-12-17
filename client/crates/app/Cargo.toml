@@ -24,12 +24,13 @@ chrono.workspace = true
 client-core.workspace = true
 client-platform.workspace = true
 client-ui.workspace = true
+feature-account.workspace = true
 feature-tasks.workspace = true
 # Slint has no public way yet to read the system's text size (`text_size.rs`) or to pass on its wish
 # for less motion (`motion.rs`).
 i-slint-core.workspace = true
 slint.workspace = true
-tokio = { workspace = true, features = ["macros", "sync"] }
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "sync", "time"] }
 tracing.workspace = true
 uuid.workspace = true
 

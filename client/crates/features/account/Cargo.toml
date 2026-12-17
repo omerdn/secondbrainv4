@@ -1,0 +1,19 @@
+[package]
+name = "feature-account"
+description = "Signing up and in, a forgotten password, e-mail links and the legal texts."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+client-core.workspace = true
+client-ui.workspace = true
+serde.workspace = true
+slint.workspace = true
+tokio = { workspace = true, features = ["rt"] }
+tracing.workspace = true
