@@ -28,6 +28,8 @@ export global Navigation {
     callback open(key: string);
     callback back();
     callback close-detail();
+    // From the user menu: 0 the settings, 1 signing out.
+    callback user-chose(index: int);
 
     // The name of a screen.
     public pure function label-of(key: string) -> string {

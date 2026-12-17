@@ -852,6 +852,7 @@ dependencies = [
  "client-testing",
  "client-ui",
  "feature-account",
+ "feature-settings",
  "feature-tasks",
  "i-slint-backend-testing",
  "i-slint-core",
@@ -1465,6 +1466,19 @@ dependencies = [
 name = "feature-account"
 version = "0.3.0"
 dependencies = [
+ "client-core",
+ "client-ui",
+ "serde",
+ "slint",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "feature-settings"
+version = "0.3.0"
+dependencies = [
+ "chrono",
  "client-core",
  "client-ui",
  "serde",

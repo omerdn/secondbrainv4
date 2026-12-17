@@ -8,6 +8,7 @@ pub mod gallery;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 mod motion;
 pub mod navigation;
+pub mod settings;
 pub mod status;
 pub mod system_bars;
 pub mod text_size;
@@ -78,6 +79,16 @@ fn open(folders: Option<Folders>) -> Result<(), slint::PlatformError> {
             client_platform::open_in_browser(address);
         },
     )?;
+    let _settings = settings::start(
+        &window,
+        &signing,
+        &runtime,
+        account::server(),
+        preferences.clone(),
+        |address| {
+            client_platform::open_in_browser(address);
+        },
+    );
     // The system's news about the network and waking up (`BP5`).
     client_platform::system::follow(&signing.connection);
     // An address given at the start, until the systems hand links over (T8.8.1, T8.8.6).

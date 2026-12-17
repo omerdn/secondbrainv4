@@ -1,0 +1,460 @@
+// Settings and the account (PRD `UX6`, `UX8`, `UX9`, `HS2`, `HS3`, `HS6`, T8.4.5): a window over the
+// app on a wide screen, the whole screen on a narrow one. `feature-settings` fills `Settings` and
+// answers its callbacks; nothing here decides.
+
+import { AboutSlint } from "std-widgets.slint";
+import { Button, ButtonKind } from "../../components/button.slint";
+import { Dialog, ConfirmDialog, NarrowDialog } from "../../components/layers.slint";
+import { Select } from "../../components/select.slint";
+import { TextField } from "../../components/text-field.slint";
+import { AppText, TextStep, TextTone } from "../../components/text.slint";
+import { Switch } from "../../components/toggles.slint";
+import { Texts } from "../../texts.slint";
+import { Choice } from "../../values.slint";
+import { Theme } from "theme.slint";
+
+export enum SettingsProblem {
+    none,
+    required,
+    username-chars,
+    username-short,
+    username-long,
+    username-taken,
+    password-short,
+    password-long,
+    password-wrong,
+}
+
+// What the last change of a part says.
+export enum SettingsNote {
+    none,
+    username-saved,
+    password-saved,
+    language-failed,
+    date-format-failed,
+    module-failed,
+    export-failed,
+    transfer-failed,
+    deletion-failed,
+    network,
+    failed,
+}
+
+export enum ExportState {
+    none,
+    pending,
+    ready,
+    failed,
+}
+
+export struct ModuleRow {
+    key: string,
+    enabled: bool,
+}
+
+export struct SharedRow {
+    title: string,
+    heir: string,
+}
+
+export global Settings {
+    // Shown or not; the window opens and closes it.
+    in-out property <bool> open;
+    // "Çıkış yap" from the user menu asks first.
+    in-out property <bool> asking-sign-out;
+    // The choices: `Sistem`, `Gündüz`, `Akşam`, `Otomatik`.
+    in property <int> theme;
+    in property <int> language;
+    // Each format as an empty date field shows it, like `GG.AA.YYYY`.
+    in property <[Choice]> date-formats;
+    in property <int> date-format;
+    in property <string> username;
+    in property <SettingsProblem> username-problem;
+    in property <SettingsProblem> current-password-problem;
+    in property <SettingsProblem> new-password-problem;
+    in property <bool> busy;
+    in property <SettingsNote> note;
+    in property <[ModuleRow]> modules;
+    in property <ExportState> export-state;
+    // When the export's links stop working, as a date.
+    in property <string> export-until;
+    in property <[SharedRow]> shared;
+    // The day the account goes; empty when no deletion is asked for.
+    in property <string> deletes-on;
+    in property <string> version;
+    // The libraries the app is made with, with their licenses.
+    in property <string> licenses;
+
+    callback opened();
+    callback theme-chosen(index: int);
+    callback language-chosen(index: int);
+    callback date-format-chosen(index: int);
+    callback save-username(name: string);
+    callback change-password(current: string, new: string);
+    callback module-switched(key: string, on: bool);
+    callback request-export();
+    callback download(markdown: bool);
+    callback transfer(index: int);
+    callback request-deletion();
+    callback cancel-deletion();
+    callback sign-out();
+
+    public pure function problem(problem: SettingsProblem) -> string {
+        return problem == SettingsProblem.required ? Texts.t("auth.validation.required")
+            : problem == SettingsProblem.username-chars ? Texts.t("auth.validation.usernameChars")
+            : problem == SettingsProblem.username-short ? Texts.t("auth.validation.usernameShort")
+            : problem == SettingsProblem.username-long ? Texts.t("auth.validation.usernameLong")
+            : problem == SettingsProblem.username-taken ? Texts.t("auth.validation.usernameTaken")
+            : problem == SettingsProblem.password-short ? Texts.t("auth.validation.passwordShort")
+            : problem == SettingsProblem.password-long ? Texts.t("auth.validation.passwordLong")
+            : problem == SettingsProblem.password-wrong ? Texts.t("settings.password.wrong")
+            : "";
+    }
+
+    // The name of a module; one the app does not know yet by its key.
+    public pure function module-title(key: string) -> string {
+        return key == "budget" ? Texts.t("budget.title")
+            : key == "belongings" ? Texts.t("belongings.title")
+            : key == "calories" ? Texts.t("calories.title")
+            : key == "books" ? Texts.t("books.title")
+            : key == "series" ? Texts.t("series.title")
+            : key;
+    }
+
+    public pure function note-text(note: SettingsNote) -> string {
+        return note == SettingsNote.username-saved ? Texts.t("settings.username.saved")
+            : note == SettingsNote.password-saved ? Texts.t("settings.password.saved")
+            : note == SettingsNote.language-failed ? Texts.t("settings.languageFailed")
+            : note == SettingsNote.date-format-failed ? Texts.t("settings.dateFormat.failed")
+            : note == SettingsNote.module-failed ? Texts.t("modules.failed")
+            : note == SettingsNote.export-failed ? Texts.t("account.export.requestFailed")
+            : note == SettingsNote.transfer-failed ? Texts.t("account.deletion.transferFailed")
+            : note == SettingsNote.deletion-failed ? Texts.t("account.deletion.failed")
+            : note == SettingsNote.network ? Texts.t("connectivity.reconnecting.description")
+            : note == SettingsNote.failed ? Texts.t("account.deletion.failed")
+            : "";
+    }
+}
+
+// A part of the settings, with its title.
+component Part inherits VerticalLayout {
+    in property <string> title;
+    in property <string> hint;
+
+    spacing: Theme.space-3;
+    padding-bottom: Theme.space-6;
+
+    AppText {
+        text: root.title;
+        step: TextStep.section;
+        accessible-role: AccessibleRole.text;
+    }
+
+    if root.hint != "": AppText {
+        text: root.hint;
+        tone: TextTone.muted;
+        wrap: word-wrap;
+    }
+
+    @children
+}
+
+component Note inherits AppText {
+    in property <bool> good;
+
+    tone: self.good ? TextTone.primary : TextTone.danger;
+    wrap: word-wrap;
+}
+
+export component SettingsWindow inherits Dialog {
+    title: Texts.t("settings.title");
+    narrow: NarrowDialog.full;
+    dialog-width: 640px;
+
+    property <bool> good-note: Settings.note == SettingsNote.username-saved || Settings.note == SettingsNote.password-saved;
+
+    VerticalLayout {
+        spacing: Theme.space-2;
+
+        if Settings.note != SettingsNote.none: Note {
+            text: Settings.note-text(Settings.note);
+            good: root.good-note;
+        }
+
+        Part {
+            title: Texts.t("settings.general");
+
+            Select {
+                label: Texts.t("settings.theme.title");
+                hint: Settings.theme == 3 ? Texts.t("settings.theme.autoHint") : Texts.t("settings.theme.hint");
+                choices: [
+                    { text: Texts.t("settings.theme.system") },
+                    { text: Texts.t("settings.theme.light") },
+                    { text: Texts.t("settings.theme.dark") },
+                    { text: Texts.t("settings.theme.auto") },
+                ];
+                chosen: Settings.theme;
+                selected(index) => {
+                    Settings.theme-chosen(index);
+                }
+            }
+
+            Select {
+                label: Texts.t("settings.language");
+                choices: [
+                    { text: Texts.t("settings.languages.tr") },
+                    { text: Texts.t("settings.languages.en") },
+                ];
+                chosen: Settings.language;
+                selected(index) => {
+                    Settings.language-chosen(index);
+                }
+            }
+
+            Select {
+                label: Texts.t("settings.dateFormat.title");
+                hint: Texts.t("settings.dateFormat.hint");
+                choices: Settings.date-formats;
+                chosen: Settings.date-format;
+                selected(index) => {
+                    Settings.date-format-chosen(index);
+                }
+            }
+        }
+
+        Part {
+            title: Texts.t("settings.account");
+
+            username := TextField {
+                label: Texts.t("settings.username.label");
+                hint: Texts.t("settings.username.hint");
+                error: Settings.problem(Settings.username-problem);
+                text: Settings.username;
+                accepted => {
+                    Settings.save-username(self.text);
+                }
+            }
+
+            HorizontalLayout {
+                alignment: start;
+
+                Button {
+                    text: Texts.t("settings.username.save");
+                    kind: ButtonKind.secondary;
+                    disabled: Settings.busy;
+                    clicked => {
+                        Settings.save-username(username.text);
+                    }
+                }
+            }
+
+            current := TextField {
+                label: Texts.t("settings.password.current");
+                input-type: InputType.password;
+                error: Settings.problem(Settings.current-password-problem);
+            }
+
+            new := TextField {
+                label: Texts.t("settings.password.new");
+                input-type: InputType.password;
+                error: Settings.problem(Settings.new-password-problem);
+                accepted => {
+                    Settings.change-password(current.text, self.text);
+                }
+            }
+
+            HorizontalLayout {
+                alignment: start;
+                spacing: Theme.space-3;
+
+                Button {
+                    text: Texts.t("settings.password.save");
+                    kind: ButtonKind.secondary;
+                    disabled: Settings.busy;
+                    clicked => {
+                        Settings.change-password(current.text, new.text);
+                    }
+                }
+
+                Button {
+                    text: Texts.t("auth.session.signOut");
+                    kind: ButtonKind.quiet;
+                    clicked => {
+                        signing-out.show();
+                    }
+                }
+            }
+        }
+
+        Part {
+            title: Texts.t("modules.title");
+            hint: Texts.t("modules.hint");
+
+            for module in Settings.modules: Switch {
+                text: Settings.module-title(module.key);
+                on: module.enabled;
+                toggled(on) => {
+                    Settings.module-switched(module.key, on);
+                }
+            }
+        }
+
+        Part {
+            title: Texts.t("account.export.title");
+            hint: Texts.t("account.export.hint");
+
+            if Settings.export-state == ExportState.pending: AppText {
+                text: Texts.t("account.export.pending");
+                tone: TextTone.muted;
+            }
+
+            if Settings.export-state == ExportState.ready: AppText {
+                text: Texts.fill("account.export.ready", [{ name: "until", value: Settings.export-until }]);
+                wrap: word-wrap;
+            }
+
+            if Settings.export-state == ExportState.failed: Note {
+                text: Texts.t("account.export.failed");
+            }
+
+            HorizontalLayout {
+                alignment: start;
+                spacing: Theme.space-3;
+
+                if Settings.export-state != ExportState.ready && Settings.export-state != ExportState.pending: Button {
+                    text: Texts.t("account.export.request");
+                    kind: ButtonKind.secondary;
+                    disabled: Settings.busy;
+                    clicked => {
+                        Settings.request-export();
+                    }
+                }
+
+                if Settings.export-state == ExportState.ready: Button {
+                    text: Texts.t("account.export.json");
+                    kind: ButtonKind.secondary;
+                    clicked => {
+                        Settings.download(false);
+                    }
+                }
+
+                if Settings.export-state == ExportState.ready: Button {
+                    text: Texts.t("account.export.markdown");
+                    kind: ButtonKind.secondary;
+                    clicked => {
+                        Settings.download(true);
+                    }
+                }
+            }
+        }
+
+        Part {
+            title: Texts.t("account.deletion.title");
+            hint: Settings.deletes-on == "" ? Texts.t("account.deletion.hint")
+                : Texts.fill("account.deletion.pending", [{ name: "date", value: Settings.deletes-on }]);
+
+            if Settings.shared.length > 0: AppText {
+                text: Texts.t("account.deletion.sharedTitle");
+                wrap: word-wrap;
+            }
+
+            for row[index] in Settings.shared: HorizontalLayout {
+                spacing: Theme.space-3;
+
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+
+                    AppText {
+                        text: row.title;
+                        step: TextStep.item;
+                        overflow: elide;
+                    }
+
+                    AppText {
+                        text: Texts.fill("account.deletion.heir", [{ name: "name", value: row.heir }]);
+                        tone: TextTone.muted;
+                        overflow: elide;
+                    }
+                }
+
+                Button {
+                    text: Texts.t("account.deletion.transferNow");
+                    kind: ButtonKind.secondary;
+                    disabled: Settings.busy;
+                    clicked => {
+                        Settings.transfer(index);
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                alignment: start;
+
+                if Settings.deletes-on == "": Button {
+                    text: Texts.t("account.deletion.request");
+                    kind: ButtonKind.danger;
+                    disabled: Settings.busy;
+                    clicked => {
+                        deleting.show();
+                    }
+                }
+
+                if Settings.deletes-on != "": Button {
+                    text: Texts.t("account.deletion.cancel");
+                    kind: ButtonKind.secondary;
+                    disabled: Settings.busy;
+                    clicked => {
+                        Settings.cancel-deletion();
+                    }
+                }
+            }
+        }
+
+        Part {
+            title: Texts.t("settings.about.title");
+
+            AppText {
+                text: Texts.fill("settings.about.version", [{ name: "version", value: Settings.version }]);
+            }
+
+            AppText {
+                text: Texts.t("settings.about.licenses");
+                step: TextStep.item;
+            }
+
+            AppText {
+                text: Settings.licenses;
+                tone: TextTone.muted;
+                step: TextStep.meta;
+                wrap: word-wrap;
+            }
+
+            AboutSlint {
+                preferred-height: 160px;
+            }
+        }
+    }
+
+    deleting := ConfirmDialog {
+        title: Texts.t("account.deletion.title");
+        message: Texts.t("account.deletion.confirm");
+        cancel: Texts.t("account.deletion.confirmNo");
+        action: Texts.t("account.deletion.confirmYes");
+        confirmed => {
+            Settings.request-deletion();
+            self.close();
+        }
+    }
+
+    signing-out := ConfirmDialog {
+        title: Texts.t("shell.signOutConfirm");
+        message: Texts.t("shell.signOutHint");
+        cancel: Texts.t("shell.cancel");
+        action: Texts.t("auth.session.signOut");
+        confirmed => {
+            self.close();
+            Settings.sign-out();
+        }
+    }
+}

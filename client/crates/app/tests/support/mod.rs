@@ -10,10 +10,12 @@ use client_app::Navigator;
 use client_app::account::{self, Signing};
 use client_core::api::Platform;
 use client_core::i18n::Localization;
+use client_core::preferences::DevicePreferences;
 use client_testing::backend::Backend;
 use client_ui::account::{Account, AccountPage};
 use client_ui::shell::AppWindow;
 use client_ui::status::{LinkState, Status};
+use feature_settings::SettingsPanel;
 use i_slint_backend_testing::{AccessibleRole, ElementHandle};
 use serde_json::{Value, json};
 use slint::ComponentHandle;
@@ -26,6 +28,9 @@ pub(crate) struct Trial {
     pub(crate) backend: Backend,
     /// The addresses the app gave the browser.
     pub(crate) opened: Rc<RefCell<Vec<String>>>,
+    /// This device's choices.
+    pub(crate) preferences: DevicePreferences,
+    _settings: SettingsPanel<AppWindow>,
     // Kept for the requests.
     _runtime: Runtime,
 }
@@ -47,6 +52,18 @@ pub(crate) fn signed_in() -> Value {
 pub(crate) fn start() -> Rc<Trial> {
     let trial = start_with(Platform::MacOs, |_| {});
     trial.until(|trial| trial.link() == LinkState::Online);
+    trial
+}
+
+/// Signed in as [`user`] and connected, in the app.
+pub(crate) fn start_signed_in() -> Rc<Trial> {
+    let trial = start();
+    trial.backend.set("POST /auth/login", signed_in());
+    trial.backend.set("GET /me", user());
+    trial.fill("E-posta", "ada@example.com");
+    trial.fill("Şifre", "secret");
+    trial.press("Giriş yap");
+    trial.until(|trial| trial.page() == AccountPage::None);
     trial
 }
 
@@ -97,6 +114,18 @@ pub(crate) fn start_with(platform: Platform, prepare: impl FnOnce(&Backend)) -> 
         open,
     )
     .unwrap();
+    let preferences = DevicePreferences::load(None);
+    let settings = {
+        let opened = Rc::clone(&opened);
+        client_app::settings::start(
+            &window,
+            &signing,
+            &runtime,
+            backend.origin(),
+            preferences.clone(),
+            move |address: &str| opened.borrow_mut().push(address.to_owned()),
+        )
+    };
     window.show().unwrap();
     let trial = Rc::new(Trial {
         window,
@@ -104,6 +133,8 @@ pub(crate) fn start_with(platform: Platform, prepare: impl FnOnce(&Backend)) -> 
         signing,
         backend,
         opened,
+        preferences,
+        _settings: settings,
         _runtime: runtime,
     });
     trial.until(|trial| trial.page() == AccountPage::Login);
