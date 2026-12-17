@@ -580,6 +580,13 @@
     }
   },
   "settings": {
+    "title": "Ayarlar",
+    "general": "Genel",
+    "about": {
+      "title": "Hakkında",
+      "version": "Routune {{version}}",
+      "licenses": "Açık kaynak lisansları"
+    },
     "legal": "Yasal",
     "legalDocs": {
       "privacy": "Gizlilik Politikası",

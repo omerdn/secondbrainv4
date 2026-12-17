@@ -19,12 +19,16 @@ crate-type = ["cdylib", "rlib"]
 name = "routune"
 path = "src/main.rs"
 
+[build-dependencies]
+serde_json.workspace = true
+
 [dependencies]
 chrono.workspace = true
 client-core.workspace = true
 client-platform.workspace = true
 client-ui.workspace = true
 feature-account.workspace = true
+feature-settings.workspace = true
 feature-tasks.workspace = true
 # Slint has no public way yet to read the system's text size (`text_size.rs`) or to pass on its wish
 # for less motion (`motion.rs`).

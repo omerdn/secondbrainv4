@@ -42,6 +42,7 @@ pub struct Signing {
     pub store: Store,
     pub api: Api,
     pub connection: Connection,
+    pub localization: Localization,
 }
 
 struct Shared {
@@ -57,6 +58,11 @@ impl Shared {
     /// Everything that starts with a known user.
     fn entered(&self, user: &CurrentUser) {
         self.localization.follow(Some(user));
+        if let Some(window) = self.window.upgrade() {
+            window
+                .global::<client_ui::shell::Navigation<'_>>()
+                .set_user_name(user.username.as_str().into());
+        }
         *self.watch.borrow_mut() = Some(self.connection.watch(Channel::User(user.id)));
         if let Some(window) = self.window.upgrade() {
             // The store forgets everything when the session changes, so it is asked again.
@@ -209,6 +215,7 @@ pub fn start(
         store,
         api,
         connection,
+        localization: localization.clone(),
     })
 }
 

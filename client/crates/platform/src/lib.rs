@@ -33,9 +33,14 @@ pub fn languages() -> Vec<String> {
 }
 
 /// Opens an `https` address in the system's browser, never inside the app (ADR-0032). Returns
-/// whether the system took it; other addresses are refused.
+/// whether the system took it; other addresses are refused, except the local server in a debug
+/// build.
 pub fn open_in_browser(address: &str) -> bool {
-    if !address.starts_with("https://") {
+    let local = cfg!(debug_assertions)
+        && ["http://localhost:", "http://127.0.0.1:"]
+            .iter()
+            .any(|start| address.starts_with(start));
+    if !address.starts_with("https://") && !local {
         tracing::warn!("only https addresses open in the browser");
         return false;
     }

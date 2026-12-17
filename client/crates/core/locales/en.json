@@ -580,6 +580,13 @@
     }
   },
   "settings": {
+    "title": "Settings",
+    "general": "General",
+    "about": {
+      "title": "About",
+      "version": "Routune {{version}}",
+      "licenses": "Open source licenses"
+    },
     "legal": "Legal",
     "legalDocs": {
       "privacy": "Privacy Policy",

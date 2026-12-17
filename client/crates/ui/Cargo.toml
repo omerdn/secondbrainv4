@@ -11,6 +11,9 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+# `AboutSlint` (T8.4.5) embeds Slint's logo; the renderers of every app build turn these on anyway,
+# this keeps the crate building on its own.
+i-slint-core = { workspace = true, features = ["image-decoders", "svg"] }
 slint.workspace = true
 
 [build-dependencies]
@@ -19,7 +22,6 @@ slint-build.workspace = true
 [dev-dependencies]
 chrono.workspace = true
 client-testing = { workspace = true, features = ["ui"] }
-i-slint-core.workspace = true
 kurbo.workspace = true
 proptest.workspace = true
 skrifa.workspace = true

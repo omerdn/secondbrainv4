@@ -46,6 +46,13 @@ pub mod status {
     pub use crate::generated::{LinkState, Status};
 }
 
+/// Settings and the account (`slint/features/settings`).
+pub mod settings {
+    pub use crate::generated::{
+        Choice, ExportState, ModuleRow, Settings, SettingsNote, SettingsProblem, SharedRow,
+    };
+}
+
 /// Signing up and in (`slint/features/account`).
 pub mod account {
     pub use crate::generated::{Account, AccountNotice, AccountPage, AccountProblem, LegalText};

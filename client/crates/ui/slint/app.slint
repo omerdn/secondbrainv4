@@ -13,9 +13,12 @@ import { TasksScreen, TasksModel } from "features/tasks/tasks.slint";
 import { Account, AccountNotice, AccountPage, AccountProblem, AccountScreen, LegalText } from "features/account/account.slint";
 import { Dialog } from "components/layers.slint";
 import { LinkState, ReconnectingLayer, Status, StatusScreen } from "shell/status.slint";
+import { ExportState, ModuleRow, Settings, SettingsNote, SettingsProblem, SettingsWindow, SharedRow } from "features/settings/settings.slint";
+import { ConfirmDialog } from "components/layers.slint";
 
 export { Account, AccountNotice, AccountPage, AccountProblem, LegalText }
 export { LinkState, Status }
+export { ExportState, ModuleRow, Settings, SettingsNote, SettingsProblem, SharedRow }
 export { Appearance, Look, Navigation, TasksModel, Texts, Toasts, ToastRow, ToastTone }
 export { Choice, Choices, Colors, Dates, Day, MaskedDay, Swatch, TimeOfDay, Times, TypedHour }
 
@@ -177,6 +180,49 @@ export component AppWindow inherits Window {
     changed reading-shown => {
         if !root.reading-shown && root.reading-wanted {
             Account.stop-reading();
+        }
+    }
+
+    // The settings, from the user menu.
+    settings := SettingsWindow { }
+
+    property <bool> settings-wanted: Settings.open;
+    changed settings-wanted => {
+        if root.settings-wanted {
+            settings.show();
+            Settings.opened();
+        } else {
+            settings.close();
+        }
+    }
+    property <bool> settings-shown: settings.is-open;
+    changed settings-shown => {
+        if !root.settings-shown {
+            Settings.open = false;
+        }
+    }
+
+    property <bool> sign-out-wanted: Settings.asking-sign-out;
+    changed sign-out-wanted => {
+        if root.sign-out-wanted {
+            signing-out.show();
+        }
+    }
+    property <bool> sign-out-shown: signing-out.is-open;
+    changed sign-out-shown => {
+        if !root.sign-out-shown {
+            Settings.asking-sign-out = false;
+        }
+    }
+
+    signing-out := ConfirmDialog {
+        title: Texts.t("shell.signOutConfirm");
+        message: Texts.t("shell.signOutHint");
+        cancel: Texts.t("shell.cancel");
+        action: Texts.t("auth.session.signOut");
+        confirmed => {
+            self.close();
+            Settings.sign-out();
         }
     }
 

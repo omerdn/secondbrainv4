@@ -2,6 +2,7 @@
 // tabs of a narrow one.
 
 import { IconButton } from "../components/button.slint";
+import { MenuButton } from "../components/menu.slint";
 import { Pressable, Touch } from "../components/pressable.slint";
 import { AppText, TextStep, TextTone } from "../components/text.slint";
 import { Icon, Icons } from "../icons.slint";
@@ -34,6 +35,19 @@ component NotificationsButton inherits Rectangle {
     }
 }
 
+// The user's own menu (PRD `UX6`): the settings and signing out.
+component UserMenu inherits MenuButton {
+    icon: Icons.person;
+    label: Texts.fill("shell.userMenu", [{ name: "name", value: Navigation.user-name }]);
+    entries: [
+        { text: Texts.t("settings.title"), icon: Icons.settings },
+        { text: Texts.t("auth.session.signOut"), icon: Icons.sign-out },
+    ];
+    chosen(index) => {
+        Navigation.user-chose(index);
+    }
+}
+
 export component TopBar inherits Rectangle {
     height: max(Theme.topbar-h, Theme.leading-body + 24px);
     accessible-role: groupbox;
@@ -62,6 +76,12 @@ export component TopBar inherits Rectangle {
             alignment: center;
 
             NotificationsButton { }
+        }
+
+        VerticalLayout {
+            alignment: center;
+
+            UserMenu { }
         }
     }
 
@@ -111,6 +131,12 @@ export component NarrowTop inherits Rectangle {
             alignment: center;
 
             NotificationsButton { }
+        }
+
+        VerticalLayout {
+            alignment: center;
+
+            UserMenu { }
         }
     }
 }
