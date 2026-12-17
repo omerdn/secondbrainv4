@@ -2,9 +2,8 @@
 //! refusals, the e-mail links and the legal texts.
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
-use std::cell::Cell;
 use std::rc::Rc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use client_app::Navigator;
 use client_app::account::{self, Signing};
@@ -106,31 +105,37 @@ impl Trial {
     }
 
     /// Runs the window until `done`, at most 10 seconds.
+    #[track_caller]
     fn until(self: &Rc<Self>, done: impl Fn(&Self) -> bool + 'static) {
-        if done(self) {
-            return;
+        let done = Rc::new(done);
+        let started = Instant::now();
+        while !done(self) {
+            assert!(
+                started.elapsed() < Duration::from_secs(10),
+                "the window did not get there"
+            );
+            // One short turn of the event loop; a quit left over from an earlier turn only makes
+            // it shorter.
+            let turn = slint::Timer::default();
+            let check = {
+                let (done, trial) = (Rc::clone(&done), Rc::clone(self));
+                move || {
+                    if done(&trial) {
+                        let _ = slint::quit_event_loop();
+                    }
+                }
+            };
+            turn.start(slint::TimerMode::Repeated, Duration::from_millis(10), check);
+            let stop = slint::Timer::default();
+            stop.start(
+                slint::TimerMode::SingleShot,
+                Duration::from_millis(200),
+                || {
+                    let _ = slint::quit_event_loop();
+                },
+            );
+            slint::run_event_loop_until_quit().unwrap();
         }
-        let met = Rc::new(Cell::new(false));
-        let timer = slint::Timer::default();
-        let trial = Rc::clone(self);
-        let flag = Rc::clone(&met);
-        let check = move || {
-            if done(&trial) {
-                flag.set(true);
-                slint::quit_event_loop().unwrap();
-            }
-        };
-        timer.start(slint::TimerMode::Repeated, Duration::from_millis(10), check);
-        let deadline = slint::Timer::default();
-        deadline.start(
-            slint::TimerMode::SingleShot,
-            Duration::from_secs(10),
-            || {
-                slint::quit_event_loop().unwrap();
-            },
-        );
-        slint::run_event_loop_until_quit().unwrap();
-        assert!(met.get(), "the window did not get there");
     }
 
     fn says(&self, text: &str) -> bool {
