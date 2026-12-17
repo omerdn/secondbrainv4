@@ -134,7 +134,9 @@
       "not_goal_manager": "Only the goal's owner and assignees can link items to it.",
       "outside_goal": "Someone who is not on the goal can see this item, so it cannot be linked.",
       "members_differ": "The item's members must be the goal's members. Without that, you can link only an item of your own that nobody else sees."
-    }
+    },
+    "addAny": "Add a link",
+    "noItems": "Nothing can be linked."
   },
   "tags": {
     "noneOnItem": "No tags on this yet.",
@@ -208,7 +210,8 @@
     "objects_one": "What they will see:",
     "objects_other": "The {{count}} things they will see:",
     "object": "{{kind}} · {{title}}",
-    "unknownPerson": "Someone"
+    "unknownPerson": "Someone",
+    "notSeeing": "Who will not see the linked item:"
   },
   "views": {
     "pinned": "Pinned",
@@ -2249,5 +2252,14 @@
       "network": "Could not reach the server. Check your connection.",
       "generic": "Something went wrong. Try again."
     }
+  },
+  "sharing": {
+    "title": "People and sharing",
+    "activity": "Activity",
+    "noActivity": "No activity yet.",
+    "loadFailed": "Could not load. Try again.",
+    "someone": "Someone",
+    "you": "You",
+    "noMembers": "Nobody yet."
   }
 }

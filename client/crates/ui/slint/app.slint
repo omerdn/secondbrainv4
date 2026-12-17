@@ -14,11 +14,13 @@ import { Account, AccountNotice, AccountPage, AccountProblem, AccountScreen, Leg
 import { Dialog } from "components/layers.slint";
 import { LinkState, ReconnectingLayer, Status, StatusScreen } from "shell/status.slint";
 import { ExportState, ModuleRow, Settings, SettingsNote, SettingsProblem, SettingsWindow, SharedRow } from "features/settings/settings.slint";
+import { ActivityRow, LinkRow, MemberRow, PendingRow, ReasonRow, Sharing, SharingNote, SharingWindow, WarnedObject, Warning } from "features/sharing/sharing.slint";
 import { ConfirmDialog } from "components/layers.slint";
 
 export { Account, AccountNotice, AccountPage, AccountProblem, LegalText }
 export { LinkState, Status }
 export { ExportState, ModuleRow, Settings, SettingsNote, SettingsProblem, SharedRow }
+export { ActivityRow, LinkRow, MemberRow, PendingRow, ReasonRow, Sharing, SharingNote, WarnedObject, Warning }
 export { Appearance, Look, Navigation, TasksModel, Texts, Toasts, ToastRow, ToastTone }
 export { Choice, Choices, Colors, Dates, Day, MaskedDay, Swatch, TimeOfDay, Times, TypedHour }
 
@@ -223,6 +225,25 @@ export component AppWindow inherits Window {
         confirmed => {
             self.close();
             Settings.sign-out();
+        }
+    }
+
+    // An object's people and sharing; the object detail opens it (T8.4.7).
+    sharing := SharingWindow { }
+
+    property <bool> sharing-wanted: Sharing.open;
+    changed sharing-wanted => {
+        if root.sharing-wanted {
+            sharing.show();
+            Sharing.opened();
+        } else {
+            sharing.close();
+        }
+    }
+    property <bool> sharing-shown: sharing.is-open;
+    changed sharing-shown => {
+        if !root.sharing-shown {
+            Sharing.open = false;
         }
     }
 

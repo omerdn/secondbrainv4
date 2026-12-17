@@ -53,3 +53,59 @@ fn the_settings_look_as_agreed() {
     settings.set_open(true);
     ui::assert_screenshots(&window, env!("CARGO_MANIFEST_DIR"), "settings");
 }
+
+/// `UX5`: an object's people, links, activity and why, a window on a wide screen and the whole
+/// screen on a narrow one (T8.4.6).
+#[test]
+fn sharing_looks_as_agreed() {
+    use client_ui::sharing::{ActivityRow, LinkRow, MemberRow, PendingRow, ReasonRow, Sharing};
+    use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
+
+    ui::start();
+    let window = client_app::window(Locale::default()).unwrap();
+    let sharing = window.global::<Sharing<'_>>();
+    sharing.set_title("Kitap oku".into());
+    sharing.set_members(ModelRc::new(VecModel::from(vec![
+        MemberRow {
+            name: "ada".into(),
+            you: true,
+            owner: true,
+            ..MemberRow::default()
+        },
+        MemberRow {
+            name: "grace".into(),
+            assignee: true,
+            removable: true,
+            heir: true,
+            ..MemberRow::default()
+        },
+    ])));
+    sharing.set_pending(ModelRc::new(VecModel::from(vec![PendingRow {
+        name: "linus".into(),
+        role: "watcher".into(),
+    }])));
+    sharing.set_can_invite(true);
+    sharing.set_links(ModelRc::new(VecModel::from(vec![LinkRow {
+        kind: "goal".into(),
+        title: "Maraton".into(),
+        removable: true,
+    }])));
+    sharing.set_can_link(true);
+    sharing.set_activity(ModelRc::new(VecModel::from(vec![ActivityRow {
+        kind: "created".into(),
+        you: true,
+        title: "Kitap oku".into(),
+        when: "17.12.2026 11:00".into(),
+        ..ActivityRow::default()
+    }])));
+    sharing.set_reasons(ModelRc::new(VecModel::from(vec![ReasonRow {
+        kind: "owner".into(),
+        ..ReasonRow::default()
+    }])));
+    sharing.set_permissions(ModelRc::new(VecModel::from(vec![
+        SharedString::from("view"),
+        SharedString::from("edit"),
+    ])));
+    sharing.set_open(true);
+    ui::assert_screenshots(&window, env!("CARGO_MANIFEST_DIR"), "sharing");
+}

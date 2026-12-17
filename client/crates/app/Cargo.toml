@@ -29,6 +29,7 @@ client-platform.workspace = true
 client-ui.workspace = true
 feature-account.workspace = true
 feature-settings.workspace = true
+feature-sharing.workspace = true
 feature-tasks.workspace = true
 # Slint has no public way yet to read the system's text size (`text_size.rs`) or to pass on its wish
 # for less motion (`motion.rs`).
@@ -54,4 +55,5 @@ client-testing = { workspace = true, features = ["ui"] }
 i-slint-backend-testing.workspace = true
 serde_json.workspace = true
 toml.workspace = true
+uuid.workspace = true
 tokio = { workspace = true, features = ["net", "rt-multi-thread", "time"] }

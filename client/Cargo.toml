@@ -41,6 +41,7 @@ client-testing = { path = "crates/testing" }
 client-ui = { path = "crates/ui" }
 feature-account = { path = "crates/features/account" }
 feature-settings = { path = "crates/features/settings" }
+feature-sharing = { path = "crates/features/sharing" }
 feature-tasks = { path = "crates/features/tasks" }
 # Pinned: the generated code, the compiler and the runtime must be the same release. Renderers and
 # window backends are chosen per platform in `app`.

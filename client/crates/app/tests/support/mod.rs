@@ -16,6 +16,7 @@ use client_ui::account::{Account, AccountPage};
 use client_ui::shell::AppWindow;
 use client_ui::status::{LinkState, Status};
 use feature_settings::SettingsPanel;
+use feature_sharing::SharingPanel;
 use i_slint_backend_testing::{AccessibleRole, ElementHandle};
 use serde_json::{Value, json};
 use slint::ComponentHandle;
@@ -31,6 +32,7 @@ pub(crate) struct Trial {
     /// This device's choices.
     pub(crate) preferences: DevicePreferences,
     _settings: SettingsPanel<AppWindow>,
+    pub(crate) sharing: SharingPanel<AppWindow>,
     // Kept for the requests.
     _runtime: Runtime,
 }
@@ -126,6 +128,7 @@ pub(crate) fn start_with(platform: Platform, prepare: impl FnOnce(&Backend)) -> 
             move |address: &str| opened.borrow_mut().push(address.to_owned()),
         )
     };
+    let sharing = client_app::sharing::start(&window, &signing, &runtime);
     window.show().unwrap();
     let trial = Rc::new(Trial {
         window,
@@ -135,6 +138,7 @@ pub(crate) fn start_with(platform: Platform, prepare: impl FnOnce(&Backend)) -> 
         opened,
         preferences,
         _settings: settings,
+        sharing,
         _runtime: runtime,
     });
     trial.until(|trial| trial.page() == AccountPage::Login);
