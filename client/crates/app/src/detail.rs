@@ -30,7 +30,20 @@ struct Inner {
     runtime: Handle,
     connection: Connection,
     sharing: SharingPanel<AppWindow>,
+    /// Told which object is shown, once it is read, and when none is.
+    watchers: RefCell<Vec<Watcher>>,
     state: RefCell<State>,
+}
+
+/// Hears which object the panel shows.
+type Watcher = Rc<dyn Fn(Option<Shown>)>;
+
+/// The object the panel shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Shown {
+    pub id: Uuid,
+    pub kind: &'static str,
+    pub editable: bool,
 }
 
 #[derive(Default)]
@@ -43,6 +56,14 @@ struct State {
     /// Counts the reads, so that an answer to an older one is left.
     read: u64,
     saving: Submission,
+}
+
+/// The kinds a module adds a part for; another is only an object.
+fn kind_of(kind: &str) -> &'static str {
+    ["task", "routine", "goal", "tracker", "notebook", "page"]
+        .into_iter()
+        .find(|known| *known == kind)
+        .unwrap_or("")
 }
 
 /// What is typed differs from what is saved.
@@ -67,6 +88,7 @@ impl DetailView {
             runtime: runtime.clone(),
             connection: connection.clone(),
             sharing,
+            watchers: RefCell::default(),
             state: RefCell::default(),
         }));
         let detail = window.global::<Detail<'_>>();
@@ -104,6 +126,18 @@ impl DetailView {
         Ok(view)
     }
 
+    /// Runs `watch` with the object the panel shows: a module adds its own part (E8.5).
+    pub fn when_shown(&self, watch: impl Fn(Option<Shown>) + 'static) {
+        self.0.watchers.borrow_mut().push(Rc::new(watch));
+    }
+
+    fn tell(&self, shown: Option<Shown>) {
+        let watchers = self.0.watchers.borrow().clone();
+        for watch in watchers {
+            watch(shown);
+        }
+    }
+
     fn show(&self, set: impl FnOnce(&Detail<'_>)) {
         if let Some(window) = self.0.window.upgrade() {
             set(&window.global::<Detail<'_>>());
@@ -122,6 +156,7 @@ impl DetailView {
             state.watch = Some(self.0.connection.watch(Channel::Item(id)));
         }
         self.clear();
+        self.tell(None);
         self.read();
     }
 
@@ -150,6 +185,7 @@ impl DetailView {
             state.read += 1;
         }
         self.clear();
+        self.tell(None);
         self.show(|detail| detail.set_loading(false));
     }
 
@@ -203,7 +239,13 @@ impl DetailView {
             detail.set_editable(editable);
             detail.set_dirty(false);
         });
+        let shown = Shown {
+            id: item.id,
+            kind: kind_of(&item.kind),
+            editable,
+        };
         self.0.state.borrow_mut().item = Some(item);
+        self.tell(Some(shown));
     }
 
     fn edited(&self, title: &str, description: &str) {

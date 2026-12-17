@@ -315,3 +315,71 @@ fn the_board_looks_as_agreed() {
     window.global::<Navigation<'_>>().set_screen("tasks".into());
     ui::assert_screenshots(&window, env!("CARGO_MANIFEST_DIR"), "board");
 }
+
+/// `G2`, `UX11`: the new task window on its steps, in the order they are written (T8.5.2).
+#[test]
+fn the_new_task_window_looks_as_agreed() {
+    use client_ui::shell::Navigation;
+    use client_ui::tasks::NewTask;
+    use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
+
+    ui::start();
+    let window = client_app::window(Locale::default()).unwrap();
+    window.global::<Navigation<'_>>().set_screen("tasks".into());
+    // The screen is drawn before the window opens over it.
+    let _ = window.window().take_snapshot();
+    ui::advance(std::time::Duration::from_secs(1));
+    let new_task = window.global::<NewTask<'_>>();
+    new_task.set_open(true);
+    new_task.set_step(1);
+    new_task.set_title("Sunumu hazırla".into());
+    let steps: Vec<SharedString> = vec!["Slaytları yaz".into(), "Prova yap".into(), "".into()];
+    new_task.set_steps(ModelRc::new(VecModel::from(steps)));
+    ui::assert_screenshots(&window, env!("CARGO_MANIFEST_DIR"), "new-task");
+}
+
+/// `G1`–`G4`: a task's dates and steps in its detail, one given to someone (T8.5.2).
+#[test]
+fn a_task_detail_looks_as_agreed() {
+    use client_ui::detail::Detail;
+    use client_ui::shell::Navigation;
+    use client_ui::shell::values::Day;
+    use client_ui::tasks::{TaskDetail, TaskStepRow};
+    use slint::{ComponentHandle, ModelRc, VecModel};
+
+    ui::start();
+    let window = client_app::window(Locale::default()).unwrap();
+    let detail = window.global::<Detail<'_>>();
+    detail.set_kind("task".into());
+    detail.set_heading("Sunumu hazırla".into());
+    detail.set_title("Sunumu hazırla".into());
+    detail.set_editable(true);
+    let part = window.global::<TaskDetail<'_>>();
+    part.set_shown(true);
+    part.set_editable(true);
+    part.set_start(Day {
+        year: 2026,
+        month: 12,
+        day: 15,
+    });
+    part.set_due(Day {
+        year: 2026,
+        month: 12,
+        day: 20,
+    });
+    part.set_progress("1/3 alt adım".into());
+    let row = |title: &str, done: bool, assignees: &str| TaskStepRow {
+        title: title.into(),
+        done,
+        assignees: assignees.into(),
+    };
+    part.set_steps(ModelRc::new(VecModel::from(vec![
+        row("Slaytları yaz", true, ""),
+        row("Prova yap", false, "zeynep"),
+        row("Gönder", false, ""),
+    ])));
+    window
+        .global::<Navigation<'_>>()
+        .set_detail("0198f0a0-0000-7000-8000-0000000000a1".into());
+    ui::assert_screenshots(&window, env!("CARGO_MANIFEST_DIR"), "task-detail");
+}

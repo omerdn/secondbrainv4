@@ -1,0 +1,296 @@
+// A task's own part of its detail (T8.5.2, PRD `G1`–`G4`): its dates and its steps, under the
+// title and description every object has. Steps are checked, renamed, added, deleted and given
+// to the task's members; the last one cannot go (`G2`, said next to it). `feature-tasks` fills
+// `TaskDetail` while a task is open.
+
+import { Button, ButtonKind, ButtonSize, IconButton } from "../../components/button.slint";
+import { DateField } from "../../components/date-field.slint";
+import { FieldMessage } from "../../components/field.slint";
+import { Dialog, NarrowDialog } from "../../components/layers.slint";
+import { PeoplePicker } from "../../components/people-picker.slint";
+import { TextField } from "../../components/text-field.slint";
+import { AppText, TextStep, TextTone } from "../../components/text.slint";
+import { Checkbox, CheckState } from "../../components/toggles.slint";
+import { Icons } from "../../icons.slint";
+import { Texts } from "../../texts.slint";
+import { Choice, Day } from "../../values.slint";
+import { Theme } from "theme.slint";
+
+export struct TaskStepRow {
+    title: string,
+    done: bool,
+    // The names of the people it is given to, or empty.
+    assignees: string,
+}
+
+export global TaskDetail {
+    // A task is open and read.
+    in property <bool> shown;
+    in property <bool> editable;
+    in-out property <Day> start;
+    in-out property <Day> due;
+    in property <bool> due-before-start;
+    // "1/3 alt adım".
+    in property <string> progress;
+    in property <[TaskStepRow]> steps;
+    in property <bool> busy;
+    // What went wrong, under the steps; `last-step` next to the row that could not go.
+    in property <string> problem;
+    in property <int> last-step: -1;
+    // The task's members, `chosen` for those the step at hand is given to (`G4`).
+    in property <[Choice]> people;
+    in property <string> people-note;
+
+    callback dates-edited(start: Day, due: Day);
+    callback toggled(index: int);
+    callback renamed(index: int, title: string);
+    callback removed(index: int);
+    callback added(title: string);
+    // The people window opened for a step.
+    callback assign(index: int);
+    callback assigned(person: int, on: bool);
+}
+
+export component TaskPart inherits VerticalLayout {
+    // The step being renamed, or -1.
+    property <int> renaming: -1;
+    property <string> new-name;
+    // The step whose people are being chosen.
+    property <int> assigning: -1;
+
+    spacing: Theme.space-4;
+
+    HorizontalLayout {
+        spacing: Theme.space-3;
+
+        DateField {
+            horizontal-stretch: 1;
+            label: Texts.t("tasks.fields.startDate");
+            enabled: TaskDetail.editable;
+            day <=> TaskDetail.start;
+            edited(day) => {
+                TaskDetail.dates-edited(day, TaskDetail.due);
+            }
+        }
+
+        DateField {
+            horizontal-stretch: 1;
+            label: Texts.t("tasks.fields.dueDate");
+            enabled: TaskDetail.editable;
+            day <=> TaskDetail.due;
+            error: TaskDetail.due-before-start ? Texts.t("tasks.errors.dueBeforeStart") : "";
+            edited(day) => {
+                TaskDetail.dates-edited(TaskDetail.start, day);
+            }
+        }
+    }
+
+    HorizontalLayout {
+        spacing: Theme.space-2;
+
+        AppText {
+            text: Texts.t("tasks.subtasks");
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+
+        AppText {
+            text: TaskDetail.progress;
+            step: TextStep.small;
+            tone: TextTone.muted;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+    }
+
+    VerticalLayout {
+        spacing: Theme.space-1;
+
+        for step[index] in TaskDetail.steps: VerticalLayout {
+            spacing: Theme.space-1;
+
+            if root.renaming != index: HorizontalLayout {
+                spacing: Theme.space-1;
+
+                VerticalLayout {
+                    alignment: center;
+                    horizontal-stretch: 1;
+
+                    Checkbox {
+                        text: step.title;
+                        state: step.done ? CheckState.on : CheckState.off;
+                        toggled => {
+                            TaskDetail.toggled(index);
+                        }
+                    }
+
+                    // Under the step's title, past its box.
+                    if step.assignees != "": HorizontalLayout {
+                        padding-left: 32px;
+
+                        AppText {
+                            text: Texts.fill("tasks.assignedTo", [{ name: "names", value: step.assignees }]);
+                            step: TextStep.meta;
+                            tone: TextTone.muted;
+                            overflow: elide;
+                        }
+                    }
+                }
+
+                if TaskDetail.editable: VerticalLayout {
+                    alignment: center;
+
+                    IconButton {
+                        icon: Icons.person-add;
+                        label: Texts.fill("tasks.assignOf", [{ name: "title", value: step.title }]);
+                        clicked => {
+                            root.assigning = index;
+                            TaskDetail.assign(index);
+                            people.show();
+                        }
+                    }
+                }
+
+                if TaskDetail.editable: VerticalLayout {
+                    alignment: center;
+
+                    IconButton {
+                        icon: Icons.rename;
+                        label: Texts.fill("tasks.renameOf", [{ name: "title", value: step.title }]);
+                        clicked => {
+                            root.new-name = step.title;
+                            root.renaming = index;
+                        }
+                    }
+                }
+
+                if TaskDetail.editable: VerticalLayout {
+                    alignment: center;
+
+                    IconButton {
+                        icon: Icons.delete;
+                        danger: true;
+                        label: Texts.fill("tasks.removeOf", [{ name: "title", value: step.title }]);
+                        clicked => {
+                            TaskDetail.removed(index);
+                        }
+                    }
+                }
+            }
+
+            if root.renaming == index: HorizontalLayout {
+                spacing: Theme.space-2;
+
+                TextField {
+                    horizontal-stretch: 1;
+                    label: Texts.t("tasks.renameSubtask");
+                    text <=> root.new-name;
+                    init => {
+                        self.focus();
+                    }
+                    accepted(text) => {
+                        TaskDetail.renamed(index, text);
+                        root.renaming = -1;
+                    }
+                }
+
+                VerticalLayout {
+                    alignment: end;
+
+                    Button {
+                        text: Texts.t("tasks.save");
+                        size: ButtonSize.small;
+                        disabled: root.new-name == "";
+                        clicked => {
+                            TaskDetail.renamed(index, root.new-name);
+                            root.renaming = -1;
+                        }
+                    }
+                }
+
+                VerticalLayout {
+                    alignment: end;
+
+                    Button {
+                        text: Texts.t("tasks.cancel");
+                        kind: ButtonKind.secondary;
+                        size: ButtonSize.small;
+                        clicked => {
+                            root.renaming = -1;
+                        }
+                    }
+                }
+            }
+
+            if TaskDetail.last-step == index: FieldMessage {
+                text: Texts.t("tasks.lastSubtask");
+                invalid: true;
+            }
+        }
+    }
+
+    if TaskDetail.editable: HorizontalLayout {
+        spacing: Theme.space-2;
+
+        adding := TextField {
+            horizontal-stretch: 1;
+            label: Texts.t("tasks.newSubtask");
+            hide-label: true;
+            placeholder: Texts.t("tasks.newSubtask");
+            accepted(text) => {
+                TaskDetail.added(text);
+                self.text = "";
+            }
+        }
+
+        VerticalLayout {
+            alignment: center;
+
+            Button {
+                text: Texts.t("tasks.addSubtask");
+                kind: ButtonKind.secondary;
+                size: ButtonSize.small;
+                icon: Icons.add;
+                disabled: adding.text == "";
+                clicked => {
+                    TaskDetail.added(adding.text);
+                    adding.text = "";
+                }
+            }
+        }
+    }
+
+    if TaskDetail.problem != "": AppText {
+        text: TaskDetail.problem;
+        tone: TextTone.danger;
+        wrap: word-wrap;
+    }
+
+    // Who the step is given to (`G4`); one of them checking it is enough.
+    people := Dialog {
+        title: Texts.t("tasks.assignTitle");
+        subtitle: root.assigning >= 0 && root.assigning < TaskDetail.steps.length ? TaskDetail.steps[root.assigning].title : "";
+        narrow: NarrowDialog.sheet;
+        dialog-width: 440px;
+        cancel: Texts.t("tasks.close");
+
+        VerticalLayout {
+            spacing: Theme.space-2;
+
+            if TaskDetail.people-note != "": AppText {
+                text: TaskDetail.people-note;
+                tone: TextTone.muted;
+                wrap: word-wrap;
+            }
+
+            if TaskDetail.people.length > 0: PeoplePicker {
+                label: Texts.t("tasks.assignTitle");
+                people: TaskDetail.people;
+                list-height: 280px;
+                toggled(index, on) => {
+                    TaskDetail.assigned(index, on);
+                }
+            }
+        }
+    }
+}

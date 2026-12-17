@@ -10,6 +10,12 @@
 //!
 //! Everything runs on the interface thread; the [`Store`] does the waiting.
 
+mod create;
+mod detail;
+
+pub use create::{CreateSurroundings, NewTaskPanel};
+pub use detail::{DetailSurroundings, TaskDetailPanel};
+
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;

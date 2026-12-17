@@ -17,6 +17,7 @@ pub mod session;
 pub mod shortcuts;
 pub mod state;
 pub mod tags;
+pub mod task;
 pub mod theme;
 pub mod version;
 

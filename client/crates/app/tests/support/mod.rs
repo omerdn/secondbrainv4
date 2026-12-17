@@ -39,7 +39,7 @@ pub(crate) struct Trial {
     pub(crate) filter: client_core::tags::TagFilter,
     _tags: feature_tags::TagsPanel<AppWindow>,
     _search: feature_search::SearchPanel<AppWindow>,
-    _tasks: feature_tasks::TasksPanel<AppWindow>,
+    _tasks: client_app::tasks::Tasks,
     // Kept for the requests.
     _runtime: Runtime,
 }
@@ -168,6 +168,7 @@ pub(crate) fn start_with(platform: Platform, prepare: impl FnOnce(&Backend)) -> 
         &window,
         &navigator,
         &signing,
+        &detail,
         filter.clone(),
         client_ui::toasts::Toasts::new(&window),
         Arc::new(client_core::clock::SystemClock),

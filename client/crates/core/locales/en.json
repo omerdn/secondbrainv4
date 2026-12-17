@@ -779,13 +779,24 @@
       "title": "Title",
       "description": "Description",
       "startDate": "Start",
-      "dueDate": "Due"
+      "dueDate": "Due",
+      "tags": "Tags"
     },
     "errors": {
       "required": "This field is required.",
       "invalidDay": "Enter a valid date.",
       "dueBeforeStart": "The due date cannot be before the start."
-    }
+    },
+    "stepUp": "Move step {{number}} up",
+    "stepDown": "Move step {{number}} down",
+    "assignedTo": "Assigned to {{names}}",
+    "assignOf": "Assign \"{{title}}\"",
+    "renameOf": "Rename \"{{title}}\"",
+    "removeOf": "Delete \"{{title}}\"",
+    "assignTitle": "Who will do this step?",
+    "close": "Close",
+    "onlyYou": "Nobody else is on this task. Add members from the person icon.",
+    "membersFailed": "The members could not be loaded."
   },
   "social": {
     "friendsActivity": "From your friends",

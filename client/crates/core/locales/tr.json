@@ -779,13 +779,24 @@
       "title": "Başlık",
       "description": "Açıklama",
       "startDate": "Başlangıç",
-      "dueDate": "Bitiş"
+      "dueDate": "Bitiş",
+      "tags": "Etiketler"
     },
     "errors": {
       "required": "Bu alan gerekli.",
       "invalidDay": "Geçerli bir tarih yaz.",
       "dueBeforeStart": "Bitiş, başlangıçtan önce olamaz."
-    }
+    },
+    "stepUp": "Alt adım {{number}} yukarı",
+    "stepDown": "Alt adım {{number}} aşağı",
+    "assignedTo": "Atanan: {{names}}",
+    "assignOf": "\"{{title}}\" adımını birine ver",
+    "renameOf": "\"{{title}}\" adını değiştir",
+    "removeOf": "\"{{title}}\" adımını sil",
+    "assignTitle": "Bu adımı kim yapacak?",
+    "close": "Kapat",
+    "onlyYou": "Görevde senden başka üye yok. Üyeleri kişi simgesinden ekleyebilirsin.",
+    "membersFailed": "Üyeler yüklenemedi."
   },
   "social": {
     "friendsActivity": "Arkadaşlarından",
