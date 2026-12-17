@@ -31,3 +31,19 @@ pub const fn current() -> Platform {
 pub fn languages() -> Vec<String> {
     sys_locale::get_locales().collect()
 }
+
+/// Opens an `https` address in the system's browser, never inside the app (ADR-0032). Returns
+/// whether the system took it; other addresses are refused.
+pub fn open_in_browser(address: &str) -> bool {
+    if !address.starts_with("https://") {
+        tracing::warn!("only https addresses open in the browser");
+        return false;
+    }
+    match webbrowser::open(address) {
+        Ok(()) => true,
+        Err(error) => {
+            tracing::warn!(%error, "the browser did not open");
+            false
+        }
+    }
+}

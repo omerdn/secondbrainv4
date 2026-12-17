@@ -12,8 +12,10 @@ import { Choice, Choices, Colors, Dates, Day, MaskedDay, Swatch, TimeOfDay, Time
 import { TasksScreen, TasksModel } from "features/tasks/tasks.slint";
 import { Account, AccountNotice, AccountPage, AccountProblem, AccountScreen, LegalText } from "features/account/account.slint";
 import { Dialog } from "components/layers.slint";
+import { LinkState, ReconnectingLayer, Status, StatusScreen } from "shell/status.slint";
 
 export { Account, AccountNotice, AccountPage, AccountProblem, LegalText }
+export { LinkState, Status }
 export { Appearance, Look, Navigation, TasksModel, Texts, Toasts, ToastRow, ToastTone }
 export { Choice, Choices, Colors, Dates, Day, MaskedDay, Swatch, TimeOfDay, Times, TypedHour }
 
@@ -80,8 +82,8 @@ export component AppWindow inherits Window {
             y: 0px;
             width: 100%;
             height: 100%;
-            // Nothing of the app before signing in.
-            visible: Account.page == AccountPage.none;
+            // Nothing of the app before signing in, or while it cannot start.
+            visible: Account.page == AccountPage.none && !Status.blocks;
 
             if root.wide: Rectangle {
                 width: Theme.sidebar-w + root.safe-area-insets.left;
@@ -136,7 +138,18 @@ export component AppWindow inherits Window {
         }
     }
 
-    if Account.page != AccountPage.none: AccountScreen {
+    if Account.page != AccountPage.none && !Status.blocks: AccountScreen {
+        width: 100%;
+        height: 100%;
+    }
+
+    if Status.blocks: StatusScreen {
+        width: 100%;
+        height: 100%;
+    }
+
+    // Over everything of the window, the account pages included.
+    if Status.link == LinkState.reconnecting && !Status.blocks: ReconnectingLayer {
         width: 100%;
         height: 100%;
     }

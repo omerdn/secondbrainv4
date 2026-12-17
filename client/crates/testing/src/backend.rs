@@ -3,6 +3,7 @@
 //! For scripted answers to single requests see [`server`](crate::server).
 
 use std::collections::{HashMap, HashSet};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -35,6 +36,7 @@ struct Shared {
     /// Frames for everybody on the live channel; `None` hangs up.
     frames: broadcast::Sender<Option<String>>,
     sockets: watch::Sender<usize>,
+    offline: AtomicBool,
 }
 
 impl Backend {
@@ -49,6 +51,7 @@ impl Backend {
                 held: watch::Sender::default(),
                 frames: broadcast::Sender::new(64),
                 sockets: watch::Sender::default(),
+                offline: AtomicBool::new(false),
             }),
         };
         let shared = Arc::clone(&backend.shared);
@@ -71,12 +74,12 @@ impl Backend {
         self.put(request, answer(200, &body.to_string()));
     }
 
-    /// From now on `request` is refused with this status and error code.
     /// Any answer: a status with a JSON body.
     pub fn reply(&self, request: &str, status: u16, body: Value) {
         self.put(request, answer(status, &body.to_string()));
     }
 
+    /// From now on `request` is refused with this status and error code.
     pub fn refuse(&self, request: &str, status: u16, code: &str) {
         self.put(request, refusal(status, code));
     }
@@ -137,6 +140,15 @@ impl Backend {
         let _ = self.shared.frames.send(None);
     }
 
+    /// While `true`, the live channel cannot be opened, an open one is closed and `/health` gets no
+    /// answer: to the client the network is gone. Other requests are still answered.
+    pub fn offline(&self, offline: bool) {
+        self.shared.offline.store(offline, Ordering::SeqCst);
+        if offline {
+            self.drop_live();
+        }
+    }
+
     fn put(&self, request: &str, answer: String) {
         let mut answers = self.shared.answers.lock().unwrap();
         answers.insert(request.to_owned(), answer);
@@ -153,10 +165,16 @@ impl Shared {
         // Not read yet: the handshake belongs to the WebSocket library.
         let length = stream.peek(&mut start).await.unwrap_or_default();
         if start[..length].starts_with(b"GET /ws ") {
+            if self.offline.load(Ordering::SeqCst) {
+                return;
+            }
             return self.live(stream).await;
         }
         let request = read_request(&mut stream).await;
         let name = request.0.split(" HTTP/").next().unwrap().to_owned();
+        if name == "GET /health" && self.offline.load(Ordering::SeqCst) {
+            return;
+        }
         let answer = self.answers.lock().unwrap().get(&name).cloned();
         self.asked
             .send_modify(|asked| *asked.entry(name.clone()).or_default() += 1);

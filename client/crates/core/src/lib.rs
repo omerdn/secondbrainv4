@@ -14,6 +14,7 @@ pub mod route;
 pub mod session;
 pub mod state;
 pub mod theme;
+pub mod version;
 
 /// Requests, responses and `/ws` messages, shared with the server. Other crates reach them here.
 pub use contracts;

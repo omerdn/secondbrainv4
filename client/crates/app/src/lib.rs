@@ -8,6 +8,7 @@ pub mod gallery;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 mod motion;
 pub mod navigation;
+pub mod status;
 pub mod system_bars;
 pub mod text_size;
 mod texts;
@@ -66,6 +67,19 @@ fn open(folders: Option<Folders>) -> Result<(), slint::PlatformError> {
         account::server(),
         Some(TokenStore::default()),
     )?;
+    status::start(
+        &window,
+        &signing.connection,
+        &signing.api,
+        &runtime,
+        client_platform::current(),
+        client_core::VERSION,
+        |address| {
+            client_platform::open_in_browser(address);
+        },
+    )?;
+    // The system's news about the network and waking up (`BP5`).
+    client_platform::system::follow(&signing.connection);
     // An address given at the start, until the systems hand links over (T8.8.1, T8.8.6).
     if let Some(address) = std::env::args()
         .skip(1)

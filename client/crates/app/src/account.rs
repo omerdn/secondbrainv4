@@ -5,8 +5,10 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use client_core::account::Link;
-use client_core::api::{Api, Platform};
-use client_core::connection::{Channel, Connection, Timing, Watch};
+use std::time::Duration;
+
+use client_core::api::{Api, Failure, Platform};
+use client_core::connection::{Channel, Connection, ConnectionState, Timing, Watch};
 use client_core::contracts::identity::{AuthResponse, CurrentUser};
 use client_core::i18n::Localization;
 use client_core::session::{Session, SessionState, Token};
@@ -30,13 +32,16 @@ pub fn server() -> &'static str {
     }
 }
 
+/// The wait before asking again who is signed in, when the connection seems up.
+const RETRY_ME: Duration = Duration::from_secs(5);
+
 /// What a signed-in window has, for as long as the app runs.
 pub struct Signing {
     pub accounts: Accounts<AppWindow>,
     pub session: Session,
     pub store: Store,
-    // Kept so that requests and the live channel keep running.
-    _connection: Connection,
+    pub api: Api,
+    pub connection: Connection,
 }
 
 struct Shared {
@@ -151,6 +156,8 @@ pub fn start(
         let accounts = accounts.clone();
         let session = session.clone();
         let runtime = runtime.handle().clone();
+        let api = api.clone();
+        let mut online = connection.state();
         async move {
             let _ = stored.await;
             if session.token().is_none() {
@@ -163,9 +170,34 @@ pub fn start(
             if accounts.page() == AccountPage::Starting {
                 accounts.go(AccountPage::None);
             }
-            let me = runtime.spawn(async move { api.get::<CurrentUser>("/me", &[]).await });
-            if let Ok(Ok(user)) = me.await {
-                shared.entered(&user);
+            // Without a connection the user is asked again once it is there (`BP1`).
+            loop {
+                let asking = api.clone();
+                let me = runtime.spawn(async move { asking.get::<CurrentUser>("/me", &[]).await });
+                match me.await {
+                    Ok(Ok(user)) => {
+                        shared.entered(&user);
+                        return;
+                    }
+                    Ok(Err(error)) if error.failure == Failure::Network => {
+                        let was_online = *online.borrow_and_update() == ConnectionState::Online;
+                        if was_online {
+                            // Not proof yet that the connection is gone: a little later.
+                            let _ = runtime.spawn(tokio::time::sleep(RETRY_ME)).await;
+                        }
+                        if online
+                            .wait_for(|state| *state == ConnectionState::Online)
+                            .await
+                            .is_err()
+                        {
+                            return;
+                        }
+                    }
+                    _ => return,
+                }
+                if session.token().is_none() {
+                    return;
+                }
             }
         }
     };
@@ -175,7 +207,8 @@ pub fn start(
         accounts,
         session,
         store,
-        _connection: connection,
+        api,
+        connection,
     })
 }
 
