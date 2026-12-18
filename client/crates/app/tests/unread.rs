@@ -18,7 +18,9 @@ const REQUEST: &str = "GET /notifications?read=false";
 
 #[test]
 fn bl1_the_badge_follows_new_notifications() {
-    i_slint_backend_testing::init_integration_test_with_system_time();
+    if !crate::support::own_process() {
+        return;
+    }
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(1)
         .enable_all()

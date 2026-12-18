@@ -2,18 +2,16 @@
 //! runs on the real clock, so the timers here are set around the moment the test runs.
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
-mod support;
-
 use std::collections::BTreeSet;
 use std::rc::Rc;
 use std::time::Duration;
 
+use crate::support::{Trial, sign_in, start};
 use chrono::{DateTime, Local, TimeDelta, Utc};
 use client_core::route::Screen;
 use client_ui::sessions::SessionPage;
 use serde_json::{Value, json};
 use slint::{ComponentHandle, Model};
-use support::{Trial, sign_in, start};
 
 const ADA: &str = "0198f0a0-0000-7000-8000-000000000001";
 const SESSION: &str = "0198f0a0-0000-7000-8000-0000000000f1";
@@ -34,7 +32,9 @@ const TOGETHER: &str = "0198f0a0-0000-7000-8000-0000000000e1";
 // other in one test, each with its own window and server.
 #[test]
 fn sessions() {
-    i_slint_backend_testing::init_integration_test_with_system_time();
+    if !crate::support::own_process() {
+        return;
+    }
     w1_a_session_is_opened_with_its_lengths();
     w2_the_clock_runs_from_the_servers_timer_once_a_second();
     w3_the_item_changes_only_while_the_timer_stands();
@@ -371,9 +371,12 @@ fn w4_the_log_has_every_slice_with_its_moments() {
           "active_ms": 5 * MINUTE, "pauses": [] }
     ]);
     let trial = screen(Some(session(stopped(None), segments, "stop", true)));
-    trial.until(|trial| page(trial).get_log().row_count() == 2);
+    // The item's title is read on its own and may come a moment later.
+    trial.until(|trial| {
+        let log = page(trial).get_log();
+        log.row_count() == 2 && log.row_data(0).unwrap().title == "25 dk · Rapor"
+    });
     let rows: Vec<_> = page(&trial).get_log().iter().collect();
-    assert_eq!(rows[0].title, "25 dk · Rapor");
     assert_eq!(rows[0].paused, "5 dk duraklatıldı");
     let detail = rows[0].detail.to_string();
     for word in ["başladı", "duraklatıldı", "devam", "durdu"] {
@@ -386,7 +389,11 @@ fn w4_the_log_has_every_slice_with_its_moments() {
 fn w5_w7_the_totals_stand_beside_the_session() {
     let trial = screen(Some(session(stopped(None), json!([]), "stop", true)));
     trial.until(|trial| {
-        page(trial).get_items().row_count() == 2 && page(trial).get_work_total() != "0 dk"
+        let items = page(trial).get_items();
+        // Item titles are read on their own and may come a moment later.
+        items.row_count() == 2
+            && items.row_data(0).unwrap().title == "Rapor"
+            && page(trial).get_work_total() != "0 dk"
     });
     assert_eq!(page(&trial).get_work_total(), "2 sa 5 dk");
     assert_eq!(page(&trial).get_break_total(), "10 dk");
@@ -450,8 +457,7 @@ fn w1_a_session_is_closed_and_focus_mode_shows_the_clock() {
     )));
     trial.until(|trial| page(trial).get_running());
     page(&trial).set_focus(true);
-    trial.until(|trial| trial.says("Odak modundan çık"));
-    assert!(trial.says("Rapor"));
+    trial.until(|trial| trial.says("Odak modundan çık") && trial.says("Rapor"));
     let close = format!("POST /sessions/{SESSION}/close");
     trial
         .backend
@@ -484,7 +490,12 @@ fn w10_the_screen_opens_on_the_open_sessions_and_invitations() {
         json!([{ "session_id": "0198f0a0-0000-7000-8000-0000000000e2", "invited_by": CAN_FRIEND,
                  "created_at": "2026-12-18T08:00:00Z" }]),
     );
-    trial.until(|trial| page(trial).get_opens().row_count() == 2);
+    // The names of friends are read on their own and may come a moment later.
+    trial.until(|trial| {
+        let opens = page(trial).get_opens();
+        opens.row_count() == 2
+            && opens.row_data(1).unwrap().title == "Katılımcılar: Ada, Sen, Katılımcı"
+    });
     assert!(page(&trial).get_listing());
     let rows: Vec<_> = page(&trial).get_opens().iter().collect();
     assert_eq!(rows[0].title, "Kişisel oturum");

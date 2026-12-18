@@ -2,22 +2,22 @@
 //! a lost connection while it runs, and a version the server no longer accepts.
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
-mod support;
-
 use std::time::Duration;
 
+use crate::support::{signed_in, start, start_with};
 use client_app::account;
 use client_core::api::Platform;
 use client_ui::account::AccountPage;
 use client_ui::status::LinkState;
 use serde_json::json;
-use support::{signed_in, start, start_with};
 
 // The window's event loop belongs to one thread for the whole run, so the cases run one after the
 // other in one test, each with its own window and server.
 #[test]
 fn status_screens() {
-    i_slint_backend_testing::init_integration_test_with_system_time();
+    if !crate::support::own_process() {
+        return;
+    }
     bp1_without_a_connection_nothing_of_the_app_is_shown();
     bp2_bp3_a_lost_connection_covers_the_app_and_keeps_the_form();
     an_older_version_than_the_server_accepts_must_be_updated();

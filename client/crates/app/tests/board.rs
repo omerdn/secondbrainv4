@@ -1,18 +1,16 @@
 //! The personal task board (T8.5.1, PRD `G3a`, `G6`, `G6a`, `G7`) against a fake server.
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
-mod support;
-
 use std::collections::{BTreeSet, HashSet};
 use std::rc::Rc;
 use std::sync::Arc;
 
+use crate::support::{Trial, sign_in, start};
 use client_core::route::Screen;
 use client_core::tags::Filter;
 use client_ui::tasks::Board;
 use serde_json::{Value, json};
 use slint::{ComponentHandle, Model};
-use support::{Trial, sign_in, start};
 use uuid::Uuid;
 
 const INBOX: &str = "0198f0a0-0000-7000-8000-0000000000c0";
@@ -29,7 +27,9 @@ const ADA: &str = "0198f0a0-0000-7000-8000-000000000001";
 // other in one test, each with its own window and server.
 #[test]
 fn board() {
-    i_slint_backend_testing::init_integration_test_with_system_time();
+    if !crate::support::own_process() {
+        return;
+    }
     g6_the_board_shows_its_columns_cards_and_late_ones();
     e6_the_tag_filter_and_the_quick_filters_hide_cards();
     g7_a_card_moves_by_dragging_and_by_the_menu();
@@ -188,11 +188,11 @@ fn g7_a_card_moves_by_dragging_and_by_the_menu() {
         .set(&format!("PUT /board/tasks/{REPORT}"), after.clone());
     trial.backend.set("GET /board", after);
     board_of(&trial).invoke_step(0, 0, 1);
-    trial.until(|trial| titles(trial)[0] == ["Fatura", "Rapor"]);
-    assert_eq!(
-        trial.backend.asked(&format!("PUT /board/tasks/{REPORT}")),
-        1
-    );
+    // The screen moves first; the request reaches the server a moment later.
+    trial.until(|trial| {
+        titles(trial)[0] == ["Fatura", "Rapor"]
+            && trial.backend.asked(&format!("PUT /board/tasks/{REPORT}")) == 1
+    });
     // At the top, nothing more goes to the server.
     board_of(&trial).invoke_step(0, 0, -1);
     assert_eq!(trial.backend.asked(&format!("PUT /board/tasks/{BILL}")), 0);
@@ -255,7 +255,13 @@ fn g6a_columns_are_added_renamed_colored_moved_and_deleted() {
         .set(&format!("PATCH /board/columns/{DOING}"), json!({}));
     trial.backend.set("GET /board", columns(&list));
     board_of(&trial).invoke_rename(1, "Sürüyor".into());
-    trial.until(|trial| names(trial)[1] == "Sürüyor");
+    trial.until(|trial| {
+        names(trial)[1] == "Sürüyor"
+            && trial
+                .backend
+                .asked(&format!("PATCH /board/columns/{DOING}"))
+                == 1
+    });
     // The same name again sends nothing.
     board_of(&trial).invoke_rename(1, "Sürüyor ".into());
     assert_eq!(
@@ -277,14 +283,14 @@ fn g6a_columns_are_added_renamed_colored_moved_and_deleted() {
     list.swap(1, 2);
     trial.backend.set("GET /board", columns(&list));
     board_of(&trial).invoke_shift(2, -1);
-    trial.until(|trial| names(trial)[1] == "Sonra");
+    trial.until(|trial| {
+        names(trial)[1] == "Sonra"
+            && trial
+                .backend
+                .asked(&format!("PATCH /board/columns/{LATER}"))
+                == 2
+    });
     assert_eq!(names(&trial)[0], "Gelen kutusu");
-    assert_eq!(
-        trial
-            .backend
-            .asked(&format!("PATCH /board/columns/{LATER}")),
-        2
-    );
     board_of(&trial).invoke_shift(0, 1);
     board_of(&trial).invoke_shift(1, -1);
     assert_eq!(

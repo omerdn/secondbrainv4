@@ -40,7 +40,9 @@ fn hits(titles: &[(u8, &str)]) -> Value {
 
 #[test]
 fn a_live_event_changes_the_list_in_the_window() {
-    i_slint_backend_testing::init_integration_test_with_system_time();
+    if !crate::support::own_process() {
+        return;
+    }
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(1)
         .enable_all()

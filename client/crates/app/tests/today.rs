@@ -2,11 +2,10 @@
 //! 17 December 2026, 09:00 in Istanbul.
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
-mod support;
-
 use std::collections::BTreeSet;
 use std::rc::Rc;
 
+use crate::support::{Trial, sign_in, start};
 use chrono::TimeDelta;
 use client_core::route::Screen;
 use client_core::tags::Filter;
@@ -17,7 +16,6 @@ use client_ui::tasks::NewTask;
 use client_ui::today::{TodayPage, TodayRow};
 use serde_json::{Value, json};
 use slint::{ComponentHandle, Model};
-use support::{Trial, sign_in, start};
 use uuid::Uuid;
 
 const ADA: &str = "0198f0a0-0000-7000-8000-000000000001";
@@ -37,7 +35,9 @@ const TOMORROW: &str = "GET /today?today=2026-12-18";
 // other in one test, each with its own window and server.
 #[test]
 fn today() {
-    i_slint_backend_testing::init_integration_test_with_system_time();
+    if !crate::support::own_process() {
+        return;
+    }
     h1_h6_the_day_is_shown_at_a_glance();
     h1_a_routine_is_marked_and_taken_back_here();
     h7_quick_add_opens_a_new_task_with_the_title();

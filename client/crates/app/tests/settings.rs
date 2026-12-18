@@ -2,22 +2,22 @@
 //! server.
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
-mod support;
-
 use std::rc::Rc;
 
+use crate::support::{Trial, start_signed_in, user};
 use client_core::preferences::Theme;
 use client_ui::settings::{ExportState, Settings};
 use client_ui::shell::Navigation;
 use serde_json::json;
 use slint::{ComponentHandle, Model};
-use support::{Trial, start_signed_in, user};
 
 // The window's event loop belongs to one thread for the whole run, so the cases run one after the
 // other in one test, each with its own window and server.
 #[test]
 fn settings_window() {
-    i_slint_backend_testing::init_integration_test_with_system_time();
+    if !crate::support::own_process() {
+        return;
+    }
     ux6_the_user_menu_opens_the_settings_and_signs_out();
     ux8_the_theme_is_kept_on_this_device();
     ux9_the_language_and_date_format_belong_to_the_account();

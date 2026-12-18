@@ -2,16 +2,14 @@
 //! server.
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
-mod support;
-
 use std::collections::BTreeSet;
 use std::rc::Rc;
 
+use crate::support::{Trial, sign_in, start};
 use client_core::route::Screen;
 use client_ui::tags::{TagNote, TagProblem, Tags};
 use serde_json::{Value, json};
 use slint::{ComponentHandle, Model};
-use support::{Trial, sign_in, start};
 use uuid::Uuid;
 
 const ADA: &str = "0198f0a0-0000-7000-8000-000000000001";
@@ -27,7 +25,9 @@ const RUN: &str = "0198f0a0-0000-7000-8000-0000000000a2";
 // other in one test, each with its own window and server.
 #[test]
 fn tags() {
-    i_slint_backend_testing::init_integration_test_with_system_time();
+    if !crate::support::own_process() {
+        return;
+    }
     e3_personal_and_team_tags_are_told_apart();
     e6_e7_the_strip_filters_the_app_and_is_kept_on_the_device();
     e6_more_than_the_server_filters_by_is_refused();
@@ -207,8 +207,10 @@ fn e6_a_partial_answer_is_told() {
 fn e4_personal_tags_are_managed_on_the_screen() {
     let trial = signed_in_with_tags();
     trial.navigator.open(Screen::Tags);
-    trial.until(|trial| trial.says("Etiket oluştur"));
-    assert!(trial.says("Ev halkı · Takım ayarlarında yönetilir"));
+    // The team's name is read on its own and may come a moment later.
+    trial.until(|trial| {
+        trial.says("Etiket oluştur") && trial.says("Ev halkı · Takım ayarlarında yönetilir")
+    });
 
     // A name that is taken is said on the field.
     trial.backend.refuse("POST /tags", 409, "conflict");

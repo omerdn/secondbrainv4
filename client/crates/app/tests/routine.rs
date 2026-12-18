@@ -2,17 +2,15 @@
 //! creating and changing routines (T8.5.4, `R1`, `R5a`, `R6`, `R11`, `R14`), against a fake server.
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
-mod support;
-
 use std::rc::Rc;
 
+use crate::support::{Trial, sign_in, start};
 use client_core::route::Screen;
 use client_ui::routines::{
     RoutineAmounts, RoutineDetail, RoutineForm, Routines, StripState, TimeOfDay,
 };
 use serde_json::{Value, json};
 use slint::{ComponentHandle, Model};
-use support::{Trial, sign_in, start};
 use uuid::Uuid;
 
 const WATER: &str = "0198f0a0-0000-7000-8000-0000000000e1";
@@ -27,7 +25,9 @@ const TODAY: &str = "2026-12-17";
 // other in one test, each with its own window and server.
 #[test]
 fn routines() {
-    i_slint_backend_testing::init_integration_test_with_system_time();
+    if !crate::support::own_process() {
+        return;
+    }
     r4_r15_a_card_shows_today_the_week_and_the_streak();
     r3_the_last_plus_one_finishes_the_day();
     r5_a_card_says_how_a_shared_routine_is_completed();
@@ -179,7 +179,8 @@ fn r4_r15_a_card_shows_today_the_week_and_the_streak() {
         list(trial).get_rows().row_count() == 2
             && (0..2).all(|index| {
                 let row = list(trial).get_rows().row_data(index).unwrap();
-                row.known && row.streak != "Seri"
+                // The plan and the streak are read on their own and may come later.
+                row.known && row.streak != "Seri" && !row.plan.is_empty()
             })
     });
     let water = list(&trial).get_rows().row_data(0).unwrap();

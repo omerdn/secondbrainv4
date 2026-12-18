@@ -1,10 +1,9 @@
 //! The detail of an object (T8.4.7, PRD `UX3`–`UX5`, `V10`) against a fake server.
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
-mod support;
-
 use std::rc::Rc;
 
+use crate::support::{Trial, start_signed_in};
 use client_core::route::Screen;
 use client_testing::ui;
 use client_ui::detail::{Detail, DetailNote};
@@ -12,7 +11,6 @@ use client_ui::sharing::Sharing;
 use serde_json::{Value, json};
 use slint::ComponentHandle;
 use slint::platform::Key;
-use support::{Trial, start_signed_in};
 use uuid::Uuid;
 
 const TASK: &str = "0198f0a0-0000-7000-8000-0000000000a1";
@@ -22,7 +20,9 @@ const ADA: &str = "0198f0a0-0000-7000-8000-000000000001";
 // other in one test, each with its own window and server.
 #[test]
 fn detail_panel() {
-    i_slint_backend_testing::init_integration_test_with_system_time();
+    if !crate::support::own_process() {
+        return;
+    }
     ux3_an_address_opens_the_panel_over_its_screen();
     ux3_unsaved_changes_are_asked_about_and_saved();
     who_may_not_edit_only_reads();

@@ -65,6 +65,37 @@ pub(crate) fn signed_in() -> Value {
 }
 
 /// Signed out and connected, on the sign-in page.
+/// Starts Slint's event loop for this test. It can be started once per process and all tests are
+/// one program, so the test runs again, alone, in a process of its own: there this returns true
+/// and the test goes on; here it returns false once that process has passed, and the test ends.
+#[allow(clippy::print_stdout, clippy::print_stderr)] // libtest shows it when the test fails.
+pub(crate) fn own_process() -> bool {
+    const ALONE: &str = "ROUTUNE_TEST_ALONE";
+    // libtest names a test's thread after the test.
+    let name = std::thread::current()
+        .name()
+        .expect("a test thread has the test's name")
+        .to_owned();
+    if std::env::var(ALONE).is_ok_and(|alone| alone == name) {
+        i_slint_backend_testing::init_integration_test_with_system_time();
+        return true;
+    }
+    let run = std::process::Command::new(std::env::current_exe().unwrap())
+        .args([name.as_str(), "--exact", "--test-threads=1", "--nocapture"])
+        .env(ALONE, &name)
+        .output()
+        .unwrap();
+    // Shown when the test fails, like any test's output.
+    print!("{}", String::from_utf8_lossy(&run.stdout));
+    eprint!("{}", String::from_utf8_lossy(&run.stderr));
+    assert!(run.status.success(), "{name} failed in its own process");
+    assert!(
+        String::from_utf8_lossy(&run.stdout).contains("test result: ok. 1 passed"),
+        "{name} did not run in its own process"
+    );
+    false
+}
+
 pub(crate) fn start() -> Rc<Trial> {
     let trial = start_with(Platform::MacOs, |_| {});
     trial.until(|trial| trial.link() == LinkState::Online);

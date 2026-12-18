@@ -2,16 +2,14 @@
 //! server.
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
-mod support;
-
 use std::rc::Rc;
 
+use crate::support::{Trial, start_signed_in};
 use client_core::route::Screen;
 use client_ui::detail::Detail;
 use client_ui::sharing::{Sharing, SharingNote, Warning};
 use serde_json::{Value, json};
 use slint::{ComponentHandle, Model, SharedString};
-use support::{Trial, start_signed_in};
 use uuid::Uuid;
 
 const TASK: &str = "0198f0a0-0000-7000-8000-0000000000a1";
@@ -26,7 +24,9 @@ const BOB: &str = "0198f0a0-0000-7000-8000-0000000000b3";
 // other in one test, each with its own window and server.
 #[test]
 fn sharing_window() {
-    i_slint_backend_testing::init_integration_test_with_system_time();
+    if !crate::support::own_process() {
+        return;
+    }
     v11_the_window_shows_members_links_activity_and_why();
     v7_inviting_warns_before_anyone_sees_more();
     v7_nothing_to_warn_about_runs_at_once();

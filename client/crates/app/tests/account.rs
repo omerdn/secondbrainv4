@@ -2,19 +2,19 @@
 //! refusals, the e-mail links and the legal texts.
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
-mod support;
-
+use crate::support::{signed_in, start};
 use client_app::account;
 use client_core::session::SessionState;
 use client_ui::account::AccountPage;
 use serde_json::json;
-use support::{signed_in, start};
 
 // The window's event loop belongs to one thread for the whole run, so the cases run one after the
 // other in one test, each with its own window and server.
 #[test]
 fn account_pages() {
-    i_slint_backend_testing::init_integration_test_with_system_time();
+    if !crate::support::own_process() {
+        return;
+    }
     a_sign_in_opens_the_app_and_signing_out_returns();
     a_refused_sign_in_does_not_say_whether_the_account_exists();
     hs5_new_texts_are_accepted_before_the_app_opens();
