@@ -126,7 +126,3 @@ version = "1.6.0"
 
 [dev-dependencies.uuid]
 version = "1.26"
-
-# PATCH(routune): a registry crate's warnings are not shown; a path dependency's are.
-[lints.rust]
-warnings = "allow"

@@ -1,3 +1,6 @@
+// PATCH(routune): a registry crate's warnings are capped; a path dependency's are not, even
+// under `RUSTFLAGS=-D warnings`. An attribute in the source wins over the command line.
+#![allow(warnings)]
 #![doc(
     html_logo_url = "https://raw.githubusercontent.com/y-crdt/y-crdt/main/logo-yrs.svg",
     html_favicon_url = "https://raw.githubusercontent.com/y-crdt/y-crdt/main/logo-yrs.svg"

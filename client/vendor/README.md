@@ -1,7 +1,7 @@
 # Patched dependencies
 
 Crates here replace their crates.io release through `[patch.crates-io]` in `client/Cargo.toml`.
-Each is the published source with a small fix marked `PATCH(routune)`. Drop the copy once a
+Each is the published source with a small fix marked `PATCH(routune)`, and `#![allow(warnings)]` in `lib.rs`: cargo hides a registry crate's warnings but not a path dependency's. Drop the copy once a
 release carries the fix.
 
 ## yrs 0.28.2

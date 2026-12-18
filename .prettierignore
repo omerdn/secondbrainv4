@@ -26,3 +26,6 @@ skills-lock.json
 
 # Design hand-off package (reference only, E7.8)
 design/
+
+# Patched copies of Rust crates; kept as published (client/vendor/README.md)
+client/vendor/
