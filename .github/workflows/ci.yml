@@ -156,6 +156,7 @@ jobs:
           cp infra/production/.env.example infra/production/.env
           docker compose -f infra/edge/compose.yaml config --quiet
           docker compose -f infra/production/compose.yaml config --quiet
+          sh -n infra/production/build.sh
           sh -n infra/production/deploy.sh
           sh -n infra/server/bootstrap.sh
 

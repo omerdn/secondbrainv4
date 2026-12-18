@@ -7,6 +7,9 @@
 FROM rust:1.100.0-slim-trixie AS build
 WORKDIR /src/server
 COPY server/ ./
+# The production host builds the image next to the running services (ADR-0037), so its build.sh
+# caps the parallel compiler jobs to keep memory free; unset means one job per core.
+ARG CARGO_BUILD_JOBS
 # Migrations are embedded at compile time (crates/db/build.rs), so the binary is self-contained.
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/src/server/target \

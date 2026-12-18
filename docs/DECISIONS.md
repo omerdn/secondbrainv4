@@ -326,7 +326,7 @@
     - `/opt/edge` (`infra/edge`): a shared Caddy, the only container listening on 80/443. It provides TLS (Let's Encrypt) and reads `sites/*.caddy` files.
     - Every application runs in its own Compose folder (`/opt/routune` = `infra/production`, later `/opt/n8n`…). It joins the external `edge` Docker network with a unique name and keeps its own database on its own internal network.
   - **Deploy:**
-    - Images are built in GitHub Actions and copied over SSH to the `deploy` user. No registry is used.
+    - Images are built in GitHub Actions and copied over SSH to the `deploy` user. No registry is used. *(Superseded by ADR-0037: the images are built on the server.)*
     - On the server `deploy.sh` loads the images, tags them `current`, starts the services with `--wait`, checks `/health` and keeps the last 3 versions for rollback.
     - Secrets are in `/opt/routune/.env` on the server. The deploy key and host information are in GitHub secrets.
   - **Server security** (`infra/server/bootstrap.sh`): SSH with keys only, ufw (22/80/443), fail2ban, automatic security updates.
@@ -724,3 +724,24 @@
   - Transitions are 170–240 ms and turned off with a single "reduce motion" flag. Slint respects the system setting in its own scrolling; passing it to our animations is T8.3's job.
 - **Open risk:** frames are dropped on Android while a finger is down. Since the same happens in a plain list and CPU per frame stays around 2.5 ms, the cause is frame timing, not drawing load. The first remedy I found (keeping an animation running while pressed) did not help. Whether it is specific to the emulator cannot be known without measuring on **a real phone**; if it happens there, it is reported upstream and the Android loop needs a patch.
 - **Constraint:** cards have a fixed height. Variable heights need a height table as in the editor.
+
+## ADR-0037 · Deploy: the images are built on the server
+**Status:** Accepted · 2026-12-18 (the owner's choice; changes the "Deploy" item of ADR-0021, T8.2.20)
+
+- **Context:**
+  - The server and web images were built in GitHub Actions and copied over SSH to the VDS. Copying them from GitHub's machines to Turkey took 25–40 minutes per deploy; building took a few minutes.
+  - Measured on 2026-12-18, the VDS downloads at 35–180 KB/s from most hosts abroad (GitHub, Fastly: crates.io and Debian, Hetzner, Google); only Cloudflare (npm included) is fast. The link, not GitHub, is the bottleneck, so what crosses it on every deploy has to be small.
+  - Since T8.2.19, a merge that touches only the new client deploys nothing, but server changes still waited that long.
+- **Decision:**
+  - `deploy.yml` copies only the small files (Compose, Caddy, scripts, the old client's OTA bundles) and runs `/opt/routune/build.sh <commit>` over SSH.
+  - `build.sh` fetches that commit of the public repository into `/opt/routune/src` (no credentials on the server), builds the images with Docker there and calls `deploy.sh`. Rollout, the health check, the `current` tag and keeping the last 3 versions are unchanged.
+  - Each image carries the commit it was built from (label `routune.commit`). If none of an image's inputs changed since that commit, `current` is tagged again instead of being rebuilt; in practice the frozen web is never rebuilt.
+  - The build cache (Cargo dependencies and target, layers) stays on the server and is capped at 15 GB.
+- **Consequences:**
+  - A deploy takes minutes instead of half an hour. The first build on the server, and the first after a Rust or Node base image change, is slow (it downloads over the slow link); the cache is filled once by hand before the switch.
+  - The old mobile app's OTA bundles are exported and copied only when the old client changed.
+  - The server spends CPU and memory on the Rust build for a few minutes per deploy (4 cores, 6 GB). The running containers keep serving during the build. The host has no swap, so the Rust build runs 2 compiler jobs (`BUILD_JOBS`) to leave memory to the services.
+  - If the repository becomes private, the server needs a read-only deploy key.
+- **Alternatives:**
+  - Building on the owner's Mac runner and uploading from there: the upload is fast, but the server is amd64 and the Mac arm64, so the images would be cross-built under emulation, and deploys would stop whenever the Mac is off.
+  - Pushing to a registry (GHCR) and pulling on the server: the download from GitHub's registry to Turkey has the same distance problem, and the server needs a token.

@@ -1,6 +1,6 @@
 # Deploys main to the production host (ADR-0021, T0.7.2). Every merge to main that changes what
-# runs there ships: images are built here, copied over SSH (no registry) and rolled out by
-# infra/production/deploy.sh. A merge that touches only the new client (`client/`), documents or
+# runs there ships: the host fetches the commit, builds the images and rolls them out
+# (infra/production/build.sh, deploy.sh; ADR-0037). Only small files go over SSH from here. A merge that touches only the new client (`client/`), documents or
 # spikes deploys nothing (T8.2.19); `workflow_dispatch` deploys main by hand.
 # Secrets: DEPLOY_HOST, DEPLOY_SSH_KEY (private key of the `deploy` user), DEPLOY_KNOWN_HOSTS.
 name: Deploy
@@ -42,44 +42,38 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
-
-      - uses: docker/setup-buildx-action@v3
-
-      - name: Build server image
-        uses: docker/build-push-action@v6
         with:
-          context: .
-          file: server/Dockerfile
-          tags: routune-server:${{ env.TAG }}
-          outputs: type=docker,dest=${{ runner.temp }}/server.tar
-          cache-from: type=gha,scope=server
-          cache-to: type=gha,scope=server,mode=max
+          fetch-depth: 0
 
-      - name: Build web image
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: infra/production/web.Dockerfile
-          build-args: EXPO_PUBLIC_API_URL=${{ env.API_URL }}
-          tags: routune-web:${{ env.TAG }}
-          outputs: type=docker,dest=${{ runner.temp }}/web.tar
-          cache-from: type=gha,scope=web
-          cache-to: type=gha,scope=web,mode=max
-
-      - name: Compress images
-        run: gzip -1 "$RUNNER_TEMP/server.tar" "$RUNNER_TEMP/web.tar"
+      # The host's network is slow to most of the internet (GitHub included), so the old mobile
+      # app's OTA bundles are exported and copied only when the old client changed.
+      - name: Old client changed
+        id: old
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ -n "$BEFORE" ] && git cat-file -e "$BEFORE^{commit}" 2> /dev/null \
+            && git diff --quiet "$BEFORE" "$GITHUB_SHA" -- apps packages design package.json \
+              pnpm-lock.yaml pnpm-workspace.yaml .nvmrc; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
 
       # Mobile OTA updates (T4.2.6, ADR-0023): the JS of this commit, keyed by the native
       # fingerprint (runtime version). Installed apps with exactly that runtime pick it up on
       # their next launch; apps built from other native code never see it.
-      - uses: pnpm/action-setup@v6
+      - if: steps.old.outputs.changed == 'true'
+        uses: pnpm/action-setup@v6
 
-      - uses: actions/setup-node@v7
+      - if: steps.old.outputs.changed == 'true'
+        uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: pnpm
 
       - name: Export OTA updates
+        if: steps.old.outputs.changed == 'true'
         working-directory: apps/client
         env:
           EXPO_PUBLIC_API_URL: ${{ env.API_URL }}
@@ -105,23 +99,30 @@ jobs:
           chmod 600 ~/.ssh/deploy_key
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
 
-      - name: Upload files and images
+      - name: Upload files
         env:
           HOST: ${{ secrets.DEPLOY_HOST }}
         run: |
           scp -i ~/.ssh/deploy_key infra/edge/compose.yaml infra/edge/Caddyfile "deploy@$HOST:/opt/edge/"
           scp -i ~/.ssh/deploy_key infra/postgres/init/* "deploy@$HOST:/opt/routune/postgres-init/"
-          scp -i ~/.ssh/deploy_key infra/production/compose.yaml infra/production/deploy.sh \
-            infra/production/site.caddy.template "deploy@$HOST:/opt/routune/"
-          scp -i ~/.ssh/deploy_key "$RUNNER_TEMP/server.tar.gz" "$RUNNER_TEMP/web.tar.gz" \
-            "deploy@$HOST:/opt/routune/images/"
+          scp -i ~/.ssh/deploy_key infra/production/compose.yaml infra/production/build.sh \
+            infra/production/deploy.sh infra/production/site.caddy.template "deploy@$HOST:/opt/routune/"
+
+      - name: Upload OTA updates
+        if: steps.old.outputs.changed == 'true'
+        env:
+          HOST: ${{ secrets.DEPLOY_HOST }}
+        run: |
           ssh -i ~/.ssh/deploy_key "deploy@$HOST" "mkdir -p /opt/routune/updates && tar -xzf - -C /opt/routune/updates" \
             < "$RUNNER_TEMP/updates.tar.gz"
 
-      - name: Roll out
+      # The first build on a new host is slow: it downloads the base images and every crate over
+      # the host's slow international link. Later builds fetch only the new commit and reuse the
+      # host's build cache.
+      - name: Build and roll out on the host
         env:
           HOST: ${{ secrets.DEPLOY_HOST }}
-        run: ssh -i ~/.ssh/deploy_key "deploy@$HOST" "sh /opt/routune/deploy.sh $TAG"
+        run: ssh -o ServerAliveInterval=30 -i ~/.ssh/deploy_key "deploy@$HOST" "sh /opt/routune/build.sh $TAG"
 
       - name: Public health check
         run: curl -fsS --retry 5 --retry-delay 5 --retry-all-errors "$API_URL/health"

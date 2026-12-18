@@ -50,7 +50,7 @@ This file is read automatically in every Claude session and must be enough on it
 - Collect non-blocking questions and ask them in the end-of-phase report; if blocking, stop and bring the options with your recommendation.
 - If the token limit or context is about to run out, stop at a safe point; write the half-finished branch, PR, step and how to continue in 5–10 lines. The owner gives this note to the next session. If you learned a lasting trap, add it to the related README or to memory without bloating CLAUDE.md.
 
-## Production and deployment (ADR-0021, ADR-0022, ADR-0023, ADR-0032)
+## Production and deployment (ADR-0021, ADR-0022, ADR-0023, ADR-0032, ADR-0037)
 - **No releases:** the new client's first packages come out in T8.9.3; until then no platform release is published. Work labelled `zamanlama:en-son` is left to the end. No work that needs a paid Apple Developer account is done; there is no store release and no code signing (ADR-0026).
 - **Single environment:** there is no staging. Every merge to `main` that changes the server, `infra/` or the frozen web goes out with `deploy.yml` to https://api.routune.dev (and, until T8.9.5, the frozen web to https://app.routune.dev). So migrations are written backward compatible (expand → migrate → contract). The server is a VDS in Turkey (`81.17.192.93`, Debian 13). The shared edge Caddy is in `/opt/edge`, the app in `/opt/routune`. Details: [infra/production/README.md](infra/production/README.md).
 - **Server access:** with the deploy user, `ssh -i ~/.ssh/routune_deploy deploy@81.17.192.93`. Root access uses the owner's passphrase-protected key, only after the owner runs `ssh-add`. Secrets are in `/opt/routune/.env` on the server; they do not go into the repository.
