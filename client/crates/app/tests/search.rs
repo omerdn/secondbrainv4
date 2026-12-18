@@ -1,10 +1,9 @@
 //! Search, the command palette and the shortcuts (T8.4.9, PRD `AR1`, `AR2`) against a fake server.
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
-mod support;
-
 use std::rc::Rc;
 
+use crate::support::{Trial, sign_in, start_signed_in, start_with};
 use client_core::api::Platform;
 use client_core::preferences::Theme;
 use client_core::route::{Route, Screen};
@@ -13,7 +12,6 @@ use client_ui::search::{Search, SearchState};
 use serde_json::json;
 use slint::platform::{Key, WindowEvent};
 use slint::{ComponentHandle, Model, SharedString};
-use support::{Trial, sign_in, start_signed_in, start_with};
 use uuid::Uuid;
 
 const BOOK: &str = "0198f0a0-0000-7000-8000-0000000000a1";
@@ -27,7 +25,9 @@ const TEAM: &str = "0198f0a0-0000-7000-8000-0000000000c1";
 // other in one test, each with its own window and server.
 #[test]
 fn search() {
-    i_slint_backend_testing::init_integration_test_with_system_time();
+    if !crate::support::own_process() {
+        return;
+    }
     command_k_opens_the_palette_with_the_keys_of_this_system();
     ar1_results_show_their_kind_and_open_with_the_keyboard();
     a_greater_than_sign_runs_commands_only();

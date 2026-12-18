@@ -2,18 +2,16 @@
 //! 17 December 2026, 09:00 in Istanbul: a Thursday.
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
-mod support;
-
 use std::collections::{BTreeSet, HashSet};
 use std::rc::Rc;
 use std::sync::Arc;
 
+use crate::support::{Trial, sign_in, start};
 use client_core::route::Screen;
 use client_core::tags::Filter;
 use client_ui::calendar::{CalendarDayRow, CalendarPage};
 use serde_json::{Value, json};
 use slint::{ComponentHandle, Model};
-use support::{Trial, sign_in, start};
 use uuid::Uuid;
 
 const ADA: &str = "0198f0a0-0000-7000-8000-000000000001";
@@ -32,7 +30,9 @@ const TODAY: &str = "GET /calendar?from=2026-12-17&to=2026-12-17";
 // other in one test, each with its own window and server.
 #[test]
 fn calendar() {
-    i_slint_backend_testing::init_integration_test_with_system_time();
+    if !crate::support::own_process() {
+        return;
+    }
     c1_the_month_puts_each_thing_on_its_day();
     e6_the_tag_filter_narrows_the_days();
     c1_a_day_lists_everything_and_opens_it();

@@ -2,15 +2,13 @@
 //! against a fake server.
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
-mod support;
-
 use std::rc::Rc;
 
+use crate::support::{Trial, sign_in, start};
 use client_core::route::Screen;
 use client_ui::trackers::{NewTracker, TrackerDetail, Trackers};
 use serde_json::{Value, json};
 use slint::{ComponentHandle, Model};
-use support::{Trial, sign_in, start};
 use uuid::Uuid;
 
 const ADA: &str = "0198f0a0-0000-7000-8000-000000000001";
@@ -25,7 +23,9 @@ const THEIRS: &str = "0198f0a0-0000-7000-8000-0000000000d2";
 // other in one test, each with its own window and server.
 #[test]
 fn trackers() {
-    i_slint_backend_testing::init_integration_test_with_system_time();
+    if !crate::support::own_process() {
+        return;
+    }
     k5_with_none_yet_the_presets_invite_the_first();
     k1_k2_cards_show_the_period_and_what_is_left();
     k5_t1_a_tracker_is_created_like_a_sentence();

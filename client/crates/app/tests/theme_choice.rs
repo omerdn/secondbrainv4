@@ -13,7 +13,9 @@ use slint::ComponentHandle;
 
 #[test]
 fn a_choice_is_shown_at_once() {
-    i_slint_backend_testing::init_integration_test_with_system_time();
+    if !crate::support::own_process() {
+        return;
+    }
     let window = client_app::window(Locale::default()).unwrap();
     let preferences = DevicePreferences::load(None);
     let switch = ThemeSwitch::new(&window, preferences.clone(), Arc::new(SystemClock));

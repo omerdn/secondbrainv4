@@ -6,6 +6,8 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
+# All tests are one program (`tests/main.rs`); linking Slint once per file took most of CI.
+autotests = false
 
 [lints]
 workspace = true
@@ -18,6 +20,10 @@ crate-type = ["cdylib", "rlib"]
 [[bin]]
 name = "routune"
 path = "src/main.rs"
+
+[[test]]
+name = "app"
+path = "tests/main.rs"
 
 [build-dependencies]
 serde_json.workspace = true

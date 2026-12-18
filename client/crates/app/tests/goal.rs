@@ -2,15 +2,13 @@
 //! `D1`–`D11`, `V7`, `V9`), against a fake server.
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
-mod support;
-
 use std::rc::Rc;
 
+use crate::support::{Trial, sign_in, start};
 use client_core::route::Screen;
 use client_ui::goals::{Day, GoalDetail, GoalPace, Goals, NewGoal};
 use serde_json::{Value, json};
 use slint::{ComponentHandle, Model};
-use support::{Trial, sign_in, start};
 use uuid::Uuid;
 
 const ADA: &str = "0198f0a0-0000-7000-8000-000000000001";
@@ -31,7 +29,9 @@ const TODAY: &str = "2026-12-17";
 // other in one test, each with its own window and server.
 #[test]
 fn goals() {
-    i_slint_backend_testing::init_integration_test_with_system_time();
+    if !crate::support::own_process() {
+        return;
+    }
     d4_d11_cards_show_both_indicators_on_their_tabs();
     d6_every_linked_object_shows_its_own_part();
     d11_a_goal_is_completed_by_hand_and_opened_again();

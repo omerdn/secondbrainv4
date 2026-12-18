@@ -100,7 +100,9 @@ fn account(locale: &str) -> CurrentUser {
 
 #[test]
 fn the_language_changes_while_the_window_is_open() {
-    i_slint_backend_testing::init_integration_test_with_system_time();
+    if !crate::support::own_process() {
+        return;
+    }
     let localization = Localization::new(&["tr-TR".to_owned()]);
     let window = client_app::window(localization.current()).unwrap();
     client_app::follow(&window, &localization).unwrap();

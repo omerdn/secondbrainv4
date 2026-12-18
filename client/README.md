@@ -192,9 +192,11 @@ fn saving_shows_the_new_title() {
 ```
 
 - Elements are found by their accessibility label; a button that cannot be found is missing for the screen reader too (`UX1`).
-- If a screen changed on purpose, renew the references with `UPDATE_SCREENSHOTS=1 cargo test -p client-app --test screens`, look at the pictures and commit them. When there is a difference, the new picture and a map of the difference are written to `target/screenshots`; in CI they can be downloaded as "screenshots".
+- If a screen changed on purpose, renew the references with `UPDATE_SCREENSHOTS=1 cargo test -p client-app --test app screens::`, look at the pictures and commit them. When there is a difference, the new picture and a map of the difference are written to `target/screenshots`; in CI they can be downloaded as "screenshots".
 - References are made on macOS. Letter edges are smoothed slightly differently in every macOS version; the comparison accepts a small difference in at most 1% of edge pixels and no other difference. Changing things such as the version or the date are fixed in tests.
-- For code that needs an event loop (`slint::spawn_local`), `crates/app/tests/texts.rs` is the example; such a file can hold only one test.
+- `client-app`'s tests are one program (`crates/app/tests/main.rs`, T8.2.17): each file is a module, and Slint and the app are linked once instead of once per file. A new file is added there as `mod name;`. Run one with `cargo test -p client-app --test app session::`.
+- For code that needs an event loop (`slint::spawn_local`), `crates/app/tests/texts.rs` is the example. Slint's event loop starts once per process, so such a test begins with `if !support::own_process() { return; }`: it runs again alone in a process of its own, and its output is shown when it fails. Keep its cases in one test.
+- Data the screen reads separately (titles, names, plans) and requests that leave after the screen has changed come a moment later. Wait for them with `trial.until` instead of asserting at once; a slow CI machine finds every such gap.
 
 ## Local checks
 

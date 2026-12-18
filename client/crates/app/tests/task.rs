@@ -2,15 +2,13 @@
 //! server.
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
-mod support;
-
 use std::rc::Rc;
 
+use crate::support::{Trial, start_signed_in};
 use client_core::route::Screen;
 use client_ui::tasks::{NewTask, TaskDetail};
 use serde_json::{Value, json};
 use slint::{ComponentHandle, Model};
-use support::{Trial, start_signed_in};
 use uuid::Uuid;
 
 const TASK: &str = "0198f0a0-0000-7000-8000-0000000000a1";
@@ -24,7 +22,9 @@ const ZEYNEP: &str = "0198f0a0-0000-7000-8000-000000000002";
 // other in one test, each with its own window and server.
 #[test]
 fn tasks() {
-    i_slint_backend_testing::init_integration_test_with_system_time();
+    if !crate::support::own_process() {
+        return;
+    }
     g2_a_task_is_not_created_without_a_title_or_a_step();
     d12_v7_a_goal_with_others_is_linked_only_after_the_warning();
     a_goal_nobody_new_would_see_is_linked_without_a_question();
