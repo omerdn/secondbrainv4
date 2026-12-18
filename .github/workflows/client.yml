@@ -60,9 +60,10 @@ jobs:
     if: needs.changes.outputs.client == 'true' && github.event_name != 'push'
     # macOS: a platform the client supports, unlike Linux. The tests build the application for it.
     # Both macOS jobs run on the owner's Mac (T8.2.18): GitHub's macOS machines queued for up to 15
-    # minutes and took about 20 more. A pull request from someone else's fork never runs there: it
+    # minutes and took about 20 more. Each has a runner of its own there (T8.2.21), so they run at
+    # the same time and each build folder stays warm; only the `checks` runner can use the Keychain. A pull request from someone else's fork never runs there: it
     # gets GitHub's machine, and an outside contributor's run waits for the owner's approval.
-    runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'macos-latest' || fromJSON('["self-hosted", "routune-mac"]') }}
+    runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'macos-latest' || fromJSON('["self-hosted", "routune-mac-checks"]') }}
     timeout-minutes: 30
     env:
       # Line numbers are enough for a panic; full debug information made every link slower.
@@ -167,7 +168,7 @@ jobs:
     needs: changes
     # Not after a merge, as `checks`.
     if: needs.changes.outputs.client == 'true' && github.event_name != 'push'
-    runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'macos-latest' || fromJSON('["self-hosted", "routune-mac"]') }}
+    runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'macos-latest' || fromJSON('["self-hosted", "routune-mac-ios"]') }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
