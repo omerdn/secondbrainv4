@@ -1591,6 +1591,7 @@
     "focus": {
       "open": "Odak modu",
       "title": "Odak modu",
+      "close": "Odak modundan çık",
       "minimise": "Pencereyi küçült, oturum sürsün",
       "on": "Üzerinde çalıştığın",
       "left": "kaldı · {{mode}}",

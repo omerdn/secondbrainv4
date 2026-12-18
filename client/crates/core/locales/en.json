@@ -1591,6 +1591,7 @@
     "focus": {
       "open": "Focus mode",
       "title": "Focus mode",
+      "close": "Leave focus mode",
       "minimise": "Minimise; the session keeps going",
       "on": "Working on",
       "left": "left · {{mode}}",

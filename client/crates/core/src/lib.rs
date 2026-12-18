@@ -25,6 +25,7 @@ pub mod task;
 pub mod theme;
 pub mod tracker;
 pub mod version;
+pub mod work;
 
 /// Requests, responses and `/ws` messages, shared with the server. Other crates reach them here.
 pub use contracts;

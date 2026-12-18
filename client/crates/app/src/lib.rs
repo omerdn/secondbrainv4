@@ -13,6 +13,7 @@ mod motion;
 pub mod navigation;
 pub mod routines;
 pub mod search;
+pub mod sessions;
 pub mod settings;
 pub mod sharing;
 pub mod status;
@@ -135,6 +136,13 @@ fn open(folders: Option<Folders>) -> Result<(), slint::PlatformError> {
         &navigator,
         &signing,
         filter.clone(),
+        Arc::new(SystemClock),
+    );
+    let _sessions = sessions::start(
+        &window,
+        &signing,
+        runtime.handle(),
+        toasts.clone(),
         Arc::new(SystemClock),
     );
     let _tasks = tasks::start(

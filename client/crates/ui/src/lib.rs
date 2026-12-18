@@ -91,6 +91,13 @@ pub mod calendar {
     pub use crate::generated::{CalendarDayRow, CalendarEntryRow, CalendarPage, TabItem};
 }
 
+pub mod sessions {
+    pub use crate::generated::{
+        Bar, Choice, SessionItemRow, SessionLogRow, SessionPage, SessionPastRow, SessionPickRow,
+        SessionPresetRow, TabItem,
+    };
+}
+
 pub mod trackers {
     pub use crate::generated::{
         Bar, Choice, Day, NewTracker, TrackerCardRow, TrackerDetail, TrackerEntryRow,
