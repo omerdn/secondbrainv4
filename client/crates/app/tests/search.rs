@@ -234,7 +234,12 @@ fn e6_tags_are_suggested_and_join_the_filter() {
         );
     });
     sign_in(&trial);
-    trial.until(|trial| strip(trial).get_rows().row_count() == 3);
+    // The tags and their team are known before anything is typed: suggestions are worked out
+    // as the text changes.
+    trial.until(|trial| {
+        let rows = strip(trial).get_rows();
+        rows.row_count() == 3 && rows.iter().any(|row| row.team_name == "Ev halkı")
+    });
 
     // Matching tags come above the results, with their team.
     with_command(&trial, "k");
