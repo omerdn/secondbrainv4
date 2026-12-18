@@ -11,7 +11,8 @@ publish.workspace = true
 workspace = true
 
 [features]
-# Test helper (`db::testing`): Postgres via testcontainers, one isolated schema per test.
+# Test helper (`db::testing`): Postgres via testcontainers, one database per test copied from a
+# migrated template.
 # Enable from other crates' dev-dependencies: `db = { path = "../db", features = ["testing"] }`.
 testing = ["dep:testcontainers"]
 
