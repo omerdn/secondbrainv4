@@ -1,11 +1,27 @@
-# Deploys main to the production host (ADR-0021, T0.7.2). Every merge to main ships: images
-# are built here, copied over SSH (no registry) and rolled out by infra/production/deploy.sh.
+# Deploys main to the production host (ADR-0021, T0.7.2). Every merge to main that changes what
+# runs there ships: images are built here, copied over SSH (no registry) and rolled out by
+# infra/production/deploy.sh. A merge that touches only the new client (`client/`), documents or
+# spikes deploys nothing (T8.2.19); `workflow_dispatch` deploys main by hand.
 # Secrets: DEPLOY_HOST, DEPLOY_SSH_KEY (private key of the `deploy` user), DEPLOY_KNOWN_HOSTS.
 name: Deploy
 
 on:
   push:
     branches: [main]
+    # What the server and the frozen web are built from, and what this job copies over.
+    paths:
+      - "server/**"
+      - "infra/**"
+      - "apps/**"
+      - "packages/**"
+      - "design/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - ".nvmrc"
+      - "turbo.json"
+      - ".dockerignore"
+      - ".github/workflows/deploy.yml"
   workflow_dispatch:
 
 concurrency:

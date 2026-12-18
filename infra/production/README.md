@@ -20,7 +20,7 @@ Domains: `app.routune.dev` (web) and `api.routune.dev` (API and `/ws`). They are
 
 ## Deploy (automatic)
 
-`.github/workflows/deploy.yml` does this on every push to `main`:
+`.github/workflows/deploy.yml` does this on every push to `main` that changes the server, `infra/`, the frozen web (`apps/`, `packages/`, `design/`, pnpm files) or the workflow itself; a push touching only the new client, documents or spikes deploys nothing (T8.2.19). `workflow_dispatch` deploys `main` by hand:
 
 1. Builds both images in GitHub Actions. No registry is used.
 2. Copies the images and the `infra/edge`, `infra/production` files over SSH to the `deploy` user.
