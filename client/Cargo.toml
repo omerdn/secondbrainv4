@@ -36,6 +36,8 @@ expect_used = "warn"
 # The one server crate the client may use (T8.2.2).
 contracts = { path = "../server/crates/contracts" }
 client-core = { path = "crates/core" }
+# Tracker amounts are exact decimals (`T1`, `K1`); the same release as `contracts`.
+rust_decimal = { version = "1.43.0", default-features = false, features = ["std", "serde-with-str"] }
 client-platform = { path = "crates/platform" }
 client-testing = { path = "crates/testing" }
 client-ui = { path = "crates/ui" }
@@ -47,6 +49,7 @@ feature-tags = { path = "crates/features/tags" }
 feature-tasks = { path = "crates/features/tasks" }
 feature-routines = { path = "crates/features/routines" }
 feature-goals = { path = "crates/features/goals" }
+feature-trackers = { path = "crates/features/trackers" }
 # Pinned: the generated code, the compiler and the runtime must be the same release. Renderers and
 # window backends are chosen per platform in `app`.
 slint = { version = "=1.19.1", default-features = false, features = ["std", "compat-1-2"] }

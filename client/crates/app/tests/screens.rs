@@ -964,3 +964,223 @@ fn the_new_goal_window_looks_as_agreed() {
     ])));
     ui::assert_screenshots(&window, env!("CARGO_MANIFEST_DIR"), "new-goal");
 }
+
+/// `K1`, `K2`: the Takipler screen, a budget past its limit and a book on its way (T8.5.7).
+#[test]
+fn the_trackers_screen_looks_as_agreed() {
+    use client_ui::shell::Navigation;
+    use client_ui::trackers::{TrackerCardRow, Trackers};
+    use slint::{ComponentHandle, ModelRc, VecModel};
+
+    ui::start();
+    let window = client_app::window(Locale::default()).unwrap();
+    let trackers = window.global::<Trackers<'_>>();
+    trackers.set_any(true);
+    trackers.set_rows(ModelRc::new(VecModel::from(vec![
+        TrackerCardRow {
+            index: 0,
+            title: "Aylık bütçe".into(),
+            preset: 1,
+            sentence: "Her ay en fazla 1000 TL".into(),
+            measured: true,
+            status: "1050,25 TL / 1000 TL kullanıldı".into(),
+            share: 1.0,
+            over: true,
+            note: "Sınır 50,25 TL aşıldı".into(),
+            ..TrackerCardRow::default()
+        },
+        TrackerCardRow {
+            index: 1,
+            title: "Kitap okuma".into(),
+            preset: 0,
+            sentence: "Her hafta en az 20 sayfa".into(),
+            measured: true,
+            status: "12,5 sayfa / 20 sayfa".into(),
+            share: 0.625,
+            ..TrackerCardRow::default()
+        },
+        TrackerCardRow {
+            index: 2,
+            title: "Spor".into(),
+            preset: 2,
+            sentence: "Her hafta en az 3 kez".into(),
+            ..TrackerCardRow::default()
+        },
+    ])));
+    window
+        .global::<Navigation<'_>>()
+        .set_screen("trackers".into());
+    ui::assert_screenshots(&window, env!("CARGO_MANIFEST_DIR"), "trackers");
+}
+
+/// `K5`: with no tracker yet, the presets invite the first one.
+#[test]
+fn the_tracker_presets_look_as_agreed() {
+    use client_ui::shell::Navigation;
+    use client_ui::trackers::{TrackerPreset, Trackers};
+    use slint::{ComponentHandle, ModelRc, VecModel};
+
+    ui::start();
+    let window = client_app::window(Locale::default()).unwrap();
+    let preset = |name: &str, hint: &str| TrackerPreset {
+        name: name.into(),
+        hint: hint.into(),
+    };
+    window
+        .global::<Trackers<'_>>()
+        .set_presets(ModelRc::new(VecModel::from(vec![
+            preset(
+                "Biriktir",
+                "Kayıtlar toplanır: okunan sayfa, çalışılan dakika, atılan adım.",
+            ),
+            preset(
+                "Sınırda kal",
+                "Kayıtlar toplanır ve bir sınırın altında kalırsın: bütçe, kalori.",
+            ),
+            preset(
+                "Kaç kez yaptım",
+                "Her kayıt bir kez sayılır: spora gittiğin günler, içtiğin bardaklar.",
+            ),
+            preset(
+                "Son değeri izle",
+                "En son yazdığın değer önemlidir: kilo, bakiye.",
+            ),
+            preset(
+                "En iyi değerim",
+                "Dönemdeki en yüksek değerin önemlidir: koşu mesafesi, kaldırılan ağırlık.",
+            ),
+        ])));
+    window
+        .global::<Navigation<'_>>()
+        .set_screen("trackers".into());
+    ui::assert_screenshots(&window, env!("CARGO_MANIFEST_DIR"), "tracker-presets");
+}
+
+/// `K5`: the new tracker form, read like a sentence.
+#[test]
+fn the_new_tracker_window_looks_as_agreed() {
+    use client_ui::shell::Navigation;
+    use client_ui::trackers::{Choice, NewTracker};
+    use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
+
+    ui::start();
+    let window = client_app::window(Locale::default()).unwrap();
+    window
+        .global::<Navigation<'_>>()
+        .set_screen("trackers".into());
+    let _ = window.window().take_snapshot();
+    ui::advance(std::time::Duration::from_secs(1));
+    let form = window.global::<NewTracker<'_>>();
+    form.set_open(true);
+    let names: Vec<SharedString> = [
+        "Biriktir",
+        "Sınırda kal",
+        "Kaç kez yaptım",
+        "Son değeri izle",
+        "En iyi değerim",
+    ]
+    .into_iter()
+    .map(SharedString::from)
+    .collect();
+    form.set_presets(ModelRc::new(VecModel::from(names)));
+    form.set_preset(2);
+    form.set_preset_hint(
+        "Her kayıt bir kez sayılır: spora gittiğin günler, içtiğin bardaklar.".into(),
+    );
+    let choice = |text: &str| Choice {
+        text: text.into(),
+        ..Choice::default()
+    };
+    form.set_periods(ModelRc::new(VecModel::from(vec![
+        choice("Her gün"),
+        choice("Her hafta"),
+        choice("Her ay"),
+        choice("Toplamda"),
+        choice("Belirli tarihler arasında"),
+    ])));
+    form.set_period(1);
+    form.set_title("Spor".into());
+    form.set_target("3".into());
+    form.set_unit("kez".into());
+    form.set_compare("en az".into());
+    form.set_sentence("Her hafta en az 3 kez".into());
+    ui::assert_screenshots(&window, env!("CARGO_MANIFEST_DIR"), "new-tracker");
+}
+
+/// `K2`–`K4`: a tracker's period, a new entry, its last 14 days and its entries.
+#[test]
+fn a_tracker_detail_looks_as_agreed() {
+    use client_ui::detail::Detail;
+    use client_ui::shell::Navigation;
+    use client_ui::trackers::{Bar, TrackerDetail, TrackerEntryRow};
+    use slint::{ComponentHandle, ModelRc, VecModel};
+
+    ui::start();
+    let window = client_app::window(Locale::default()).unwrap();
+    let detail = window.global::<Detail<'_>>();
+    detail.set_kind("tracker".into());
+    detail.set_heading("Aylık bütçe".into());
+    detail.set_title("Aylık bütçe".into());
+    detail.set_editable(true);
+    let part = window.global::<TrackerDetail<'_>>();
+    part.set_shown(true);
+    part.set_editable(true);
+    part.set_deletable(true);
+    part.set_measured(true);
+    part.set_period("01.12.2026 – 31.12.2026".into());
+    part.set_status("750 TL / 1000 TL kullanıldı".into());
+    part.set_share(0.75);
+    part.set_note("Kalan: 250 TL".into());
+    part.set_value_label("Değer (TL)".into());
+    part.set_charted(true);
+    let heights = [
+        None,
+        Some(0.4),
+        Some(0.2),
+        None,
+        Some(0.9),
+        Some(0.5),
+        None,
+        Some(0.3),
+        Some(1.0),
+        None,
+        Some(0.6),
+        Some(0.1),
+        None,
+        Some(0.7),
+    ];
+    let bars: Vec<Bar> = heights
+        .iter()
+        .enumerate()
+        .map(|(index, share)| Bar {
+            given: share.is_some(),
+            share: share.unwrap_or_default(),
+            name: match index {
+                0 => "4".into(),
+                13 => "17".into(),
+                _ => "".into(),
+            },
+            label: "".into(),
+            strong: index == 13,
+        })
+        .collect();
+    part.set_bars(ModelRc::new(VecModel::from(bars)));
+    part.set_entries(ModelRc::new(VecModel::from(vec![
+        TrackerEntryRow {
+            day: "17.12.2026".into(),
+            note: "Market".into(),
+            amount: "112,35 TL".into(),
+            deletable: true,
+        },
+        TrackerEntryRow {
+            day: "15.12.2026".into(),
+            note: "".into(),
+            amount: "40 TL".into(),
+            deletable: false,
+        },
+    ])));
+    window
+        .global::<Navigation<'_>>()
+        .set_detail("0198f0a0-0000-7000-8000-0000000000c1".into());
+    ui::assert_screenshots(&window, env!("CARGO_MANIFEST_DIR"), "tracker-detail");
+}

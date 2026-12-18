@@ -1,0 +1,351 @@
+// A tracker's part of the detail panel (T8.5.7, PRD `K1`–`K4`, `T2`, `T3`): this period's value
+// against the target with what is left of a limit, a new entry with an optional note, the last 14
+// days as bars and the latest entries. An entry is deleted by whoever entered it or the tracker's
+// owner; the owner moves the tracker to the trash. Each deletion asks once more beside its button.
+// `feature-trackers` fills `TrackerDetail`; every amount is a decimal text.
+
+import { Button, ButtonKind, ButtonSize, IconButton } from "../../components/button.slint";
+import { Card } from "../../components/card.slint";
+import { Bar, BarChart, ProgressBar } from "../../components/charts.slint";
+import { TextField } from "../../components/text-field.slint";
+import { AppText, TextStep, TextTone } from "../../components/text.slint";
+import { Icons } from "../../icons.slint";
+import { Texts } from "../../texts.slint";
+import { Theme } from "theme.slint";
+
+// An entry under the chart.
+export struct TrackerEntryRow {
+    // "17.12.2026".
+    day: string,
+    note: string,
+    // "12,5 sayfa".
+    amount: string,
+    deletable: bool,
+}
+
+export global TrackerDetail {
+    in property <bool> shown;
+    // A new entry may be written.
+    in property <bool> editable;
+    // The tracker may go to the trash (`K4`).
+    in property <bool> deletable;
+
+    // This period (`K2`).
+    in property <bool> measured;
+    in property <bool> unmeasured;
+    // "01.12.2026 – 31.12.2026", or "Toplam".
+    in property <string> period;
+    in property <string> status;
+    in property <float> share;
+    in property <bool> over;
+    in property <string> note;
+
+    // A new entry (`K1`, `T2`).
+    in-out property <string> value;
+    in-out property <string> entry-note;
+    // "Değer (sayfa)".
+    in property <string> value-label;
+    in property <string> value-error;
+    in property <bool> adding;
+    in property <bool> add-failed;
+
+    // The last 14 days (`K3`).
+    in property <[Bar]> bars;
+    in property <string> chart-label;
+    in property <bool> charted;
+    in property <bool> chart-failed;
+    in property <[TrackerEntryRow]> entries;
+    // The entry whose deletion waits for its second press, or -1.
+    in-out property <int> confirming: -1;
+    in property <bool> removing;
+    in property <string> remove-problem;
+
+    // The tracker to the trash, after a second press.
+    in-out property <bool> trashing;
+    in property <bool> trash-busy;
+    in property <string> trash-problem;
+
+    callback entry-edited(value: string, note: string);
+    callback add();
+    callback remove(index: int);
+    callback trash();
+    callback retry();
+}
+
+component Heading inherits AppText {
+    step: TextStep.small;
+    font-weight: 600;
+}
+
+component EntryLine inherits VerticalLayout {
+    in property <TrackerEntryRow> entry;
+    in property <int> index;
+
+    spacing: Theme.space-1;
+
+    Rectangle {
+        height: 1px;
+        background: Theme.divider;
+    }
+
+    HorizontalLayout {
+        spacing: Theme.space-2;
+
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+
+            AppText {
+                text: root.entry.day;
+                step: TextStep.meta;
+                tone: TextTone.muted;
+            }
+
+            if root.entry.note != "": AppText {
+                text: root.entry.note;
+                step: TextStep.small;
+                wrap: word-wrap;
+            }
+        }
+
+        AppText {
+            text: root.entry.amount;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+
+        if root.entry.deletable && TrackerDetail.confirming != root.index: VerticalLayout {
+            alignment: center;
+
+            IconButton {
+                icon: Icons.delete;
+                danger: true;
+                label: Texts.t("trackers.deleteEntry") + ": " + root.entry.day + " " + root.entry.amount;
+                clicked => {
+                    TrackerDetail.confirming = root.index;
+                }
+            }
+        }
+    }
+
+    if root.entry.deletable && TrackerDetail.confirming == root.index: HorizontalLayout {
+        alignment: end;
+        spacing: Theme.space-2;
+
+        Button {
+            text: Texts.t("trackers.confirmDeleteEntry");
+            kind: ButtonKind.danger;
+            size: ButtonSize.small;
+            loading: TrackerDetail.removing;
+            clicked => {
+                TrackerDetail.remove(root.index);
+            }
+        }
+
+        Button {
+            text: Texts.t("trackers.cancel");
+            kind: ButtonKind.quiet;
+            size: ButtonSize.small;
+            clicked => {
+                TrackerDetail.confirming = -1;
+            }
+        }
+    }
+}
+
+export component TrackerPart inherits VerticalLayout {
+    spacing: Theme.space-4;
+
+    Card {
+        VerticalLayout {
+            spacing: Theme.space-2;
+
+            if !TrackerDetail.measured: AppText {
+                text: TrackerDetail.unmeasured ? Texts.t("trackers.page.summaryFailed") : Texts.t("common.loading");
+                tone: TrackerDetail.unmeasured ? TextTone.danger : TextTone.muted;
+                wrap: word-wrap;
+            }
+
+            if TrackerDetail.unmeasured: HorizontalLayout {
+                alignment: start;
+
+                Button {
+                    text: Texts.t("items.detail.retry");
+                    kind: ButtonKind.secondary;
+                    size: ButtonSize.small;
+                    icon: Icons.retry;
+                    clicked => {
+                        TrackerDetail.retry();
+                    }
+                }
+            }
+
+            if TrackerDetail.measured: AppText {
+                text: TrackerDetail.period;
+                step: TextStep.meta;
+                tone: TextTone.muted;
+            }
+
+            if TrackerDetail.measured: AppText {
+                text: TrackerDetail.status;
+                step: TextStep.section;
+                wrap: word-wrap;
+            }
+
+            if TrackerDetail.measured: ProgressBar {
+                value: TrackerDetail.share;
+                label: Texts.t("trackers.summary");
+                value-text: TrackerDetail.status;
+                tint: TrackerDetail.over ? Theme.danger : Theme.primary;
+                track: Theme.border;
+            }
+
+            if TrackerDetail.measured && TrackerDetail.note != "": AppText {
+                text: TrackerDetail.note;
+                tone: TrackerDetail.over ? TextTone.danger : TextTone.muted;
+                wrap: word-wrap;
+            }
+        }
+    }
+
+    if TrackerDetail.editable: Card {
+        VerticalLayout {
+            spacing: Theme.space-3;
+
+            Heading {
+                text: Texts.t("trackers.addEntry");
+            }
+
+            TextField {
+                label: TrackerDetail.value-label;
+                input-type: decimal;
+                text <=> TrackerDetail.value;
+                error: TrackerDetail.value-error;
+                edited(text) => {
+                    TrackerDetail.entry-edited(text, TrackerDetail.entry-note);
+                }
+                accepted => {
+                    TrackerDetail.add();
+                }
+            }
+
+            TextField {
+                label: Texts.t("trackers.fields.note");
+                text <=> TrackerDetail.entry-note;
+                edited(text) => {
+                    TrackerDetail.entry-edited(TrackerDetail.value, text);
+                }
+            }
+
+            if TrackerDetail.add-failed: AppText {
+                text: Texts.t("trackers.saveFailed");
+                tone: TextTone.danger;
+                wrap: word-wrap;
+                accessible-role: text;
+            }
+
+            HorizontalLayout {
+                alignment: start;
+
+                Button {
+                    text: Texts.t("trackers.saveEntry");
+                    loading: TrackerDetail.adding;
+                    clicked => {
+                        TrackerDetail.add();
+                    }
+                }
+            }
+        }
+    }
+
+    Card {
+        VerticalLayout {
+            spacing: Theme.space-3;
+
+            Heading {
+                text: Texts.t("trackers.history");
+            }
+
+            if TrackerDetail.charted: BarChart {
+                label: TrackerDetail.chart-label;
+                bars: TrackerDetail.bars;
+            }
+
+            if !TrackerDetail.charted: AppText {
+                text: TrackerDetail.chart-failed ? Texts.t("trackers.loadFailed") : Texts.t("common.loading");
+                tone: TrackerDetail.chart-failed ? TextTone.danger : TextTone.muted;
+            }
+
+            if TrackerDetail.charted && TrackerDetail.entries.length == 0: AppText {
+                text: Texts.t("trackers.noHistory");
+                tone: TextTone.muted;
+                wrap: word-wrap;
+            }
+
+            for entry[index] in TrackerDetail.entries: EntryLine {
+                entry: entry;
+                index: index;
+            }
+
+            if TrackerDetail.remove-problem != "": AppText {
+                text: TrackerDetail.remove-problem;
+                tone: TextTone.danger;
+                wrap: word-wrap;
+                accessible-role: text;
+            }
+        }
+    }
+
+    if TrackerDetail.deletable: Card {
+        VerticalLayout {
+            spacing: Theme.space-2;
+
+            AppText {
+                text: Texts.t("trackers.deleteTrackerHint");
+                tone: TextTone.muted;
+                wrap: word-wrap;
+            }
+
+            HorizontalLayout {
+                alignment: start;
+                spacing: Theme.space-2;
+
+                if !TrackerDetail.trashing: Button {
+                    text: Texts.t("trackers.deleteTracker");
+                    kind: ButtonKind.secondary;
+                    size: ButtonSize.small;
+                    icon: Icons.delete;
+                    clicked => {
+                        TrackerDetail.trashing = true;
+                    }
+                }
+
+                if TrackerDetail.trashing: Button {
+                    text: Texts.t("trackers.confirmDeleteTracker");
+                    kind: ButtonKind.danger;
+                    size: ButtonSize.small;
+                    loading: TrackerDetail.trash-busy;
+                    clicked => {
+                        TrackerDetail.trash();
+                    }
+                }
+
+                if TrackerDetail.trashing: Button {
+                    text: Texts.t("trackers.cancel");
+                    kind: ButtonKind.quiet;
+                    size: ButtonSize.small;
+                    clicked => {
+                        TrackerDetail.trashing = false;
+                    }
+                }
+            }
+
+            if TrackerDetail.trash-problem != "": AppText {
+                text: TrackerDetail.trash-problem;
+                tone: TextTone.danger;
+                wrap: word-wrap;
+                accessible-role: text;
+            }
+        }
+    }
+}
