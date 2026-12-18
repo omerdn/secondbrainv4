@@ -189,3 +189,150 @@ proptest! {
         }
     }
 }
+
+mod linking {
+    use super::*;
+    use crate::api::ApiError;
+    use crate::contracts::goals::PendingAccess;
+
+    fn link(item: &Item) -> GoalLink {
+        GoalLink {
+            item: item.clone(),
+            contributes: item.kind != "page",
+        }
+    }
+
+    #[test]
+    fn d2_only_linkable_objects_not_linked_yet_are_offered() {
+        let task = item("task");
+        let page = item("page");
+        let goal_item = item("goal");
+        let notebook = item("notebook");
+        let mut gone = item("routine");
+        gone.deleted_at = Some("2026-12-10T08:00:00Z".parse().unwrap());
+        let mut linked = item("tracker");
+        linked.title = "Su".to_owned();
+        let all = vec![
+            task.clone(),
+            page.clone(),
+            goal_item,
+            notebook,
+            gone,
+            linked.clone(),
+        ];
+        let offered: Vec<Uuid> = link_candidates(&all, &[link(&linked)], "")
+            .iter()
+            .map(|item| item.id)
+            .collect();
+        assert_eq!(offered, [task.id, page.id]);
+        assert_eq!(link_candidates(&all, &[], "SU").len(), 1);
+    }
+
+    fn refused(code: &str) -> ApiError {
+        let body = format!(
+            r#"{{"error":{{"code":"validation_failed","message":"x","fields":[{{"field":"item_id","code":"{code}","message":"x"}}]}}}}"#
+        );
+        ApiError::from_answer(
+            reqwest::StatusCode::UNPROCESSABLE_ENTITY,
+            None,
+            body.as_bytes(),
+        )
+    }
+
+    #[test]
+    fn d8_a_refusal_names_its_condition() {
+        assert_eq!(
+            link_refusal(&refused("not_goal_manager")),
+            Some(LinkRefusal::NotManager)
+        );
+        assert_eq!(
+            link_refusal(&refused("outside_goal")),
+            Some(LinkRefusal::OutsideGoal)
+        );
+        assert_eq!(
+            link_refusal(&refused("members_differ")),
+            Some(LinkRefusal::MembersDiffer)
+        );
+        assert_eq!(link_refusal(&refused("required")), None);
+    }
+
+    #[test]
+    fn d10_v9_only_visible_links_say_who_waits() {
+        let task = item("task");
+        let hidden = Uuid::from_u128(99);
+        let mut goal = goal(date(12, 1), date(12, 31), false);
+        goal.links = vec![link(&task)];
+        let (ayse, mert) = (Uuid::from_u128(5), Uuid::from_u128(6));
+        goal.pending_access = vec![
+            PendingAccess {
+                user_id: ayse,
+                item_id: task.id,
+            },
+            PendingAccess {
+                user_id: mert,
+                item_id: hidden,
+            },
+        ];
+        assert_eq!(waiting(&goal, task.id), [ayse]);
+        assert!(waiting(&goal, hidden).is_empty());
+    }
+
+    #[test]
+    fn d3_every_counting_link_weighs_the_same() {
+        let (task, routine, page) = (item("task"), item("routine"), item("page"));
+        let links = vec![link(&task), link(&routine), link(&page)];
+        assert_eq!(share_of(&links, task.id), Some(0.5));
+        assert_eq!(share_of(&links, page.id), None);
+        assert_eq!(share_of(&links, Uuid::from_u128(1)), None);
+    }
+}
+
+mod wizard {
+    use super::*;
+    use crate::goal::form::{Draft, PickKind, Problem, Step};
+
+    #[test]
+    fn ux11_d1_each_step_checks_its_own_fields() {
+        let mut draft = Draft::new(date(12, 18));
+        assert_eq!(draft.check(Step::Text), [Problem::NoTitle]);
+        assert_eq!(
+            draft.check(Step::Dates),
+            [Problem::Dates(DatesProblem::EndMissing)]
+        );
+        assert!(draft.check(Step::Pick(PickKind::Task)).is_empty());
+        assert_eq!(draft.check(Step::Review).len(), 2);
+        draft.title = "  Kitap  ".to_owned();
+        draft.end = Some(date(12, 1));
+        assert_eq!(
+            draft.check(Step::Review),
+            [Problem::Dates(DatesProblem::EndBeforeStart)]
+        );
+        assert_eq!(Problem::NoTitle.step(), Step::Text);
+        draft.end = Some(date(12, 31));
+        assert!(draft.check(Step::Review).is_empty());
+        let request = draft.request();
+        assert_eq!(request.title, "Kitap");
+        assert_eq!(request.description, None);
+        assert_eq!(
+            (request.start_date, request.end_date),
+            (Some(date(12, 18)), Some(date(12, 31)))
+        );
+        for step in Step::ALL {
+            assert_eq!(Step::at(step.index()), Some(step));
+        }
+    }
+
+    #[test]
+    fn d8_picks_toggle_and_link_in_step_order() {
+        let mut draft = Draft::default();
+        let (tracker, task, routine) = (item("tracker"), item("task"), item("routine"));
+        draft.toggle(PickKind::Tracker, &tracker);
+        draft.toggle(PickKind::Task, &task);
+        draft.toggle(PickKind::Routine, &routine);
+        assert_eq!(draft.links(), [task.id, routine.id, tracker.id]);
+        assert_eq!(draft.picked(PickKind::Task), ["task"]);
+        draft.toggle(PickKind::Task, &task);
+        assert!(!draft.is_picked(task.id));
+        assert_eq!(draft.links(), [routine.id, tracker.id]);
+    }
+}

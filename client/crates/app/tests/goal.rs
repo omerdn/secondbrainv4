@@ -1,4 +1,5 @@
-//! The Hedefler screen and a goal's detail (T8.5.5, PRD `D1`–`D7`, `D11`), against a fake server.
+//! The Hedefler screen, a goal's detail, creating goals and linking to them (T8.5.5, T8.5.6, PRD
+//! `D1`–`D11`, `V7`, `V9`), against a fake server.
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
 mod support;
@@ -6,7 +7,7 @@ mod support;
 use std::rc::Rc;
 
 use client_core::route::Screen;
-use client_ui::goals::{Day, GoalDetail, GoalPace, Goals};
+use client_ui::goals::{Day, GoalDetail, GoalPace, Goals, NewGoal};
 use serde_json::{Value, json};
 use slint::{ComponentHandle, Model};
 use support::{Trial, sign_in, start};
@@ -19,6 +20,11 @@ const OLD: &str = "0198f0a0-0000-7000-8000-0000000000a3";
 const TASK: &str = "0198f0a0-0000-7000-8000-0000000000b1";
 const ROUTINE: &str = "0198f0a0-0000-7000-8000-0000000000b2";
 const PAGE: &str = "0198f0a0-0000-7000-8000-0000000000b3";
+const OTHER: &str = "0198f0a0-0000-7000-8000-0000000000b4";
+const HIDDEN: &str = "0198f0a0-0000-7000-8000-0000000000b5";
+const NEW: &str = "0198f0a0-0000-7000-8000-0000000000a4";
+const MERT: &str = "0198f0a0-0000-7000-8000-000000000002";
+const DENIZ: &str = "0198f0a0-0000-7000-8000-000000000003";
 const TODAY: &str = "2026-12-17";
 
 // The window's event loop belongs to one thread for the whole run, so the cases run one after the
@@ -31,6 +37,10 @@ fn goals() {
     d11_a_goal_is_completed_by_hand_and_opened_again();
     d11_only_its_owner_and_assignees_complete_it();
     d1_d7_moving_the_dates_measures_the_goal_again();
+    ux11_d8_a_new_goal_is_created_with_its_own_objects();
+    d8_a_refused_link_says_why_next_to_the_object();
+    d9_v7_linking_warns_who_would_see_more_first();
+    d10_v9_who_waits_is_told_only_on_visible_objects();
 }
 
 fn list(trial: &Trial) -> Goals<'_> {
@@ -80,7 +90,11 @@ fn progress(actual: f64, expected: f64, items: Value) -> Value {
 
 /// The address of the goals list.
 fn list_request() -> String {
-    let filter = r#"{"kinds":["goal"]}"#;
+    filter_request(r#"{"kinds":["goal"]}"#)
+}
+
+/// The address of `/items/filter` with `filter`.
+fn filter_request(filter: &str) -> String {
     let encoded: String = filter
         .bytes()
         .map(|byte| match byte {
@@ -388,4 +402,365 @@ fn d1_d7_moving_the_dates_measures_the_goal_again() {
         trial.backend.asked(&progress_request(RUN)) > measured
             && part(trial).get_actual_text() == "Gerçekleşen: %20"
     });
+}
+
+fn form(trial: &Trial) -> NewGoal<'_> {
+    trial.window.global::<NewGoal<'_>>()
+}
+
+/// Moves the wizard to `step`, as "İleri" does once the step is checked.
+fn go(trial: &Trial, step: i32) {
+    assert!(
+        form(trial).invoke_check(step - 1),
+        "step {} was refused",
+        step - 1
+    );
+    form(trial).set_step(step);
+    form(trial).invoke_moved(step);
+}
+
+fn ux11_d8_a_new_goal_is_created_with_its_own_objects() {
+    let trial = screen();
+    trial.backend.set(
+        &filter_request(r#"{"kinds":["task"],"unshared":true}"#),
+        json!({ "items": [item(TASK, "task", "Liste yap")], "next_cursor": null }),
+    );
+    trial.backend.set(
+        &filter_request(r#"{"kinds":["routine"],"unshared":true}"#),
+        json!({ "items": [], "next_cursor": null }),
+    );
+    trial.navigator.open(Screen::Goals);
+    form(&trial).set_open(true);
+    form(&trial).invoke_begin();
+    // `UX2`: what is missing is said next to its field.
+    assert!(!form(&trial).invoke_check(0));
+    assert_eq!(form(&trial).get_title_error(), "Bu alan gerekli.");
+    form(&trial).invoke_text_edited("  Kitap okumak ".into(), "".into());
+    assert_eq!(form(&trial).get_title_error(), "");
+    go(&trial, 1);
+    // A goal starts today; its end is needed and is not before it (`D1`).
+    assert_eq!(form(&trial).get_start(), day(2026, 12, 17));
+    assert!(!form(&trial).invoke_check(1));
+    assert_eq!(form(&trial).get_end_error(), "Bu alan gerekli.");
+    form(&trial).invoke_dates_edited(day(2026, 12, 17), day(2026, 12, 1));
+    assert!(!form(&trial).invoke_check(1));
+    assert_eq!(
+        form(&trial).get_end_error(),
+        "Bitiş, başlangıçtan önce olamaz."
+    );
+    form(&trial).invoke_dates_edited(day(2026, 12, 17), day(2027, 1, 31));
+    go(&trial, 2);
+    // Only the user's own objects nobody else sees are offered (`D8`).
+    trial.until(|trial| form(trial).get_picks().row_count() == 1);
+    assert_eq!(form(&trial).get_search_label(), "Görev ara");
+    form(&trial).invoke_pick_toggled(0, true);
+    assert!(form(&trial).get_picks().row_data(0).unwrap().chosen);
+    go(&trial, 3);
+    trial.until(|trial| form(trial).get_picks_note() == "Bağlanabilecek rutin yok.");
+    go(&trial, 4);
+    go(&trial, 5);
+    let picked: Vec<String> = form(&trial)
+        .get_picked()
+        .iter()
+        .map(|row| format!("{}: {}", row.name, row.text))
+        .collect();
+    assert_eq!(picked[0], "Görevler: Liste yap");
+    assert!(picked[1].ends_with(": Seçilmedi"));
+    // Created, then linked; the new goal opens.
+    trial.backend.set(
+        "POST /goals",
+        goal(
+            NEW,
+            "Kitap okumak",
+            "2026-12-17",
+            "2027-01-31",
+            false,
+            json!([]),
+        ),
+    );
+    trial.backend.set(
+        &format!("PUT /goals/{NEW}/links/{TASK}"),
+        goal(
+            NEW,
+            "Kitap okumak",
+            "2026-12-17",
+            "2027-01-31",
+            false,
+            json!([link(TASK, "task", "Liste yap")]),
+        ),
+    );
+    assert!(form(&trial).invoke_check(5));
+    form(&trial).invoke_create();
+    trial.until(|trial| trial.navigator.current().detail == Uuid::parse_str(NEW).ok());
+    assert!(!form(&trial).get_open());
+    assert_eq!(
+        trial.backend.body("POST /goals"),
+        json!({ "title": "Kitap okumak", "start_date": "2026-12-17", "end_date": "2027-01-31" })
+    );
+    assert_eq!(
+        trial
+            .backend
+            .asked(&format!("PUT /goals/{NEW}/links/{TASK}")),
+        1
+    );
+    // A link that fails leaves the goal and is said.
+    let trial = screen();
+    trial.backend.set(
+        &filter_request(r#"{"kinds":["task"],"unshared":true}"#),
+        json!({ "items": [item(TASK, "task", "Liste yap")], "next_cursor": null }),
+    );
+    trial.navigator.open(Screen::Goals);
+    form(&trial).set_open(true);
+    form(&trial).invoke_begin();
+    form(&trial).invoke_text_edited("Kitap".into(), "".into());
+    form(&trial).invoke_dates_edited(day(2026, 12, 17), day(2027, 1, 31));
+    form(&trial).set_step(2);
+    form(&trial).invoke_moved(2);
+    trial.until(|trial| form(trial).get_picks().row_count() == 1);
+    form(&trial).invoke_pick_toggled(0, true);
+    trial.backend.set(
+        "POST /goals",
+        goal(NEW, "Kitap", "2026-12-17", "2027-01-31", false, json!([])),
+    );
+    trial.backend.refuse(
+        &format!("PUT /goals/{NEW}/links/{TASK}"),
+        422,
+        "validation_failed",
+    );
+    form(&trial).invoke_create();
+    trial.until(|trial| trial.navigator.current().detail == Uuid::parse_str(NEW).ok());
+    trial.until(|trial| trial.says("Hedef oluşturuldu, ama bazı nesneler bağlanamadı."));
+}
+
+fn candidates_request() -> String {
+    filter_request(r#"{"kinds":["task","routine","tracker","page"]}"#)
+}
+
+/// Opens "Kitap okumak" to link to it; `OTHER` is the one task not linked yet.
+fn linking() -> Rc<Trial> {
+    let trial = screen();
+    trial.backend.set(
+        &candidates_request(),
+        json!({
+            "items": [
+                item(TASK, "task", "Liste yap"),
+                item(OTHER, "task", "Kitap seç"),
+                item(RUN, "goal", "Kitap okumak")
+            ],
+            "next_cursor": null
+        }),
+    );
+    trial.backend.set(
+        &format!("GET /items/{RUN}/members"),
+        json!({ "members": [], "pending": [], "can_manage": true, "synced_with": [] }),
+    );
+    open(&trial, RUN, "Kitap okumak", json!(["view", "edit"]));
+    part(&trial).invoke_link_asked();
+    trial.until(|trial| {
+        part(trial).get_picker_open() && part(trial).get_candidates().row_count() == 1
+    });
+    trial
+}
+
+fn d8_a_refused_link_says_why_next_to_the_object() {
+    let trial = linking();
+    assert_eq!(part(&trial).get_links().row_count(), 3);
+    let row = part(&trial).get_candidates().row_data(0).unwrap();
+    assert_eq!(
+        (row.kind.as_str(), row.title.as_str()),
+        ("Görev", "Kitap seç")
+    );
+    trial.backend.reply(
+        "POST /access/preview",
+        422,
+        json!({ "error": {
+            "code": "validation_failed", "message": "invalid",
+            "fields": [{ "field": "item_id", "code": "members_differ", "message": "x" }]
+        }}),
+    );
+    part(&trial).invoke_picked(0);
+    trial.until(|trial| {
+        part(trial).get_candidates().row_data(0).is_some_and(|row| {
+            row.refusal
+                .starts_with("Nesnenin üyeleri hedefin üyeleriyle")
+        })
+    });
+    // The picker stays open and nothing is linked.
+    assert!(part(&trial).get_picker_open());
+    assert_eq!(
+        trial
+            .backend
+            .asked(&format!("PUT /goals/{RUN}/links/{OTHER}")),
+        0
+    );
+    assert_eq!(
+        trial.backend.body("POST /access/preview"),
+        json!({ "action": "goal_link", "goal_id": RUN, "item_id": OTHER })
+    );
+    // The other conditions are named too.
+    trial.backend.reply(
+        "POST /access/preview",
+        422,
+        json!({ "error": {
+            "code": "validation_failed", "message": "invalid",
+            "fields": [{ "field": "item_id", "code": "outside_goal", "message": "x" }]
+        }}),
+    );
+    part(&trial).invoke_picked(0);
+    trial.until(|trial| {
+        part(trial).get_candidates().row_data(0).is_some_and(|row| {
+            row.refusal == "Bu nesneyi hedefte olmayan biri görüyor, bağlanamaz."
+        })
+    });
+}
+
+fn linked_goal() -> Value {
+    goal(
+        RUN,
+        "Kitap okumak",
+        "2026-12-01",
+        "2026-12-31",
+        false,
+        json!([
+            link(TASK, "task", "Liste yap"),
+            link(ROUTINE, "routine", "Her gün oku"),
+            link(PAGE, "page", "Okuma notları"),
+            link(OTHER, "task", "Kitap seç")
+        ]),
+    )
+}
+
+fn d9_v7_linking_warns_who_would_see_more_first() {
+    let trial = linking();
+    trial.backend.set(
+        "POST /access/preview",
+        json!({
+            "items": [{
+                "item_id": OTHER, "kind": "task", "title": "Kitap seç", "new_viewers": [MERT]
+            }],
+            "people": [{ "id": MERT, "display_name": "Mert" }]
+        }),
+    );
+    trial
+        .backend
+        .set(&format!("PUT /goals/{RUN}/links/{OTHER}"), linked_goal());
+    part(&trial).invoke_picked(0);
+    trial.until(|trial| part(trial).get_warning());
+    let people: Vec<String> = part(&trial)
+        .get_warned_people()
+        .iter()
+        .map(|name| name.to_string())
+        .collect();
+    assert_eq!(people, ["Mert"]);
+    assert_eq!(
+        part(&trial).get_warned_objects().row_data(0).unwrap().title,
+        "Kitap seç"
+    );
+    // Nothing is linked before it is confirmed; "Vazgeç" links nothing.
+    assert_eq!(
+        trial
+            .backend
+            .asked(&format!("PUT /goals/{RUN}/links/{OTHER}")),
+        0
+    );
+    part(&trial).invoke_warning_cancelled();
+    assert!(!part(&trial).get_warning());
+    part(&trial).invoke_link_asked();
+    trial.until(|trial| part(trial).get_picker_open());
+    part(&trial).invoke_picked(0);
+    trial.until(|trial| part(trial).get_warning());
+    trial
+        .backend
+        .set(&format!("GET /goals/{RUN}"), linked_goal());
+    part(&trial).invoke_warning_confirmed();
+    trial.until(|trial| !part(trial).get_warning() && !part(trial).get_link_busy());
+    assert_eq!(
+        trial
+            .backend
+            .asked(&format!("PUT /goals/{RUN}/links/{OTHER}")),
+        1
+    );
+    trial.until(|trial| part(trial).get_links().row_count() == 4);
+    // Someone who only sees the goal links nothing and removes nothing.
+    let trial = screen();
+    open(&trial, RUN, "Kitap okumak", json!(["view"]));
+    assert!(!part(&trial).get_editable());
+}
+
+fn d10_v9_who_waits_is_told_only_on_visible_objects() {
+    let trial = screen();
+    let mut waiting = goal(
+        RUN,
+        "Kitap okumak",
+        "2026-12-01",
+        "2026-12-31",
+        false,
+        json!([
+            link(TASK, "task", "Liste yap"),
+            link(ROUTINE, "routine", "Her gün oku")
+        ]),
+    );
+    waiting["pending_access"] = json!([
+        { "user_id": MERT, "item_id": TASK },
+        { "user_id": DENIZ, "item_id": TASK },
+        { "user_id": MERT, "item_id": HIDDEN }
+    ]);
+    trial.backend.set(&format!("GET /goals/{RUN}"), waiting);
+    trial.backend.set(
+        &format!("GET /items/{RUN}/members"),
+        json!({
+            "members": [{
+                "user_id": MERT, "display_name": "Mert", "roles": ["member"], "via_goal": false
+            }],
+            "pending": [], "can_manage": false, "synced_with": []
+        }),
+    );
+    open(&trial, RUN, "Kitap okumak", json!(["view", "edit"]));
+    trial.until(|trial| {
+        part(trial).get_links().row_data(0).is_some_and(|row| {
+            row.waiting.row_count() == 2 && row.waiting.row_data(0).unwrap().initial == "M"
+        })
+    });
+    let links: Vec<_> = part(&trial).get_links().iter().collect();
+    // Only the two visible links are listed; the hidden one is not counted or named.
+    assert_eq!(links.len(), 2);
+    let waiters: Vec<String> = links[0]
+        .waiting
+        .iter()
+        .map(|row| row.text.to_string())
+        .collect();
+    assert_eq!(
+        waiters,
+        [
+            "Mert, \"Liste yap\" nesnesini göremiyor; sahibinin onayını bekliyor.",
+            "Biri, \"Liste yap\" nesnesini göremiyor; sahibinin onayını bekliyor."
+        ]
+    );
+    assert_eq!(links[1].waiting.row_count(), 0);
+    assert_eq!(
+        (links[0].share.as_str(), links[1].share.as_str()),
+        ("Payı: %50", "Payı: %50")
+    );
+    // Removing a link takes it off at once.
+    let unlinked = goal(
+        RUN,
+        "Kitap okumak",
+        "2026-12-01",
+        "2026-12-31",
+        false,
+        json!([link(TASK, "task", "Liste yap")]),
+    );
+    trial.backend.set(
+        &format!("DELETE /goals/{RUN}/links/{ROUTINE}"),
+        unlinked.clone(),
+    );
+    trial.backend.set(&format!("GET /goals/{RUN}"), unlinked);
+    part(&trial).invoke_unlink(1);
+    trial.until(|trial| part(trial).get_links().row_count() == 1 && !part(trial).get_link_busy());
+    assert_eq!(
+        trial
+            .backend
+            .asked(&format!("DELETE /goals/{RUN}/links/{ROUTINE}")),
+        1
+    );
 }

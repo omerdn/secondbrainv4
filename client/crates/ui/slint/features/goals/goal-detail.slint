@@ -7,9 +7,12 @@ import { Button, ButtonKind, ButtonSize, IconButton } from "../../components/but
 import { Card } from "../../components/card.slint";
 import { ProgressRing } from "../../components/charts.slint";
 import { DateField } from "../../components/date-field.slint";
+import { GoalWarned, GoalWarningDialog } from "../../components/goal-warning.slint";
+import { Pressable } from "../../components/pressable.slint";
+import { TextField } from "../../components/text-field.slint";
 import { Dialog, NarrowDialog } from "../../components/layers.slint";
 import { AppText, TextStep, TextTone } from "../../components/text.slint";
-import { Icons } from "../../icons.slint";
+import { Icon, Icons } from "../../icons.slint";
 import { Texts } from "../../texts.slint";
 import { Day } from "../../values.slint";
 import { GoalPace } from "goals.slint";
@@ -32,6 +35,33 @@ export struct GoalShareRow {
     figures: string,
     // "Hedefe katkısı: %13 (payı %33)".
     contribution: string,
+}
+
+// Someone on the goal who cannot see a linked object yet (`D10`).
+export struct GoalWaiter {
+    // "A".
+    initial: string,
+    // "Ayşe, "Liste" nesnesini göremiyor; sahibinin onayını bekliyor."
+    text: string,
+}
+
+// A linked object (`D2`, `D3`).
+export struct GoalLinkRow {
+    kind: string,
+    title: string,
+    // "Payı: %33", or empty for a page.
+    share: string,
+    page: bool,
+    waiting: [GoalWaiter],
+}
+
+// An object that may be linked, in the picker.
+export struct GoalCandidateRow {
+    kind: string,
+    title: string,
+    checking: bool,
+    // Why `D8` refuses it, said under it (`UX2`).
+    refusal: string,
 }
 
 export global GoalDetail {
@@ -70,8 +100,28 @@ export global GoalDetail {
     in property <bool> dates-busy;
     in property <string> dates-failed;
 
+    // The linked objects; the user may change them (`D8`).
+    in property <[GoalLinkRow]> links;
+    in property <bool> link-busy;
+    in property <string> link-problem;
+    // The picker: what may be linked, and why nothing is shown.
+    in-out property <bool> picker-open;
+    in-out property <string> picker-search;
+    in property <[GoalCandidateRow]> candidates;
+    in property <string> candidates-note;
+    // The goal has other members: who would see what (`D9`, `V7`).
+    in-out property <bool> warning;
+    in property <[string]> warned-people;
+    in property <[GoalWarned]> warned-objects;
+
     callback complete();
     callback reopen();
+    callback link-asked();
+    callback searched(text: string);
+    callback picked(index: int);
+    callback unlink(index: int);
+    callback warning-confirmed();
+    callback warning-cancelled();
     callback edit-dates();
     callback dates-edited(start: Day, end: Day);
     callback save-dates();
@@ -265,6 +315,253 @@ component GoalDatesWindow {
     changed open => {
         if !self.open {
             GoalDetail.dates-open = false;
+        }
+    }
+}
+
+// A person waiting for an object's owner: the initial with a yellow triangle. Pressed, it says
+// why (no hover, `UX14`).
+component Waiter inherits VerticalLayout {
+    in property <GoalWaiter> waiter;
+    property <bool> open;
+
+    spacing: 4px;
+
+    HorizontalLayout {
+        alignment: start;
+
+        Pressable {
+            label: root.waiter.text;
+            accessible-role: button;
+            accessible-expandable: true;
+            accessible-expanded: root.open;
+            clicked => {
+                root.open = !root.open;
+            }
+
+            Rectangle {
+                border-radius: self.height / 2;
+                border-width: 1px;
+                border-color: Theme.amber-ink;
+
+                HorizontalLayout {
+                    padding-left: Theme.space-2;
+                    padding-right: Theme.space-2;
+                    padding-top: 2px;
+                    padding-bottom: 2px;
+                    spacing: 4px;
+
+                    AppText {
+                        text: root.waiter.initial;
+                        step: TextStep.meta;
+                        font-weight: 600;
+                        vertical-alignment: center;
+                        accessible-role: none;
+                    }
+
+                    Icon {
+                        icon: Icons.waiting;
+                        size: 14px;
+                        color: Theme.amber-ink;
+                    }
+                }
+            }
+        }
+    }
+
+    if root.open: AppText {
+        text: root.waiter.text;
+        step: TextStep.meta;
+        tone: TextTone.muted;
+        wrap: word-wrap;
+    }
+}
+
+component LinkRow inherits VerticalLayout {
+    in property <GoalLinkRow> link;
+    in property <int> index;
+
+    spacing: Theme.space-2;
+
+    Rectangle {
+        height: 1px;
+        background: Theme.divider;
+    }
+
+    HorizontalLayout {
+        spacing: Theme.space-2;
+
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+
+            AppText {
+                text: root.link.kind;
+                step: TextStep.meta;
+                tone: TextTone.muted;
+            }
+
+            AppText {
+                text: root.link.title;
+                font-weight: 600;
+                wrap: word-wrap;
+            }
+
+            AppText {
+                text: root.link.page ? Texts.t("goals.pageNote") : root.link.share;
+                step: TextStep.meta;
+                tone: TextTone.muted;
+                wrap: word-wrap;
+            }
+        }
+
+        if GoalDetail.editable: VerticalLayout {
+            alignment: center;
+
+            IconButton {
+                icon: Icons.remove;
+                label: Texts.fill("goals.removeOf", [{ name: "title", value: root.link.title }]);
+                disabled: GoalDetail.link-busy;
+                clicked => {
+                    GoalDetail.unlink(root.index);
+                }
+            }
+        }
+    }
+
+    for waiter in root.link.waiting: Waiter {
+        waiter: waiter;
+    }
+}
+
+// Picks a task, routine, tracker or page to link (`D2`, `D8`). A refused one says why under it
+// and the picker stays open.
+component LinkPicker inherits Dialog {
+    title: Texts.t("goals.pickerTitle");
+    narrow: NarrowDialog.full;
+    dialog-width: 520px;
+    cancel: Texts.t("shell.cancel");
+
+    VerticalLayout {
+        spacing: Theme.space-3;
+
+        TextField {
+            label: Texts.t("goals.search");
+            text <=> GoalDetail.picker-search;
+            edited(text) => {
+                GoalDetail.searched(text);
+            }
+        }
+
+        if GoalDetail.candidates-note != "": AppText {
+            text: GoalDetail.candidates-note;
+            tone: TextTone.muted;
+            wrap: word-wrap;
+        }
+
+        if GoalDetail.link-problem != "": AppText {
+            text: GoalDetail.link-problem;
+            tone: TextTone.danger;
+            wrap: word-wrap;
+            accessible-role: text;
+        }
+
+        for row[index] in GoalDetail.candidates: Pressable {
+            label: row.kind + ": " + row.title;
+            accessible-role: button;
+            clicked => {
+                GoalDetail.picked(index);
+            }
+
+            Rectangle {
+                border-radius: Theme.radius-md;
+                border-width: 1px;
+                border-color: row.refusal != "" ? Theme.danger-ink : Theme.border;
+
+                VerticalLayout {
+                    padding: Theme.space-3;
+                    spacing: 2px;
+
+                    AppText {
+                        text: row.kind;
+                        step: TextStep.meta;
+                        tone: TextTone.muted;
+                        accessible-role: none;
+                    }
+
+                    AppText {
+                        text: row.title;
+                        wrap: word-wrap;
+                        accessible-role: none;
+                    }
+
+                    if row.checking: AppText {
+                        text: Texts.t("links.checking");
+                        step: TextStep.meta;
+                        tone: TextTone.muted;
+                    }
+
+                    if row.refusal != "": AppText {
+                        text: row.refusal;
+                        step: TextStep.meta;
+                        tone: TextTone.danger;
+                        wrap: word-wrap;
+                        accessible-role: text;
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Who would see what if the object joins the goal (`D9`, `V7`). Nothing is linked until it is
+// confirmed.
+component LinkWarning inherits GoalWarningDialog {
+    people: GoalDetail.warned-people;
+    objects: GoalDetail.warned-objects;
+    busy: GoalDetail.link-busy;
+    confirmed => {
+        GoalDetail.warning-confirmed();
+    }
+}
+
+// The picker and the warning. Inside the detail: a layer opened beside it would close it.
+component LinkWindows {
+    width: 0px;
+    height: 0px;
+
+    picker := LinkPicker { }
+
+    warning := LinkWarning { }
+
+    property <bool> picker-wanted: GoalDetail.picker-open;
+    changed picker-wanted => {
+        if self.picker-wanted {
+            picker.show();
+        } else {
+            picker.close();
+        }
+    }
+    property <bool> picker-shown: picker.is-open;
+    changed picker-shown => {
+        if !self.picker-shown {
+            GoalDetail.picker-open = false;
+        }
+    }
+
+    property <bool> warning-wanted: GoalDetail.warning;
+    changed warning-wanted => {
+        if self.warning-wanted {
+            warning.show();
+        } else {
+            warning.close();
+        }
+    }
+    property <bool> warning-shown: warning.is-open;
+    changed warning-shown => {
+        if !self.warning-shown && GoalDetail.warning {
+            // Closed beside it, or with Esc: the same as "Vazgeç".
+            GoalDetail.warning-cancelled();
         }
     }
 }
@@ -477,5 +774,50 @@ export component GoalPart inherits VerticalLayout {
         }
     }
 
+    Card {
+        VerticalLayout {
+            spacing: Theme.space-3;
+
+            Heading {
+                text: Texts.t("goals.links");
+            }
+
+            if GoalDetail.links.length == 0: AppText {
+                text: Texts.t("goals.noLinks");
+                tone: TextTone.muted;
+                wrap: word-wrap;
+            }
+
+            for link[index] in GoalDetail.links: LinkRow {
+                link: link;
+                index: index;
+            }
+
+            if GoalDetail.editable: HorizontalLayout {
+                alignment: start;
+
+                Button {
+                    text: Texts.t("goals.addLink");
+                    kind: ButtonKind.secondary;
+                    size: ButtonSize.small;
+                    icon: Icons.link;
+                    clicked => {
+                        GoalDetail.link-asked();
+                    }
+                }
+            }
+
+            if GoalDetail.link-problem != "" && !GoalDetail.picker-open: AppText {
+                text: GoalDetail.link-problem;
+                step: TextStep.small;
+                tone: TextTone.danger;
+                wrap: word-wrap;
+                accessible-role: text;
+            }
+        }
+    }
+
     GoalDatesWindow { }
+
+    LinkWindows { }
 }
