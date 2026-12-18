@@ -3,6 +3,7 @@
 pub mod account;
 #[cfg(target_os = "android")]
 mod android;
+pub mod calendar;
 pub mod detail;
 #[cfg(debug_assertions)]
 pub mod gallery;
@@ -129,6 +130,13 @@ fn open(folders: Option<Folders>) -> Result<(), slint::PlatformError> {
         Arc::new(SystemClock),
     );
     let _trackers = trackers::start(&window, &navigator, &signing, &_detail, filter.clone());
+    let _calendar = calendar::start(
+        &window,
+        &navigator,
+        &signing,
+        filter.clone(),
+        Arc::new(SystemClock),
+    );
     let _tasks = tasks::start(
         &window,
         &navigator,

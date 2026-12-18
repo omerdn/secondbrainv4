@@ -5,6 +5,7 @@
 pub mod account;
 pub mod api;
 pub mod board;
+pub mod calendar;
 pub mod charts;
 pub mod clock;
 pub mod colors;

@@ -87,6 +87,10 @@ pub mod routines {
 }
 
 /// The Hedefler screen and a goal's detail (`slint/features/goals`).
+pub mod calendar {
+    pub use crate::generated::{CalendarDayRow, CalendarEntryRow, CalendarPage, TabItem};
+}
+
 pub mod trackers {
     pub use crate::generated::{
         Bar, Choice, Day, NewTracker, TrackerCardRow, TrackerDetail, TrackerEntryRow,

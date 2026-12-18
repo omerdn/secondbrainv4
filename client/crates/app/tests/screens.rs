@@ -1184,3 +1184,136 @@ fn a_tracker_detail_looks_as_agreed() {
         .set_detail("0198f0a0-0000-7000-8000-0000000000c1".into());
     ui::assert_screenshots(&window, env!("CARGO_MANIFEST_DIR"), "tracker-detail");
 }
+
+/// Rows for the calendar's pictures: December 2026 seen from Thursday the 17th.
+fn calendar_days(
+    count: usize,
+    first: u32,
+    month_view: bool,
+) -> Vec<client_ui::calendar::CalendarDayRow> {
+    use client_ui::calendar::{CalendarDayRow, CalendarEntryRow};
+    use slint::{ModelRc, VecModel};
+
+    let entry = |title: &str, kind: &str, label: &str, done: bool| CalendarEntryRow {
+        index: 0,
+        title: title.into(),
+        kind: kind.into(),
+        label: label.into(),
+        done,
+    };
+    let weekdays = [
+        "Pazartesi",
+        "Salı",
+        "Çarşamba",
+        "Perşembe",
+        "Cuma",
+        "Cumartesi",
+        "Pazar",
+    ];
+    (0..count)
+        .map(|index| {
+            // The month view starts on Monday 30 November.
+            let (number, outside) = if month_view {
+                match index {
+                    0 => (30, true),
+                    32.. => (u32::try_from(index).unwrap() - 31, true),
+                    _ => (u32::try_from(index).unwrap(), false),
+                }
+            } else {
+                (first + u32::try_from(index).unwrap(), false)
+            };
+            let entries = match (number, outside) {
+                (15, false) => vec![entry("Rapor", "task", "Görev başlıyor", false)],
+                (16 | 9 | 2 | 23, false) => vec![entry("Yürüyüş", "routine", "Rutin", false)],
+                (17, false) => vec![
+                    entry("Rapor", "task", "Görev bitiyor", false),
+                    entry("Taşınma", "task", "Görev bitiyor", true),
+                    entry("Yürüyüş", "routine", "Rutin", false),
+                    entry("Kitap", "goal", "Hedef başlıyor", false),
+                ],
+                (24, false) => vec![entry("Bütçe planı", "goal", "Hedef bitiyor", false)],
+                _ => Vec::new(),
+            };
+            let shown = if month_view {
+                entries.len().min(3)
+            } else {
+                entries.len()
+            };
+            let more = if entries.len() > shown {
+                format!("+{} daha", entries.len() - shown)
+            } else {
+                String::new()
+            };
+            CalendarDayRow {
+                index: i32::try_from(index).unwrap(),
+                number: number.to_string().into(),
+                heading: format!("{number} Aralık {}", weekdays[index % 7]).into(),
+                label: "".into(),
+                today: number == 17 && !outside,
+                outside,
+                entries: ModelRc::new(VecModel::from(entries[..shown].to_vec())),
+                more: more.into(),
+            }
+        })
+        .collect()
+}
+
+/// `C1`: the calendar in its three views.
+fn calendar_window(
+    view: i32,
+    title: &str,
+    days: Vec<client_ui::calendar::CalendarDayRow>,
+) -> client_ui::shell::AppWindow {
+    use client_ui::calendar::{CalendarEntryRow, CalendarPage, TabItem};
+    use client_ui::shell::Navigation;
+    use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
+
+    ui::start();
+    let window = client_app::window(Locale::default()).unwrap();
+    let page = window.global::<CalendarPage<'_>>();
+    page.set_view(view);
+    page.set_title(title.into());
+    page.set_views(ModelRc::new(VecModel::from(
+        ["Gün", "Hafta", "Ay"]
+            .map(|text| TabItem {
+                text: text.into(),
+                ..TabItem::default()
+            })
+            .to_vec(),
+    )));
+    page.set_weekdays(ModelRc::new(VecModel::from(
+        ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"]
+            .map(SharedString::from)
+            .to_vec(),
+    )));
+    page.set_days(ModelRc::new(VecModel::from(days)));
+    page.set_running(ModelRc::new(VecModel::from(vec![CalendarEntryRow {
+        index: 0,
+        title: "Yıl hedefi".into(),
+        kind: "goal".into(),
+        label: "Hedef".into(),
+        done: false,
+    }])));
+    window
+        .global::<Navigation<'_>>()
+        .set_screen("calendar".into());
+    window
+}
+
+#[test]
+fn the_calendar_month_looks_as_agreed() {
+    let window = calendar_window(2, "Aralık 2026", calendar_days(35, 0, true));
+    ui::assert_screenshots(&window, env!("CARGO_MANIFEST_DIR"), "calendar-month");
+}
+
+#[test]
+fn the_calendar_week_looks_as_agreed() {
+    let window = calendar_window(1, "14 Ara – 20 Ara 2026", calendar_days(7, 14, false));
+    ui::assert_screenshots(&window, env!("CARGO_MANIFEST_DIR"), "calendar-week");
+}
+
+#[test]
+fn the_calendar_day_looks_as_agreed() {
+    let window = calendar_window(0, "17 Aralık 2026 Perşembe", calendar_days(1, 17, false));
+    ui::assert_screenshots(&window, env!("CARGO_MANIFEST_DIR"), "calendar-day");
+}

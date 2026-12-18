@@ -1,0 +1,482 @@
+// The Takvim screen (T8.5.8, PRD `C1`): task dates, routine occurrences and goal ranges in day, week
+// and month views. `feature-calendar` works out which day each falls on and fills `CalendarPage`;
+// here they are only laid out.
+//
+// A month cell opens its day; in the day and week views each entry opens its item in the detail.
+// What runs through the whole range without starting or ending in it is listed under the days.
+// On a narrow screen a month cell shows coloured dots instead of titles.
+
+import { Button, ButtonKind, ButtonSize, IconButton } from "../../components/button.slint";
+import { Card } from "../../components/card.slint";
+import { Pressable } from "../../components/pressable.slint";
+import { AppText, TextStep, TextTone } from "../../components/text.slint";
+import { TabItem, Tabs } from "../../components/toggles.slint";
+import { Icons } from "../../icons.slint";
+import { Texts } from "../../texts.slint";
+import { Theme } from "theme.slint";
+
+export struct CalendarEntryRow {
+    // What `CalendarPage.open` is given.
+    index: int,
+    title: string,
+    // `task`, `routine` or `goal`: its colour.
+    kind: string,
+    // "Görev bitiyor", "Rutin".
+    label: string,
+    // A task whose subtasks are all done.
+    done: bool,
+}
+
+export struct CalendarDayRow {
+    // What `CalendarPage.open-day` is given.
+    index: int,
+    // "17".
+    number: string,
+    // "17 Aralık Perşembe".
+    heading: string,
+    // What a screen reader says for a month cell: "17 Aralık Perşembe, 3 kayıt".
+    label: string,
+    today: bool,
+    // A day of the month before or after, in a month view.
+    outside: bool,
+    // In a month view only the first few; `more` says how many are left out.
+    entries: [CalendarEntryRow],
+    more: string,
+}
+
+export global CalendarPage {
+    // 0 day, 1 week, 2 month.
+    in property <int> view: 2;
+    // "Aralık 2026", "14 Ara – 20 Ara 2026", "17 Aralık 2026 Perşembe".
+    in property <string> title;
+    in property <[TabItem]> views;
+    // "Pzt" to "Paz".
+    in property <[string]> weekdays;
+    in property <[CalendarDayRow]> days;
+    // Running through the day (day view) or through the whole range.
+    in property <[CalendarEntryRow]> running;
+    in property <bool> loading;
+    in property <bool> failed;
+    callback view-chosen(index: int);
+    callback previous();
+    callback next();
+    callback go-today();
+    callback open(index: int);
+    callback open-day(index: int);
+    callback retry();
+}
+
+global KindLook {
+    pure public function ink(kind: string) -> color {
+        return kind == "routine" ? Theme.type-rutin : kind == "goal" ? Theme.type-hedef : Theme.type-gorev;
+    }
+    pure public function soft(kind: string) -> color {
+        return kind == "routine" ? Theme.type-rutin-soft : kind == "goal" ? Theme.type-hedef-soft : Theme.type-gorev-soft;
+    }
+}
+
+// One thing on a day; it opens its item.
+component EntryLine inherits Pressable {
+    in property <CalendarEntryRow> entry;
+
+    label: root.entry.label + ": " + root.entry.title + (root.entry.done ? " · " + Texts.t("calendar.done") : "");
+    min-height: 44px;
+    clicked => {
+        CalendarPage.open(root.entry.index);
+    }
+
+    Rectangle {
+        border-radius: Theme.radius-sm;
+        background: root.has-hover ? Theme.surface-hover : transparent;
+    }
+
+    HorizontalLayout {
+        padding-left: Theme.space-2;
+        padding-right: Theme.space-2;
+        spacing: Theme.space-3;
+
+        VerticalLayout {
+            padding-top: 8px;
+            padding-bottom: 8px;
+
+            Rectangle {
+                width: 4px;
+                border-radius: 2px;
+                background: KindLook.ink(root.entry.kind);
+            }
+        }
+
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+
+            AppText {
+                text: root.entry.title;
+                font-weight: 600;
+                tone: root.entry.done ? TextTone.muted : TextTone.normal;
+                overflow: elide;
+                accessible-role: none;
+            }
+
+            AppText {
+                text: root.entry.done ? root.entry.label + " · " + Texts.t("calendar.done") : root.entry.label;
+                step: TextStep.meta;
+                tone: TextTone.muted;
+                accessible-role: none;
+            }
+        }
+    }
+}
+
+component Entries inherits VerticalLayout {
+    in property <[CalendarEntryRow]> entries;
+    in property <string> none;
+
+    spacing: 2px;
+
+    if root.entries.length == 0: AppText {
+        text: root.none;
+        tone: TextTone.muted;
+        step: TextStep.small;
+    }
+
+    for entry in root.entries: EntryLine {
+        entry: entry;
+    }
+}
+
+// The marker of a day's number; filled on today.
+component DayNumber inherits Rectangle {
+    in property <string> number;
+    in property <bool> today;
+    in property <bool> outside;
+
+    width: 28px;
+    height: 28px;
+    border-radius: 14px;
+    background: root.today ? Theme.primary : transparent;
+
+    AppText {
+        text: root.number;
+        step: TextStep.small;
+        font-weight: root.today ? 700 : 600;
+        color: root.today ? Theme.on-primary : root.outside ? Theme.ink-subtle : Theme.ink;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        accessible-role: none;
+    }
+}
+
+component MonthCell inherits Pressable {
+    in property <CalendarDayRow> day;
+    in property <bool> compact;
+
+    label: root.day.label;
+    radius: Theme.radius-sm;
+    horizontal-stretch: 1;
+    min-width: 0px;
+    min-height: root.compact ? 56px : 104px;
+    clicked => {
+        CalendarPage.open-day(root.day.index);
+    }
+
+    Rectangle {
+        border-radius: Theme.radius-sm;
+        background: root.has-hover ? Theme.surface-hover : root.day.outside ? Theme.bg : Theme.surface;
+        border-width: 1px;
+        border-color: root.day.today ? Theme.primary : Theme.divider;
+    }
+
+    VerticalLayout {
+        alignment: start;
+        padding: root.compact ? 2px : Theme.space-1;
+        spacing: 2px;
+
+        HorizontalLayout {
+            alignment: root.compact ? center : start;
+
+            DayNumber {
+                number: root.day.number;
+                today: root.day.today;
+                outside: root.day.outside;
+            }
+        }
+
+        if root.compact: HorizontalLayout {
+            alignment: center;
+            spacing: 3px;
+
+            for entry in root.day.entries: Rectangle {
+                width: 6px;
+                height: 6px;
+                border-radius: 3px;
+                background: KindLook.ink(entry.kind);
+            }
+        }
+
+        if root.compact && root.day.more != "": AppText {
+            text: root.day.more;
+            step: TextStep.meta;
+            tone: TextTone.muted;
+            horizontal-alignment: center;
+            accessible-role: none;
+        }
+
+        if !root.compact: VerticalLayout {
+            spacing: 2px;
+
+            for entry in root.day.entries: Rectangle {
+                height: 20px;
+                border-radius: Theme.radius-xs;
+                background: KindLook.soft(entry.kind);
+
+                AppText {
+                    x: 6px;
+                    width: parent.width - 12px;
+                    text: entry.title;
+                    step: TextStep.meta;
+                    font-weight: 600;
+                    color: KindLook.ink(entry.kind);
+                    vertical-alignment: center;
+                    overflow: elide;
+                    accessible-role: none;
+                }
+            }
+
+            if root.day.more != "": AppText {
+                text: root.day.more;
+                step: TextStep.meta;
+                tone: TextTone.muted;
+                accessible-role: none;
+            }
+        }
+    }
+}
+
+component MonthGrid inherits VerticalLayout {
+    in property <bool> compact;
+    property <length> gap: root.compact ? 2px : 4px;
+
+    spacing: root.gap;
+
+    HorizontalLayout {
+        spacing: root.gap;
+
+        for name in CalendarPage.weekdays: AppText {
+            text: name;
+            step: TextStep.meta;
+            tone: TextTone.muted;
+            font-weight: 600;
+            horizontal-alignment: center;
+            horizontal-stretch: 1;
+            min-width: 0px;
+            accessible-role: none;
+        }
+    }
+
+    for week in CalendarPage.days.length / 7: HorizontalLayout {
+        spacing: root.gap;
+
+        for offset in 7: MonthCell {
+            day: CalendarPage.days[week * 7 + offset];
+            compact: root.compact;
+        }
+    }
+}
+
+// A day of a week, with its entries.
+component WeekDay inherits Card {
+    in property <CalendarDayRow> day;
+
+    VerticalLayout {
+        spacing: Theme.space-1;
+
+        Pressable {
+            label: Texts.fill("calendar.openDay", [{ name: "day", value: root.day.heading }]);
+            min-height: 36px;
+            clicked => {
+                CalendarPage.open-day(root.day.index);
+            }
+
+            HorizontalLayout {
+                spacing: Theme.space-2;
+
+                AppText {
+                    text: root.day.heading;
+                    font-weight: 700;
+                    tone: root.day.today ? TextTone.primary : TextTone.strong;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                    accessible-role: none;
+                }
+
+                if root.day.today: AppText {
+                    text: Texts.t("calendar.today");
+                    step: TextStep.meta;
+                    tone: TextTone.primary;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                    accessible-role: none;
+                }
+            }
+        }
+
+        Entries {
+            entries: root.day.entries;
+            none: Texts.t("calendar.nothing");
+        }
+    }
+}
+
+component RunningCard inherits Card {
+    in property <string> heading;
+
+    VerticalLayout {
+        spacing: Theme.space-1;
+
+        AppText {
+            text: root.heading;
+            font-weight: 700;
+            accessible-role: none;
+        }
+
+        Entries {
+            entries: CalendarPage.running;
+        }
+    }
+
+    accessible-role: list;
+    accessible-label: root.heading;
+}
+
+export component CalendarScreen inherits Rectangle {
+    // A narrow screen names it in its top row.
+    in property <bool> titled: true;
+    // Month cells show dots instead of titles.
+    property <bool> compact: root.width < 640px;
+
+    Flickable {
+        content-height: page.preferred-height;
+
+        page := VerticalLayout {
+            alignment: start;
+            spacing: Theme.space-4;
+
+            if root.titled: AppText {
+                text: Texts.t("nav.calendar");
+                step: TextStep.page;
+                accessible-role: none;
+            }
+
+            HorizontalLayout {
+                spacing: Theme.space-2;
+
+                AppText {
+                    text: CalendarPage.title;
+                    step: TextStep.section;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                    wrap: word-wrap;
+                    accessible-role: text;
+                }
+
+                IconButton {
+                    icon: Icons.back;
+                    label: Texts.t("calendar.previous");
+                    clicked => {
+                        CalendarPage.previous();
+                    }
+                }
+
+                IconButton {
+                    icon: Icons.forward;
+                    label: Texts.t("calendar.next");
+                    clicked => {
+                        CalendarPage.next();
+                    }
+                }
+
+                VerticalLayout {
+                    alignment: center;
+
+                    Button {
+                        text: Texts.t("calendar.today");
+                        kind: ButtonKind.secondary;
+                        size: ButtonSize.small;
+                        clicked => {
+                            CalendarPage.go-today();
+                        }
+                    }
+                }
+
+                if !root.compact: Tabs {
+                    label: Texts.t("nav.calendar");
+                    items: CalendarPage.views;
+                    current: CalendarPage.view;
+                    selected(index) => {
+                        CalendarPage.view-chosen(index);
+                    }
+                }
+            }
+
+            if root.compact: Tabs {
+                label: Texts.t("nav.calendar");
+                items: CalendarPage.views;
+                current: CalendarPage.view;
+                fill: true;
+                selected(index) => {
+                    CalendarPage.view-chosen(index);
+                }
+            }
+
+            if CalendarPage.loading && CalendarPage.days.length == 0: AppText {
+                text: Texts.t("common.loading");
+                tone: TextTone.muted;
+            }
+
+            if CalendarPage.failed: HorizontalLayout {
+                alignment: start;
+                spacing: Theme.space-3;
+
+                AppText {
+                    text: Texts.t("calendar.loadFailed");
+                    tone: TextTone.danger;
+                    vertical-alignment: center;
+                }
+
+                Button {
+                    text: Texts.t("items.detail.retry");
+                    kind: ButtonKind.secondary;
+                    size: ButtonSize.small;
+                    icon: Icons.retry;
+                    clicked => {
+                        CalendarPage.retry();
+                    }
+                }
+            }
+
+            if !CalendarPage.failed && CalendarPage.view == 2 && CalendarPage.days.length > 0: MonthGrid {
+                compact: root.compact;
+            }
+
+            if !CalendarPage.failed && CalendarPage.view == 1: VerticalLayout {
+                spacing: Theme.space-2;
+
+                for day in CalendarPage.days: WeekDay {
+                    day: day;
+                }
+            }
+
+            if !CalendarPage.failed && CalendarPage.view == 0 && CalendarPage.days.length > 0: Card {
+                Entries {
+                    entries: CalendarPage.days[0].entries;
+                    none: Texts.t("calendar.emptyDay");
+                }
+            }
+
+            if !CalendarPage.failed && CalendarPage.running.length > 0: RunningCard {
+                heading: CalendarPage.view == 0 ? Texts.t("calendar.running") : Texts.t("calendar.runningThrough");
+            }
+        }
+    }
+}
