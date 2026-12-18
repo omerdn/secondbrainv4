@@ -404,7 +404,7 @@ No ready-made rich text editor is used (ADR-0032). The layers are separate:
 | Commands | Typing, deleting, splitting, formats, lists, undo. Tested without an interface. Undo covers only the person's own changes. |
 | Layout | Measuring blocks, cursor and selection coordinates. Measuring with `parley`, drawing with Slint `Text` (ADR-0034). |
 | Input | Keyboard, IME, touch, clipboard. A hidden `TextInput` shows the keyboard the focused block; the selection handles and the menu are ours (ADR-0035). |
-| Connection | y-sync over `/collab` and live cursors (awareness). |
+| Connection | y-sync over `/collab` and live cursors (awareness). The page can be changed only while it is in step with the server and the person has EDIT; while the socket is down it is read-only, and what was typed before the drop goes out with the next sync (`BP4`). A lost access closes the page (`V10`). |
 
 - Throughout the move the same page must be editable at the same time with the old web editor; the compatibility tests are in T8.6.11.
 - Tables (T8.6.5) and embedded content (T8.6.7) are separate blocks. Players are not played inside the app; a card showing the cover, title and source opens in the browser or its own app when tapped (`Y4`).

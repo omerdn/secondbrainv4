@@ -346,6 +346,9 @@ impl fmt::Debug for Page {
     }
 }
 
+/// The origin of changes that came from elsewhere: they are not sent back, nor undone here.
+pub const REMOTE: &str = "remote";
+
 impl Page {
     /// An empty page. Offsets count UTF-16 units, as Yjs does in the web editor; otherwise the
     /// same position would mean different letters on the two sides.
@@ -376,7 +379,7 @@ impl Page {
     pub fn apply(&self, update: &[u8]) -> Result<(), Unreadable> {
         let update = Update::decode_v1(update).map_err(|error| Unreadable(error.to_string()))?;
         self.doc
-            .transact_mut()
+            .transact_mut_with(yrs::Origin::from(REMOTE))
             .apply_update(update)
             .map_err(|error| Unreadable(error.to_string()))
     }

@@ -1,10 +1,23 @@
 //! A window with only the editor's page body (T8.6.2, T8.6.3), on a made-up page of about 10,000 words
 //! with every kind of block. Only in debug builds: `cargo run -p client-app -- --editor`.
+//!
+//! With a page's id, `--editor <id>`, the window edits that page on the server with others
+//! (T8.6.4), as the person signed in to the app on this device, or the one whose session is in
+//! `ROUTUNE_TRIAL_TOKEN`.
 
+use std::rc::Rc;
+
+use client_core::api::Api;
+use client_core::contracts::access::{Explanation, Permission};
+use client_core::contracts::identity::CurrentUser;
 use client_core::i18n::Locale;
+use client_core::session::{Session, Token};
 use client_editor::caret::Keys;
+use client_editor::collab::Me;
 use client_editor::document::{Element, Kind, Node, Page, Run, Text, Value};
+use client_editor::live::LivePage;
 use client_editor::view::PageView;
+use client_platform::session::TokenStore;
 use client_ui::gallery::EditorTrial;
 use slint::ComponentHandle;
 
@@ -24,6 +37,63 @@ pub fn keys() -> Keys {
 pub fn run() -> Result<(), slint::PlatformError> {
     let (window, _view) = window()?;
     window.run()
+}
+
+/// Opens the window on page `page` of the server, as the person signed in on this device, and runs
+/// until it is closed.
+pub fn run_live(page: uuid::Uuid) -> Result<(), slint::PlatformError> {
+    let other = |error: &dyn std::fmt::Display| slint::PlatformError::Other(error.to_string());
+    // Another account than the app's, for trying it as two people on one device.
+    let token = match std::env::var("ROUTUNE_TRIAL_TOKEN") {
+        Ok(token) => Token::new(token),
+        Err(_) => TokenStore::default()
+            .load()
+            .map_err(|error| other(&error))?
+            .ok_or_else(|| other(&"nobody is signed in on this device"))?,
+    };
+    let session = Session::new();
+    session.sign_in(token);
+    let api = Api::new(
+        crate::account::server(),
+        client_platform::current(),
+        session,
+    )
+    .map_err(|error| other(&error))?;
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(2)
+        .enable_all()
+        .build()
+        .map_err(|error| other(&error))?;
+    let asking = api.clone();
+    let (me, explanation) = runtime
+        .block_on(async move {
+            let explanation = format!("/access/items/{page}/explanation");
+            tokio::try_join!(
+                asking.get::<CurrentUser>("/me", &[]),
+                asking.get::<Explanation>(&explanation, &[]),
+            )
+        })
+        .map_err(|error| other(&error))?;
+    let window = EditorTrial::new()?;
+    texts::connect(&window, Locale::default());
+    let view = PageView::attach(&window, keys());
+    let me = Me {
+        id: me.id.to_string(),
+        name: me.username,
+    };
+    let may_edit = explanation.permissions.contains(&Permission::Edit);
+    let live = Rc::new(LivePage::open(
+        &view,
+        &api,
+        runtime.handle(),
+        page,
+        me,
+        may_edit,
+    )?);
+    live.on_state(|state| tracing::info!(to = ?state, "the page's channel"));
+    window.run()?;
+    drop(live);
+    Ok(())
 }
 
 /// The window with the page in it, not shown yet.

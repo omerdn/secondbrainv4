@@ -91,7 +91,8 @@ pub mod routines {
 /// The editor's page body (`slint/editor`), filled by `client-editor`.
 pub mod editor {
     pub use crate::generated::{
-        EditorBackdrop, EditorBlock, EditorBox, EditorMarker, EditorPiece, PageEditor,
+        EditorBackdrop, EditorBlock, EditorBox, EditorMarker, EditorPeer, EditorPeerBox,
+        EditorPiece, PageEditor,
     };
 }
 

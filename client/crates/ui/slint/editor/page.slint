@@ -49,6 +49,24 @@ export struct EditorMarker {
     checked: bool,
 }
 
+// Someone else on the page (Y3): their caret, with their name above it.
+export struct EditorPeer {
+    x: length,
+    y: length,
+    height: length,
+    color: color,
+    name: string,
+}
+
+// A box of someone else's selection.
+export struct EditorPeerBox {
+    x: length,
+    y: length,
+    width: length,
+    height: length,
+    color: color,
+}
+
 export enum EditorBackdrop {
     code,
     quote,
@@ -70,6 +88,10 @@ export global PageEditor {
     in property <[EditorMarker]> markers;
     in property <[EditorBlock]> blocks;
     in property <EditorBox> caret;
+    in property <[EditorPeer]> peers;
+    in property <[EditorPeerBox]> peer-selection;
+    // Off while the page is only to read: no caret, though text can still be selected.
+    in property <bool> editable: true;
     in property <length> page-height;
     // Grows when the caret moved by a key; the view scrolls it into sight.
     in property <int> reveal;
@@ -172,6 +194,14 @@ export component PageText inherits Rectangle {
                     }
                 }
 
+                for box in PageEditor.peer-selection: Rectangle {
+                    x: box.x;
+                    y: box.y;
+                    width: max(box.width, 4px);
+                    height: box.height;
+                    background: box.color.with-alpha(0.18);
+                }
+
                 for box in PageEditor.selection: Rectangle {
                     x: box.x;
                     y: box.y;
@@ -232,7 +262,34 @@ export component PageText inherits Rectangle {
                     }
                 }
 
-                if keys.has-focus: Rectangle {
+                for peer in PageEditor.peers: Rectangle {
+                    x: peer.x;
+                    y: peer.y;
+                    width: 2px;
+                    height: peer.height;
+                    background: peer.color;
+
+                    // Always shown: nothing here waits for the pointer to rest on it (UX14).
+                    Rectangle {
+                        x: 0;
+                        y: -self.height;
+                        width: label.preferred-width + 8px;
+                        height: label.preferred-height + 2px;
+                        border-radius: 3px;
+                        background: peer.color;
+
+                        label := Text {
+                            x: 4px;
+                            text: peer.name;
+                            color: white;
+                            font-family: Theme.font-body;
+                            font-size: Theme.text-small * 0.85;
+                            font-weight: 600;
+                        }
+                    }
+                }
+
+                if keys.has-focus && PageEditor.editable: Rectangle {
                     x: PageEditor.caret.x;
                     y: PageEditor.caret.y;
                     width: PageEditor.caret.width;
