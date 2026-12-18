@@ -1,0 +1,270 @@
+// Creating a goal step by step (T8.5.6, PRD `D1`, `D8`, `UX2`, `UX11`): its name, its dates, then
+// the user's own tasks, routines and trackers to link, and the review where everything can still
+// be changed. `feature-goals` fills `NewGoal`, checks each step and creates the goal; what is
+// wrong is said next to its field when "İleri" is pressed.
+
+import { Button, ButtonKind, ButtonSize } from "../../components/button.slint";
+import { DateField } from "../../components/date-field.slint";
+import { Pressable } from "../../components/pressable.slint";
+import { TextField } from "../../components/text-field.slint";
+import { AppText, TextStep, TextTone } from "../../components/text.slint";
+import { Checkbox, CheckState } from "../../components/toggles.slint";
+import { Wizard } from "../../components/wizard.slint";
+import { Texts } from "../../texts.slint";
+import { Choice, Day } from "../../values.slint";
+import { Theme } from "theme.slint";
+
+// What was chosen in one step, on the review.
+export struct GoalPicked {
+    // "Görevler".
+    name: string,
+    // The titles, or "Seçilmedi".
+    text: string,
+}
+
+export global NewGoal {
+    // The window is wanted; it says so back when it closes.
+    in-out property <bool> open;
+    in-out property <int> step;
+    in-out property <string> title;
+    in-out property <string> description;
+    in-out property <Day> start;
+    in-out property <Day> end;
+    // What is wrong, next to its field (`UX2`).
+    in property <string> title-error;
+    in property <string> start-error;
+    in property <string> end-error;
+    // The objects of the step at hand, `chosen` for those to link.
+    in-out property <string> search;
+    in property <[Choice]> picks;
+    // "Görev ara".
+    in property <string> search-label;
+    // Loading, failed, or none to offer.
+    in property <string> picks-note;
+    in property <[GoalPicked]> picked;
+    in property <[Choice]> tags;
+    in property <bool> busy;
+    in property <bool> failed;
+
+    // The window opened: it starts empty.
+    callback begin();
+    callback text-edited(title: string, description: string);
+    callback dates-edited(start: Day, end: Day);
+    callback searched(text: string);
+    callback pick-toggled(index: int, on: bool);
+    callback tag-toggled(index: int, on: bool);
+    // The wizard moved to `step`.
+    callback moved(step: int);
+    // May the wizard leave `step`? On the review: may it create.
+    callback check(step: int) -> bool;
+    callback create();
+}
+
+component Section inherits AppText {
+    step: TextStep.small;
+    font-weight: 600;
+}
+
+component TextPart inherits VerticalLayout {
+    spacing: Theme.space-3;
+
+    TextField {
+        label: Texts.t("goals.fields.title");
+        text <=> NewGoal.title;
+        error: NewGoal.title-error;
+        edited(text) => {
+            NewGoal.text-edited(text, NewGoal.description);
+        }
+    }
+
+    TextField {
+        label: Texts.t("goals.fields.description");
+        multiline: true;
+        text <=> NewGoal.description;
+        edited(text) => {
+            NewGoal.text-edited(NewGoal.title, text);
+        }
+    }
+}
+
+component DatesPart inherits VerticalLayout {
+    spacing: Theme.space-3;
+
+    HorizontalLayout {
+        spacing: Theme.space-3;
+
+        DateField {
+            horizontal-stretch: 1;
+            label: Texts.t("goals.fields.startDate");
+            day <=> NewGoal.start;
+            error: NewGoal.start-error;
+            edited(day) => {
+                NewGoal.dates-edited(day, NewGoal.end);
+            }
+        }
+
+        DateField {
+            horizontal-stretch: 1;
+            label: Texts.t("goals.fields.endDate");
+            day <=> NewGoal.end;
+            error: NewGoal.end-error;
+            edited(day) => {
+                NewGoal.dates-edited(NewGoal.start, day);
+            }
+        }
+    }
+
+    AppText {
+        text: Texts.t("goals.page.how.step1Hint");
+        step: TextStep.meta;
+        tone: TextTone.muted;
+        wrap: word-wrap;
+    }
+
+    if NewGoal.tags.length > 0: VerticalLayout {
+        spacing: Theme.space-1;
+
+        Section {
+            text: Texts.t("tasks.fields.tags");
+        }
+
+        for tag[index] in NewGoal.tags: Checkbox {
+            text: tag.text;
+            state: tag.chosen ? CheckState.on : CheckState.off;
+            toggled(on) => {
+                NewGoal.tag-toggled(index, on);
+            }
+        }
+    }
+}
+
+// The user's own objects of one kind, nobody else sees (`D8`).
+component PickPart inherits VerticalLayout {
+    spacing: Theme.space-2;
+
+    AppText {
+        text: Texts.t("goals.pickHint.personal");
+        tone: TextTone.muted;
+        wrap: word-wrap;
+    }
+
+    TextField {
+        label: NewGoal.search-label;
+        text <=> NewGoal.search;
+        edited(text) => {
+            NewGoal.searched(text);
+        }
+    }
+
+    if NewGoal.picks-note != "": AppText {
+        text: NewGoal.picks-note;
+        tone: TextTone.muted;
+        wrap: word-wrap;
+    }
+
+    for pick[index] in NewGoal.picks: Checkbox {
+        text: pick.text;
+        state: pick.chosen ? CheckState.on : CheckState.off;
+        toggled(on) => {
+            NewGoal.pick-toggled(index, on);
+        }
+    }
+}
+
+// On the review: what each step chose; pressing one goes back to it.
+component PickedPart inherits VerticalLayout {
+    spacing: Theme.space-2;
+
+    for row[index] in NewGoal.picked: Pressable {
+        label: row.name + ": " + row.text;
+        accessible-role: button;
+        clicked => {
+            NewGoal.step = 2 + index;
+        }
+
+        Rectangle {
+            border-radius: Theme.radius-md;
+            border-width: 1px;
+            border-color: Theme.border;
+
+            VerticalLayout {
+                padding: Theme.space-3;
+                spacing: 2px;
+
+                AppText {
+                    text: row.name;
+                    step: TextStep.small;
+                    font-weight: 600;
+                    accessible-role: none;
+                }
+
+                AppText {
+                    text: row.text;
+                    tone: TextTone.muted;
+                    wrap: word-wrap;
+                    accessible-role: none;
+                }
+            }
+        }
+    }
+}
+
+// The window. It opens when `NewGoal.open` is set.
+export component NewGoalWindow {
+    width: 0px;
+    height: 0px;
+
+    wizard := Wizard {
+        title: Texts.t("goals.new");
+        steps: 6;
+        step <=> NewGoal.step;
+        finish: Texts.t("goals.create");
+        checking: true;
+        busy: NewGoal.busy;
+        check(step) => {
+            return NewGoal.check(step);
+        }
+        finished => {
+            NewGoal.create();
+        }
+
+        VerticalLayout {
+            spacing: Theme.space-4;
+
+            if wizard.step == 0 || wizard.reviewing: TextPart { }
+
+            if wizard.step == 1 || wizard.reviewing: DatesPart { }
+
+            if wizard.step >= 2 && !wizard.reviewing: PickPart { }
+
+            if wizard.reviewing: PickedPart { }
+
+            if NewGoal.failed: AppText {
+                text: Texts.t("goals.saveFailed");
+                tone: TextTone.danger;
+                wrap: word-wrap;
+            }
+        }
+    }
+
+    property <int> at: NewGoal.step;
+    changed at => {
+        NewGoal.moved(self.at);
+    }
+
+    property <bool> wanted: NewGoal.open;
+    changed wanted => {
+        if self.wanted {
+            NewGoal.begin();
+            wizard.show();
+        } else {
+            wizard.close();
+        }
+    }
+    property <bool> shown: wizard.is-open;
+    changed shown => {
+        if !self.shown {
+            NewGoal.open = false;
+        }
+    }
+}

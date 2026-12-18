@@ -10,9 +10,11 @@
 //! Everything runs on the interface thread; the [`Store`] does the waiting.
 
 mod detail;
+mod form;
 mod words;
 
 pub use detail::{DetailSurroundings, GoalDetailPanel};
+pub use form::{FormSurroundings, GoalFormPanel};
 
 use std::cell::RefCell;
 use std::collections::HashMap;

@@ -848,8 +848,119 @@ fn a_goal_detail_looks_as_agreed() {
             ..GoalShareRow::default()
         },
     ])));
+    set_goal_links(&part);
     window
         .global::<Navigation<'_>>()
         .set_detail("0198f0a0-0000-7000-8000-0000000000a1".into());
     ui::assert_screenshots(&window, env!("CARGO_MANIFEST_DIR"), "goal-detail");
+}
+
+/// `D2`, `D3`, `D10`: the linked objects with their shares; someone waits for one's owner.
+fn set_goal_links(part: &client_ui::goals::GoalDetail<'_>) {
+    use client_ui::goals::{GoalLinkRow, GoalWaiter};
+    use slint::{ModelRc, VecModel};
+
+    let row = |kind: &str, title: &str, share: &str, waiting: Vec<GoalWaiter>| GoalLinkRow {
+        kind: kind.into(),
+        title: title.into(),
+        share: share.into(),
+        page: share.is_empty(),
+        waiting: ModelRc::new(VecModel::from(waiting)),
+    };
+    part.set_links(ModelRc::new(VecModel::from(vec![
+        row(
+            "Görev",
+            "Okuma listesi yap",
+            "Payı: %50",
+            vec![GoalWaiter {
+                initial: "M".into(),
+                text:
+                    "Mert, \"Okuma listesi yap\" nesnesini göremiyor; sahibinin onayını bekliyor."
+                        .into(),
+            }],
+        ),
+        row("Rutin", "Her gün 20 sayfa", "Payı: %50", Vec::new()),
+        row("Sayfa", "Okuma notları", "", Vec::new()),
+    ])));
+}
+
+/// `D8`: the picker, with the reason one object cannot be linked under it (T8.5.6).
+#[test]
+fn the_goal_link_picker_looks_as_agreed() {
+    use client_ui::detail::Detail;
+    use client_ui::goals::{GoalCandidateRow, GoalDetail};
+    use client_ui::shell::Navigation;
+    use slint::{ComponentHandle, ModelRc, VecModel};
+
+    ui::start();
+    let window = client_app::window(Locale::default()).unwrap();
+    let detail = window.global::<Detail<'_>>();
+    detail.set_kind("goal".into());
+    detail.set_heading("Kitap okumak".into());
+    detail.set_title("Kitap okumak".into());
+    detail.set_editable(true);
+    let part = window.global::<GoalDetail<'_>>();
+    part.set_shown(true);
+    part.set_editable(true);
+    part.set_dates("01.12.2026 – 31.12.2026".into());
+    part.set_measured(true);
+    set_goal_links(&part);
+    window
+        .global::<Navigation<'_>>()
+        .set_detail("0198f0a0-0000-7000-8000-0000000000a1".into());
+    let _ = window.window().take_snapshot();
+    ui::advance(std::time::Duration::from_secs(1));
+    part.set_candidates(ModelRc::new(VecModel::from(vec![
+        GoalCandidateRow {
+            kind: "Görev".into(),
+            title: "Kitap seç".into(),
+            refusal: "Nesnenin üyeleri hedefin üyeleriyle aynı olmalı. Yalnız kendi, kimseyle \
+                      paylaşılmamış nesneni üyeler olmadan bağlayabilirsin."
+                .into(),
+            ..GoalCandidateRow::default()
+        },
+        GoalCandidateRow {
+            kind: "Takip".into(),
+            title: "Okunan sayfa".into(),
+            checking: true,
+            ..GoalCandidateRow::default()
+        },
+        GoalCandidateRow {
+            kind: "Sayfa".into(),
+            title: "Kitap listesi".into(),
+            ..GoalCandidateRow::default()
+        },
+    ])));
+    part.set_picker_open(true);
+    ui::assert_screenshots(&window, env!("CARGO_MANIFEST_DIR"), "goal-link-picker");
+}
+
+/// `D1`, `D8`, `UX11`: the new goal window on a pick step (T8.5.6).
+#[test]
+fn the_new_goal_window_looks_as_agreed() {
+    use client_ui::goals::{Choice, NewGoal};
+    use client_ui::shell::Navigation;
+    use slint::{ComponentHandle, ModelRc, VecModel};
+
+    ui::start();
+    let window = client_app::window(Locale::default()).unwrap();
+    window.global::<Navigation<'_>>().set_screen("goals".into());
+    let _ = window.window().take_snapshot();
+    ui::advance(std::time::Duration::from_secs(1));
+    let new_goal = window.global::<NewGoal<'_>>();
+    new_goal.set_open(true);
+    new_goal.set_step(2);
+    new_goal.set_title("Kitap okumak".into());
+    new_goal.set_search_label("Görev ara".into());
+    let pick = |text: &str, chosen: bool| Choice {
+        text: text.into(),
+        chosen,
+        ..Choice::default()
+    };
+    new_goal.set_picks(ModelRc::new(VecModel::from(vec![
+        pick("Okuma listesi yap", true),
+        pick("Kütüphaneye üye ol", false),
+        pick("Kitap seç", true),
+    ])));
+    ui::assert_screenshots(&window, env!("CARGO_MANIFEST_DIR"), "new-goal");
 }

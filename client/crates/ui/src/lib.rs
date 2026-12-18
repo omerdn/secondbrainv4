@@ -89,7 +89,8 @@ pub mod routines {
 /// The Hedefler screen and a goal's detail (`slint/features/goals`).
 pub mod goals {
     pub use crate::generated::{
-        Day, GoalCardRow, GoalDetail, GoalPace, GoalShareRow, GoalTab, Goals,
+        Choice, Day, GoalCandidateRow, GoalCardRow, GoalDetail, GoalLinkRow, GoalPace, GoalPicked,
+        GoalShareRow, GoalTab, GoalWaiter, GoalWarned, Goals, NewGoal,
     };
 }
 

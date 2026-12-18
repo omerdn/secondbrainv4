@@ -3,14 +3,22 @@
 //!
 //! Progress, pace and every linked object's part are the server's (`D3`–`D6`); they are asked for
 //! with the user's own day, so the pace is measured against their today.
+//!
+//! [`form`] is the new goal wizard (T8.5.6). Linking follows `D8`: the server checks the
+//! conditions, and its refusal is read with [`link_refusal`] to be said next to the object.
+//! Who waits for an object's owner (`D10`) is told only for objects the user sees (`V9`).
+
+pub mod form;
 
 use chrono::NaiveDate;
 use uuid::Uuid;
 
+use crate::api::{ApiError, Change, Failure};
+use crate::contracts::error::{ErrorCode, FieldErrorCode};
 use crate::contracts::goals::{Goal, GoalLink, GoalProgress, UpdateGoalRequest};
-use crate::contracts::items::{Item, ItemFilter};
+use crate::contracts::items::{Item, ItemFilter, ItemMembers};
 use crate::contracts::page::Page;
-use crate::state::{Query, Topic};
+use crate::state::{Mutation, Query, Topic};
 
 /// The user's goals, newest first as the server lists them.
 pub fn goals() -> Query<Page<Item>> {
@@ -189,6 +197,112 @@ pub fn dates_patch(goal: &Goal, start: NaiveDate, end: NaiveDate) -> Option<Upda
         start_date: start_changed.then_some(start),
         end_date: end_changed.then_some(end),
     })
+}
+
+/// Kinds that can be linked to a goal; pages are linked but never count (`D2`).
+pub const LINKABLE_KINDS: [&str; 4] = ["task", "routine", "tracker", "page"];
+
+/// The goal's members, to name whoever waits (`D10`).
+pub fn members(id: Uuid) -> Query<ItemMembers> {
+    Query::new(format!("/items/{id}/members")).about(Topic::Item(id))
+}
+
+/// Everything the user sees that a goal could take.
+pub fn candidates() -> Query<Page<Item>> {
+    let filter = ItemFilter {
+        kinds: Some(
+            LINKABLE_KINDS
+                .iter()
+                .map(|kind| (*kind).to_owned())
+                .collect(),
+        ),
+        ..ItemFilter::default()
+    };
+    Query::new("/items/filter")
+        .param("filter", serde_json::to_string(&filter).unwrap_or_default())
+        .param("limit", "200")
+        .about(Topic::Items)
+}
+
+/// What may still be linked: linkable, not in the trash, not linked yet, and matching `search`.
+pub fn link_candidates<'a>(items: &'a [Item], links: &[GoalLink], search: &str) -> Vec<&'a Item> {
+    let needle = search.trim().to_lowercase();
+    items
+        .iter()
+        .filter(|item| LINKABLE_KINDS.contains(&item.kind.as_str()))
+        .filter(|item| item.deleted_at.is_none())
+        .filter(|item| !links.iter().any(|link| link.item.id == item.id))
+        .filter(|item| needle.is_empty() || item.title.to_lowercase().contains(&needle))
+        .collect()
+}
+
+/// Why the server will not link an object to a goal (`D8`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LinkRefusal {
+    /// Only the goal's owner and assignees link.
+    NotManager,
+    /// Someone who sees the object is not on the goal.
+    OutsideGoal,
+    /// The object's members are not the goal's.
+    MembersDiffer,
+}
+
+/// The `D8` condition a refusal names, if it is one.
+pub fn link_refusal(error: &ApiError) -> Option<LinkRefusal> {
+    if error.failure != Failure::Server(ErrorCode::ValidationFailed) {
+        return None;
+    }
+    match error.field("item_id")?.code {
+        FieldErrorCode::NotGoalManager => Some(LinkRefusal::NotManager),
+        FieldErrorCode::OutsideGoal => Some(LinkRefusal::OutsideGoal),
+        FieldErrorCode::MembersDiffer => Some(LinkRefusal::MembersDiffer),
+        _ => None,
+    }
+}
+
+/// Links `item` to the goal. The answer is the goal as it now is.
+pub fn link(goal: Uuid, item: Uuid) -> Mutation {
+    Mutation::new(Change::put(format!("/goals/{goal}/links/{item}"))).affects([
+        Topic::Item(goal),
+        Topic::Item(item),
+        Topic::Items,
+    ])
+}
+
+/// Takes `item` off the goal; it leaves the list at once.
+pub fn unlink(goal: Uuid, item: Uuid) -> Mutation {
+    Mutation::new(Change::delete(format!("/goals/{goal}/links/{item}")))
+        .edit(&self::goal(goal), move |goal| {
+            goal.links.retain(|link| link.item.id != item);
+            goal.pending_access
+                .retain(|pending| pending.item_id != item);
+        })
+        .affects([Topic::Item(goal), Topic::Item(item), Topic::Items])
+}
+
+/// Who on the goal waits for the owner of `item` (`D10`). Only linked objects the user sees are
+/// asked about, so a hidden object is never named (`V9`).
+pub fn waiting(goal: &Goal, item: Uuid) -> Vec<Uuid> {
+    if !goal.links.iter().any(|link| link.item.id == item) {
+        return Vec::new();
+    }
+    let mut people: Vec<Uuid> = goal
+        .pending_access
+        .iter()
+        .filter(|pending| pending.item_id == item)
+        .map(|pending| pending.user_id)
+        .collect();
+    people.dedup();
+    people
+}
+
+/// Each counting link's equal share (`D3`): `1 / n` over the `n` that count; pages take none.
+pub fn share_of(links: &[GoalLink], item: Uuid) -> Option<f64> {
+    let counting = links.iter().filter(|link| link.contributes).count();
+    links
+        .iter()
+        .find(|link| link.item.id == item && link.contributes)
+        .map(|_| 1.0 / counting.max(1) as f64)
 }
 
 #[cfg(test)]
