@@ -1,6 +1,7 @@
 #!/bin/sh
-# Rolls out a new version on the host (ADR-0021). Run by .github/workflows/deploy.yml as the
-# `deploy` user from /opt/routune after it uploaded the files and images/*.tar.gz:
+# Rolls out a new version on the host (ADR-0021). Run by build.sh, which built the images
+# `routune-server:<tag>` and `routune-web:<tag>` here (ADR-0037); image archives left in
+# images/*.tar.gz (for example copied by hand) are loaded first:
 #   ./deploy.sh <tag>
 # Rollback: docker tag routune-server:<old> routune-server:current (same for web), then
 #   docker compose up -d --wait
@@ -19,8 +20,9 @@ WEB_DOMAIN=$(env_value WEB_DOMAIN)
 API_DOMAIN=$(env_value API_DOMAIN)
 [ -n "$WEB_DOMAIN" ] && [ -n "$API_DOMAIN" ] || { echo "WEB_DOMAIN/API_DOMAIN missing in .env" >&2; exit 1; }
 
-echo "==> loading images ($TAG)"
+echo "==> images ($TAG)"
 for archive in images/*.tar.gz; do
+	[ -f "$archive" ] || continue
 	gunzip -c "$archive" | docker load
 done
 rm -f images/*.tar.gz
