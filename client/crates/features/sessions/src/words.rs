@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use chrono::{DateTime, Local, Utc};
-use client_core::contracts::sessions::{Mode, State};
+use client_core::contracts::sessions::{Mode, State, TimerView};
 use client_core::i18n::{DayStyle, Key, Language, Width};
 use client_core::key;
 use client_core::work::{self, Face, LogEntry, Moment, Preset};
@@ -55,6 +55,19 @@ pub(crate) fn clock_label(mode: &str, clock: &str, countdown: bool, language: La
         )
     } else {
         format!("{}: {clock}", language.text(key!("sessions.clock")))
+    }
+}
+
+/// A session in the list (`W10`): "Pomodoro", "Pomodoro · Duraklatıldı", "Durduruldu".
+pub(crate) fn state_of(timer: &TimerView, language: Language) -> String {
+    let mode = match (timer.state, timer.mode) {
+        (State::Stopped, _) | (_, None) => language.text(key!("sessions.stopped")).to_owned(),
+        (_, mode) => mode_name(mode, language),
+    };
+    if timer.state == State::Paused {
+        format!("{mode} · {}", language.text(key!("sessions.paused")))
+    } else {
+        mode
     }
 }
 

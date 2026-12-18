@@ -1,6 +1,8 @@
-//! The Çalışma oturumu screen (T8.5.9, PRD `W1`–`W5`, `W7`–`W9`, ADR-0015): one personal session,
-//! the clock of the slice at hand, the log of slices and the totals. The screen is in
-//! `ui/slint/features/sessions`; the arithmetic is in [`client_core::work`].
+//! The Çalışma oturumu screen (T8.5.9, T8.5.10, PRD `W1`–`W10`, ADR-0015): the list of open
+//! sessions and invitations (`W10`), then one session, personal or shared with friends (`W6`): the
+//! clock of the slice at hand, the log of slices and the totals. The screen is in
+//! `ui/slint/features/sessions`; the arithmetic is in [`client_core::work`]; the list and what is
+//! shared are in `shared.rs`.
 //!
 //! - The server owns the timer. The panel keeps the offset of the server's clock from the last
 //!   answer and works the face out again on every tick, so time in the background or asleep is
@@ -10,10 +12,13 @@
 //! - A countdown that reaches zero in a session that stops there is read again: the server stops
 //!   it at zero (`W8`). Either way the end is told once with a toast (`W9`); the system
 //!   notification and the chime are the platforms' (T8.8.2, T8.8.8).
-//! - Shared sessions are T8.5.10.
+//! - A shared session has one timer for everyone; each participant has their own item and log.
+//!   Whoever opened it closes it for everyone, the others leave; when it closes under someone,
+//!   they are told so and go back to the list.
 //!
 //! Everything runs on the interface thread; the [`Store`] does the waiting.
 
+mod shared;
 mod words;
 
 use std::cell::RefCell;
@@ -27,8 +32,10 @@ use client_core::clock::Clock;
 use client_core::contracts::items::Item;
 use client_core::contracts::page::Page;
 use client_core::contracts::sessions::{
-    Command, ItemScope, ItemStatsList, OnEnd, SessionStats, SessionSummary, State, WorkSession,
+    Command, ItemScope, ItemStatsList, OnEnd, SessionInvitation, SessionStats, SessionSummary,
+    State, WorkSession,
 };
+use client_core::contracts::social::Friend;
 use client_core::i18n::{Key, Language, Localization};
 use client_core::key;
 use client_core::state::{Data, Mutation, Query, Snapshot, Status, Store, Topic};
@@ -68,10 +75,40 @@ struct Inner<W: ComponentHandle + 'static> {
     state: RefCell<Known>,
 }
 
+/// What the screen shows (`W10`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum View {
+    /// The open sessions and invitations.
+    #[default]
+    List,
+    /// The personal session, or the card that opens it.
+    Personal,
+    /// A shared session.
+    Shared(Uuid),
+}
+
 #[derive(Default)]
 #[allow(clippy::struct_excessive_bools)]
 struct Known {
+    me: Option<Uuid>,
+    view: View,
+    /// The session shown.
     session: Option<Arc<WorkSession>>,
+    /// The open personal session, for the list; `None` when there is none.
+    personal: Option<Arc<WorkSession>>,
+    personal_loading: bool,
+    shared: Option<Arc<Vec<WorkSession>>>,
+    invitations: Option<Arc<Vec<SessionInvitation>>>,
+    friends: Option<Arc<Vec<Friend>>>,
+    /// The shared session shown was closed for everyone (`W10`).
+    gone: bool,
+    /// An invitation went out (`W6`).
+    invited: bool,
+    /// What the list's rows open, in order.
+    opens: Vec<View>,
+    /// The friends the invite buttons call, in order.
+    invitable: Vec<Uuid>,
+    session_following: Option<JoinHandle<()>>,
     /// The server's clock minus ours, from the session's last answer.
     offset: TimeDelta,
     none: bool,
@@ -203,7 +240,19 @@ where
         model.on_close_session(move || on(&|panel| panel.close()));
         let on = with.clone();
         model.on_scope_chosen(move |index| on(&|panel| panel.choose_scope(index)));
-        model.on_retry(move || with(&|panel| panel.follow()));
+        let on = with.clone();
+        model.on_open_row(move |index| on(&|panel| panel.open_row(index)));
+        let on = with.clone();
+        model.on_start_personal(move || on(&|panel| panel.start_personal()));
+        let on = with.clone();
+        model.on_start_shared(move || on(&|panel| panel.start_shared()));
+        let on = with.clone();
+        model.on_join(move |index| on(&|panel| panel.join(index)));
+        let on = with.clone();
+        model.on_back(move || on(&|panel| panel.back()));
+        let on = with.clone();
+        model.on_invite(move |index| on(&|panel| panel.invite(index)));
+        model.on_retry(move || with(&|panel| panel.retry()));
         model.set_start_work("25".into());
         model.set_start_short("5".into());
         model.set_start_long("15".into());
@@ -211,16 +260,40 @@ where
         panel
     }
 
-    /// Follows the session of whoever is signed in, its totals and the items it can go to.
-    pub fn follow(&self) {
+    /// Follows the sessions of `me`, who signed in, their totals and the items they can go to. The
+    /// screen starts on the list (`W10`).
+    pub fn follow(&self, me: Uuid) {
+        {
+            let mut state = self.inner.state.borrow_mut();
+            if let Some(handle) = state.session_following.take() {
+                handle.abort();
+            }
+            state.me = Some(me);
+            state.view = View::List;
+            state.session = None;
+            state.personal = None;
+            state.gone = false;
+        }
+        self.follow_all();
+    }
+
+    fn retry(&self) {
+        let view = self.inner.state.borrow().view;
+        self.follow_all();
+        if let View::Shared(id) = view {
+            self.follow_session(id);
+        }
+    }
+
+    fn follow_all(&self) {
         {
             let mut state = self.inner.state.borrow_mut();
             for handle in state.following.drain(..) {
                 handle.abort();
             }
-            state.loading = true;
+            state.personal_loading = true;
+            state.loading = state.view == View::Personal;
             state.failed = false;
-            state.none = false;
         }
         let today = self.today();
         let mut handles = Vec::new();
@@ -248,6 +321,7 @@ where
                 panel.show();
             }
         }));
+        handles.extend(self.follow_list());
         handles.extend(follow(&self.inner, &work::items(), |panel, snapshot| {
             if snapshot.data.is_some() {
                 panel.inner.state.borrow_mut().items = snapshot.data;
@@ -277,24 +351,37 @@ where
         self.show();
     }
 
+    /// The personal session: for the list, and for the screen while it is shown.
     fn answered(&self, snapshot: Snapshot<WorkSession>) {
         let now = self.inner.around.clock.now();
         {
             let mut state = self.inner.state.borrow_mut();
-            state.loading = matches!(snapshot.status, Status::Loading);
+            let shown = state.view == View::Personal;
+            state.personal_loading = matches!(snapshot.status, Status::Loading);
+            if shown {
+                state.loading = state.personal_loading;
+            }
             match (&snapshot.status, snapshot.data) {
                 (Status::Failed(error), _) if work::is_none(error) => {
-                    state.none = true;
-                    state.failed = false;
-                    state.session = None;
+                    state.personal = None;
+                    if shown {
+                        state.none = true;
+                        state.failed = false;
+                        state.session = None;
+                    }
                 }
                 (Status::Failed(_), None) => {
-                    state.failed = true;
+                    if shown {
+                        state.failed = true;
+                    }
                 }
                 (_, Some(session)) => {
-                    state.none = !session.open;
-                    state.failed = false;
-                    Self::take(&mut state, session, now);
+                    state.personal = session.open.then(|| Arc::clone(&session));
+                    if shown {
+                        state.none = !session.open;
+                        state.failed = false;
+                        Self::take(&mut state, session, now);
+                    }
                 }
                 (_, None) => {}
             }
@@ -430,6 +517,25 @@ where
 
     /// Sends a change to the session; its answer is the session as it is now.
     fn submit(&self, mutation: Mutation, done: impl FnOnce(&Self) + 'static) {
+        self.run(mutation, move |panel, session: WorkSession| {
+            let now = panel.inner.around.clock.now();
+            {
+                let mut state = panel.inner.state.borrow_mut();
+                if !session.shared {
+                    state.none = !session.open;
+                }
+                Self::take(&mut state, Arc::new(session), now);
+            }
+            done(panel);
+        });
+    }
+
+    /// Sends a change; `done` takes its answer. A failure is told under the session.
+    fn run<T: serde::de::DeserializeOwned + Send + 'static>(
+        &self,
+        mutation: Mutation,
+        done: impl FnOnce(&Self, T) + 'static,
+    ) {
         {
             let mut state = self.inner.state.borrow_mut();
             if state.busy {
@@ -442,29 +548,19 @@ where
         let store = self.inner.around.store.clone();
         let weak = Rc::downgrade(&self.inner);
         let started = slint::spawn_local(async move {
-            let answer: Result<WorkSession, ApiError> =
+            let answer: Result<T, ApiError> =
                 store.submit(&mut Submission::default(), mutation).await;
             let Some(inner) = weak.upgrade() else {
                 return;
             };
             let panel = Self { inner };
-            let now = panel.inner.around.clock.now();
-            {
-                let mut state = panel.inner.state.borrow_mut();
-                state.busy = false;
-                match answer {
-                    Ok(session) => {
-                        state.none = !session.open;
-                        Self::take(&mut state, Arc::new(session), now);
-                    }
-                    Err(error) => {
-                        tracing::warn!(area = "sessions", code = ?error.failure, "a session change failed");
-                        state.problem = Some(key!("sessions.saveFailed"));
-                    }
+            panel.inner.state.borrow_mut().busy = false;
+            match answer {
+                Ok(answer) => done(&panel, answer),
+                Err(error) => {
+                    tracing::warn!(area = "sessions", code = ?error.failure, "a session change failed");
+                    panel.inner.state.borrow_mut().problem = Some(key!("sessions.saveFailed"));
                 }
-            }
-            if panel.inner.state.borrow().problem.is_none() {
-                done(&panel);
             }
             panel.show();
         });
@@ -597,25 +693,23 @@ where
         );
     }
 
+    /// Closes the session, or leaves a friend's shared one (`W1`, `W6`); then the list.
     fn close(&self) {
-        let Some(id) = self
-            .inner
-            .state
-            .borrow()
-            .session
-            .as_ref()
-            .map(|session| session.id)
-        else {
-            return;
+        let (id, leaves) = {
+            let state = self.inner.state.borrow();
+            let Some(session) = state.session.as_deref() else {
+                return;
+            };
+            let leaves = state.me.is_some_and(|me| work::leaves(session, me));
+            (session.id, leaves)
         };
-        let weak = self.inner.window.clone();
-        self.submit(work::close(id), move |_| {
-            if let Some(window) = weak.upgrade() {
-                let model = window.global::<SessionPage<'_>>();
-                model.set_closing(false);
-                model.set_focus(false);
-            }
-        });
+        if leaves {
+            self.run(work::leave(id), |panel, _: client_core::api::Nothing| {
+                panel.back();
+            });
+        } else {
+            self.submit(work::close(id), Self::back);
+        }
     }
 
     fn choose_scope(&self, index: i32) {
@@ -905,6 +999,7 @@ where
                     .collect::<Vec<_>>(),
             )));
         }
+        self.show_list(&model, language);
         self.show_clock();
     }
 }

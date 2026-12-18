@@ -264,6 +264,8 @@ fn what_may_be_done_comes_from_the_server() {
         &format!("GET /items/{TASK}"),
         Value::Object(item_fields(TASK)),
     );
+    // The work session screen reads the friends once at sign-in (`W6`); the panel adds nothing.
+    trial.until(|trial| trial.backend.asked("GET /friends") == 1);
     open(&trial);
     let model = sharing(&trial);
     assert!(!model.get_can_invite());
@@ -276,7 +278,7 @@ fn what_may_be_done_comes_from_the_server() {
     // Only leaving is left; nobody can be made the owner by who does not own it.
     assert_eq!(members, [(false, false), (false, false)]);
     assert!(model.get_links().iter().all(|link| !link.removable));
-    assert_eq!(trial.backend.asked("GET /friends"), 0);
+    assert_eq!(trial.backend.asked("GET /friends"), 1);
 }
 
 // `json!` has no spread; the task with Grace as its owner.

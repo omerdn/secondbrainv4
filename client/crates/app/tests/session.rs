@@ -1,4 +1,4 @@
-//! The Çalışma oturumu screen (T8.5.9, PRD `W1`–`W5`, `W7`–`W9`) against a fake server. The panel
+//! The Çalışma oturumu screen (T8.5.9, T8.5.10, PRD `W1`–`W10`) against a fake server. The panel
 //! runs on the real clock, so the timers here are set around the moment the test runs.
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
@@ -25,6 +25,11 @@ const TIMER: &str = "POST /sessions/0198f0a0-0000-7000-8000-0000000000f1/timer";
 
 const MINUTE: i64 = 60_000;
 
+const ADA_FRIEND: &str = "0198f0a0-0000-7000-8000-000000000002";
+const CAN_FRIEND: &str = "0198f0a0-0000-7000-8000-000000000003";
+const STRANGER: &str = "0198f0a0-0000-7000-8000-000000000009";
+const TOGETHER: &str = "0198f0a0-0000-7000-8000-0000000000e1";
+
 // The window's event loop belongs to one thread for the whole run, so the cases run one after the
 // other in one test, each with its own window and server.
 #[test]
@@ -38,6 +43,11 @@ fn sessions() {
     w5_w7_the_totals_stand_beside_the_session();
     w2_w8_settings_change_the_lengths_and_the_end();
     w1_a_session_is_closed_and_focus_mode_shows_the_clock();
+    w10_the_screen_opens_on_the_open_sessions_and_invitations();
+    w6_a_shared_session_has_one_timer_and_everyone_s_own_item();
+    w6_a_friend_s_shared_session_is_left_and_one_s_own_closed_for_all();
+    w10_a_session_closed_by_someone_else_says_so();
+    w6_a_shared_session_is_opened_and_an_invitation_joined();
 }
 
 fn page(trial: &Trial) -> SessionPage<'_> {
@@ -103,9 +113,35 @@ fn stats_request() -> String {
     format!("GET /sessions/stats?from={from}&to={today}")
 }
 
-/// Signed in on the screen, the server holding `current` (or none).
+/// Signed in on the personal session, the server holding `current` (or none).
 fn screen(current: Option<Value>) -> Rc<Trial> {
+    let trial = list(current, json!([]), json!([]));
+    page(&trial).invoke_start_personal();
+    trial
+}
+
+/// A shared session of `created_by` with these people in it.
+fn together(created_by: &str, people: &[&str], timer: Value, open: bool) -> Value {
+    let mut value = session(timer, json!([]), "stop", open);
+    value["id"] = json!(TOGETHER);
+    value["shared"] = json!(true);
+    value["created_by"] = json!(created_by);
+    value["participants"] = json!(people);
+    value
+}
+
+/// Signed in on the list of open sessions (`W10`).
+fn list(current: Option<Value>, shared: Value, invitations: Value) -> Rc<Trial> {
     let trial = start();
+    trial.backend.set("GET /sessions/shared", shared);
+    trial.backend.set("GET /sessions/invitations", invitations);
+    trial.backend.set(
+        "GET /friends",
+        json!([
+            { "user_id": ADA_FRIEND, "display_name": "Ada", "since": "2026-12-01T08:00:00Z" },
+            { "user_id": CAN_FRIEND, "display_name": "Can", "since": "2026-12-01T08:00:00Z" }
+        ]),
+    );
     match current {
         Some(session) => trial.backend.set(CURRENT, session),
         None => trial.backend.refuse(CURRENT, 404, "not_found"),
@@ -413,8 +449,230 @@ fn w1_a_session_is_closed_and_focus_mode_shows_the_clock() {
     trial.backend.refuse(CURRENT, 404, "not_found");
     page(&trial).set_closing(true);
     page(&trial).invoke_close_session();
-    trial.until(|trial| page(trial).get_none() && !page(trial).get_busy());
+    // Then the list (`W10`).
+    trial.until(|trial| page(trial).get_listing() && !page(trial).get_busy());
     assert!(!page(&trial).get_focus());
     assert!(!page(&trial).get_running());
     assert_eq!(trial.backend.asked(&close), 1);
+}
+
+fn w10_the_screen_opens_on_the_open_sessions_and_invitations() {
+    let trial = list(
+        Some(session(
+            json!({ "state": "paused", "mode": "pomodoro", "item_id": null, "started_at": null,
+                    "accumulated_ms": 2 * MINUTE, "planned_ms": 25 * MINUTE }),
+            json!([]),
+            "stop",
+            true,
+        )),
+        json!([together(
+            ADA_FRIEND,
+            &[ADA_FRIEND, ADA, STRANGER],
+            stopped(None),
+            true
+        )]),
+        json!([{ "session_id": "0198f0a0-0000-7000-8000-0000000000e2", "invited_by": CAN_FRIEND,
+                 "created_at": "2026-12-18T08:00:00Z" }]),
+    );
+    trial.until(|trial| page(trial).get_opens().row_count() == 2);
+    assert!(page(&trial).get_listing());
+    let rows: Vec<_> = page(&trial).get_opens().iter().collect();
+    assert_eq!(rows[0].title, "Kişisel oturum");
+    assert_eq!(rows[0].line, "Pomodoro · Duraklatıldı");
+    assert_eq!(rows[0].label, "Kişisel oturumu aç");
+    assert_eq!(rows[1].title, "Katılımcılar: Ada, Sen, Katılımcı");
+    assert_eq!(rows[1].line, "Durduruldu");
+    // A personal session is open: no button starts another.
+    assert!(page(&trial).get_has_personal());
+    assert!(page(&trial).get_can_share());
+    trial.until(|trial| page(trial).get_invites().row_count() == 1);
+    let invite = page(&trial).get_invites().row_data(0).unwrap();
+    assert_eq!(invite.text, "Can seni ortak oturuma çağırıyor.");
+    assert_eq!(invite.label, "Can kişisinin oturumuna katıl");
+    assert!(trial.says("Can kişisinin oturumuna katıl"));
+    // The personal row opens the personal session; back is the list again.
+    page(&trial).invoke_open_row(0);
+    trial.until(|trial| !page(trial).get_listing() && page(trial).get_state() == 1);
+    assert!(!page(&trial).get_shared());
+    page(&trial).invoke_back();
+    assert!(page(&trial).get_listing());
+}
+
+fn w6_a_shared_session_has_one_timer_and_everyone_s_own_item() {
+    let ago = TimeDelta::minutes(5);
+    let shared = together(
+        ADA_FRIEND,
+        &[ADA_FRIEND, ADA],
+        running(ago, Some(REPORT)),
+        true,
+    );
+    let trial = list(None, json!([shared.clone()]), json!([]));
+    trial
+        .backend
+        .set(&format!("GET /sessions/{TOGETHER}"), shared);
+    trial.until(|trial| page(trial).get_opens().row_count() == 1);
+    // No personal session: it can be started from the list.
+    assert!(!page(&trial).get_has_personal());
+    page(&trial).invoke_open_row(0);
+    trial.until(|trial| page(trial).get_running());
+    assert!(page(&trial).get_shared());
+    // The same timer as everyone's, and the user's own item.
+    let shown = page(&trial).get_clock().to_string();
+    assert!(shown == "20:00" || shown == "19:59", "{shown}");
+    assert_eq!(page(&trial).get_item_title(), "Rapor");
+    let people: Vec<String> = page(&trial)
+        .get_people()
+        .iter()
+        .map(|name| name.to_string())
+        .collect();
+    assert_eq!(people, ["Ada", "Sen"]);
+    // Friends who are not in it can be called.
+    let outside: Vec<String> = page(&trial)
+        .get_invitable()
+        .iter()
+        .map(|row| row.title.to_string())
+        .collect();
+    assert_eq!(outside, ["Can"]);
+    let invite = format!("POST /sessions/{TOGETHER}/invitations");
+    trial.backend.reply(&invite, 204, Value::Null);
+    page(&trial).invoke_invite(0);
+    trial.until(|trial| page(trial).get_invite_note() == "Davet gönderildi.");
+    assert_eq!(
+        trial.backend.body(&invite),
+        json!({ "user_id": CAN_FRIEND })
+    );
+    // Anyone pauses it for everyone.
+    let timer = format!("POST /sessions/{TOGETHER}/timer");
+    trial.backend.set(
+        &timer,
+        together(
+            ADA_FRIEND,
+            &[ADA_FRIEND, ADA],
+            json!({ "state": "paused", "mode": "pomodoro", "item_id": REPORT, "started_at": null,
+                    "accumulated_ms": 5 * MINUTE, "planned_ms": 25 * MINUTE }),
+            true,
+        ),
+    );
+    page(&trial).invoke_pause();
+    trial.until(|trial| page(trial).get_state() == 1 && !page(trial).get_busy());
+    assert_eq!(trial.backend.body(&timer), json!({ "command": "pause" }));
+}
+
+fn w6_a_friend_s_shared_session_is_left_and_one_s_own_closed_for_all() {
+    // Someone else opened it: the user leaves, the others keep it.
+    let shared = together(ADA_FRIEND, &[ADA_FRIEND, ADA], stopped(None), true);
+    let trial = list(None, json!([shared.clone()]), json!([]));
+    trial
+        .backend
+        .set(&format!("GET /sessions/{TOGETHER}"), shared);
+    trial.until(|trial| page(trial).get_opens().row_count() == 1);
+    page(&trial).invoke_open_row(0);
+    trial.until(|trial| page(trial).get_people().row_count() == 2);
+    assert!(page(&trial).get_leaves());
+    assert!(trial.says("Oturumdan ayrıl"));
+    let leave = format!("POST /sessions/{TOGETHER}/leave");
+    trial.backend.reply(&leave, 204, Value::Null);
+    trial.backend.set("GET /sessions/shared", json!([]));
+    page(&trial).invoke_close_session();
+    trial.until(|trial| page(trial).get_listing() && !page(trial).get_busy());
+    assert_eq!(trial.backend.asked(&leave), 1);
+    trial.until(|trial| page(trial).get_opens().row_count() == 0);
+    // The user opened it: closing ends it for everyone.
+    let shared = together(ADA, &[ADA, ADA_FRIEND], stopped(None), true);
+    let trial = list(None, json!([shared.clone()]), json!([]));
+    trial
+        .backend
+        .set(&format!("GET /sessions/{TOGETHER}"), shared);
+    trial.until(|trial| page(trial).get_opens().row_count() == 1);
+    page(&trial).invoke_open_row(0);
+    trial.until(|trial| page(trial).get_people().row_count() == 2);
+    assert!(!page(&trial).get_leaves());
+    assert!(trial.says("Herkes için kapat"));
+    let close = format!("POST /sessions/{TOGETHER}/close");
+    trial.backend.set(
+        &close,
+        together(ADA, &[ADA, ADA_FRIEND], stopped(None), false),
+    );
+    page(&trial).invoke_close_session();
+    trial.until(|trial| page(trial).get_listing() && !page(trial).get_busy());
+    assert_eq!(trial.backend.asked(&close), 1);
+    assert_eq!(
+        trial
+            .backend
+            .asked(&format!("POST /sessions/{TOGETHER}/leave")),
+        0
+    );
+}
+
+fn w10_a_session_closed_by_someone_else_says_so() {
+    let shared = together(
+        ADA_FRIEND,
+        &[ADA_FRIEND, ADA],
+        running(TimeDelta::minutes(3), None),
+        true,
+    );
+    let trial = list(None, json!([shared.clone()]), json!([]));
+    let read = format!("GET /sessions/{TOGETHER}");
+    trial.backend.set(&read, shared);
+    trial.until(|trial| page(trial).get_opens().row_count() == 1);
+    page(&trial).invoke_open_row(0);
+    trial.until(|trial| page(trial).get_running());
+    page(&trial).set_focus(true);
+    // Ada closes it for everyone; the server says the timer changed.
+    trial.backend.set(
+        &read,
+        together(ADA_FRIEND, &[ADA_FRIEND, ADA], stopped(None), false),
+    );
+    trial.backend.set("GET /sessions/shared", json!([]));
+    trial.backend.event(
+        "session.timer",
+        json!({ "session_id": TOGETHER, "open": false, "timer": stopped(None),
+                "participants": [ADA_FRIEND, ADA], "server_time": iso(Utc::now()) }),
+    );
+    trial.until(|trial| page(trial).get_gone());
+    assert!(trial.says("Oturum kapandı"));
+    assert!(!page(&trial).get_focus());
+    assert!(!page(&trial).get_running());
+    page(&trial).invoke_back();
+    assert!(page(&trial).get_listing());
+    trial.until(|trial| page(trial).get_opens().row_count() == 0);
+}
+
+fn w6_a_shared_session_is_opened_and_an_invitation_joined() {
+    let invited = "0198f0a0-0000-7000-8000-0000000000e2";
+    let trial = list(
+        None,
+        json!([]),
+        json!([{ "session_id": invited, "invited_by": CAN_FRIEND,
+                 "created_at": "2026-12-18T08:00:00Z" }]),
+    );
+    trial.until(|trial| page(trial).get_invites().row_count() == 1 && page(trial).get_can_share());
+    // Opening one: the user is in it, with the server's lengths.
+    let opened = together(ADA, &[ADA], stopped(None), true);
+    trial.backend.set("POST /sessions/shared", opened.clone());
+    trial
+        .backend
+        .set(&format!("GET /sessions/{TOGETHER}"), opened);
+    page(&trial).invoke_start_shared();
+    trial.until(|trial| page(trial).get_shared() && page(trial).get_people().row_count() == 1);
+    assert_eq!(trial.backend.body("POST /sessions/shared"), json!({}));
+    assert!(!page(&trial).get_listing());
+    // Joining an invitation, without an item yet.
+    page(&trial).invoke_back();
+    let mut joined = together(CAN_FRIEND, &[CAN_FRIEND, ADA], stopped(None), true);
+    joined["id"] = json!(invited);
+    let join = format!("POST /sessions/{invited}/join");
+    trial.backend.set(&join, joined.clone());
+    trial
+        .backend
+        .set(&format!("GET /sessions/{invited}"), joined);
+    page(&trial).invoke_join(0);
+    trial.until(|trial| page(trial).get_shared() && page(trial).get_people().row_count() == 2);
+    assert_eq!(trial.backend.body(&join), json!({}));
+    let people: Vec<String> = page(&trial)
+        .get_people()
+        .iter()
+        .map(|name| name.to_string())
+        .collect();
+    assert_eq!(people, ["Can", "Sen"]);
 }
