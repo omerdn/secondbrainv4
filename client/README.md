@@ -120,6 +120,14 @@ slint::spawn_local(async move {
 - **Trackers** (`K1`–`K5`, `T1`–`T3`, T8.5.7): `feature-trackers` fills `features/trackers/trackers.slint`, `tracker-form.slint` and `tracker-detail.slint`; presets, the form's checks, the 14-day series, bar heights and who may delete what are pure functions in `client_core::tracker`. Every amount is a `rust_decimal::Decimal` from what is typed to what is sent and drawn (only a bar's final height becomes an `f32`); amounts are written with the language's decimal mark and never rounded. This period comes from `GET /trackers/{id}/summary`, whose `today` also ends the chart. The form window lives inside the screen, so it opens only once the screen is shown. The work-time card of the old screen belongs to Work Session (T8.5.9); people side by side (`AK5`) to the friends work.
 - `ThemeSwitch` (`crates/app`) picks `Appearance.look` from the preference and the time. The automatic theme sets a single timer for the next 07:00 or 19:00; it looks at the clock again when the device wakes from sleep and when the app comes to the front.
 
+## Page document (`client_editor::document`)
+- The page body is the web editor's ProseMirror tree in the Yjs XML fragment `default` (ADR-0005, ADR-0034). `Page` opens and saves it as a Yjs update and reads it as typed `Node`s: `Kind` and `MarkKind` are the web schema's node and mark types (`schema.ts`), with typed reads such as `level`, `start`, `checked`, `block_id` and `date`.
+- Nothing is dropped: attributes are kept as Yjs values, and unknown nodes and marks are kept by name. `blockId` and `date` tie process page lines to their entries (T3).
+- Offsets count UTF-16 units, as Yjs does in JavaScript.
+- Mark and embedded values are JSON in Yjs, so they hold no bytes.
+- yrs writes the keys of a map in no fixed order, so compare pages by content and state vector, not by bytes.
+- `tests/fixtures/web-page.bin` is a page made with the web editor's own libraries; `make-page.cjs` beside it makes it again.
+
 ## Device preferences (`client_core::preferences`)
 
 - The theme (`UX8`) and the selected tags per user (`E7`) are kept on the device in a plain JSON file; the server does not know them. A new preference is a new field in `Preferences`.

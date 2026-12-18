@@ -92,6 +92,8 @@ futures-util = { version = "0.3.34", default-features = false, features = ["sink
 # writes the whole handshake there, with the session token (tests/logs.rs).
 log = { version = "0.4", features = ["max_level_debug"] }
 proptest = "1.12.0"
+# The page document (ADR-0005, ADR-0034); the same release as the server.
+yrs = "0.28.2"
 # No default TLS: `client-core` builds its own from `rustls` and chooses the trusted roots
 # per platform.
 reqwest = { version = "0.13.5", default-features = false, features = ["http2", "rustls-no-provider"] }
