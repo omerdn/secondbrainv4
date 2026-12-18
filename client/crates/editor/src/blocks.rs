@@ -2,8 +2,12 @@
 //!
 //! A text block is a paragraph, a heading or a code block wherever it sits: inside lists, to-do
 //! lists and quotes it carries its depth, its list marker and whether it is quoted. Everything
-//! else at block level (tables, rules, embedded content, unknown nodes) is one [`Shape::Other`]
-//! block the caret steps over; those get their own blocks in later tasks (T8.6.5, T8.6.7).
+//! else at block level (rules, embedded content, unknown nodes) is one [`Shape::Other`] block the
+//! caret steps over; those get their own blocks in a later task (T8.6.7).
+//!
+//! A table's cells hold blocks like the page does; each of them carries its [`Cell`], and the
+//! blocks of a table come row by row, cell by cell. A table inside a cell is not read as one
+//! (`Y4`: the web editor does not make them), so it stays a [`Shape::Other`] block.
 //!
 //! The text is UTF-8, as `parley` measures it. A line break is `\n`; any other inline node is
 //! U+FFFC, one character, so offsets stay in step with the document. [`Block::utf16`] turns a
@@ -54,6 +58,39 @@ pub struct Span {
     pub ink: Ink,
 }
 
+/// Where a block sits in a table.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Cell {
+    /// The table's path.
+    pub table: Vec<usize>,
+    /// The row's index in the table.
+    pub row: usize,
+    /// The first column the cell covers, and how many it covers.
+    pub column: u16,
+    pub span: u16,
+    /// How many columns the table has.
+    pub columns: u16,
+    /// A header cell.
+    pub header: bool,
+    /// How many lists the table is inside, and whether it is quoted.
+    pub depth: u16,
+    pub quoted: bool,
+}
+
+impl Cell {
+    /// Whether two cells are the same one of the same table.
+    #[must_use]
+    pub fn same(&self, other: &Self) -> bool {
+        self.table == other.table && self.row == other.row && self.column == other.column
+    }
+
+    /// Whether two cells are in the same row of the same table.
+    #[must_use]
+    pub fn same_row(&self, other: &Self) -> bool {
+        self.table == other.table && self.row == other.row
+    }
+}
+
 /// One block of the screen.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Block {
@@ -67,6 +104,8 @@ pub struct Block {
     pub text: String,
     /// Only pieces whose ink is not plain.
     pub spans: Vec<Span>,
+    /// The table cell it is in; `depth`, `marker` and `quoted` then count from the cell.
+    pub cell: Option<Cell>,
 }
 
 impl Block {
@@ -74,6 +113,16 @@ impl Block {
     #[must_use]
     pub fn is_text(&self) -> bool {
         !matches!(self.shape, Shape::Other(_))
+    }
+
+    /// Whether two blocks are in the same table cell, or both outside tables.
+    #[must_use]
+    pub fn same_cell(&self, other: &Self) -> bool {
+        match (&self.cell, &other.cell) {
+            (None, None) => true,
+            (Some(a), Some(b)) => a.same(b),
+            _ => false,
+        }
     }
 
     /// The UTF-16 offset of a byte offset; the end when past it.
@@ -106,6 +155,7 @@ pub fn blocks(root: &[Node]) -> Vec<Block> {
         depth: 0,
         marker: Marker::None,
         quoted: false,
+        cell: None,
     };
     walk(root, &mut Vec::new(), place, &mut out);
     out
@@ -116,6 +166,7 @@ struct Place {
     depth: u16,
     marker: Marker,
     quoted: bool,
+    cell: Option<Cell>,
 }
 
 fn walk(children: &[Node], path: &mut Vec<usize>, mut place: Place, out: &mut Vec<Block>) {
@@ -143,6 +194,7 @@ fn walk(children: &[Node], path: &mut Vec<usize>, mut place: Place, out: &mut Ve
                     quoted: place.quoted,
                     text,
                     spans,
+                    cell: place.cell.clone(),
                 });
             }
             Kind::BulletList | Kind::OrderedList | Kind::TaskList => {
@@ -166,6 +218,7 @@ fn walk(children: &[Node], path: &mut Vec<usize>, mut place: Place, out: &mut Ve
                         depth: place.depth + 1,
                         marker,
                         quoted: place.quoted,
+                        cell: place.cell.clone(),
                     };
                     walk(&item.children, path, inner, out);
                     path.pop();
@@ -178,6 +231,9 @@ fn walk(children: &[Node], path: &mut Vec<usize>, mut place: Place, out: &mut Ve
                 };
                 walk(&element.children, path, inner, out);
             }
+            Kind::Table if place.cell.is_none() && has_cells(element) => {
+                table(element, path, &place, out);
+            }
             kind => out.push(Block {
                 path: path.clone(),
                 shape: Shape::Other(kind.tag().to_owned()),
@@ -186,7 +242,76 @@ fn walk(children: &[Node], path: &mut Vec<usize>, mut place: Place, out: &mut Ve
                 quoted: place.quoted,
                 text: String::new(),
                 spans: Vec::new(),
+                cell: place.cell.clone(),
             }),
+        }
+        path.pop();
+    }
+}
+
+fn elements(children: &[Node]) -> impl Iterator<Item = (usize, &crate::document::Element)> {
+    children
+        .iter()
+        .enumerate()
+        .filter_map(|(index, child)| match child {
+            Node::Element(element) => Some((index, element)),
+            Node::Text(_) => None,
+        })
+}
+
+/// How many columns a cell covers.
+#[must_use]
+pub fn span(cell: &crate::document::Element) -> u16 {
+    cell.number_attribute("colspan")
+        .map_or(1, |span| span.clamp(1.0, 1000.0) as u16)
+}
+
+fn has_cells(table: &crate::document::Element) -> bool {
+    elements(&table.children).any(|(_, row)| elements(&row.children).next().is_some())
+}
+
+/// How many columns a table has: as many as its widest row covers.
+#[must_use]
+pub fn columns(table: &crate::document::Element) -> u16 {
+    elements(&table.children)
+        .map(|(_, row)| elements(&row.children).map(|(_, cell)| span(cell)).sum())
+        .max()
+        .unwrap_or(1)
+        .max(1)
+}
+
+/// The blocks of a table's cells, row by row.
+fn table(
+    element: &crate::document::Element,
+    path: &mut Vec<usize>,
+    place: &Place,
+    out: &mut Vec<Block>,
+) {
+    let columns = columns(element);
+    for (row_index, row) in elements(&element.children) {
+        path.push(row_index);
+        let mut column = 0;
+        for (cell_index, cell) in elements(&row.children) {
+            let span = span(cell);
+            path.push(cell_index);
+            let inner = Place {
+                depth: 0,
+                marker: Marker::None,
+                quoted: false,
+                cell: Some(Cell {
+                    table: path[..path.len() - 2].to_vec(),
+                    row: row_index,
+                    column,
+                    span,
+                    columns,
+                    header: cell.kind == Kind::TableHeader,
+                    depth: place.depth,
+                    quoted: place.quoted,
+                }),
+            };
+            walk(&cell.children, path, inner, out);
+            path.pop();
+            column = column.saturating_add(span);
         }
         path.pop();
     }

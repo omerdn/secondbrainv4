@@ -1,5 +1,7 @@
 //! Editing commands on the page tree (ARCHITECTURE §9.1, `Y4`): typing, deleting, splitting and
-//! joining blocks, lists, to-do lists, quotes, code blocks, headings and text formats.
+//! joining blocks, lists, to-do lists, quotes, code blocks, headings and text formats. Tables
+//! have their own ([`table`](crate::table)); here no command joins blocks of different table
+//! cells, or of a cell and the page around its table.
 //!
 //! Commands are pure: they take the tree, the blocks the screen shows and the selection, and
 //! change the tree. They behave as the web editor (TipTap) does, and every tree they leave
@@ -77,6 +79,15 @@ pub enum Command {
     Quote,
     /// Ticks or unticks the to-do item the block (by its screen index) starts.
     Task(usize),
+    /// A new table at the caret; nothing inside a table.
+    Table,
+    /// A row or a column after the caret's.
+    AddRow,
+    AddColumn,
+    /// Deletes the caret's row, column or table.
+    DeleteRow,
+    DeleteColumn,
+    DeleteTable,
     Undo,
     Redo,
 }
@@ -140,7 +151,7 @@ pub(crate) fn number(value: i64) -> Value {
 }
 
 /// The attributes a block split off another takes: its own, without the server's.
-fn split_attributes(attributes: &Attributes) -> Attributes {
+pub(crate) fn split_attributes(attributes: &Attributes) -> Attributes {
     let mut out = attributes.clone();
     for name in SERVER_LINE_ATTRIBUTES {
         out.remove(name);
@@ -276,12 +287,38 @@ fn delete_selection(tree: &mut Vec<Node>, blocks: &[Block], selection: Selection
         }
         return from;
     }
+    if !blocks[start.block].same_cell(&blocks[end.block]) {
+        // Across table cells only the text goes; the table keeps its cells.
+        for index in (start.block..=end.block).rev() {
+            let block = &blocks[index];
+            let from_offset = if index == start.block {
+                start.offset
+            } else {
+                0
+            };
+            let to_offset = if index == end.block {
+                end.offset
+            } else {
+                block.text.len()
+            };
+            if block.is_text()
+                && let Some(inline) = inline_mut(tree, &block.path)
+            {
+                remove_inline(inline, from_offset, to_offset);
+            }
+        }
+        return from;
+    }
     let to = spot(blocks, end);
     merge(tree, &from.path, from.offset, &to.path, to.offset);
     from
 }
 
 /// The caret's spot, after taking the selection out.
+pub(crate) fn caret_spot(tree: &mut Vec<Node>, blocks: &[Block], selection: Selection) -> Spot {
+    caret(tree, blocks, selection)
+}
+
 fn caret(tree: &mut Vec<Node>, blocks: &[Block], selection: Selection) -> Spot {
     if selection.is_collapsed() {
         spot(blocks, selection.focus)
@@ -383,6 +420,10 @@ fn backspace_at_start(tree: &mut Vec<Node>, blocks: &[Block], index: usize) -> O
         }
     }
     let before = blocks.get(index.checked_sub(1)?)?;
+    // A cell's first block stays where it is, and so does the block after a table.
+    if !before.same_cell(block) {
+        return None;
+    }
     if !before.is_text() {
         // A rule or embedded content right before it goes; a table stays.
         if just_before(&before.path, &path) && kind(tree, &before.path).is_some_and(is_atom) {
@@ -411,6 +452,9 @@ fn delete_at_end(tree: &mut Vec<Node>, blocks: &[Block], index: usize) -> Option
     let block = &blocks[index];
     let path = block.path.clone();
     let after = blocks.get(index + 1)?;
+    if !after.same_cell(block) {
+        return None;
+    }
     if !after.is_text() {
         if just_before(&path, &after.path) && kind(tree, &after.path).is_some_and(is_atom) {
             remove_node(tree, &after.path);
@@ -890,6 +934,13 @@ fn sibling_range(blocks: &[Block], selection: Selection) -> (Vec<usize>, usize, 
     (from[..common].to_vec(), from[common], to[common])
 }
 
+/// Whether the selection stays in one table cell, or outside tables: a list or a quote cannot
+/// take blocks of several cells.
+fn in_one_cell(blocks: &[Block], selection: Selection) -> bool {
+    let (start, end) = selection.ordered();
+    blocks[start.block].same_cell(&blocks[end.block])
+}
+
 /// A text block as a list item's paragraph.
 fn as_paragraph(node: Node) -> Node {
     let Node::Element(mut block) = node else {
@@ -910,6 +961,9 @@ fn as_paragraph(node: Node) -> Node {
 /// Toggles a list of `list_kind` (bullet, numbered or to-do) on the selection: the items leave it
 /// when they are in one; a list of another kind changes kind; other blocks become its items.
 pub fn toggle_list(tree: &mut Vec<Node>, blocks: &[Block], selection: Selection, list_kind: &Kind) {
+    if !in_one_cell(blocks, selection) {
+        return;
+    }
     let (start, _) = selection.ordered();
     let start_path = blocks[start.block].path.clone();
     if let Some(list) = ancestor(tree, &start_path, is_list) {
@@ -1008,6 +1062,9 @@ pub(crate) fn join_lists(tree: &mut Vec<Node>, path: &[usize]) -> Vec<usize> {
 
 /// Toggles a quote: the selected blocks leave the quote they are in, or go into a new one.
 pub fn toggle_quote(tree: &mut Vec<Node>, blocks: &[Block], selection: Selection) {
+    if !in_one_cell(blocks, selection) {
+        return;
+    }
     let (start, end) = selection.ordered();
     let start_path = blocks[start.block].path.clone();
     if let Some(quote) = ancestor(tree, &start_path, |kind| *kind == Kind::Blockquote) {

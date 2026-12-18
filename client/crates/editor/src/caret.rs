@@ -7,7 +7,9 @@
 //!   or the page's ends; elsewhere Ctrl jumps by word, Home and End go to the line's ends and
 //!   Ctrl+Home/End to the page's. Shift extends the selection with every move.
 //! - Up and down keep the column the caret started from, across blocks too.
-//! - Blocks that are not text (tables, embedded content…) are stepped over.
+//! - Blocks that are not text (rules, embedded content…) are stepped over.
+//! - In a table, left and right go through the cells in reading order; up and down go to the
+//!   cell above or below in the same column, and out of the table past its first or last row.
 
 use std::ops::Range;
 
@@ -422,22 +424,51 @@ fn caret_x(sheet: &Sheet, point: Point) -> f32 {
     sheet.laid(point.block).caret(point.offset).x
 }
 
-/// One line up or down at column `x`; past the block's first or last line, into the next text
-/// block, and past the page's ends, to its start or end.
+/// One line up or down at column `x`; past the block's first or last line, into the text block
+/// above or below, and past the page's ends, to its start or end.
 fn line(sheet: &Sheet, point: Point, delta: isize, x: f32) -> Point {
     let laid = sheet.laid(point.block);
     if let Some(offset) = laid.line_away(point.offset, delta, x) {
         return Point::new(point.block, offset);
     }
-    let next = if delta < 0 {
-        previous_text(sheet, point.block)
-    } else {
-        next_text(sheet, point.block)
-    };
-    match next {
-        Some(block) => Point::new(block, sheet.laid(block).edge_line(delta < 0, x)),
-        None if delta < 0 => Point::new(point.block, 0),
+    let up = delta < 0;
+    match above_below(sheet, point.block, up, x) {
+        Some(block) => Point::new(block, sheet.laid(block).edge_line(up, x)),
+        None if up => Point::new(point.block, 0),
         None => end_of(sheet, point.block),
+    }
+}
+
+/// The text block right above or below `block` at column `x`: in its own cell first, then in
+/// the bands above or below, where a table row gives the cell at `x`.
+fn above_below(sheet: &Sheet, block: usize, up: bool, x: f32) -> Option<usize> {
+    let cell = sheet.cell_blocks(block);
+    let within = if up {
+        (cell.start..block)
+            .rev()
+            .find(|index| sheet.block(*index).is_text())
+    } else {
+        (block + 1..cell.end).find(|index| sheet.block(*index).is_text())
+    };
+    if within.is_some() {
+        return within;
+    }
+    let mut band = sheet.band_of(block);
+    loop {
+        band = if up {
+            band.checked_sub(1)?
+        } else {
+            Some(band + 1).filter(|band| *band < sheet.bands().len())?
+        };
+        let cell = sheet.cell_at(band, x);
+        let found = if up {
+            cell.rev().find(|index| sheet.block(*index).is_text())
+        } else {
+            cell.into_iter().find(|index| sheet.block(*index).is_text())
+        };
+        if found.is_some() {
+            return found;
+        }
     }
 }
 
@@ -460,7 +491,7 @@ pub fn point_at(sheet: &Sheet, x: f32, y: f32) -> Option<Point> {
     if sheet.is_empty() {
         return None;
     }
-    let near = sheet.block_at(y);
+    let near = sheet.block_at(x, y);
     let block = if sheet.block(near).is_text() {
         near
     } else {

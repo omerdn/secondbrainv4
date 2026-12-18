@@ -407,7 +407,7 @@ No ready-made rich text editor is used (ADR-0032). The layers are separate:
 | Connection | y-sync over `/collab` and live cursors (awareness). The page can be changed only while it is in step with the server and the person has EDIT; while the socket is down it is read-only, and what was typed before the drop goes out with the next sync (`BP4`). A lost access closes the page (`V10`). |
 
 - Throughout the move the same page must be editable at the same time with the old web editor; the compatibility tests are in T8.6.11.
-- Tables (T8.6.5) and embedded content (T8.6.7) are separate blocks. Players are not played inside the app; a card showing the cover, title and source opens in the browser or its own app when tapped (`Y4`).
+- Tables (T8.6.5): the blocks in a table's cells are ordinary text blocks that carry their cell (`client_editor::blocks::Cell`); the sheet places a table row as one band whose cells share the page width equally, so a table never runs past the page, and text in a cell wraps, a long word anywhere. Tab selects the next cell's text (a row is added after the last cell), up and down keep the column, and no command joins blocks of different cells. A table is not made inside a table; one written by another editor is shown as a block that is not text. Embedded content (T8.6.7) gets separate blocks. Players are not played inside the app; a card showing the cover, title and source opens in the browser or its own app when tapped (`Y4`).
 
 ### 9.2 The old client's editor (until the move is finished)
 On the web TipTap and `y-websocket`; on mobile 10tap inside a WebView, with the socket relayed (ADR-0019).

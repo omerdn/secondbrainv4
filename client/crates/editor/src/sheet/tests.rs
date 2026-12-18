@@ -71,10 +71,10 @@ fn blocks_stack_with_the_larger_space_between_them() {
     assert_eq!(sheet.top(0), 0.0);
     assert_eq!(sheet.top(1), sheet.laid(0).height + 24.0);
     assert_eq!(sheet.top(2), sheet.top(1) + sheet.laid(1).height + 8.0);
-    assert_eq!(sheet.block_at(sheet.top(1) - 1.0), 0);
-    assert_eq!(sheet.block_at(sheet.top(1) + 1.0), 1);
-    assert_eq!(sheet.block_at(-50.0), 0);
-    assert_eq!(sheet.block_at(1e6), 2);
+    assert_eq!(sheet.block_at(0.0, sheet.top(1) - 1.0), 0);
+    assert_eq!(sheet.block_at(0.0, sheet.top(1) + 1.0), 1);
+    assert_eq!(sheet.block_at(0.0, -50.0), 0);
+    assert_eq!(sheet.block_at(0.0, 1e6), 2);
 }
 
 /// Typing into a 10,000 word page: each key changes the document, the page is read again and

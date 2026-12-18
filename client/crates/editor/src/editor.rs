@@ -20,6 +20,7 @@ use crate::caret::{Point, Selection};
 use crate::commands::{self, Command, Placed, Spot};
 use crate::document::{Kind, MarkKind, Marks, Node, Page, Unreadable};
 use crate::rules;
+use crate::table::{self, Step};
 use crate::tree::{element, empty, marks_at};
 
 /// The origin of this editor's transactions; only these are undone.
@@ -40,6 +41,8 @@ pub enum Outcome {
         blocks: Vec<Block>,
         selection: Selection,
     },
+    /// Only the selection moved (Tab in a table).
+    Selected(Selection),
 }
 
 /// What a step remembers: the selection before it.
@@ -184,9 +187,23 @@ impl Editor {
             Command::Enter => commands::enter(&mut tree, blocks, selection),
             Command::HardBreak => commands::hard_break(&mut tree, blocks, selection),
             Command::Indent | Command::Outdent => {
-                match commands::indent(&mut tree, blocks, selection, command == Command::Indent) {
-                    None => return Outcome::Pass,
-                    Some(_) => Some(Placed::Kept),
+                let forward = command == Command::Indent;
+                // In a table Tab goes from cell to cell, unless the caret is in a list there.
+                if !list_in_cell(&tree, blocks, selection) {
+                    match table::step(&mut tree, blocks, selection, forward) {
+                        Some(Step::Select(moved)) => {
+                            self.typed = None;
+                            return Outcome::Selected(moved);
+                        }
+                        Some(Step::Changed(placed)) => Some(placed),
+                        Some(Step::Stay) => return Outcome::Stay,
+                        None => match commands::indent(&mut tree, blocks, selection, forward) {
+                            None => return Outcome::Pass,
+                            Some(_) => Some(Placed::Kept),
+                        },
+                    }
+                } else {
+                    commands::indent(&mut tree, blocks, selection, forward).map(|_| Placed::Kept)
                 }
             }
             Command::Mark(mark) => {
@@ -219,6 +236,12 @@ impl Editor {
             Command::Task(index) => {
                 commands::toggle_task(&mut tree, blocks, index).then_some(Placed::Kept)
             }
+            Command::Table => table::insert_table(&mut tree, blocks, selection),
+            Command::AddRow => table::add_row(&mut tree, blocks, selection),
+            Command::AddColumn => table::add_column(&mut tree, blocks, selection),
+            Command::DeleteRow => table::delete_row(&mut tree, blocks, selection),
+            Command::DeleteColumn => table::delete_column(&mut tree, blocks, selection),
+            Command::DeleteTable => table::delete_table(&mut tree, blocks, selection),
         };
         let Some(placed) = placed else {
             return Outcome::Stay;
@@ -333,6 +356,18 @@ impl Editor {
         let selection = clamp(&blocks, self.restored.get().unwrap_or(selection));
         Outcome::Changed { blocks, selection }
     }
+}
+
+/// Whether the caret is in a list inside a table cell, where Tab moves list items.
+fn list_in_cell(tree: &[Node], blocks: &[Block], selection: Selection) -> bool {
+    let Some(block) = blocks.get(selection.focus.block) else {
+        return false;
+    };
+    let Some(cell) = &block.cell else {
+        return false;
+    };
+    (cell.table.len() + 3..block.path.len())
+        .any(|len| crate::tree::kind(tree, &block.path[..len]).is_some_and(crate::tree::is_item))
 }
 
 /// The point a spot names on these blocks.

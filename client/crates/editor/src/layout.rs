@@ -14,10 +14,10 @@ use parley::editing::{Cursor, Selection};
 use parley::fontique::{Blob, Collection};
 use parley::{
     Affinity, Alignment, AlignmentOptions, FontContext, FontFamily, FontStyle, FontWeight, Layout,
-    LayoutContext, LineHeight, PositionedLayoutItem, StyleProperty,
+    LayoutContext, LineHeight, OverflowWrap, PositionedLayoutItem, StyleProperty,
 };
 
-use crate::blocks::{Block, Ink, Shape};
+use crate::blocks::{Block, Cell, Ink, Shape};
 
 /// The writing font of the page body.
 pub const BODY_FONT: &str = "Newsreader";
@@ -34,6 +34,29 @@ pub const CODE_PADDING: (f32, f32) = (12.0, 10.0);
 pub const OTHER_HEIGHT: f32 = 52.0;
 /// The caret's width.
 pub const CARET_WIDTH: f32 = 2.0;
+/// The inner space of a table cell, sideways and above and below.
+pub const CELL_PADDING: (f32, f32) = (8.0, 4.0);
+/// The space above and below a table.
+pub const TABLE_SPACE: f32 = 8.0;
+
+/// Where a table cell is, from the page's left, and how wide it is, on a page `width` wide.
+/// The columns share the width equally, so a table never runs past the page (`Y4`).
+#[must_use]
+pub fn cell_box(cell: &Cell, width: f32) -> (f32, f32) {
+    let mut left = f32::from(cell.depth) * LIST_INDENT;
+    if cell.quoted {
+        left += QUOTE_INDENT;
+    }
+    let column = (width - left).max(0.0) / f32::from(cell.columns.max(1));
+    let span = cell
+        .span
+        .min(cell.columns.saturating_sub(cell.column))
+        .max(1);
+    (
+        left + column * f32::from(cell.column),
+        column * f32::from(span),
+    )
+}
 
 /// The type of a block: what it is written in and the space around it.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -49,6 +72,23 @@ pub struct Type {
 }
 
 impl Type {
+    /// The type of a block, in a table cell or not: tables are written smaller, and header cells
+    /// in bold, as in the web editor.
+    #[must_use]
+    pub fn of_block(block: &Block) -> Self {
+        let mut kind = Self::of(&block.shape);
+        if let Some(cell) = &block.cell
+            && block.shape == Shape::Paragraph
+        {
+            kind.size = 16.0;
+            kind.leading = 1.5;
+            if cell.header {
+                kind.weight = (600.0, 700.0);
+            }
+        }
+        kind
+    }
+
     #[must_use]
     pub fn of(shape: &Shape) -> Self {
         let heading = |size, space| Self {
@@ -114,8 +154,11 @@ pub struct Laid {
     layout: Layout<Ink>,
     /// The length of the block's text; the layout may hold a stand-in for an empty block.
     len: usize,
-    /// Where the text starts, from the block's left: lists, quotes, the code block's padding.
+    /// Where the text starts, from the page's left: lists, quotes, table cells, the code block's
+    /// padding.
     pub left: f32,
+    /// Where the block's room ends, from the page's left: the page's or its table cell's edge.
+    pub right: f32,
     /// Where the text starts, from the block's top.
     pub top: f32,
     pub height: f32,
@@ -159,8 +202,16 @@ impl Typesetter {
 
     /// Measures a block for a page `width` wide.
     pub fn lay(&mut self, block: &Block, width: f32) -> Laid {
-        let kind = Type::of(&block.shape);
-        let mut left = f32::from(block.depth) * LIST_INDENT;
+        let kind = Type::of_block(block);
+        let (mut left, edge) = match &block.cell {
+            Some(cell) => {
+                let (x, cell_width) = cell_box(cell, width);
+                (x + CELL_PADDING.0, x + cell_width - CELL_PADDING.0)
+            }
+            None => (0.0, width),
+        };
+        let cell_left = left;
+        left += f32::from(block.depth) * LIST_INDENT;
         if block.quoted {
             left += QUOTE_INDENT;
         }
@@ -176,6 +227,7 @@ impl Typesetter {
                 layout: Layout::new(),
                 len: 0,
                 left,
+                right: edge,
                 top: 0.0,
                 height: OTHER_HEIGHT,
                 kind,
@@ -202,6 +254,10 @@ impl Typesetter {
         builder.push_default(StyleProperty::LineHeight(LineHeight::FontSizeRelative(
             kind.leading,
         )));
+        if block.cell.is_some() {
+            // A long word or link breaks anywhere rather than run out of its cell (`Y4`).
+            builder.push_default(StyleProperty::OverflowWrap(OverflowWrap::Anywhere));
+        }
         builder.push_default(StyleProperty::Brush(Ink {
             code: block.shape == Shape::Code,
             ..Ink::default()
@@ -231,7 +287,14 @@ impl Typesetter {
             }
         }
         let mut layout = builder.build(shown);
-        layout.break_all_lines(Some((width - left - right).max(60.0)));
+        let room = edge - left - right;
+        let least = if block.cell.is_some() {
+            // The narrowest a cell's text gets; past that it is the page that is too narrow.
+            (edge - cell_left).clamp(1.0, 24.0)
+        } else {
+            60.0
+        };
+        layout.break_all_lines(Some(room.max(least)));
         layout.align(Alignment::Start, AlignmentOptions::default());
         let pieces = if block.text.is_empty() {
             Vec::new()
@@ -243,6 +306,7 @@ impl Typesetter {
             len: block.text.len(),
             layout,
             left,
+            right: edge,
             top,
             kind,
             pieces,

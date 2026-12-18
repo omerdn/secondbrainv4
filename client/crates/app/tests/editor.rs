@@ -214,3 +214,58 @@ fn typing_enter_and_undo_change_the_page() {
     let line = first_line(&window);
     assert!(line.starts_with("Yeni"), "{line:?}");
 }
+
+/// A window showing only `tree`.
+fn window_with(tree: &[client_editor::document::Node]) -> (EditorTrial, PageView<EditorTrial>) {
+    let (window, view) = window();
+    let page = client_editor::document::Page::new();
+    page.append(tree);
+    view.open(page);
+    (window, view)
+}
+
+/// `Y4`: a table's cells stand side by side with their borders; text wraps inside a cell, and a
+/// long link breaks rather than run out of the page, on a wide and a narrow screen (T8.6.5).
+#[test]
+fn tables_look_as_agreed() {
+    let (window, _view) = window_with(&editor_trial::tables());
+    ui::assert_screenshots(&window, env!("CARGO_MANIFEST_DIR"), "editor-table");
+}
+
+/// `Y4`: Tab goes from cell to cell and typing replaces the cell's text; the arrows go down a
+/// column and out of the table (T8.6.5).
+#[test]
+fn the_keyboard_walks_through_a_table() {
+    let (window, view) = window_with(&editor_trial::tables());
+    let texts = |view: &PageView<EditorTrial>| {
+        view.with_blocks(|blocks| blocks.iter().map(|b| b.text.clone()).collect::<Vec<_>>())
+    };
+    assert_eq!(texts(&view)[1..4], ["Gün", "Konu", "Not"]);
+    // Into the first cell, then Tab to the second: its text is selected and typing replaces it.
+    click_at(&window, 2.0, 2.0);
+    tap(&window, Key::DownArrow);
+    assert_eq!(view.selection().focus.block, 1);
+    tap(&window, Key::Tab);
+    assert_eq!(
+        view.selection(),
+        Selection::new(Point::new(2, 0), Point::new(2, "Konu".len()))
+    );
+    type_text(&window, "Ders");
+    assert_eq!(texts(&view)[2], "Ders");
+    // Down the column: the cell below, then the one below it, then out of the table.
+    tap(&window, Key::DownArrow);
+    assert_eq!(view.selection().focus.block, 5);
+    tap(&window, Key::DownArrow);
+    assert_eq!(view.selection().focus.block, 8);
+    tap(&window, Key::DownArrow);
+    assert_eq!(
+        texts(&view)[view.selection().focus.block],
+        "Tablonun altındaki paragraf."
+    );
+}
+
+fn tap(window: &EditorTrial, key: Key) {
+    let window = window.window();
+    window.dispatch_event(WindowEvent::KeyPressed { text: key.into() });
+    window.dispatch_event(WindowEvent::KeyReleased { text: key.into() });
+}

@@ -70,8 +70,11 @@ export struct EditorPeerBox {
 export enum EditorBackdrop {
     code,
     quote,
-    // A block this editor does not show yet: tables, embedded content, unknown nodes.
+    // A block this editor does not show yet: embedded content, unknown nodes.
     other,
+    // A table cell, and a header cell.
+    cell,
+    header,
 }
 
 export struct EditorBlock {
@@ -175,14 +178,16 @@ export component PageText inherits Rectangle {
                 height: PageEditor.page-height;
 
                 for block in PageEditor.blocks: Rectangle {
-                    x: block.kind == EditorBackdrop.quote ? block.x : block.x;
+                    property <bool> in-table: block.kind == EditorBackdrop.cell || block.kind == EditorBackdrop.header;
+                    x: block.x;
                     y: block.y;
                     width: block.kind == EditorBackdrop.quote ? 3px : block.width;
                     height: block.height;
-                    border-radius: block.kind == EditorBackdrop.quote ? 2px : Theme.radius-sm;
-                    background: block.kind == EditorBackdrop.quote ? Theme.border-strong : Theme.surface-2;
-                    border-width: block.kind == EditorBackdrop.other ? 1px : 0;
-                    border-color: Theme.border;
+                    border-radius: block.kind == EditorBackdrop.quote ? 2px : self.in-table ? 0 : Theme.radius-sm;
+                    background: block.kind == EditorBackdrop.quote ? Theme.border-strong
+                        : block.kind == EditorBackdrop.cell ? transparent : Theme.surface-2;
+                    border-width: block.kind == EditorBackdrop.other || self.in-table ? 1px : 0;
+                    border-color: self.in-table ? Theme.border-strong : Theme.border;
 
                     if block.kind == EditorBackdrop.other: Text {
                         x: Theme.space-4;
