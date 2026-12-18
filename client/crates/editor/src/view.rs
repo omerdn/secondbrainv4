@@ -6,17 +6,19 @@
 //! ([`Editor`]); Slint only draws.
 
 use std::cell::RefCell;
+use std::collections::HashMap;
 use std::ops::Range;
 use std::rc::Rc;
 
 use client_ui::editor::{
-    EditorBackdrop, EditorBlock, EditorBox, EditorFormat, EditorMarker, EditorPeer, EditorPeerBox,
-    EditorPiece, EditorSlash, EditorSlashEntry, PageEditor,
+    EditorBackdrop, EditorBlock, EditorBox, EditorCard, EditorFormat, EditorMarker, EditorPeer,
+    EditorPeerBox, EditorPiece, EditorSlash, EditorSlashEntry, PageEditor,
 };
 use slint::platform::Key as SlintKey;
 use slint::{ComponentHandle, Global, ModelRc, SharedString, VecModel, Weak};
 
 use crate::blocks::{Block, Marker, Shape};
+use crate::cards::{CardSource, Details};
 use crate::caret::{Action, Key, Keys, Point, Press, Selection, action, command as modifier};
 use crate::clip::{Clip, Clipboard, safe_link};
 use crate::collab::{Anchored, Peer};
@@ -63,6 +65,14 @@ struct Inner<W: ComponentHandle> {
     changed: RefCell<Option<Changed>>,
     clipboard: RefCell<Option<Rc<dyn Clipboard>>>,
     opener: RefCell<Option<Opener>>,
+    cards: RefCell<Option<Rc<dyn CardSource>>>,
+    /// Drawing now; a card's details that come meanwhile draw again after it (`again`).
+    drawing: std::cell::Cell<bool>,
+    again: std::cell::Cell<bool>,
+    /// What came for cards while the app runs, by address; `None` while it is coming or when
+    /// it did not come.
+    details: RefCell<HashMap<String, Option<Details>>>,
+    pictures: RefCell<HashMap<String, Option<slint::Image>>>,
 }
 
 /// The open "/" menu.
@@ -120,6 +130,11 @@ where
                 changed: RefCell::new(None),
                 clipboard: RefCell::new(None),
                 opener: RefCell::new(None),
+                cards: RefCell::new(None),
+                drawing: std::cell::Cell::new(false),
+                again: std::cell::Cell::new(false),
+                details: RefCell::new(HashMap::new()),
+                pictures: RefCell::new(HashMap::new()),
             }),
         };
         let weak = Rc::downgrade(&view.inner);
@@ -154,6 +169,8 @@ where
                 view.named(&name);
             })
         });
+        let on = with.clone();
+        model.on_open_card(move |index| on(&|view| view.open_card(index as usize)));
         let on = with.clone();
         model.on_choose(move |index| on(&|view| view.choose(index as usize)));
         let linked = std::cell::Cell::new(false);
@@ -228,6 +245,12 @@ where
     /// Puts the selection somewhere, as a press would.
     pub fn select(&self, selection: Selection) {
         self.pointer(|current, _| *current = selection);
+    }
+
+    /// Where cards get a player's details and pictures from, and the link field its previews.
+    pub fn set_cards(&self, cards: Rc<dyn CardSource>) {
+        *self.inner.cards.borrow_mut() = Some(cards);
+        self.draw();
     }
 
     /// The system clipboard to copy to and paste from.
@@ -683,6 +706,9 @@ where
         if safe_link(address).is_none() {
             return false;
         }
+        if self.inner.state.borrow().selection.is_collapsed() {
+            return self.insert_card(address);
+        }
         self.run(Command::Link(Some(address.trim().to_owned())));
         true
     }
@@ -758,6 +784,7 @@ where
             return;
         };
         let model = window.global::<PageEditor<'_>>();
+        self.inner.drawing.set(true);
         {
             let mut state = self.inner.state.borrow_mut();
             // A screen's height more above and below, so a short scroll needs no new pieces.
@@ -766,14 +793,171 @@ where
                 .sheet
                 .visible(state.top - margin, state.height + 2.0 * margin);
             let (pieces, markers, backdrops) = contents(&state.sheet, shown.clone());
+            let cards = self.cards_in(&state.sheet, shown.clone());
+            model.set_cards(list(cards));
             model.set_pieces(list(pieces));
             model.set_markers(list(markers));
             model.set_blocks(list(backdrops));
             model.set_page_height(state.sheet.height());
             state.drawn = shown;
         }
+        self.inner.drawing.set(false);
         self.draw_selection(false);
         self.draw_peers();
+        if self.inner.again.replace(false) {
+            self.draw();
+        }
+    }
+
+    /// The cards in `range`, with what has come for them; asks for what has not.
+    fn cards_in(&self, sheet: &Sheet, range: Range<usize>) -> Vec<EditorCard> {
+        let mut out = Vec::new();
+        for index in range {
+            let block = sheet.block(index);
+            let Some(card) = &block.card else {
+                continue;
+            };
+            let laid = sheet.laid(index);
+            let details = card
+                .player
+                .as_ref()
+                .and_then(|_| self.details_of(&card.url))
+                .unwrap_or_default();
+            let title = details
+                .title
+                .clone()
+                .filter(|title| !title.is_empty())
+                .or_else(|| (!card.title.is_empty()).then(|| card.title.clone()))
+                .unwrap_or_else(|| card.url.clone());
+            let image = details.image.clone().unwrap_or_else(|| card.image.clone());
+            let picture = self.picture_of(&image);
+            out.push(EditorCard {
+                index: i32::try_from(index).unwrap_or(i32::MAX),
+                x: laid.left,
+                y: sheet.top(index),
+                width: (laid.right - laid.left).max(0.0),
+                height: laid.height,
+                title: SharedString::from(title.as_str()),
+                description: SharedString::from(card.description.as_str()),
+                source: SharedString::from(card.source().as_str()),
+                player: card.player.is_some(),
+                opens: !card.url.is_empty(),
+                has_picture: picture.is_some(),
+                picture: picture.unwrap_or_default(),
+            });
+        }
+        out
+    }
+
+    /// A player's details when they have come; asks the first time.
+    fn details_of(&self, url: &str) -> Option<Details> {
+        if url.is_empty() {
+            return None;
+        }
+        if let Some(known) = self.inner.details.borrow().get(url) {
+            return known.clone();
+        }
+        let source = self.inner.cards.borrow().clone()?;
+        self.inner.details.borrow_mut().insert(url.to_owned(), None);
+        let view = Rc::downgrade(&self.inner);
+        let key = url.to_owned();
+        source.preview(
+            url,
+            Box::new(move |preview| {
+                if let Some(inner) = view.upgrade() {
+                    let details = preview.map(|preview| crate::cards::details(&preview));
+                    inner.details.borrow_mut().insert(key, details);
+                    Self { inner }.redraw();
+                }
+            }),
+        );
+        self.inner.details.borrow().get(url).cloned().flatten()
+    }
+
+    /// A picture when it has come; asks the first time.
+    fn picture_of(&self, url: &str) -> Option<slint::Image> {
+        if url.is_empty() {
+            return None;
+        }
+        if let Some(known) = self.inner.pictures.borrow().get(url) {
+            return known.clone();
+        }
+        let source = self.inner.cards.borrow().clone()?;
+        self.inner
+            .pictures
+            .borrow_mut()
+            .insert(url.to_owned(), None);
+        let view = Rc::downgrade(&self.inner);
+        let key = url.to_owned();
+        source.picture(
+            url,
+            Box::new(move |picture| {
+                if let Some(inner) = view.upgrade() {
+                    let image = picture.map(|picture| {
+                        let buffer =
+                            slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(
+                                &picture.rgba,
+                                picture.width,
+                                picture.height,
+                            );
+                        slint::Image::from_rgba8(buffer)
+                    });
+                    inner.pictures.borrow_mut().insert(key, image);
+                    Self { inner }.redraw();
+                }
+            }),
+        );
+        self.inner.pictures.borrow().get(url).cloned().flatten()
+    }
+
+    /// Draws again for what came for a card; when it came while drawing, once that is over.
+    fn redraw(&self) {
+        if self.inner.drawing.get() {
+            self.inner.again.set(true);
+        } else {
+            self.draw();
+        }
+    }
+
+    /// Opens the card of block `index`.
+    fn open_card(&self, index: usize) {
+        let url = {
+            let state = self.inner.state.borrow();
+            if index >= state.sheet.len() {
+                return;
+            }
+            state
+                .sheet
+                .block(index)
+                .card
+                .as_ref()
+                .map(|card| card.url.clone())
+        };
+        if let Some(url) = url {
+            self.open_link(&url);
+        }
+    }
+
+    /// The link field with nothing selected: the link's card goes after the caret, as the
+    /// server previews it.
+    fn insert_card(&self, address: &str) -> bool {
+        let Some(address) = safe_link(address) else {
+            return false;
+        };
+        let Some(source) = self.inner.cards.borrow().clone() else {
+            return false;
+        };
+        let view = Rc::downgrade(&self.inner);
+        source.preview(
+            &address,
+            Box::new(move |preview| {
+                let node = preview.and_then(|preview| crate::cards::node_of(&preview));
+                if let (Some(inner), Some(node)) = (view.upgrade(), node) {
+                    Self { inner }.run(Command::Card(node));
+                }
+            }),
+        );
+        true
     }
 
     fn draw_peers(&self) {
@@ -1028,6 +1212,7 @@ fn backdrop(sheet: &Sheet, index: usize, block: &Block, laid: &Laid, top: f32) -
     }
     let kind = match block.shape {
         Shape::Code => EditorBackdrop::Code,
+        Shape::Other(_) if block.card.is_some() => return out,
         Shape::Other(_) => EditorBackdrop::Other,
         Shape::Paragraph | Shape::Heading(_) => return out,
     };

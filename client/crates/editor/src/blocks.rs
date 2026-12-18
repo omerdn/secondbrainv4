@@ -106,6 +106,8 @@ pub struct Block {
     pub spans: Vec<Span>,
     /// The table cell it is in; `depth`, `marker` and `quoted` then count from the cell.
     pub cell: Option<Cell>,
+    /// A player or a link card (`Y4`, T8.6.7); the block is then not text.
+    pub card: Option<crate::cards::Card>,
 }
 
 impl Block {
@@ -195,6 +197,7 @@ fn walk(children: &[Node], path: &mut Vec<usize>, mut place: Place, out: &mut Ve
                     text,
                     spans,
                     cell: place.cell.clone(),
+                    card: None,
                 });
             }
             Kind::BulletList | Kind::OrderedList | Kind::TaskList => {
@@ -243,6 +246,7 @@ fn walk(children: &[Node], path: &mut Vec<usize>, mut place: Place, out: &mut Ve
                 text: String::new(),
                 spans: Vec::new(),
                 cell: place.cell.clone(),
+                card: crate::cards::Card::of(element),
             }),
         }
         path.pop();

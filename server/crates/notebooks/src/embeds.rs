@@ -3,8 +3,9 @@
 //! `GET /embeds/preview?url=` turns a pasted link into what the editor inserts:
 //!
 //! - **Embeds** only for the allowed providers (YouTube, Spotify, SoundCloud, Google Drive). The
-//!   embed address is built from the link itself, so nothing is fetched and no other origin can
-//!   ever end up in an iframe.
+//!   embed address is built from the link itself, so no other origin can ever end up in an
+//!   iframe. The player's title and cover are asked of the provider's own oEmbed address
+//!   (T8.6.7), with the same guarded fetch; when it does not answer, the embed comes without them.
 //! - **Link previews** for anything else: the server reads the page's title, description and
 //!   image (`<title>`, Open Graph). That fetch is a proxy to arbitrary addresses, so it is
 //!   guarded against SSRF: http(s) on the default ports only, every resolved address must be
@@ -269,6 +270,16 @@ async fn resolve(url: &Url, policy: FetchPolicy) -> Result<SocketAddr, PreviewEr
 
 /// Reads the page at `url` and returns its HTML start, following checked redirects.
 async fn fetch_html(url: Url, policy: FetchPolicy) -> Result<(Url, String), PreviewError> {
+    fetch(url, policy, "text/html", "text/html").await
+}
+
+/// Reads `url` when its type contains `wanted`, following checked redirects.
+async fn fetch(
+    url: Url,
+    policy: FetchPolicy,
+    accept: &str,
+    wanted: &str,
+) -> Result<(Url, String), PreviewError> {
     let mut current = url;
     for _ in 0..=MAX_REDIRECTS {
         let addr = resolve(&current, policy).await?;
@@ -285,7 +296,7 @@ async fn fetch_html(url: Url, policy: FetchPolicy) -> Result<(Url, String), Prev
             .map_err(|_| PreviewError::Unreachable)?;
         let mut response = client
             .get(current.clone())
-            .header(reqwest::header::ACCEPT, "text/html")
+            .header(reqwest::header::ACCEPT, accept)
             .send()
             .await
             .map_err(|_| PreviewError::Unreachable)?;
@@ -304,12 +315,12 @@ async fn fetch_html(url: Url, policy: FetchPolicy) -> Result<(Url, String), Prev
         if !response.status().is_success() {
             return Err(PreviewError::Unreachable);
         }
-        let is_html = response
+        let is_wanted = response
             .headers()
             .get(reqwest::header::CONTENT_TYPE)
             .and_then(|value| value.to_str().ok())
-            .is_some_and(|value| value.to_ascii_lowercase().contains("text/html"));
-        if !is_html {
+            .is_some_and(|value| value.to_ascii_lowercase().contains(wanted));
+        if !is_wanted {
             return Err(PreviewError::Unreachable);
         }
         let mut body: Vec<u8> = Vec::new();
@@ -434,6 +445,61 @@ pub fn read_meta(
     (title, description, image, site_name)
 }
 
+/// The provider's oEmbed address for `url`, which tells a player's title and cover. Google
+/// Drive has none.
+#[must_use]
+pub fn oembed_for(provider: Provider, url: &Url) -> Option<Url> {
+    let endpoint = match provider {
+        Provider::Youtube => "https://www.youtube.com/oembed?format=json",
+        Provider::Spotify => "https://open.spotify.com/oembed",
+        Provider::Soundcloud => "https://soundcloud.com/oembed?format=json",
+        Provider::GoogleDrive | Provider::Unknown => return None,
+    };
+    let mut address = Url::parse(endpoint).ok()?;
+    address.query_pairs_mut().append_pair("url", url.as_str());
+    Some(address)
+}
+
+/// The title and the https cover in an oEmbed answer.
+#[must_use]
+pub fn read_oembed(json: &str) -> (Option<String>, Option<String>) {
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(json) else {
+        return (None, None);
+    };
+    let title = value
+        .get("title")
+        .and_then(serde_json::Value::as_str)
+        .and_then(|title| clean(title, MAX_TITLE_CHARS));
+    let image = value
+        .get("thumbnail_url")
+        .and_then(serde_json::Value::as_str)
+        .and_then(|src| Url::parse(src).ok())
+        .filter(|src| src.scheme() == "https")
+        .map(|src| src.to_string())
+        .filter(|src| src.chars().count() <= MAX_URL_CHARS);
+    (title, image)
+}
+
+/// A player's title and cover from its provider; nothing when the provider does not answer.
+async fn player_details(
+    provider: Provider,
+    url: &Url,
+    policy: FetchPolicy,
+) -> (Option<String>, Option<String>) {
+    let Some(address) = oembed_for(provider, url) else {
+        return (None, None);
+    };
+    match tokio::time::timeout(
+        FETCH_TIMEOUT,
+        fetch(address, policy, "application/json", "json"),
+    )
+    .await
+    {
+        Ok(Ok((_, body))) => read_oembed(&body),
+        _ => (None, None),
+    }
+}
+
 /// The preview of a pasted link (see the module docs).
 ///
 /// # Errors
@@ -441,10 +507,13 @@ pub fn read_meta(
 pub async fn preview(raw: &str, policy: FetchPolicy) -> Result<Preview, PreviewError> {
     let url = parse_link(raw)?;
     if let Some((provider, embed_url)) = embed_for(&url) {
+        let (title, image) = player_details(provider, &url, policy).await;
         return Ok(Preview::Embed {
             url: url.to_string(),
             provider,
             embed_url,
+            title,
+            image,
         });
     }
     let (final_url, html) = tokio::time::timeout(FETCH_TIMEOUT, fetch_html(url.clone(), policy))
@@ -464,6 +533,47 @@ pub async fn preview(raw: &str, policy: FetchPolicy) -> Result<Preview, PreviewE
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn y4_a_players_details_come_from_its_providers_oembed() {
+        let link = parse_link("https://www.youtube.com/watch?v=dQw4w9WgXcQ").unwrap();
+        assert_eq!(
+            oembed_for(Provider::Youtube, &link).unwrap().as_str(),
+            "https://www.youtube.com/oembed?format=json&url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DdQw4w9WgXcQ"
+        );
+        assert!(
+            oembed_for(Provider::Spotify, &link)
+                .unwrap()
+                .as_str()
+                .starts_with("https://open.spotify.com/oembed?url=")
+        );
+        assert!(
+            oembed_for(Provider::Soundcloud, &link)
+                .unwrap()
+                .as_str()
+                .starts_with("https://soundcloud.com/oembed?")
+        );
+        assert_eq!(oembed_for(Provider::GoogleDrive, &link), None);
+        assert_eq!(
+            read_oembed(
+                r#"{"title":" Bir  &amp; şarkı ","thumbnail_url":"https://i.ytimg.com/vi/x/hqdefault.jpg"}"#
+            ),
+            (
+                Some("Bir & şarkı".to_owned()),
+                Some("https://i.ytimg.com/vi/x/hqdefault.jpg".to_owned())
+            )
+        );
+        // Only an https cover; nothing from what is not JSON.
+        assert_eq!(
+            read_oembed(r#"{"title":"t","thumbnail_url":"http://x/y.jpg"}"#),
+            (Some("t".to_owned()), None)
+        );
+        assert_eq!(
+            read_oembed(r#"{"thumbnail_url":"javascript:x"}"#),
+            (None, None)
+        );
+        assert_eq!(read_oembed("<html>"), (None, None));
+    }
 
     fn embed(raw: &str) -> Option<(Provider, String)> {
         embed_for(&parse_link(raw).unwrap())

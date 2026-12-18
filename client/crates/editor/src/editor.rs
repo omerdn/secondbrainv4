@@ -248,6 +248,7 @@ impl Editor {
             Command::DeleteRow => table::delete_row(&mut tree, blocks, selection),
             Command::DeleteColumn => table::delete_column(&mut tree, blocks, selection),
             Command::DeleteTable => table::delete_table(&mut tree, blocks, selection),
+            Command::Card(card) => crate::cards::insert_card(&mut tree, blocks, selection, card),
             Command::Paste(fragment) => crate::paste::paste(&mut tree, blocks, selection, fragment),
             Command::Link(href) => {
                 crate::paste::set_link(&mut tree, blocks, selection, href.as_deref())

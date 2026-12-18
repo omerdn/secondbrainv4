@@ -98,6 +98,8 @@ proptest = "1.12.0"
 yrs = "0.28.2"
 # Editor text layout (ADR-0034): the release Slint uses inside, with the same font collection.
 parley = { version = "=0.12.0", default-features = false, features = ["system"] }
+# Pictures of link cards (`Y4`, T8.6.7); the release and decoders Slint already has.
+image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp"] }
 # Markdown pasted into a page (`Y4`); the release already in the lock file.
 pulldown-cmark = { version = "0.13.6", default-features = false }
 # The clipboard with HTML on macOS and Windows, behind `client_platform::clipboard`; the release

@@ -164,7 +164,8 @@ async fn ssrf_size_and_time_are_bounded() {
 
 #[tokio::test]
 async fn y4_embeds_need_no_fetch() {
-    // Even with no network, an allowed provider's link becomes an embed.
+    // An allowed provider's link becomes an embed whether or not the provider tells its title
+    // and cover (T8.6.7).
     let embed = preview("https://youtu.be/dQw4w9WgXcQ", FetchPolicy::PUBLIC)
         .await
         .unwrap();
