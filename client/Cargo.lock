@@ -906,6 +906,7 @@ dependencies = [
  "contracts",
  "fastrand",
  "futures-util",
+ "image",
  "log",
  "proptest",
  "reqwest",
@@ -932,6 +933,7 @@ dependencies = [
  "parley",
  "proptest",
  "pulldown-cmark",
+ "reqwest",
  "serde_json",
  "slint",
  "tokio",
@@ -2848,6 +2850,7 @@ checksum = "85ab80394333c02fe689eaf900ab500fbd0c2213da414687ebf995a65d5a6104"
 dependencies = [
  "bytemuck",
  "byteorder-lite",
+ "image-webp",
  "moxcms",
  "num-traits",
  "png",

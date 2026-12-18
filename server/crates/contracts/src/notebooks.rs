@@ -33,11 +33,19 @@ pub struct PreviewQuery {
 #[serde(tag = "type", rename_all = "snake_case")]
 #[ts(export, rename = "LinkPreview")]
 pub enum Preview {
-    /// An allowed provider: shown in an iframe of `embed_url`.
+    /// An allowed provider: shown in an iframe of `embed_url` on the web, as a card with its
+    /// cover, title and source in the app (T8.6.7). The title and the cover (an https picture)
+    /// come from the provider when it tells them; older servers leave them out.
     Embed {
         url: String,
         provider: Provider,
         embed_url: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        title: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        image: Option<String>,
     },
     /// Any other page: a card. Every field may be missing.
     Link {

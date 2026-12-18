@@ -4,4 +4,4 @@ import type { EmbedProvider } from "./EmbedProvider";
 /**
  * What the editor inserts for a link.
  */
-export type LinkPreview = { "type": "embed", url: string, provider: EmbedProvider, embed_url: string, } | { "type": "link", url: string, title: string | null, description: string | null, image: string | null, site_name: string | null, };
+export type LinkPreview = { "type": "embed", url: string, provider: EmbedProvider, embed_url: string, title?: string, image?: string, } | { "type": "link", url: string, title: string | null, description: string | null, image: string | null, site_name: string | null, };

@@ -78,6 +78,10 @@ pub fn run_live(page: uuid::Uuid) -> Result<(), slint::PlatformError> {
     texts::connect(&window, Locale::default());
     let view = PageView::attach(&window, keys());
     connect_system(&view);
+    view.set_cards(std::rc::Rc::new(client_editor::cards::ServerCards::new(
+        api.clone(),
+        runtime.handle().clone(),
+    )));
     let me = Me {
         id: me.id.to_string(),
         name: me.username,
@@ -162,6 +166,46 @@ fn text(runs: &[(&str, &[&str])]) -> Node {
 
 fn paragraph(value: &str) -> Node {
     element(Kind::Paragraph, vec![text(&[(value, &[])])])
+}
+
+/// A heading, a player, a link card with a long title and one without a picture (`Y4`, T8.6.7).
+#[must_use]
+pub fn cards() -> Vec<Node> {
+    let node = |kind: Kind, attributes: &[(&str, &str)]| {
+        let mut element = Element::new(kind);
+        for (name, value) in attributes {
+            element
+                .attributes
+                .insert((*name).to_owned(), Value::from(*value));
+        }
+        Node::Element(element)
+    };
+    vec![
+        heading(2, "Bağlantılar"),
+        node(
+            Kind::Embed,
+            &[
+                ("src", "https://www.youtube-nocookie.com/embed/abc"),
+                ("provider", "youtube"),
+                ("url", "https://www.youtube.com/watch?v=abc"),
+            ],
+        ),
+        node(
+            Kind::LinkPreview,
+            &[
+                ("url", "https://routune.dev/yazi/odak"),
+                (
+                    "title",
+                    "Odaklanmak için uzun bir başlık: kartta iki satıra sığar, gerisi kısalır ve kart taşmaz",
+                ),
+                ("description", "Günlük düzen üzerine kısa bir yazı."),
+                ("site", "Routune Blog"),
+                ("image", "https://routune.dev/kapak.png"),
+            ],
+        ),
+        node(Kind::LinkPreview, &[("url", "https://example.com/sayfa")]),
+        paragraph("Kartların altındaki paragraf."),
+    ]
 }
 
 /// A heading, a table with a header row and a paragraph (`Y4`): one cell's text wraps over

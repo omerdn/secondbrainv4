@@ -32,6 +32,8 @@ pub const QUOTE_INDENT: f32 = 15.0;
 pub const CODE_PADDING: (f32, f32) = (12.0, 10.0);
 /// The height of a block that is not text yet.
 pub const OTHER_HEIGHT: f32 = 52.0;
+/// A player's or link's card (T8.6.7): its picture is as high.
+pub const CARD_HEIGHT: f32 = 88.0;
 /// The caret's width.
 pub const CARET_WIDTH: f32 = 2.0;
 /// The inner space of a table cell, sideways and above and below.
@@ -229,7 +231,11 @@ impl Typesetter {
                 left,
                 right: edge,
                 top: 0.0,
-                height: OTHER_HEIGHT,
+                height: if block.card.is_some() {
+                    CARD_HEIGHT
+                } else {
+                    OTHER_HEIGHT
+                },
                 kind,
                 pieces: Vec::new(),
             };

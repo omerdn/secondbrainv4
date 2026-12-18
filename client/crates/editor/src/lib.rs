@@ -1,6 +1,7 @@
 //! Rich text editor on a `yrs` document (ADR-0034, E8.6): document, commands, layout and input.
 
 pub mod blocks;
+pub mod cards;
 pub mod caret;
 pub mod clip;
 pub mod collab;

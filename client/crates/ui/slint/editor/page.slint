@@ -3,6 +3,7 @@
 // selection's boxes, list markers, the caret. Nothing here lays text out; places are in page
 // coordinates, from the page column's top left.
 
+import { Icon, Icons } from "../icons.slint";
 import { Texts } from "../texts.slint";
 import { Theme } from "theme.slint";
 
@@ -110,6 +111,23 @@ export struct EditorSlashEntry {
     shortcut: string,
 }
 
+// A player's or a link's card (`Y4`, T8.6.7): a press opens it in the browser or the
+// provider's own app. `index` is the block's.
+export struct EditorCard {
+    index: int,
+    x: length,
+    y: length,
+    width: length,
+    height: length,
+    title: string,
+    description: string,
+    source: string,
+    player: bool,
+    opens: bool,
+    has-picture: bool,
+    picture: image,
+}
+
 // The "/" menu, under the "/" (page coordinates).
 export struct EditorSlash {
     open: bool,
@@ -134,6 +152,7 @@ export global PageEditor {
     in property <int> reveal;
     in property <EditorFormat> format;
     in property <EditorSlash> slash;
+    in property <[EditorCard]> cards;
 
     // The pointer, in page coordinates; `bool`: Shift is held.
     callback press(length, length, bool);
@@ -150,6 +169,103 @@ export global PageEditor {
     callback follow(length, length);
     // The "/" menu's entry with this index.
     callback choose(int);
+    // A press on the card of the block with this index.
+    callback open-card(int);
+}
+
+// A card has no text to edit: its picture on the left, then the title, a link's description
+// and the source. Nothing waits for the pointer to rest on it (UX14).
+component PageCard inherits Rectangle {
+    in property <EditorCard> card;
+    // A player's cover is 16:9; a link's picture square; on a narrow page both are square.
+    property <length> picture-width: root.width < 420px ? root.height
+        : root.card.player ? root.height * 16 / 9 : root.height;
+
+    border-radius: Theme.radius-card-sm;
+    border-width: 1px;
+    border-color: Theme.border;
+    background: Theme.surface;
+    clip: true;
+    accessible-role: button;
+    accessible-enabled: root.card.opens;
+    accessible-label: root.card.title + " · " + root.card.source;
+    accessible-action-default => {
+        PageEditor.open-card(root.card.index);
+    }
+
+    TouchArea {
+        mouse-cursor: root.card.opens ? MouseCursor.pointer : MouseCursor.default;
+        clicked => {
+            PageEditor.open-card(root.card.index);
+        }
+    }
+
+    Rectangle {
+        x: 0;
+        width: root.picture-width;
+        background: Theme.surface-2;
+
+        if root.card.has-picture: Image {
+            width: parent.width;
+            height: parent.height;
+            source: root.card.picture;
+            image-fit: cover;
+            accessible-role: none;
+        }
+        if !root.card.has-picture: Icon {
+            icon: root.card.player ? Icons.play : Icons.link;
+            size: 24px;
+            color: Theme.ink-muted;
+        }
+        if root.card.has-picture && root.card.player: Rectangle {
+            width: 32px;
+            height: 32px;
+            border-radius: 16px;
+            background: #000000a0;
+
+            Icon {
+                icon: Icons.play;
+                size: 16px;
+                color: white;
+            }
+        }
+    }
+
+    VerticalLayout {
+        x: root.picture-width + Theme.space-3;
+        width: root.width - root.picture-width - Theme.space-3 * 2;
+        alignment: center;
+        spacing: 2px;
+
+        Text {
+            text: root.card.title;
+            color: Theme.ink;
+            font-family: Theme.font-body;
+            font-size: Theme.text-small;
+            font-weight: 600;
+            wrap: word-wrap;
+            // At most two lines; the rest is cut short.
+            height: min(self.preferred-height, Theme.text-small * 2.6);
+            overflow: elide;
+            accessible-role: none;
+        }
+        if root.card.description != "": Text {
+            text: root.card.description;
+            color: Theme.ink-muted;
+            font-family: Theme.font-body;
+            font-size: Theme.text-small * 0.9;
+            overflow: elide;
+            accessible-role: none;
+        }
+        Text {
+            text: root.card.source;
+            color: Theme.ink-subtle;
+            font-family: Theme.font-body;
+            font-size: Theme.text-small * 0.9;
+            overflow: elide;
+            accessible-role: none;
+        }
+    }
 }
 
 // The "/" menu (design: Defter): the blocks the toolbar makes, narrowed by what follows the "/".
@@ -474,6 +590,14 @@ export component PageText inherits Rectangle {
                     width: PageEditor.caret.width;
                     height: PageEditor.caret.height;
                     background: Theme.primary;
+                }
+
+                for card in PageEditor.cards: PageCard {
+                    x: card.x;
+                    y: card.y;
+                    width: card.width;
+                    height: card.height;
+                    card: card;
                 }
 
                 if PageEditor.slash.open: SlashMenu {

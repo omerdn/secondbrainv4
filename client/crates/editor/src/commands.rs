@@ -90,6 +90,8 @@ pub enum Command {
     DeleteTable,
     /// Pasted blocks at the caret, in place of the selection (`clip::pasted` makes them).
     Paste(Vec<Node>),
+    /// A player or link card after the caret (`cards::node_of` makes it).
+    Card(Node),
     /// A link on the selection or the link at the caret; `None` takes it away. An address that
     /// is not safe changes nothing.
     Link(Option<String>),

@@ -437,3 +437,132 @@ fn the_toolbar_and_the_slash_menu_look_as_agreed() {
     assert_eq!(model.get_slash().entries.row_count(), 7);
     ui::assert_screenshots(&window, env!("CARGO_MANIFEST_DIR"), "editor-toolbar");
 }
+
+/// Cards from the test: a player's details, and a picture for every address.
+#[derive(Default)]
+struct TestCards {
+    asked: std::cell::RefCell<Vec<String>>,
+}
+
+impl client_editor::cards::CardSource for TestCards {
+    fn preview(
+        &self,
+        url: &str,
+        done: client_editor::cards::Done<client_core::contracts::notebooks::Preview>,
+    ) {
+        self.asked.borrow_mut().push(url.to_owned());
+        let preview = if url.contains("youtube") {
+            client_core::contracts::notebooks::Preview::Embed {
+                url: url.to_owned(),
+                provider: client_core::contracts::notebooks::Provider::Youtube,
+                embed_url: "https://www.youtube-nocookie.com/embed/abc".to_owned(),
+                title: Some("Sabah rutini için sakin müzik".to_owned()),
+                image: Some("https://i.ytimg.com/vi/abc/hqdefault.jpg".to_owned()),
+            }
+        } else {
+            client_core::contracts::notebooks::Preview::Link {
+                url: url.to_owned(),
+                title: Some("Yeni kart".to_owned()),
+                description: None,
+                image: None,
+                site_name: None,
+            }
+        };
+        done(Some(preview));
+    }
+
+    fn picture(&self, url: &str, done: client_editor::cards::Done<client_core::pictures::Picture>) {
+        // A gradient, warmer for a player's cover.
+        let warm = url.contains("ytimg");
+        let (width, height) = (160_u32, 90_u32);
+        let mut rgba = Vec::with_capacity((width * height * 4) as usize);
+        for y in 0..height {
+            for x in 0..width {
+                let (a, b) = ((x * 255 / width) as u8, (y * 255 / height) as u8);
+                rgba.extend_from_slice(&if warm {
+                    [200, a / 2 + 60, b / 3, 255]
+                } else {
+                    [b / 3 + 40, a / 2 + 80, 170, 255]
+                });
+            }
+        }
+        done(Some(client_core::pictures::Picture {
+            width,
+            height,
+            rgba,
+        }));
+    }
+}
+
+/// `Y4`: a player and link previews are cards with cover, title and source, on a wide and a
+/// narrow screen; nothing plays inside the app (T8.6.7).
+#[test]
+fn cards_look_as_agreed() {
+    let (window, view) = window_with(&editor_trial::cards());
+    let cards = std::rc::Rc::new(TestCards::default());
+    view.set_cards(cards.clone());
+    let model = window.global::<PageEditor<'_>>();
+    let shown: Vec<_> = model
+        .get_cards()
+        .iter()
+        .map(|card| {
+            (
+                card.title.to_string(),
+                card.source.to_string(),
+                card.has_picture,
+            )
+        })
+        .collect();
+    assert_eq!(
+        shown[0],
+        (
+            "Sabah rutini için sakin müzik".to_owned(),
+            "YouTube".to_owned(),
+            true
+        )
+    );
+    assert_eq!(
+        shown[2],
+        (
+            "https://example.com/sayfa".to_owned(),
+            "example.com".to_owned(),
+            false
+        )
+    );
+    // A player's details are asked once, whatever is drawn again.
+    view.select(Selection::caret(Point::new(4, 0)));
+    assert_eq!(
+        *cards.asked.borrow(),
+        ["https://www.youtube.com/watch?v=abc"]
+    );
+    ui::assert_screenshots(&window, env!("CARGO_MANIFEST_DIR"), "editor-cards");
+}
+
+/// `Y4`: a press on a card opens its link; the link field with nothing selected puts the
+/// link's card after the caret (T8.6.7).
+#[test]
+fn cards_open_and_are_added_from_the_link_field() {
+    let (window, view) = window_with(&editor_trial::cards());
+    view.set_cards(std::rc::Rc::new(TestCards::default()));
+    let opened = std::rc::Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
+    let seen = opened.clone();
+    view.on_open_link(move |address| seen.borrow_mut().push(address.to_owned()));
+    let card = ui::elements(
+        &window,
+        "Odaklanmak için uzun bir başlık: kartta iki satıra sığar, gerisi kısalır ve kart taşmaz · Routune Blog",
+    );
+    ui::click(&card[0]);
+    assert_eq!(*opened.borrow(), ["https://routune.dev/yazi/odak"]);
+    // The link field: the card goes in after the paragraph.
+    let last = texts(&view).len() - 1;
+    view.select(Selection::caret(Point::new(last, "Kartların".len())));
+    let model = window.global::<PageEditor<'_>>();
+    assert!(model.invoke_link("https://example.org/yeni".into()));
+    let titles: Vec<_> = model
+        .get_cards()
+        .iter()
+        .map(|card| card.title.to_string())
+        .collect();
+    assert!(titles.contains(&"Yeni kart".to_owned()), "{titles:?}");
+    assert_eq!(texts(&view)[texts(&view).len() - 1], " altındaki paragraf.");
+}
