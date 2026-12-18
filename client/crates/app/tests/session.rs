@@ -248,7 +248,8 @@ fn w2_the_clock_runs_from_the_servers_timer_once_a_second() {
     assert!(shown == "23:00" || shown == "22:59", "{shown}");
     assert!(page(&trial).get_countdown());
     assert_eq!(page(&trial).get_mode_name(), "Pomodoro");
-    assert_eq!(page(&trial).get_item_title(), "Rapor");
+    // The item's title is read on its own and may come a moment later.
+    trial.until(|trial| page(trial).get_item_title() == "Rapor");
     assert!(page(&trial).get_clock_label().ends_with("kaldı · Pomodoro"));
     // The screen is there (its timer with it).
     trial.until(|trial| trial.says("Duraklat"));
@@ -528,7 +529,8 @@ fn w6_a_shared_session_has_one_timer_and_everyone_s_own_item() {
     // The same timer as everyone's, and the user's own item.
     let shown = page(&trial).get_clock().to_string();
     assert!(shown == "20:00" || shown == "19:59", "{shown}");
-    assert_eq!(page(&trial).get_item_title(), "Rapor");
+    // The item's title is read on its own and may come a moment later.
+    trial.until(|trial| page(trial).get_item_title() == "Rapor");
     let people: Vec<String> = page(&trial)
         .get_people()
         .iter()
