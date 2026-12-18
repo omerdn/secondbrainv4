@@ -252,13 +252,20 @@ fn w2_the_clock_runs_from_the_servers_timer_once_a_second() {
     assert!(page(&trial).get_clock_label().ends_with("kaldı · Pomodoro"));
     // The screen is there (its timer with it).
     trial.until(|trial| trial.says("Duraklat"));
-    // The face changes at most once a second: over 2.5 s, three faces at most, and it moves.
+    // The face changes at most once a second, and it moves. A slow machine takes longer than the
+    // pauses add up to, so the real time counts.
     let mut faces = BTreeSet::new();
+    let started = std::time::Instant::now();
     for _ in 0..50 {
         faces.insert(page(&trial).get_clock().to_string());
         trial.pause(Duration::from_millis(50));
     }
-    assert!((2..=4).contains(&faces.len()), "{faces:?}");
+    let most = usize::try_from(started.elapsed().as_secs()).unwrap() + 2;
+    assert!(
+        (2..=most).contains(&faces.len()),
+        "{faces:?} in {:?}",
+        started.elapsed()
+    );
     // Paused: the face stands and the tick stops.
     trial.backend.set(
         TIMER,
