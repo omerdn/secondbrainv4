@@ -2,15 +2,19 @@
 
 pub mod blocks;
 pub mod caret;
+pub mod clip;
 pub mod collab;
 pub mod commands;
 pub mod document;
 pub mod editor;
+pub mod format;
 pub mod keymap;
 pub mod layout;
 pub mod live;
+pub mod paste;
 pub mod rules;
 pub mod sheet;
+pub mod slash;
 mod sync;
 pub mod table;
 pub mod tree;

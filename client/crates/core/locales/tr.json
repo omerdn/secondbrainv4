@@ -950,7 +950,13 @@
       "deleteRow": "Satırı sil",
       "deleteColumn": "Sütunu sil",
       "deleteTable": "Tabloyu sil",
-      "link": "Bağlantı ekle"
+      "link": "Bağlantı ekle",
+      "strike": "Üstü çizili",
+      "code": "Satır içi kod",
+      "openLink": "Bağlantıyı aç",
+      "unlink": "Bağlantıyı kaldır",
+      "undo": "Geri al",
+      "redo": "Yinele"
     },
     "link": {
       "label": "Bağlantı adresi",

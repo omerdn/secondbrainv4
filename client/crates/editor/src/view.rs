@@ -10,14 +10,15 @@ use std::ops::Range;
 use std::rc::Rc;
 
 use client_ui::editor::{
-    EditorBackdrop, EditorBlock, EditorBox, EditorMarker, EditorPeer, EditorPeerBox, EditorPiece,
-    PageEditor,
+    EditorBackdrop, EditorBlock, EditorBox, EditorFormat, EditorMarker, EditorPeer, EditorPeerBox,
+    EditorPiece, EditorSlash, EditorSlashEntry, PageEditor,
 };
 use slint::platform::Key as SlintKey;
 use slint::{ComponentHandle, Global, ModelRc, SharedString, VecModel, Weak};
 
 use crate::blocks::{Block, Marker, Shape};
-use crate::caret::{Action, Key, Keys, Point, Press, Selection, action};
+use crate::caret::{Action, Key, Keys, Point, Press, Selection, action, command as modifier};
+use crate::clip::{Clip, Clipboard, safe_link};
 use crate::collab::{Anchored, Peer};
 use crate::commands::Command;
 use crate::document::{Node, Page};
@@ -25,6 +26,7 @@ use crate::editor::{Editor, Outcome};
 use crate::keymap::{Edit, edit, types};
 use crate::layout::{CODE_PADDING, Laid, QUOTE_INDENT, Rect, Typesetter};
 use crate::sheet::Sheet;
+use crate::slash::{self, Entry};
 
 /// The page column's width before the view first reports it.
 const FIRST_WIDTH: f32 = 720.0;
@@ -52,12 +54,25 @@ impl<W: ComponentHandle> Clone for PageView<W> {
 }
 
 type Changed = Rc<dyn Fn(Change)>;
+type Opener = Rc<dyn Fn(&str)>;
 
 struct Inner<W: ComponentHandle> {
     window: Weak<W>,
     keys: Keys,
     state: RefCell<State>,
     changed: RefCell<Option<Changed>>,
+    clipboard: RefCell<Option<Rc<dyn Clipboard>>>,
+    opener: RefCell<Option<Opener>>,
+}
+
+/// The open "/" menu.
+#[derive(Clone, Debug, PartialEq)]
+struct Menu {
+    block: usize,
+    /// Where its "/" is in the block.
+    from: usize,
+    entries: Vec<Entry>,
+    index: usize,
 }
 
 struct State {
@@ -72,6 +87,9 @@ struct State {
     reveal: i32,
     editable: bool,
     peers: Vec<Peer>,
+    menu: Option<Menu>,
+    /// Where a menu closed with Esc had its "/": it stays closed until that "/" is gone.
+    dismissed: Option<(usize, usize)>,
 }
 
 impl<W> PageView<W>
@@ -96,8 +114,12 @@ where
                     reveal: 0,
                     editable: true,
                     peers: Vec::new(),
+                    menu: None,
+                    dismissed: None,
                 }),
                 changed: RefCell::new(None),
+                clipboard: RefCell::new(None),
+                opener: RefCell::new(None),
             }),
         };
         let weak = Rc::downgrade(&view.inner);
@@ -112,6 +134,7 @@ where
         let on = with.clone();
         model.on_press(move |x, y, extend| {
             on(&|view| {
+                view.close_menu();
                 if !extend && let Some(index) = view.task_at(x, y) {
                     view.run(Command::Task(index));
                     return;
@@ -123,6 +146,23 @@ where
         model.on_drag(move |x, y| on(&|view| view.pointer(|s, sheet| s.drag(sheet, x, y))));
         let on = with.clone();
         model.on_word(move |x, y| on(&|view| view.pointer(|s, sheet| s.word(sheet, x, y))));
+        let on = with.clone();
+        model.on_follow(move |x, y| on(&|view| view.follow(x, y)));
+        let on = with.clone();
+        model.on_command(move |name| {
+            on(&|view| {
+                view.named(&name);
+            })
+        });
+        let on = with.clone();
+        model.on_choose(move |index| on(&|view| view.choose(index as usize)));
+        let linked = std::cell::Cell::new(false);
+        let on = with.clone();
+        model.on_link(move |address| {
+            linked.set(false);
+            on(&|view| linked.set(view.link(&address)));
+            linked.get()
+        });
         let handled = std::cell::Cell::new(false);
         model.on_key(move |event| {
             handled.set(false);
@@ -185,6 +225,22 @@ where
         self.inner.state.borrow().editable
     }
 
+    /// Puts the selection somewhere, as a press would.
+    pub fn select(&self, selection: Selection) {
+        self.pointer(|current, _| *current = selection);
+    }
+
+    /// The system clipboard to copy to and paste from.
+    pub fn set_clipboard(&self, clipboard: Rc<dyn Clipboard>) {
+        *self.inner.clipboard.borrow_mut() = Some(clipboard);
+    }
+
+    /// Calls `open` with a link's address when the person opens it; only safe addresses
+    /// (`http`, `https`) get there.
+    pub fn on_open_link(&self, open: impl Fn(&str) + 'static) {
+        *self.inner.opener.borrow_mut() = Some(Rc::new(open));
+    }
+
     /// Calls `changed` after every change the person makes, to pass it on.
     pub fn on_change(&self, changed: impl Fn(Change) + 'static) {
         *self.inner.changed.borrow_mut() = Some(Rc::new(changed));
@@ -239,6 +295,13 @@ where
     /// Runs an editing command on the selection, as a key or the toolbar does; `false` when it
     /// is not for the page.
     pub fn run(&self, command: Command) -> bool {
+        let typing = matches!(command, Command::Insert(_));
+        let taken = self.run_only(command);
+        self.update_menu(typing);
+        taken
+    }
+
+    fn run_only(&self, command: Command) -> bool {
         let outcome = {
             let mut state = self.inner.state.borrow_mut();
             let state = &mut *state;
@@ -340,6 +403,7 @@ where
                 editor.moved();
             }
         }
+        self.update_menu(false);
         self.draw_selection(false);
         self.tell(Change::Selected);
     }
@@ -349,6 +413,17 @@ where
         let Some(press) = press(keys, event) else {
             return false;
         };
+        if self.menu_key(press) {
+            return true;
+        }
+        if modifier(keys, press) && !press.alt {
+            match press.key {
+                Key::Char('c' | 'C') if !press.shift => return self.copy(false),
+                Key::Char('x' | 'X') if !press.shift => return self.copy(true),
+                Key::Char('v' | 'V') => return self.paste(press.shift),
+                _ => {}
+            }
+        }
         if let Some(edit) = edit(keys, press) {
             return match edit {
                 Edit::Run(command) => self.run(command),
@@ -371,9 +446,276 @@ where
             }
             state.reveal += 1;
         }
+        self.update_menu(false);
         self.draw_selection(true);
         self.tell(Change::Selected);
         true
+    }
+
+    /// Up, down, Return, Tab and Esc while the "/" menu is open.
+    fn menu_key(&self, press: Press) -> bool {
+        let Some(menu) = self.inner.state.borrow().menu.clone() else {
+            return false;
+        };
+        if press.control || press.meta || press.alt {
+            return false;
+        }
+        let count = menu.entries.len();
+        match press.key {
+            Key::Up | Key::Down if count > 0 => {
+                let index = if press.key == Key::Up {
+                    (menu.index + count - 1) % count
+                } else {
+                    (menu.index + 1) % count
+                };
+                if let Some(open) = self.inner.state.borrow_mut().menu.as_mut() {
+                    open.index = index;
+                }
+                self.draw_menu();
+                true
+            }
+            Key::Enter | Key::Tab if count > 0 => {
+                self.choose(menu.index);
+                true
+            }
+            Key::Char('\u{1b}') => {
+                {
+                    let mut state = self.inner.state.borrow_mut();
+                    state.dismissed = Some((menu.block, menu.from));
+                    state.menu = None;
+                }
+                self.draw_menu();
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// Opens, narrows or closes the "/" menu after a change; it opens only on typing.
+    fn update_menu(&self, typing: bool) {
+        {
+            let mut state = self.inner.state.borrow_mut();
+            let state = &mut *state;
+            let focus = state.selection.focus;
+            let found =
+                (state.selection.is_collapsed() && state.editable && !state.sheet.is_empty())
+                    .then(|| slash::typed(state.sheet.block(focus.block), focus.offset))
+                    .flatten();
+            match found {
+                None => {
+                    state.menu = None;
+                    state.dismissed = None;
+                }
+                Some((from, _)) if state.dismissed == Some((focus.block, from)) => {
+                    state.menu = None;
+                }
+                Some(_) if state.menu.is_none() && !typing => {}
+                Some((from, word)) => {
+                    state.dismissed = None;
+                    let in_table = state.sheet.block(focus.block).cell.is_some();
+                    let entries = slash::entries(&word, in_table);
+                    let index = match &state.menu {
+                        Some(menu) if menu.entries == entries => menu.index,
+                        _ => 0,
+                    };
+                    state.menu = Some(Menu {
+                        block: focus.block,
+                        from,
+                        entries,
+                        index,
+                    });
+                }
+            }
+        }
+        self.draw_menu();
+    }
+
+    fn close_menu(&self) {
+        let open = self.inner.state.borrow_mut().menu.take().is_some();
+        if open {
+            self.draw_menu();
+        }
+    }
+
+    /// Runs the menu's `index`th entry in place of the "/" and the word after it.
+    fn choose(&self, index: usize) {
+        let Some(menu) = self.inner.state.borrow_mut().menu.take() else {
+            return;
+        };
+        let Some(entry) = menu.entries.get(index).copied() else {
+            self.draw_menu();
+            return;
+        };
+        self.run_only(Command::Delete {
+            forward: false,
+            to: Some(menu.from),
+        });
+        self.run_only(entry.command());
+        self.update_menu(false);
+    }
+
+    fn draw_menu(&self) {
+        let Some(window) = self.inner.window.upgrade() else {
+            return;
+        };
+        let model = window.global::<PageEditor<'_>>();
+        let state = self.inner.state.borrow();
+        let Some(menu) = &state.menu else {
+            model.set_slash(EditorSlash::default());
+            return;
+        };
+        let caret = state.sheet.laid(menu.block).caret(menu.from);
+        let top = state.sheet.top(menu.block);
+        let entries = menu
+            .entries
+            .iter()
+            .map(|entry| EditorSlashEntry {
+                name: SharedString::from(entry.name()),
+                shortcut: SharedString::from(entry.shortcut()),
+            })
+            .collect();
+        model.set_slash(EditorSlash {
+            open: true,
+            x: caret.x,
+            y: top + caret.y + caret.height,
+            index: menu.index as i32,
+            entries: list(entries),
+        });
+    }
+
+    /// Copies the selection as text and HTML; with `cut`, takes it out too.
+    fn copy(&self, cut: bool) -> bool {
+        let clip = {
+            let state = self.inner.state.borrow();
+            let Some(editor) = state.editor.as_ref() else {
+                return false;
+            };
+            if state.selection.is_collapsed() {
+                return true;
+            }
+            let blocks = state.sheet.blocks();
+            let tree = crate::clip::selected_tree(editor.tree(), blocks, state.selection);
+            Clip {
+                text: Some(crate::clip::selected_text(blocks, state.selection)),
+                html: Some(crate::clip::to_html(&tree)),
+            }
+        };
+        let clipboard = self.inner.clipboard.borrow().clone();
+        if let Some(clipboard) = clipboard {
+            clipboard.write(&clip);
+        }
+        if cut {
+            self.run(Command::Delete {
+                forward: false,
+                to: None,
+            });
+        }
+        true
+    }
+
+    /// Pastes the clipboard at the caret; `plain` takes only its text. An address pasted over
+    /// selected text makes it a link.
+    fn paste(&self, plain: bool) -> bool {
+        let clipboard = self.inner.clipboard.borrow().clone();
+        let Some(clipboard) = clipboard else {
+            return false;
+        };
+        let clip = clipboard.read();
+        let selected = !self.inner.state.borrow().selection.is_collapsed();
+        if selected
+            && let Some(text) = clip.text.as_deref()
+            && !text.trim().contains(char::is_whitespace)
+            && let Some(address) = safe_link(text)
+        {
+            return self.run(Command::Link(Some(address)));
+        }
+        let nodes = crate::clip::pasted(&clip, plain);
+        if nodes.is_empty() {
+            return true;
+        }
+        self.run(Command::Paste(nodes))
+    }
+
+    /// A toolbar button by its name.
+    fn named(&self, name: &str) -> bool {
+        let command = match name {
+            "bold" => Command::Mark(crate::document::MarkKind::Bold),
+            "italic" => Command::Mark(crate::document::MarkKind::Italic),
+            "underline" => Command::Mark(crate::document::MarkKind::Underline),
+            "strike" => Command::Mark(crate::document::MarkKind::Strike),
+            "code" => Command::Mark(crate::document::MarkKind::Code),
+            "h1" => Command::Heading(1),
+            "h2" => Command::Heading(2),
+            "h3" => Command::Heading(3),
+            "bulletList" => Command::List(crate::document::Kind::BulletList),
+            "orderedList" => Command::List(crate::document::Kind::OrderedList),
+            "taskList" => Command::List(crate::document::Kind::TaskList),
+            "blockquote" => Command::Quote,
+            "codeBlock" => Command::Code,
+            "table" => Command::Table,
+            "addRow" => Command::AddRow,
+            "addColumn" => Command::AddColumn,
+            "deleteRow" => Command::DeleteRow,
+            "deleteColumn" => Command::DeleteColumn,
+            "deleteTable" => Command::DeleteTable,
+            "unlink" => Command::Link(None),
+            "undo" => Command::Undo,
+            "redo" => Command::Redo,
+            "openLink" => {
+                let link = {
+                    let state = self.inner.state.borrow();
+                    state.editor.as_ref().and_then(|editor| {
+                        editor.format(state.sheet.blocks(), state.selection).link
+                    })
+                };
+                return link.is_some_and(|link| self.open_link(&link));
+            }
+            _ => return false,
+        };
+        let taken = self.run(command);
+        // A format switched for the next text shows at once.
+        self.draw_selection(false);
+        taken
+    }
+
+    /// Puts a link on the selection; `false` when the address is not a safe one.
+    fn link(&self, address: &str) -> bool {
+        if safe_link(address).is_none() {
+            return false;
+        }
+        self.run(Command::Link(Some(address.trim().to_owned())));
+        true
+    }
+
+    /// Opens the link at a page point (Mod and a press).
+    fn follow(&self, x: f32, y: f32) {
+        let link = {
+            let state = self.inner.state.borrow();
+            let Some(editor) = state.editor.as_ref() else {
+                return;
+            };
+            crate::caret::point_at(&state.sheet, x, y).and_then(|point| {
+                crate::paste::link_at(editor.tree(), state.sheet.block(point.block), point.offset)
+            })
+        };
+        if let Some((href, _)) = link {
+            self.open_link(&href);
+        }
+    }
+
+    /// Hands a safe address to whoever opens links.
+    fn open_link(&self, address: &str) -> bool {
+        let Some(address) = safe_link(address) else {
+            return false;
+        };
+        let opener = self.inner.opener.borrow().clone();
+        match opener {
+            Some(open) => {
+                open(&address);
+                true
+            }
+            None => false,
+        }
     }
 
     /// Backspace or Delete: over the selection, or what the caret's motion crosses.
@@ -496,6 +838,11 @@ where
             return;
         }
         model.set_selection(list(selection_boxes(&state.sheet, &state.selection)));
+        if let Some(editor) = state.editor.as_ref() {
+            model.set_format(format_of(
+                &editor.format(state.sheet.blocks(), state.selection),
+            ));
+        }
         let focus = state.selection.focus;
         model.set_caret(rect(
             state.sheet.laid(focus.block).caret(focus.offset),
@@ -504,6 +851,25 @@ where
         if reveal {
             model.set_reveal(state.reveal);
         }
+    }
+}
+
+fn format_of(format: &crate::format::Format) -> EditorFormat {
+    use crate::document::Kind;
+    EditorFormat {
+        bold: format.bold,
+        italic: format.italic,
+        underline: format.underline,
+        strike: format.strike,
+        code: format.code,
+        link: SharedString::from(format.link.as_deref().unwrap_or_default()),
+        heading: i32::from(format.heading),
+        code_block: format.code_block,
+        bullet_list: format.list == Some(Kind::BulletList),
+        ordered_list: format.list == Some(Kind::OrderedList),
+        task_list: format.list == Some(Kind::TaskList),
+        quote: format.quote,
+        table: format.table,
     }
 }
 

@@ -950,7 +950,13 @@
       "deleteRow": "Delete row",
       "deleteColumn": "Delete column",
       "deleteTable": "Delete table",
-      "link": "Add link"
+      "link": "Add link",
+      "strike": "Strikethrough",
+      "code": "Inline code",
+      "openLink": "Open link",
+      "unlink": "Remove link",
+      "undo": "Undo",
+      "redo": "Redo"
     },
     "link": {
       "label": "Link address",

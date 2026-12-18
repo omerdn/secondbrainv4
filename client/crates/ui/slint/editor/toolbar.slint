@@ -1,0 +1,155 @@
+// The editor's toolbar (`Y4`, T8.6.6; design: Defter): text formats, block types, the link, and
+// the table actions while the caret is in a table. What is switched on at the caret shows
+// selected. The buttons never take the keyboard from the page (`Pressable` does not focus on a
+// press), so writing goes on after one.
+
+import { IconButton, IconButtonSize, Button, ButtonKind, ButtonSize } from "../components/button.slint";
+import { TextField } from "../components/text-field.slint";
+import { Icons } from "../icons.slint";
+import { Texts } from "../texts.slint";
+import { Theme } from "theme.slint";
+import { PageEditor } from "page.slint";
+
+// `label` is written out where it is used, so every text key can be checked.
+component Tool inherits IconButton {
+    in property <string> action;
+    size: IconButtonSize.small;
+    clicked => {
+        PageEditor.command(root.action);
+    }
+}
+
+component Divider inherits Rectangle {
+    width: 1px;
+    height: 20px;
+    background: Theme.border;
+}
+
+export component EditorToolbar inherits Rectangle {
+    // After the link field closes, so the page can take the keyboard back.
+    callback done();
+
+    property <bool> linking;
+    property <bool> refused;
+
+    height: column.preferred-height;
+    background: Theme.bg;
+    accessible-role: groupbox;
+    accessible-label: Texts.t("editor.toolbar");
+
+    column := VerticalLayout {
+        padding-top: Theme.space-1;
+        padding-bottom: Theme.space-1;
+        spacing: Theme.space-1;
+
+        Flickable {
+            height: 36px;
+            content-width: max(self.width, tools.preferred-width);
+            interactive: tools.preferred-width > self.width;
+
+            tools := HorizontalLayout {
+                alignment: start;
+                spacing: 2px;
+                padding-left: Theme.space-2;
+                padding-right: Theme.space-2;
+
+                Tool { action: "h1"; label: Texts.t("editor.actions.h1"); icon: Icons.heading-1; selected: PageEditor.format.heading == 1; }
+                Tool { action: "h2"; label: Texts.t("editor.actions.h2"); icon: Icons.heading-2; selected: PageEditor.format.heading == 2; }
+                VerticalLayout { alignment: center; Divider { } }
+                Tool { action: "bold"; label: Texts.t("editor.actions.bold"); icon: Icons.bold; selected: PageEditor.format.bold; shortcut: "B"; }
+                Tool { action: "italic"; label: Texts.t("editor.actions.italic"); icon: Icons.italic; selected: PageEditor.format.italic; shortcut: "I"; }
+                Tool { action: "strike"; label: Texts.t("editor.actions.strike"); icon: Icons.strike; selected: PageEditor.format.strike; }
+                Tool { action: "code"; label: Texts.t("editor.actions.code"); icon: Icons.code; selected: PageEditor.format.code; disabled: PageEditor.format.code-block; }
+                VerticalLayout { alignment: center; Divider { } }
+                Tool { action: "bulletList"; label: Texts.t("editor.actions.bulletList"); icon: Icons.bullet-list; selected: PageEditor.format.bullet-list; }
+                Tool { action: "orderedList"; label: Texts.t("editor.actions.orderedList"); icon: Icons.ordered-list; selected: PageEditor.format.ordered-list; }
+                Tool { action: "taskList"; label: Texts.t("editor.actions.taskList"); icon: Icons.task-list; selected: PageEditor.format.task-list; }
+                Tool { action: "blockquote"; label: Texts.t("editor.actions.blockquote"); icon: Icons.quote; selected: PageEditor.format.quote; }
+                Tool { action: "codeBlock"; label: Texts.t("editor.actions.codeBlock"); icon: Icons.code-block; selected: PageEditor.format.code-block; }
+                Tool { action: "table"; label: Texts.t("editor.actions.table"); icon: Icons.table; selected: PageEditor.format.table; disabled: PageEditor.format.table; }
+                VerticalLayout { alignment: center; Divider { } }
+                if PageEditor.format.link == "": IconButton {
+                    size: IconButtonSize.small;
+                    icon: Icons.link;
+                    label: Texts.t("editor.actions.link");
+                    selected: root.linking;
+                    disabled: PageEditor.format.code-block;
+                    clicked => {
+                        root.refused = false;
+                        root.linking = !root.linking;
+                        if (!root.linking) {
+                            root.done();
+                        }
+                    }
+                }
+                if PageEditor.format.link != "": Tool { action: "openLink"; label: Texts.t("editor.actions.openLink"); icon: Icons.open; }
+                if PageEditor.format.link != "": Tool { action: "unlink"; label: Texts.t("editor.actions.unlink"); icon: Icons.unlink; }
+                if PageEditor.format.table: VerticalLayout { alignment: center; Divider { } }
+                if PageEditor.format.table: Tool { action: "addRow"; label: Texts.t("editor.actions.addRow"); icon: Icons.add-row; }
+                if PageEditor.format.table: Tool { action: "addColumn"; label: Texts.t("editor.actions.addColumn"); icon: Icons.add-column; }
+                if PageEditor.format.table: Tool { action: "deleteRow"; label: Texts.t("editor.actions.deleteRow"); icon: Icons.delete-row; }
+                if PageEditor.format.table: Tool { action: "deleteColumn"; label: Texts.t("editor.actions.deleteColumn"); icon: Icons.delete-column; }
+                if PageEditor.format.table: Tool { action: "deleteTable"; label: Texts.t("editor.actions.deleteTable"); icon: Icons.delete-table; danger: true; }
+            }
+        }
+
+        if root.linking: HorizontalLayout {
+            padding-left: Theme.space-2;
+            padding-right: Theme.space-2;
+            spacing: Theme.space-2;
+
+            field := TextField {
+                label: Texts.t("editor.link.label");
+                hide-label: true;
+                placeholder: "https://";
+                icon: Icons.link;
+                input-type: InputType.text;
+                error: root.refused ? Texts.t("editor.link.failed") : "";
+                init => {
+                    self.focus();
+                }
+                accepted(text) => {
+                    add.clicked();
+                }
+                key-pressed(event) => {
+                    if (event.text == Key.Escape) {
+                        root.linking = false;
+                        root.done();
+                        return EventResult.accept;
+                    }
+                    EventResult.reject
+                }
+            }
+            add := Button {
+                horizontal-stretch: 0;
+                text: Texts.t("editor.link.add");
+                size: ButtonSize.small;
+                clicked => {
+                    if (PageEditor.link(field.text)) {
+                        root.linking = false;
+                        root.refused = false;
+                        root.done();
+                    } else {
+                        root.refused = true;
+                    }
+                }
+            }
+            Button {
+                horizontal-stretch: 0;
+                text: Texts.t("editor.link.cancel");
+                kind: ButtonKind.secondary;
+                size: ButtonSize.small;
+                clicked => {
+                    root.linking = false;
+                    root.done();
+                }
+            }
+        }
+    }
+
+    Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: Theme.border;
+    }
+}

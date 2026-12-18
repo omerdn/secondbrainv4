@@ -133,6 +133,12 @@ impl Editor {
         blocks(&self.tree)
     }
 
+    /// The format at `selection`, for the toolbar.
+    #[must_use]
+    pub fn format(&self, blocks: &[Block], selection: Selection) -> crate::format::Format {
+        crate::format::format(&self.tree, blocks, selection, self.stored.as_ref())
+    }
+
     /// Whether there are own changes to undo or redo.
     #[must_use]
     pub fn can_undo(&self) -> bool {
@@ -242,6 +248,10 @@ impl Editor {
             Command::DeleteRow => table::delete_row(&mut tree, blocks, selection),
             Command::DeleteColumn => table::delete_column(&mut tree, blocks, selection),
             Command::DeleteTable => table::delete_table(&mut tree, blocks, selection),
+            Command::Paste(fragment) => crate::paste::paste(&mut tree, blocks, selection, fragment),
+            Command::Link(href) => {
+                crate::paste::set_link(&mut tree, blocks, selection, href.as_deref())
+            }
         };
         let Some(placed) = placed else {
             return Outcome::Stay;
