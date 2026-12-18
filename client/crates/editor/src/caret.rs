@@ -49,6 +49,10 @@ pub enum Key {
     End,
     PageUp,
     PageDown,
+    Backspace,
+    Delete,
+    Enter,
+    Tab,
     Char(char),
 }
 
@@ -109,7 +113,7 @@ pub fn action(keys: Keys, press: Press) -> Option<Action> {
         // The Emacs keys every text field on Apple systems knows.
         (Keys::Apple, Key::Char('a' | 'A')) if press.control => M::LineStart,
         (Keys::Apple, Key::Char('e' | 'E')) if press.control => M::LineEnd,
-        (_, Key::Char(_)) => return None,
+        (_, Key::Char(_) | Key::Backspace | Key::Delete | Key::Enter | Key::Tab) => return None,
         (Keys::Apple, Key::Left) if press.meta => M::LineStart,
         (Keys::Apple, Key::Right) if press.meta => M::LineEnd,
         (Keys::Apple, Key::Up) if press.meta => M::PageStart,
@@ -135,7 +139,8 @@ pub fn action(keys: Keys, press: Press) -> Option<Action> {
 }
 
 /// ⌘ on Apple systems, Ctrl elsewhere.
-fn command(keys: Keys, press: Press) -> bool {
+#[must_use]
+pub fn command(keys: Keys, press: Press) -> bool {
     match keys {
         Keys::Apple => press.meta,
         Keys::Other => press.control,

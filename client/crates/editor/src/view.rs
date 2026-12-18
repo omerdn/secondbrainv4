@@ -2,7 +2,8 @@
 //!
 //! Only the blocks in sight are handed to Slint (ADR-0034): when the view scrolls, the pieces of
 //! the blocks that came into sight replace the others; nothing is measured again unless the
-//! page column's width changed. Keys and the pointer move the selection here; Slint only draws.
+//! page column's width changed. Keys and the pointer move the selection and edit the page here
+//! ([`Editor`]); Slint only draws.
 
 use std::cell::RefCell;
 use std::ops::Range;
@@ -14,9 +15,12 @@ use client_ui::editor::{
 use slint::platform::Key as SlintKey;
 use slint::{ComponentHandle, Global, ModelRc, SharedString, VecModel, Weak};
 
-use crate::blocks::{Block, Marker, Shape, blocks};
-use crate::caret::{Key, Keys, Press, Selection, action};
-use crate::document::Node;
+use crate::blocks::{Block, Marker, Shape};
+use crate::caret::{Action, Key, Keys, Press, Selection, action};
+use crate::commands::Command;
+use crate::document::{Node, Page};
+use crate::editor::{Editor, Outcome};
+use crate::keymap::{Edit, edit, types};
 use crate::layout::{CODE_PADDING, Laid, QUOTE_INDENT, Rect, Typesetter};
 use crate::sheet::Sheet;
 
@@ -44,6 +48,7 @@ struct Inner<W: ComponentHandle> {
 
 struct State {
     sheet: Sheet,
+    editor: Option<Editor>,
     selection: Selection,
     /// The view: from the page's top, and its height.
     top: f32,
@@ -67,6 +72,7 @@ where
                 keys,
                 state: RefCell::new(State {
                     sheet: Sheet::new(typesetter, FIRST_WIDTH),
+                    editor: None,
                     selection: Selection::default(),
                     top: 0.0,
                     height: 0.0,
@@ -86,7 +92,13 @@ where
         model.on_view(move |top, height, width| on(&|view| view.sight(top, height, width)));
         let on = with.clone();
         model.on_press(move |x, y, extend| {
-            on(&|view| view.pointer(|s, sheet| s.press(sheet, x, y, extend)));
+            on(&|view| {
+                if !extend && let Some(index) = view.task_at(x, y) {
+                    view.run(Command::Task(index));
+                    return;
+                }
+                view.pointer(|s, sheet| s.press(sheet, x, y, extend));
+            });
         });
         let on = with.clone();
         model.on_drag(move |x, y| on(&|view| view.pointer(|s, sheet| s.drag(sheet, x, y))));
@@ -101,16 +113,77 @@ where
         view
     }
 
-    /// Shows a page tree; the selection stays where it was as far as the page allows.
-    pub fn show(&self, root: &[Node]) {
+    /// Opens a page to edit; the selection stays where it was as far as the page allows.
+    pub fn open(&self, page: Page) {
         {
             let mut state = self.inner.state.borrow_mut();
             let state = &mut *state;
-            state.sheet.set_blocks(blocks(root));
+            let editor = Editor::new(page);
+            state.sheet.set_blocks(editor.blocks());
+            state.editor = Some(editor);
             state.selection.clamp(&state.sheet);
             state.drawn = 0..0;
         }
         self.draw();
+    }
+
+    /// The page tree as it is now.
+    #[must_use]
+    pub fn tree(&self) -> Vec<Node> {
+        let state = self.inner.state.borrow();
+        state
+            .editor
+            .as_ref()
+            .map(|editor| editor.tree().to_vec())
+            .unwrap_or_default()
+    }
+
+    /// Runs an editing command on the selection, as a key or the toolbar does; `false` when it
+    /// is not for the page.
+    pub fn run(&self, command: Command) -> bool {
+        let outcome = {
+            let mut state = self.inner.state.borrow_mut();
+            let state = &mut *state;
+            let Some(editor) = state.editor.as_mut() else {
+                return false;
+            };
+            editor.run(state.sheet.blocks(), state.selection, command)
+        };
+        match outcome {
+            Outcome::Pass => false,
+            Outcome::Stay => true,
+            Outcome::Changed { blocks, selection } => {
+                {
+                    let mut state = self.inner.state.borrow_mut();
+                    state.sheet.set_blocks(blocks);
+                    state.selection = selection;
+                    state.drawn = 0..0;
+                    state.reveal += 1;
+                }
+                self.draw();
+                self.draw_selection(true);
+                true
+            }
+        }
+    }
+
+    /// The block whose to-do box is at a page point.
+    fn task_at(&self, x: f32, y: f32) -> Option<usize> {
+        let state = self.inner.state.borrow();
+        let sheet = &state.sheet;
+        if sheet.is_empty() {
+            return None;
+        }
+        let index = sheet.block_at(y);
+        let laid = sheet.laid(index);
+        if !matches!(sheet.block(index).marker, Marker::Task { .. }) {
+            return None;
+        }
+        let caret = laid.caret(0);
+        let top = sheet.top(index) + caret.y;
+        let inside = (laid.left - 28.0..=laid.left - 4.0).contains(&x)
+            && (top..=top + caret.height).contains(&y);
+        inside.then_some(index)
     }
 
     /// The selection.
@@ -143,28 +216,62 @@ where
             let mut state = self.inner.state.borrow_mut();
             let state = &mut *state;
             change(&mut state.selection, &state.sheet);
+            if let Some(editor) = state.editor.as_mut() {
+                editor.moved();
+            }
         }
         self.draw_selection(false);
     }
 
     fn key(&self, event: &slint::language::KeyEvent) -> bool {
-        let Some(press) = press(self.inner.keys, event) else {
+        let keys = self.inner.keys;
+        let Some(press) = press(keys, event) else {
             return false;
         };
-        let Some(action) = action(self.inner.keys, press) else {
+        if let Some(edit) = edit(keys, press) {
+            return match edit {
+                Edit::Run(command) => self.run(command),
+                Edit::Delete { forward, motion } => self.delete(forward, motion),
+            };
+        }
+        if types(keys, press, &event.text) {
+            return self.run(Command::Insert(event.text.to_string()));
+        }
+        let Some(action) = action(keys, press) else {
             return false;
         };
         {
             let mut state = self.inner.state.borrow_mut();
             let state = &mut *state;
             let height = state.height;
-            state
-                .selection
-                .apply(&state.sheet, self.inner.keys, action, height);
+            state.selection.apply(&state.sheet, keys, action, height);
+            if let Some(editor) = state.editor.as_mut() {
+                editor.moved();
+            }
             state.reveal += 1;
         }
         self.draw_selection(true);
         true
+    }
+
+    /// Backspace or Delete: over the selection, or what the caret's motion crosses.
+    fn delete(&self, forward: bool, motion: crate::caret::Motion) -> bool {
+        let to = {
+            let state = self.inner.state.borrow();
+            if state.sheet.is_empty() {
+                return false;
+            }
+            let mut moved = state.selection;
+            let action = Action::Move {
+                motion,
+                extend: true,
+            };
+            moved.apply(&state.sheet, self.inner.keys, action, state.height);
+            let focus = state.selection.focus;
+            (moved.focus.block == focus.block && moved.focus.offset != focus.offset)
+                .then_some(moved.focus.offset)
+        };
+        self.run(Command::Delete { forward, to })
     }
 
     /// Hands Slint the blocks in sight if they are not the ones it has.
@@ -387,6 +494,11 @@ fn press(keys: Keys, event: &slint::language::KeyEvent) -> Option<Press> {
         (SlintKey::End, Key::End),
         (SlintKey::PageUp, Key::PageUp),
         (SlintKey::PageDown, Key::PageDown),
+        (SlintKey::Backspace, Key::Backspace),
+        (SlintKey::Delete, Key::Delete),
+        (SlintKey::Return, Key::Enter),
+        (SlintKey::Tab, Key::Tab),
+        (SlintKey::Backtab, Key::Tab),
     ]
     .into_iter()
     .find(|(slint, _)| char::from(*slint) == first)
@@ -396,9 +508,10 @@ fn press(keys: Keys, event: &slint::language::KeyEvent) -> Option<Press> {
         Keys::Apple => (modifiers.meta, modifiers.control),
         Keys::Other => (modifiers.control, modifiers.meta),
     };
+    let backtab = first == char::from(SlintKey::Backtab);
     Some(Press {
         key,
-        shift: modifiers.shift,
+        shift: modifiers.shift || backtab,
         alt: modifiers.alt,
         control,
         meta,

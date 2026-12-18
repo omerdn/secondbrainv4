@@ -138,3 +138,79 @@ fn the_mouse_places_the_caret_and_selects() {
     assert!(selection.focus.offset > 10, "{selection:?}");
     assert!(model.get_selection().row_count() > 0);
 }
+
+fn type_text(window: &EditorTrial, text: &str) {
+    for letter in text.chars() {
+        let text: slint::SharedString = letter.to_string().into();
+        window
+            .window()
+            .dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
+        window
+            .window()
+            .dispatch_event(WindowEvent::KeyReleased { text });
+    }
+}
+
+/// Mod with a letter key: ⌘ on Apple systems, Ctrl elsewhere (Slint reports both as Control).
+fn with_letter(window: &EditorTrial, shift: bool, letter: &str) {
+    let window = window.window();
+    window.dispatch_event(WindowEvent::KeyPressed {
+        text: Key::Control.into(),
+    });
+    if shift {
+        window.dispatch_event(WindowEvent::KeyPressed {
+            text: Key::Shift.into(),
+        });
+    }
+    window.dispatch_event(WindowEvent::KeyPressed {
+        text: letter.into(),
+    });
+    window.dispatch_event(WindowEvent::KeyReleased {
+        text: letter.into(),
+    });
+    if shift {
+        window.dispatch_event(WindowEvent::KeyReleased {
+            text: Key::Shift.into(),
+        });
+    }
+    window.dispatch_event(WindowEvent::KeyReleased {
+        text: Key::Control.into(),
+    });
+}
+
+fn first_line(window: &EditorTrial) -> String {
+    let mut drawn = pieces(window);
+    drawn.sort_by(|a, b| a.0.total_cmp(&b.0));
+    drawn
+        .first()
+        .map(|(_, text)| text.clone())
+        .unwrap_or_default()
+}
+
+#[test]
+fn typing_enter_and_undo_change_the_page() {
+    let (window, view) = window();
+    let title = first_line(&window);
+    assert!(title.starts_with("Deneme sayfası"), "{title}");
+
+    type_text(&window, "Yeni ");
+    assert_eq!(first_line(&window), format!("Yeni {title}"));
+    assert_eq!(view.selection(), Selection::caret(Point::new(0, 5)));
+
+    ui::press(&window, Key::Return);
+    assert_eq!(first_line(&window).trim_end(), "Yeni");
+    assert_eq!(view.selection(), Selection::caret(Point::new(1, 0)));
+
+    // Typing and Enter close together are one step or two, by the clock.
+    for _ in 0..2 {
+        if first_line(&window) != title {
+            with_letter(&window, false, "z");
+        }
+    }
+    assert_eq!(first_line(&window), title);
+    assert_eq!(view.selection(), Selection::caret(Point::new(0, 0)));
+
+    with_letter(&window, true, "z");
+    let line = first_line(&window);
+    assert!(line.starts_with("Yeni"), "{line:?}");
+}

@@ -1,9 +1,9 @@
-//! A window with only the editor's page body (T8.6.2), on a made-up page of about 10,000 words
+//! A window with only the editor's page body (T8.6.2, T8.6.3), on a made-up page of about 10,000 words
 //! with every kind of block. Only in debug builds: `cargo run -p client-app -- --editor`.
 
 use client_core::i18n::Locale;
 use client_editor::caret::Keys;
-use client_editor::document::{Element, Kind, Node, Run, Text, Value};
+use client_editor::document::{Element, Kind, Node, Page, Run, Text, Value};
 use client_editor::view::PageView;
 use client_ui::gallery::EditorTrial;
 use slint::ComponentHandle;
@@ -31,7 +31,9 @@ pub fn window() -> Result<(EditorTrial, PageView<EditorTrial>), slint::PlatformE
     let window = EditorTrial::new()?;
     texts::connect(&window, Locale::default());
     let view = PageView::attach(&window, keys());
-    view.show(&sample(10_000));
+    let page = Page::new();
+    page.append(&sample(10_000));
+    view.open(page);
     Ok((window, view))
 }
 

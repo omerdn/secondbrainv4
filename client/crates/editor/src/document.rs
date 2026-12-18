@@ -406,8 +406,14 @@ impl Page {
     pub fn append(&self, nodes: &[Node]) {
         let mut txn = self.doc.transact_mut();
         for node in nodes {
-            write(&mut txn, &self.root, node);
+            let at = self.root.len(&txn);
+            write_at(&mut txn, &self.root, at, node);
         }
+    }
+
+    /// The fragment holding the body.
+    pub(crate) fn root(&self) -> &XmlFragmentRef {
+        &self.root
     }
 }
 
@@ -464,19 +470,25 @@ fn sorted(marks: Attrs) -> Marks {
         .collect()
 }
 
-fn write(txn: &mut TransactionMut<'_>, parent: &impl XmlFragment, node: &Node) {
+/// Writes `node` as the `index`th child of `parent`.
+pub(crate) fn write_at(
+    txn: &mut TransactionMut<'_>,
+    parent: &impl XmlFragment,
+    index: u32,
+    node: &Node,
+) {
     match node {
         Node::Element(element) => {
-            let written = parent.push_back(txn, XmlElementPrelim::empty(element.kind.tag()));
+            let written = parent.insert(txn, index, XmlElementPrelim::empty(element.kind.tag()));
             for (name, value) in &element.attributes {
                 written.insert_attribute(txn, name.as_str(), value.clone());
             }
-            for child in &element.children {
-                write(txn, &written, child);
+            for (at, child) in element.children.iter().enumerate() {
+                write_at(txn, &written, at as u32, child);
             }
         }
         Node::Text(text) => {
-            let written = parent.push_back(txn, XmlTextPrelim::new(""));
+            let written = parent.insert(txn, index, XmlTextPrelim::new(""));
             for (name, value) in &text.attributes {
                 written.insert_attribute(txn, name.as_str(), value.clone());
             }
