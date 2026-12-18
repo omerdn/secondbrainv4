@@ -711,3 +711,145 @@ fn the_edit_routine_window_looks_as_agreed() {
     form.set_end_error("Bitiş bugünden önce olamaz.".into());
     ui::assert_screenshots(&window, env!("CARGO_MANIFEST_DIR"), "edit-routine");
 }
+
+/// `D3`, `D4`, `D11`: the Hedefler screen with a goal behind its plan, one ahead of it and one
+/// with nothing linked yet (T8.5.5).
+#[test]
+fn the_goals_screen_looks_as_agreed() {
+    use client_ui::goals::{GoalCardRow, GoalPace, GoalTab, Goals};
+    use client_ui::shell::Navigation;
+    use slint::{ComponentHandle, ModelRc, VecModel};
+
+    ui::start();
+    let window = client_app::window(Locale::default()).unwrap();
+    let row = |index: i32,
+               title: &str,
+               actual: f32,
+               pace: GoalPace,
+               pace_text: &str,
+               links: (i32, i32, i32)| {
+        GoalCardRow {
+            index,
+            id: index.to_string().into(),
+            title: title.into(),
+            known: true,
+            dates: "01.12.2026 – 31.12.2026".into(),
+            left: "14 gün kaldı".into(),
+            measured: true,
+            unmeasured: false,
+            actual,
+            actual_text: format!("Gerçekleşen: %{}", (actual * 100.0).round()).into(),
+            pace_text: pace_text.into(),
+            pace,
+            ring_text: format!("%{}", (actual * 100.0).round()).into(),
+            tasks: links.0,
+            routines: links.1,
+            other: links.2,
+            unlinked: links == (0, 0, 0),
+        }
+    };
+    let rows = vec![
+        row(
+            0,
+            "Kitap okumak",
+            0.3,
+            GoalPace::Behind,
+            "Tempo: plana göre %60",
+            (3, 2, 1),
+        ),
+        row(
+            1,
+            "Maraton hazırlığı",
+            0.55,
+            GoalPace::Ahead,
+            "Tempo: plana göre %110",
+            (1, 2, 0),
+        ),
+        row(
+            2,
+            "Yeni dil",
+            0.0,
+            GoalPace::OnTrack,
+            "Tempo: plana göre %0",
+            (0, 0, 0),
+        ),
+    ];
+    let model = window.global::<Goals<'_>>();
+    model.set_rows(ModelRc::new(VecModel::from(rows)));
+    model.set_tabs(ModelRc::new(VecModel::from(vec![
+        GoalTab {
+            name: "Süren".into(),
+            count: 3,
+        },
+        GoalTab {
+            name: "Tamamlanan".into(),
+            count: 1,
+        },
+        GoalTab {
+            name: "Süresi dolan".into(),
+            count: 0,
+        },
+    ])));
+    model.set_any(true);
+    window.global::<Navigation<'_>>().set_screen("goals".into());
+    ui::assert_screenshots(&window, env!("CARGO_MANIFEST_DIR"), "goals");
+}
+
+/// `D4`, `D6`, `D7`, `D11`: a goal's detail with its dates and pencil, both indicators and every
+/// linked object's part, a page among them (T8.5.5).
+#[test]
+fn a_goal_detail_looks_as_agreed() {
+    use client_ui::detail::Detail;
+    use client_ui::goals::{GoalDetail, GoalPace, GoalShareRow};
+    use client_ui::shell::Navigation;
+    use slint::{ComponentHandle, ModelRc, VecModel};
+
+    ui::start();
+    let window = client_app::window(Locale::default()).unwrap();
+    let detail = window.global::<Detail<'_>>();
+    detail.set_kind("goal".into());
+    detail.set_heading("Kitap okumak".into());
+    detail.set_title("Kitap okumak".into());
+    detail.set_editable(true);
+    let part = window.global::<GoalDetail<'_>>();
+    part.set_shown(true);
+    part.set_editable(true);
+    part.set_dates("01.12.2026 – 31.12.2026".into());
+    part.set_left("14 gün kaldı".into());
+    part.set_measured(true);
+    part.set_actual(0.3);
+    part.set_expected(0.5);
+    part.set_actual_value("%30".into());
+    part.set_actual_text("Gerçekleşen: %30".into());
+    part.set_pace_text("Tempo: plana göre %60".into());
+    part.set_pace(GoalPace::Behind);
+    part.set_pace_hint("Plandan geridesin · Bugüne kadar beklenen: %50".into());
+    part.set_shares(ModelRc::new(VecModel::from(vec![
+        GoalShareRow {
+            kind: "Görev".into(),
+            title: "Okuma listesi yap".into(),
+            actual: 0.25,
+            expected: 0.5,
+            actual_line: "Gerçekleşen %25 · beklenen %50".into(),
+            figures: "1 / 4 · beklenen 2".into(),
+            contribution: "Hedefe katkısı: %13 (payı %50)".into(),
+            ..GoalShareRow::default()
+        },
+        GoalShareRow {
+            kind: "Rutin".into(),
+            title: "Her gün 20 sayfa".into(),
+            not_started: true,
+            ..GoalShareRow::default()
+        },
+        GoalShareRow {
+            kind: "Sayfa".into(),
+            title: "Okuma notları".into(),
+            page: true,
+            ..GoalShareRow::default()
+        },
+    ])));
+    window
+        .global::<Navigation<'_>>()
+        .set_detail("0198f0a0-0000-7000-8000-0000000000a1".into());
+    ui::assert_screenshots(&window, env!("CARGO_MANIFEST_DIR"), "goal-detail");
+}

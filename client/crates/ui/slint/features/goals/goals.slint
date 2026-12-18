@@ -1,0 +1,503 @@
+// The Hedefler screen (T8.5.5, PRD `D1`, `D3`, `D4`, `D11`): a card per goal with its ring, its
+// dates, the actual progress and the pace together, and what is linked to it. Tabs keep running,
+// completed and ended goals apart. `feature-goals` fills `Goals` and answers it; every figure comes
+// from the server.
+//
+// On a wide screen "Hedefler nasıl işler?" stands beside the cards; on a narrow one, under them.
+
+import { Button, ButtonKind, ButtonSize } from "../../components/button.slint";
+import { CardButton } from "../../components/card.slint";
+import { ProgressRing } from "../../components/charts.slint";
+import { Pressable } from "../../components/pressable.slint";
+import { AppText, TextStep, TextTone } from "../../components/text.slint";
+import { Icon, Icons } from "../../icons.slint";
+import { Texts } from "../../texts.slint";
+import { Theme } from "theme.slint";
+
+// How the pace reads (`D4`).
+export enum GoalPace {
+    ahead,
+    on-track,
+    behind,
+}
+
+export struct GoalCardRow {
+    // Its place in `Goals.rows`.
+    index: int,
+    id: string,
+    title: string,
+    // The goal was read.
+    known: bool,
+    // "01.12.2026 – 31.12.2026".
+    dates: string,
+    // "14 gün kaldı", "Süresi doldu", "Tamamlandı".
+    left: string,
+    // The progress was read, or could not be.
+    measured: bool,
+    unmeasured: bool,
+    // 0 to 1, for the ring.
+    actual: float,
+    // "Gerçekleşen: %30", "Tempo: plana göre %95".
+    actual-text: string,
+    pace-text: string,
+    pace: GoalPace,
+    // "%30", what the ring says.
+    ring-text: string,
+    tasks: int,
+    routines: int,
+    // Anything else linked; its tile shows only when there is some.
+    other: int,
+    unlinked: bool,
+}
+
+// A tab with its count.
+export struct GoalTab {
+    name: string,
+    count: int,
+}
+
+export global Goals {
+    // The goals of the chosen tab.
+    in property <[GoalCardRow]> rows;
+    in property <[GoalTab]> tabs;
+    in property <int> tab;
+    // There are goals at all, whatever the tab.
+    in property <bool> any;
+    in property <bool> loading;
+    in property <bool> failed;
+    // What the chosen tab says when it has none.
+    in property <string> none;
+    callback open(index: int);
+    callback tab-chosen(index: int);
+    callback retry();
+}
+
+component Tab inherits Pressable {
+    in property <GoalTab> entry;
+    in property <bool> current;
+
+    label: Texts.fill("goals.page.tabLabel", [{ name: "name", value: root.entry.name }, { name: "count", value: root.entry.count }]);
+    accessible-role: tab;
+    accessible-item-selected: root.current;
+    min-height: 44px;
+
+    HorizontalLayout {
+        spacing: 6px;
+
+        AppText {
+            text: root.entry.name;
+            font-weight: root.current ? 700 : 600;
+            tone: root.current ? TextTone.strong : TextTone.muted;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+
+        AppText {
+            text: root.entry.count;
+            font-weight: 600;
+            tone: TextTone.muted;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+
+    Rectangle {
+        y: parent.height - self.height;
+        height: 2px;
+        background: root.current ? Theme.primary : transparent;
+    }
+}
+
+component Tile inherits Rectangle {
+    in property <string> name;
+    in property <int> count;
+
+    border-radius: Theme.radius-md;
+    background: Theme.bg;
+    horizontal-stretch: 1;
+
+    VerticalLayout {
+        padding-left: Theme.space-3;
+        padding-right: Theme.space-3;
+        padding-top: 14px;
+        padding-bottom: 14px;
+        spacing: 2px;
+
+        AppText {
+            text: root.name;
+            step: TextStep.meta;
+            tone: TextTone.muted;
+            wrap: word-wrap;
+            accessible-role: none;
+        }
+
+        AppText {
+            text: root.count;
+            step: TextStep.section;
+            font-weight: 700;
+            accessible-role: none;
+        }
+    }
+
+    accessible-role: text;
+    accessible-label: root.name + ": " + root.count;
+}
+
+component GoalCard inherits CardButton {
+    in property <GoalCardRow> card;
+    property <int> index: root.card.index;
+
+    label: root.card.title;
+    clicked => {
+        Goals.open(root.index);
+    }
+
+    VerticalLayout {
+        spacing: Theme.space-5;
+
+        HorizontalLayout {
+            spacing: Theme.space-4;
+
+            VerticalLayout {
+                alignment: start;
+
+                ProgressRing {
+                    value: root.card.actual;
+                    label: Texts.t("goals.progress");
+                    value-text: root.card.ring-text;
+
+                    Icon {
+                        icon: Icons.goal;
+                        size: 20px;
+                        color: Theme.type-hedef;
+                    }
+                }
+            }
+
+            VerticalLayout {
+                alignment: center;
+                spacing: 6px;
+                horizontal-stretch: 1;
+
+                AppText {
+                    text: Texts.upper(Texts.t("items.kinds.goal"));
+                    step: TextStep.label;
+                    color: Theme.type-hedef;
+                    accessible-role: none;
+                }
+
+                AppText {
+                    text: root.card.title;
+                    step: TextStep.section;
+                    wrap: word-wrap;
+                    accessible-role: none;
+                }
+
+                if root.card.known: HorizontalLayout {
+                    alignment: start;
+
+                    Rectangle {
+                        border-radius: Theme.radius-sm;
+                        background: Theme.surface-2;
+
+                        HorizontalLayout {
+                            padding-left: 9px;
+                            padding-right: 9px;
+                            padding-top: 3px;
+                            padding-bottom: 3px;
+                            spacing: 6px;
+
+                            Icon {
+                                icon: Icons.calendar;
+                                size: 14px;
+                                color: Theme.ink-muted;
+                            }
+
+                            AppText {
+                                text: root.card.dates;
+                                step: TextStep.meta;
+                                tone: TextTone.muted;
+                                font-weight: 600;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+                }
+
+                if root.card.known: AppText {
+                    text: root.card.left;
+                    step: TextStep.meta;
+                    tone: TextTone.muted;
+                }
+            }
+        }
+
+        if !root.card.measured: AppText {
+            text: root.card.unmeasured ? Texts.t("goals.progressFailed") : Texts.t("common.loading");
+            step: TextStep.meta;
+            tone: root.card.unmeasured ? TextTone.danger : TextTone.muted;
+        }
+
+        if root.card.measured: HorizontalLayout {
+            alignment: start;
+            spacing: Theme.space-4;
+
+            AppText {
+                text: root.card.actual-text;
+                font-weight: 600;
+                wrap: word-wrap;
+            }
+
+            AppText {
+                text: root.card.pace-text;
+                font-weight: 600;
+                tone: root.card.pace == GoalPace.behind ? TextTone.danger : root.card.pace == GoalPace.ahead ? TextTone.primary : TextTone.normal;
+                wrap: word-wrap;
+                horizontal-stretch: 1;
+            }
+        }
+
+        if root.card.known && root.card.unlinked: Rectangle {
+            border-radius: Theme.radius-md;
+            border-width: 1.5px;
+            border-color: Theme.border-strong;
+
+            VerticalLayout {
+                padding-left: Theme.space-5;
+                padding-right: Theme.space-5;
+                padding-top: Theme.space-4;
+                padding-bottom: Theme.space-4;
+                spacing: 2px;
+
+                AppText {
+                    text: Texts.t("goals.page.noLinks");
+                    font-weight: 600;
+                    wrap: word-wrap;
+                }
+
+                AppText {
+                    text: Texts.t("goals.page.noLinksHint");
+                    step: TextStep.small;
+                    tone: TextTone.muted;
+                    wrap: word-wrap;
+                }
+            }
+        }
+
+        if root.card.known && !root.card.unlinked: HorizontalLayout {
+            spacing: Theme.space-3;
+
+            Tile {
+                name: Texts.t("goals.page.linked.tasks");
+                count: root.card.tasks;
+            }
+
+            Tile {
+                name: Texts.t("goals.page.linked.routines");
+                count: root.card.routines;
+            }
+
+            if root.card.other > 0: Tile {
+                name: Texts.t("goals.page.linked.other");
+                count: root.card.other;
+            }
+        }
+    }
+}
+
+// "Hedefler nasıl işler?": the three steps (`D1`, `D3`, `D4`).
+component HowGoalsWork inherits Rectangle {
+    border-radius: Theme.radius-lg;
+    border-width: 1px;
+    border-color: Theme.border;
+    background: Theme.surface;
+
+    VerticalLayout {
+        padding: Theme.space-6;
+        spacing: 18px;
+
+        AppText {
+            text: Texts.t("goals.page.how.title");
+            step: TextStep.section;
+            wrap: word-wrap;
+        }
+
+        for step in [
+            { number: "1", title: Texts.t("goals.page.how.step1"), hint: Texts.t("goals.page.how.step1Hint") },
+            { number: "2", title: Texts.t("goals.page.how.step2"), hint: Texts.t("goals.page.how.step2Hint") },
+            { number: "3", title: Texts.t("goals.page.how.step3"), hint: Texts.t("goals.page.how.step3Hint") },
+        ]: HorizontalLayout {
+            spacing: Theme.space-3;
+
+            VerticalLayout {
+                alignment: start;
+
+                Rectangle {
+                    width: 28px;
+                    height: 28px;
+                    border-radius: Theme.radius-sm;
+                    background: Theme.type-hedef-soft;
+                    accessible-role: none;
+
+                    AppText {
+                        text: step.number;
+                        font-weight: 700;
+                        color: Theme.type-hedef;
+                        accessible-role: none;
+                    }
+                }
+            }
+
+            VerticalLayout {
+                horizontal-stretch: 1;
+
+                AppText {
+                    text: step.title;
+                    font-weight: 600;
+                    wrap: word-wrap;
+                }
+
+                AppText {
+                    text: step.hint;
+                    step: TextStep.small;
+                    tone: TextTone.muted;
+                    wrap: word-wrap;
+                }
+            }
+        }
+    }
+}
+
+component Cards inherits VerticalLayout {
+    alignment: start;
+    spacing: Theme.space-4;
+
+    if Goals.rows.length == 0: AppText {
+        text: Goals.none;
+        tone: TextTone.muted;
+        wrap: word-wrap;
+    }
+
+    for row in Goals.rows: GoalCard {
+        card: row;
+    }
+}
+
+export component GoalsScreen inherits Rectangle {
+    // A narrow screen names it in its top row.
+    in property <bool> titled: true;
+
+    property <bool> two: root.width >= 880px;
+
+    Flickable {
+        content-height: page.preferred-height;
+
+        page := VerticalLayout {
+            alignment: start;
+            spacing: Theme.space-4;
+
+            VerticalLayout {
+                if root.titled: AppText {
+                    text: Texts.t("nav.goals");
+                    step: TextStep.page;
+                    accessible-role: none;
+                }
+
+                AppText {
+                    text: Texts.t("goals.page.subtitle");
+                    step: TextStep.small;
+                    tone: TextTone.muted;
+                    wrap: word-wrap;
+                }
+            }
+
+            if Goals.loading && !Goals.any: AppText {
+                text: Texts.t("common.loading");
+                tone: TextTone.muted;
+            }
+
+            if Goals.failed && !Goals.any: HorizontalLayout {
+                alignment: start;
+                spacing: Theme.space-3;
+
+                AppText {
+                    text: Texts.t("goals.loadFailed");
+                    tone: TextTone.danger;
+                    vertical-alignment: center;
+                }
+
+                Button {
+                    text: Texts.t("items.detail.retry");
+                    kind: ButtonKind.secondary;
+                    size: ButtonSize.small;
+                    icon: Icons.retry;
+                    clicked => {
+                        Goals.retry();
+                    }
+                }
+            }
+
+            if !Goals.loading && !Goals.failed && !Goals.any: VerticalLayout {
+                spacing: Theme.space-2;
+
+                AppText {
+                    text: Texts.t("goals.emptyTitle");
+                    step: TextStep.section;
+                }
+
+                AppText {
+                    text: Texts.t("goals.emptyHint");
+                    tone: TextTone.muted;
+                    wrap: word-wrap;
+                }
+            }
+
+            if Goals.any: Rectangle {
+                height: tabs.preferred-height;
+                accessible-role: tab-list;
+
+                Rectangle {
+                    y: parent.height - 1px;
+                    height: 1px;
+                    background: Theme.border;
+                }
+
+                tabs := HorizontalLayout {
+                    alignment: start;
+                    spacing: Theme.space-6;
+
+                    for tab[index] in Goals.tabs: Tab {
+                        entry: tab;
+                        current: index == Goals.tab;
+                        clicked => {
+                            Goals.tab-chosen(index);
+                        }
+                    }
+                }
+            }
+
+            if Goals.any && !root.two: VerticalLayout {
+                spacing: Theme.space-6;
+
+                Cards { }
+
+                HowGoalsWork { }
+            }
+
+            if Goals.any && root.two: HorizontalLayout {
+                spacing: Theme.space-6;
+
+                Cards {
+                    horizontal-stretch: 2;
+                }
+
+                VerticalLayout {
+                    alignment: start;
+                    width: 320px;
+
+                    HowGoalsWork { }
+                }
+            }
+        }
+    }
+}

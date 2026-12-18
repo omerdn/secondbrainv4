@@ -25,6 +25,8 @@ import { PeopleDayRow, RoutineDetail, RoutinePart } from "features/routines/rout
 import { RoutineForm } from "features/routines/routine-form.slint";
 import { AmountRow, RoutineAmounts } from "features/routines/amounts.slint";
 import { ChartMark, HeatCell, HeatLevel, StripDay, StripState } from "components/charts.slint";
+import { GoalCardRow, GoalPace, Goals, GoalsScreen, GoalTab } from "features/goals/goals.slint";
+import { GoalDetail, GoalPart, GoalShareRow } from "features/goals/goal-detail.slint";
 
 export { Account, AccountNotice, AccountPage, AccountProblem, LegalText }
 export { LinkState, Status }
@@ -35,6 +37,7 @@ export { CommandRow, FoundRow, Search, SearchState, TagChoice }
 export { ActivityRow, LinkRow, MemberRow, PendingRow, ReasonRow, Sharing, SharingNote, WarnedObject, Warning }
 export { Appearance, Board, BoardCardRow, BoardColumnRow, BoardMetrics, GoalWarned, Look, NewTask, TaskDetail, TaskStepRow, Navigation, Texts, Toasts, ToastRow, ToastTone }
 export { AmountRow, ChartMark, HeatCell, HeatLevel, PeopleDayRow, RoutineAmounts, RoutineCardRow, RoutineDetail, RoutineForm, Routines, StripDay, StripState }
+export { GoalCardRow, GoalDetail, GoalPace, Goals, GoalShareRow, GoalTab }
 export { Choice, Choices, Colors, Dates, Day, MaskedDay, Swatch, TimeOfDay, Times, TypedHour }
 
 // A screen that is not built yet.
@@ -169,7 +172,12 @@ export component AppWindow inherits Window {
                                 vertical-stretch: 1;
                             }
 
-                            if Navigation.screen != "tasks" && Navigation.screen != "tags" && Navigation.screen != "routines": Coming {
+                            if Navigation.screen == "goals": GoalsScreen {
+                                titled: root.wide;
+                                vertical-stretch: 1;
+                            }
+
+                            if Navigation.screen != "tasks" && Navigation.screen != "tags" && Navigation.screen != "routines" && Navigation.screen != "goals": Coming {
                                 titled: root.wide;
                                 vertical-stretch: 1;
                             }
@@ -346,6 +354,11 @@ export component AppWindow inherits Window {
 
         // A routine's days, streak and plan (T8.5.3).
         if Detail.kind == "routine" && !Detail.loading && !Detail.failed && RoutineDetail.shown: RoutinePart {
+            padding-top: Theme.space-5;
+        }
+
+        // A goal's dates, progress and the part of every linked object (T8.5.5).
+        if Detail.kind == "goal" && !Detail.loading && !Detail.failed && GoalDetail.shown: GoalPart {
             padding-top: Theme.space-5;
         }
 
