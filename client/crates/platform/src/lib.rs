@@ -3,6 +3,7 @@
 //!
 //! The only library crate where `unsafe` and `cfg(target_os)` are allowed; features never see either.
 
+pub mod clipboard;
 pub mod folders;
 pub mod logs;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
@@ -45,6 +46,23 @@ pub fn open_in_browser(address: &str) -> bool {
         return false;
     }
     match webbrowser::open(address) {
+        Ok(()) => true,
+        Err(error) => {
+            tracing::warn!(%error, "the browser did not open");
+            false
+        }
+    }
+}
+
+/// Opens a link someone wrote in a page (`Y4`): `http` and `https` only, in the system's browser.
+/// Returns whether the system took it.
+pub fn open_link(address: &str) -> bool {
+    let lower = address.trim().to_ascii_lowercase();
+    if !lower.starts_with("https://") && !lower.starts_with("http://") {
+        tracing::warn!("only http and https links open");
+        return false;
+    }
+    match webbrowser::open(address.trim()) {
         Ok(()) => true,
         Err(error) => {
             tracing::warn!(%error, "the browser did not open");

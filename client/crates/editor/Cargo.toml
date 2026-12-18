@@ -14,6 +14,7 @@ workspace = true
 client-core.workspace = true
 client-ui.workspace = true
 parley.workspace = true
+pulldown-cmark.workspace = true
 serde_json.workspace = true
 # Its font collection is the one `parley` measures with (ADR-0034).
 slint = { workspace = true, features = ["unstable-fontique-012"] }

@@ -98,6 +98,11 @@ proptest = "1.12.0"
 yrs = "0.28.2"
 # Editor text layout (ADR-0034): the release Slint uses inside, with the same font collection.
 parley = { version = "=0.12.0", default-features = false, features = ["system"] }
+# Markdown pasted into a page (`Y4`); the release already in the lock file.
+pulldown-cmark = { version = "0.13.6", default-features = false }
+# The clipboard with HTML on macOS and Windows, behind `client_platform::clipboard`; the release
+# Slint uses there.
+arboard = { version = "3.7.0", default-features = false }
 # Caret steps by user-perceived character and word; already there because of Slint.
 unicode-segmentation = "1.14.0"
 # No default TLS: `client-core` builds its own from `rustls` and chooses the trusted roots

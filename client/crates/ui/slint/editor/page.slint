@@ -85,6 +85,40 @@ export struct EditorBlock {
     kind: EditorBackdrop,
 }
 
+// The format at the caret, for the toolbar to show switched on (`Y4`).
+export struct EditorFormat {
+    bold: bool,
+    italic: bool,
+    underline: bool,
+    strike: bool,
+    code: bool,
+    // The address of the link at the caret; empty when there is none.
+    link: string,
+    // The heading's level; 0 when the block is not a heading.
+    heading: int,
+    code-block: bool,
+    bullet-list: bool,
+    ordered-list: bool,
+    task-list: bool,
+    quote: bool,
+    table: bool,
+}
+
+// An entry of the "/" menu: its name in `editor.slash.items` and its Markdown shortcut.
+export struct EditorSlashEntry {
+    name: string,
+    shortcut: string,
+}
+
+// The "/" menu, under the "/" (page coordinates).
+export struct EditorSlash {
+    open: bool,
+    x: length,
+    y: length,
+    index: int,
+    entries: [EditorSlashEntry],
+}
+
 export global PageEditor {
     in property <[EditorPiece]> pieces;
     in property <[EditorBox]> selection;
@@ -98,6 +132,8 @@ export global PageEditor {
     in property <length> page-height;
     // Grows when the caret moved by a key; the view scrolls it into sight.
     in property <int> reveal;
+    in property <EditorFormat> format;
+    in property <EditorSlash> slash;
 
     // The pointer, in page coordinates; `bool`: Shift is held.
     callback press(length, length, bool);
@@ -106,6 +142,140 @@ export global PageEditor {
     callback key(KeyEvent) -> bool;
     // What is in sight changed: from the top, the view's height, the page column's width.
     callback view(length, length, length);
+    // A toolbar action by its name in `editor.actions`.
+    callback command(string);
+    // Puts a link on the selection; false when the address is not an http or https one.
+    callback link(string) -> bool;
+    // Mod and a press: opens the link there.
+    callback follow(length, length);
+    // The "/" menu's entry with this index.
+    callback choose(int);
+}
+
+// The "/" menu (design: Defter): the blocks the toolbar makes, narrowed by what follows the "/".
+// The page keeps the keyboard: arrows, Return and Esc reach it through `PageEditor.key`.
+component SlashMenu inherits Rectangle {
+    width: 280px;
+    height: column.preferred-height;
+    border-radius: Theme.radius-card-sm;
+    background: Theme.surface;
+    border-width: 1px;
+    border-color: Theme.shadow-popover-2.color;
+    drop-shadow-offset-y: Theme.shadow-popover-1.y;
+    drop-shadow-blur: Theme.shadow-popover-1.blur;
+    drop-shadow-color: Theme.shadow-popover-1.color;
+    accessible-role: list;
+    accessible-label: Texts.t("editor.slash.menu");
+
+    // Every key written out, so each can be checked.
+    pure function title(name: string) -> string {
+        name == "h1" ? Texts.t("editor.slash.items.h1.title")
+            : name == "h2" ? Texts.t("editor.slash.items.h2.title")
+            : name == "taskList" ? Texts.t("editor.slash.items.taskList.title")
+            : name == "bulletList" ? Texts.t("editor.slash.items.bulletList.title")
+            : name == "orderedList" ? Texts.t("editor.slash.items.orderedList.title")
+            : name == "blockquote" ? Texts.t("editor.slash.items.blockquote.title")
+            : name == "codeBlock" ? Texts.t("editor.slash.items.codeBlock.title")
+            : Texts.t("editor.slash.items.table.title")
+    }
+    pure function hint(name: string) -> string {
+        name == "h1" ? Texts.t("editor.slash.items.h1.hint")
+            : name == "h2" ? Texts.t("editor.slash.items.h2.hint")
+            : name == "taskList" ? Texts.t("editor.slash.items.taskList.hint")
+            : name == "bulletList" ? Texts.t("editor.slash.items.bulletList.hint")
+            : name == "orderedList" ? Texts.t("editor.slash.items.orderedList.hint")
+            : name == "blockquote" ? Texts.t("editor.slash.items.blockquote.hint")
+            : name == "codeBlock" ? Texts.t("editor.slash.items.codeBlock.hint")
+            : Texts.t("editor.slash.items.table.hint")
+    }
+
+    // A press on it is not one on the page.
+    TouchArea { }
+
+    column := VerticalLayout {
+        padding: Theme.space-1;
+        spacing: 0;
+
+        HorizontalLayout {
+            padding-left: Theme.space-2;
+            Text {
+            height: 28px;
+            vertical-alignment: center;
+            text: Texts.t("editor.slash.blocks");
+            color: Theme.ink-muted;
+            font-family: Theme.font-body;
+            font-size: Theme.text-small;
+            font-weight: 600;
+            }
+        }
+
+        if PageEditor.slash.entries.length == 0: Text {
+            height: 36px;
+            vertical-alignment: center;
+            text: Texts.t("editor.slash.empty");
+            color: Theme.ink-muted;
+            font-family: Theme.font-body;
+            font-size: Theme.text-small;
+        }
+
+        for entry[index] in PageEditor.slash.entries: Rectangle {
+            property <bool> current: index == PageEditor.slash.index;
+            height: 44px;
+            border-radius: Theme.radius-sm;
+            background: self.current ? Theme.surface-2 : transparent;
+            accessible-role: list-item;
+            accessible-label: root.title(entry.name);
+            accessible-item-selected: self.current;
+            accessible-action-default => {
+                PageEditor.choose(index);
+            }
+
+            TouchArea {
+                clicked => {
+                    PageEditor.choose(index);
+                }
+            }
+
+            HorizontalLayout {
+                padding-left: Theme.space-2;
+                padding-right: Theme.space-2;
+                spacing: Theme.space-2;
+
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    Text {
+                        text: root.title(entry.name);
+                        color: Theme.ink;
+                        font-family: Theme.font-body;
+                        font-size: Theme.text-small;
+                        font-weight: 600;
+                        accessible-role: none;
+                    }
+                    Text {
+                        text: root.hint(entry.name);
+                        color: Theme.ink-muted;
+                        font-family: Theme.font-body;
+                        font-size: Theme.text-small * 0.9;
+                        overflow: elide;
+                        accessible-role: none;
+                    }
+                }
+
+                Text {
+                    horizontal-stretch: 0;
+                    min-width: 32px;
+                    horizontal-alignment: right;
+                    vertical-alignment: center;
+                    text: entry.shortcut;
+                    color: Theme.ink-subtle;
+                    font-family: Theme.font-code;
+                    font-size: Theme.text-small * 0.9;
+                    accessible-role: none;
+                }
+            }
+        }
+    }
 }
 
 export component PageText inherits Rectangle {
@@ -151,7 +321,11 @@ export component PageText inherits Rectangle {
                 mouse-cursor: text;
                 property <bool> down;
                 pointer-event(event) => {
-                    if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
+                    // Slint gives Command on macOS as `control`.
+                    if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left && event.modifiers.control) {
+                        keys.focus();
+                        PageEditor.follow(self.mouse-x - root.left, self.mouse-y - Theme.space-8);
+                    } else if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
                         keys.focus();
                         self.down = true;
                         PageEditor.press(self.mouse-x - root.left, self.mouse-y - Theme.space-8, event.modifiers.shift);
@@ -300,6 +474,11 @@ export component PageText inherits Rectangle {
                     width: PageEditor.caret.width;
                     height: PageEditor.caret.height;
                     background: Theme.primary;
+                }
+
+                if PageEditor.slash.open: SlashMenu {
+                    x: max(0px, min(PageEditor.slash.x, root.page-width - self.width));
+                    y: PageEditor.slash.y + 4px;
                 }
             }
         }

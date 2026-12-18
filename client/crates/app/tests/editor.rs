@@ -5,6 +5,8 @@
 
 use client_app::editor_trial;
 use client_editor::caret::{Keys, Point, Selection};
+use client_editor::clip::{Clip, Clipboard};
+use client_editor::document::{Element, Kind, Node, Run, Text};
 use client_editor::view::PageView;
 use client_testing::ui;
 use client_ui::editor::PageEditor;
@@ -44,7 +46,10 @@ fn with_key(window: &EditorTrial, modifier: Key, key: Key) {
 /// Clicks a page point; the page column is centred and starts below a top space.
 fn click_at(window: &EditorTrial, x: f32, y: f32) {
     let left = (900.0 - 720.0) / 2.0;
-    let position = LogicalPosition::new(left + x, 32.0 + y);
+    // The page starts under the toolbar, after the page's top space.
+    let toolbar = ui::element(window, "Biçim araçları");
+    let top = toolbar.absolute_position().y + toolbar.size().height;
+    let position = LogicalPosition::new(left + x, top + 32.0 + y);
     ui::hold(window, position);
     ui::release(window, position);
 }
@@ -121,7 +126,9 @@ fn the_mouse_places_the_caret_and_selects() {
     click_at(&window, first.x + 3.0, first.y + first.height / 2.0);
     assert_eq!(view.selection(), Selection::caret(Point::new(1, 0)));
 
-    let position = |x: f32, y: f32| LogicalPosition::new(90.0 + x, 32.0 + y);
+    let toolbar = ui::element(&window, "Biçim araçları");
+    let top = toolbar.absolute_position().y + toolbar.size().height;
+    let position = |x: f32, y: f32| LogicalPosition::new(90.0 + x, top + 32.0 + y);
     ui::hold(
         &window,
         position(first.x + 3.0, first.y + first.height / 2.0),
@@ -268,4 +275,165 @@ fn tap(window: &EditorTrial, key: Key) {
     let window = window.window();
     window.dispatch_event(WindowEvent::KeyPressed { text: key.into() });
     window.dispatch_event(WindowEvent::KeyReleased { text: key.into() });
+}
+
+/// A clipboard of the test's own, so nothing reaches the system's.
+#[derive(Default)]
+struct TestClipboard(std::cell::RefCell<Clip>);
+
+impl Clipboard for TestClipboard {
+    fn read(&self) -> Clip {
+        self.0.borrow().clone()
+    }
+
+    fn write(&self, clip: &Clip) {
+        *self.0.borrow_mut() = clip.clone();
+    }
+}
+
+fn paragraph(text: &str) -> Node {
+    Node::Element(Element {
+        children: vec![Node::Text(Text {
+            runs: vec![Run::text(text)],
+            ..Text::default()
+        })],
+        ..Element::new(Kind::Paragraph)
+    })
+}
+
+fn texts(view: &PageView<EditorTrial>) -> Vec<String> {
+    view.with_blocks(|blocks| blocks.iter().map(|b| b.text.clone()).collect())
+}
+
+/// `Y4`: the toolbar shows the format at the caret as selected, and its buttons change the
+/// page while the page keeps the keyboard (T8.6.6).
+#[test]
+fn the_toolbar_shows_and_changes_the_format() {
+    let (window, view) = window_with(&[paragraph("düz yazı burada")]);
+    let model = window.global::<PageEditor<'_>>();
+    click_at(&window, 2.0, 2.0);
+    view.select(Selection::new(Point::new(0, 0), Point::new(0, "düz".len())));
+    assert!(!model.get_format().bold);
+    ui::click(&ui::element(&window, "Kalın"));
+    assert!(model.get_format().bold);
+    // Typing goes on in the page after a button.
+    type_text(&window, "X");
+    assert_eq!(texts(&view)[0], "X yazı burada");
+    assert!(model.get_format().bold, "the typed text is bold too");
+    ui::click(&ui::element(&window, "Başlık 1"));
+    assert_eq!(model.get_format().heading, 1);
+    ui::click(&ui::element(&window, "Yapılacaklar"));
+    assert!(model.get_format().task_list);
+    // The table's own actions show only in a table.
+    assert!(ui::elements(&window, "Satır ekle").is_empty());
+    ui::click(&ui::element(&window, "Tablo"));
+    assert!(model.get_format().table);
+    let before = texts(&view).len();
+    ui::click(&ui::element(&window, "Satır ekle"));
+    assert_eq!(texts(&view).len(), before + 3);
+}
+
+/// `Y4`: "/" lists the blocks, what follows it narrows the list, and Return makes the block in
+/// place of what was typed; Esc closes the menu (T8.6.6).
+#[test]
+fn the_slash_menu_makes_blocks() {
+    let (window, view) = window_with(&[paragraph("")]);
+    let model = window.global::<PageEditor<'_>>();
+    click_at(&window, 2.0, 2.0);
+    type_text(&window, "/");
+    assert!(model.get_slash().open);
+    assert_eq!(model.get_slash().entries.row_count(), 8);
+    type_text(&window, "alıntı");
+    assert_eq!(model.get_slash().entries.row_count(), 1);
+    tap(&window, Key::Return);
+    assert!(!model.get_slash().open);
+    assert!(model.get_format().quote);
+    assert_eq!(texts(&view), [""]);
+    // Esc closes it, and it stays closed while that "/" is there.
+    type_text(&window, "/");
+    assert!(model.get_slash().open);
+    tap(&window, Key::Escape);
+    assert!(!model.get_slash().open);
+    type_text(&window, "k");
+    assert!(!model.get_slash().open);
+    assert_eq!(texts(&view), ["/k"]);
+}
+
+/// `Y4`: a press on an entry of the "/" menu chooses it (T8.6.6).
+#[test]
+fn a_press_chooses_from_the_slash_menu() {
+    let (window, view) = window_with(&[paragraph("")]);
+    click_at(&window, 2.0, 2.0);
+    type_text(&window, "/kod");
+    // The toolbar has a "Kod" too; the menu's is a list item.
+    let entry = ui::elements(&window, "Kod")
+        .into_iter()
+        .find(|element| element.accessible_role() == Some(ui::AccessibleRole::ListItem))
+        .unwrap();
+    ui::click(&entry);
+    assert!(window.global::<PageEditor<'_>>().get_format().code_block);
+    assert_eq!(texts(&view), [""]);
+}
+
+/// `Y4`: copying gives text and HTML; pasting HTML keeps its formats and blocks, and an address
+/// pasted over text makes it a link (T8.6.6).
+#[test]
+fn copy_and_paste_go_through_the_clipboard() {
+    let (window, view) = window_with(&[paragraph("bir iki"), paragraph("")]);
+    let clipboard = std::rc::Rc::new(TestClipboard::default());
+    view.set_clipboard(clipboard.clone());
+    click_at(&window, 2.0, 2.0);
+    view.select(Selection::new(Point::new(0, 0), Point::new(0, "bir".len())));
+    with_letter(&window, false, "c");
+    assert_eq!(clipboard.read().text.as_deref(), Some("bir"));
+    assert_eq!(clipboard.read().html.as_deref(), Some("<p>bir</p>"));
+    with_letter(&window, false, "x");
+    assert_eq!(texts(&view)[0], " iki");
+    view.select(Selection::caret(Point::new(1, 0)));
+    *clipboard.0.borrow_mut() = Clip {
+        text: Some("Başlık madde".to_owned()),
+        html: Some("<h2>Başlık</h2><ul><li><b>madde</b></li></ul><script>x</script>".to_owned()),
+    };
+    with_letter(&window, false, "v");
+    assert_eq!(texts(&view), [" iki", "Başlık", "madde"]);
+    assert!(window.global::<PageEditor<'_>>().get_format().bold);
+    // Shift takes only the text.
+    with_letter(&window, true, "v");
+    assert_eq!(texts(&view)[2], "maddeBaşlık madde");
+    // An address over selected text links it; the toolbar opens it.
+    let opened = std::rc::Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
+    let seen = opened.clone();
+    view.on_open_link(move |address| seen.borrow_mut().push(address.to_owned()));
+    view.select(Selection::new(
+        Point::new(0, 1),
+        Point::new(0, " iki".len()),
+    ));
+    *clipboard.0.borrow_mut() = Clip {
+        text: Some("https://routune.dev".to_owned()),
+        html: None,
+    };
+    with_letter(&window, false, "v");
+    assert_eq!(texts(&view)[0], " iki");
+    view.select(Selection::caret(Point::new(0, 2)));
+    let model = window.global::<PageEditor<'_>>();
+    assert_eq!(model.get_format().link, "https://routune.dev");
+    ui::click(&ui::element(&window, "Bağlantıyı aç"));
+    assert_eq!(*opened.borrow(), ["https://routune.dev"]);
+    ui::click(&ui::element(&window, "Bağlantıyı kaldır"));
+    assert_eq!(model.get_format().link, "");
+}
+
+/// `Y4`: the toolbar with a table's actions, and the "/" menu open in a cell without the table
+/// entry, on a wide and a narrow screen (T8.6.6).
+#[test]
+fn the_toolbar_and_the_slash_menu_look_as_agreed() {
+    let (window, _view) = window_with(&editor_trial::tables());
+    click_at(&window, 2.0, 2.0);
+    tap(&window, Key::DownArrow);
+    tap(&window, Key::Tab);
+    type_text(&window, "/");
+    let model = window.global::<PageEditor<'_>>();
+    assert!(model.get_slash().open);
+    assert_eq!(model.get_slash().entries.row_count(), 7);
+    ui::assert_screenshots(&window, env!("CARGO_MANIFEST_DIR"), "editor-toolbar");
 }

@@ -77,6 +77,7 @@ pub fn run_live(page: uuid::Uuid) -> Result<(), slint::PlatformError> {
     let window = EditorTrial::new()?;
     texts::connect(&window, Locale::default());
     let view = PageView::attach(&window, keys());
+    connect_system(&view);
     let me = Me {
         id: me.id.to_string(),
         name: me.username,
@@ -101,10 +102,38 @@ pub fn window() -> Result<(EditorTrial, PageView<EditorTrial>), slint::PlatformE
     let window = EditorTrial::new()?;
     texts::connect(&window, Locale::default());
     let view = PageView::attach(&window, keys());
+    connect_system(&view);
     let page = Page::new();
     page.append(&sample(10_000));
     view.open(page);
     Ok((window, view))
+}
+
+/// The system clipboard (`Y4`) and the browser for links in the page.
+fn connect_system(view: &PageView<EditorTrial>) {
+    view.set_clipboard(std::rc::Rc::new(SystemClipboard));
+    view.on_open_link(|address| {
+        client_platform::open_link(address);
+    });
+}
+
+struct SystemClipboard;
+
+impl client_editor::clip::Clipboard for SystemClipboard {
+    fn read(&self) -> client_editor::clip::Clip {
+        let contents = client_platform::clipboard::read();
+        client_editor::clip::Clip {
+            text: contents.text,
+            html: contents.html,
+        }
+    }
+
+    fn write(&self, clip: &client_editor::clip::Clip) {
+        client_platform::clipboard::write(
+            clip.text.as_deref().unwrap_or_default(),
+            clip.html.as_deref(),
+        );
+    }
 }
 
 fn element(kind: Kind, children: Vec<Node>) -> Node {

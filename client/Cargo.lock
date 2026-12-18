@@ -931,6 +931,7 @@ dependencies = [
  "client-ui",
  "parley",
  "proptest",
+ "pulldown-cmark",
  "serde_json",
  "slint",
  "tokio",
@@ -946,6 +947,7 @@ version = "0.3.0"
 dependencies = [
  "android-build",
  "android-native-keyring-store",
+ "arboard",
  "block2 0.6.2",
  "client-core",
  "dispatch2",
