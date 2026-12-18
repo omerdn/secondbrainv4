@@ -135,6 +135,50 @@ fn paragraph(value: &str) -> Node {
     element(Kind::Paragraph, vec![text(&[(value, &[])])])
 }
 
+/// A heading, a table with a header row and a paragraph (`Y4`): one cell's text wraps over
+/// several lines and another holds a link longer than its cell.
+#[must_use]
+pub fn tables() -> Vec<Node> {
+    vec![
+        heading(2, "Haftalık tablo"),
+        table(&[
+            &["Gün", "Konu", "Not"],
+            &[
+                "Pazartesi",
+                "Okuma",
+                "Bir hücrenin metni uzadıkça satır kayar ve tablo sayfanın dışına taşmaz.",
+            ],
+            &[
+                "Salı",
+                "Yazma",
+                "https://example.com/cok/uzun/bir/baglanti/adresi/hucreye/sigmaz",
+            ],
+        ]),
+        paragraph("Tablonun altındaki paragraf."),
+    ]
+}
+
+/// A table whose first row is its header row.
+fn table(rows: &[&[&str]]) -> Node {
+    let rows = rows
+        .iter()
+        .enumerate()
+        .map(|(index, cells)| {
+            let kind = if index == 0 {
+                Kind::TableHeader
+            } else {
+                Kind::TableCell
+            };
+            let cells = cells
+                .iter()
+                .map(|value| element(kind.clone(), vec![paragraph(value)]))
+                .collect();
+            element(Kind::TableRow, cells)
+        })
+        .collect();
+    element(Kind::Table, rows)
+}
+
 fn heading(level: i64, value: &str) -> Node {
     let mut heading = Element::new(Kind::Heading);
     heading
@@ -217,7 +261,7 @@ pub fn sample(words: usize) -> Vec<Node> {
             Kind::CodeBlock,
             vec![text(&[("fn main() {\n    println!(\"merhaba\");\n}", &[])])],
         ),
-        element(Kind::Table, Vec::new()),
+        tables().remove(1),
         heading(3, "Uzun metin"),
     ];
     const WORDS: [&str; 16] = [

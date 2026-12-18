@@ -254,6 +254,16 @@ where
         match outcome {
             Outcome::Pass => false,
             Outcome::Stay => true,
+            Outcome::Selected(selection) => {
+                {
+                    let mut state = self.inner.state.borrow_mut();
+                    state.selection = selection;
+                    state.reveal += 1;
+                }
+                self.draw_selection(true);
+                self.tell(Change::Selected);
+                true
+            }
             Outcome::Changed { blocks, selection } => {
                 {
                     let mut state = self.inner.state.borrow_mut();
@@ -284,7 +294,7 @@ where
         if sheet.is_empty() {
             return None;
         }
-        let index = sheet.block_at(y);
+        let index = sheet.block_at(x, y);
         let laid = sheet.laid(index);
         if !matches!(sheet.block(index).marker, Marker::Task { .. }) {
             return None;
@@ -551,7 +561,7 @@ fn contents(
     range: Range<usize>,
 ) -> (Vec<EditorPiece>, Vec<EditorMarker>, Vec<EditorBlock>) {
     let (mut pieces, mut markers, mut backdrops) = (Vec::new(), Vec::new(), Vec::new());
-    for index in range {
+    for index in range.clone() {
         let (block, laid, top) = (sheet.block(index), sheet.laid(index), sheet.top(index));
         let faded = block.marker == Marker::Task { checked: true };
         pieces.extend(laid.pieces.iter().map(|piece| EditorPiece {
@@ -577,7 +587,26 @@ fn contents(
         }
         backdrops.extend(backdrop(sheet, index, block, laid, top));
     }
-    (pieces, markers, backdrops)
+    // Table cells are drawn under their blocks, before anything else.
+    let mut cells = Vec::new();
+    if !range.is_empty() {
+        for band in sheet.band_of(range.start)..=sheet.band_of(range.end - 1) {
+            cells.extend(sheet.cells(band).into_iter().map(|cell| EditorBlock {
+                x: cell.x,
+                y: cell.y,
+                // One pixel more, so neighbouring cells share their border line.
+                width: cell.width + 1.0,
+                height: cell.height + 1.0,
+                kind: if cell.header {
+                    EditorBackdrop::Header
+                } else {
+                    EditorBackdrop::Cell
+                },
+            }));
+        }
+    }
+    cells.extend(backdrops);
+    (pieces, markers, cells)
 }
 
 fn marker(block: &Block, laid: &Laid, top: f32) -> Option<EditorMarker> {
@@ -611,13 +640,12 @@ fn marker(block: &Block, laid: &Laid, top: f32) -> Option<EditorMarker> {
 }
 
 fn backdrop(sheet: &Sheet, index: usize, block: &Block, laid: &Laid, top: f32) -> Vec<EditorBlock> {
-    let width = sheet.width();
     let mut out = Vec::new();
     if block.quoted {
         // The bar runs through the gap above when the block above is quoted too.
         let above = index
             .checked_sub(1)
-            .filter(|above| sheet.block(*above).quoted)
+            .filter(|above| sheet.block(*above).quoted && sheet.block(*above).same_cell(block))
             .map_or(top, |above| sheet.top(above) + sheet.laid(above).height);
         let code = if block.shape == Shape::Code {
             CODE_PADDING.0
@@ -645,7 +673,7 @@ fn backdrop(sheet: &Sheet, index: usize, block: &Block, laid: &Laid, top: f32) -
     out.push(EditorBlock {
         x,
         y: top,
-        width: width - x,
+        width: laid.right - x,
         height: laid.height,
         kind,
     });

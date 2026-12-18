@@ -12,6 +12,7 @@ pub mod live;
 pub mod rules;
 pub mod sheet;
 mod sync;
+pub mod table;
 pub mod tree;
 pub mod view;
 

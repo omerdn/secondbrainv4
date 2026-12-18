@@ -163,6 +163,22 @@ pub(crate) fn hr() -> Node {
     element(Kind::HorizontalRule, Vec::new())
 }
 
+pub(crate) fn table(rows: Vec<Node>) -> Node {
+    element(Kind::Table, rows)
+}
+
+pub(crate) fn tr(cells: Vec<Node>) -> Node {
+    element(Kind::TableRow, cells)
+}
+
+pub(crate) fn th(children: Vec<Node>) -> Node {
+    element(Kind::TableHeader, children)
+}
+
+pub(crate) fn td(children: Vec<Node>) -> Node {
+    element(Kind::TableCell, children)
+}
+
 /// A tree written short: `p"text"`, `h2"…"`, `code"…"`, `ul[…]`, `ol[…]`, `tl[…]`, `li[…]`,
 /// `ti[…]` (`ti+[…]` ticked), `q[…]`, `hr`; marked text as `<bold,italic:text>`, a line break
 /// as `⏎`. Other attributes are left out.
@@ -212,6 +228,10 @@ fn show_node(node: &Node) -> String {
         Kind::TaskItem => format!("ti[{}]", inner()),
         Kind::Blockquote => format!("q[{}]", inner()),
         Kind::HorizontalRule => "hr".to_owned(),
+        Kind::Table => format!("table[{}]", inner()),
+        Kind::TableRow => format!("tr[{}]", inner()),
+        Kind::TableHeader => format!("th[{}]", inner()),
+        Kind::TableCell => format!("td[{}]", inner()),
         _ => format!("{}[{}]", element.kind.tag(), inner()),
     }
 }
@@ -254,6 +274,29 @@ fn check(node: &Node, errors: &mut Vec<String>) {
                 errors.push(format!("an item not starting with a paragraph: {here}"));
             }
         }
+        Kind::Table | Kind::TableRow | Kind::TableHeader | Kind::TableCell => {
+            let inner = match element.kind {
+                Kind::Table => vec![Kind::TableRow],
+                Kind::TableRow => vec![Kind::TableHeader, Kind::TableCell],
+                _ => Vec::new(),
+            };
+            if element.children.is_empty() {
+                errors.push(format!("an empty table part: {here}"));
+            }
+            if !inner.is_empty() && kinds.iter().any(|kind| !inner.contains(kind)) {
+                errors.push(format!("a table part with other children: {here}"));
+            }
+            if inner.is_empty() && has_table(&element.children) {
+                errors.push(format!("a table inside a table: {here}"));
+            }
+            if inner.is_empty()
+                && kinds.iter().any(|kind| {
+                    matches!(kind, Kind::TableRow | Kind::TableHeader | Kind::TableCell)
+                })
+            {
+                errors.push(format!("a cell holding table parts: {here}"));
+            }
+        }
         Kind::Blockquote if element.children.is_empty() => {
             errors.push(format!("an empty quote: {here}"));
         }
@@ -273,6 +316,13 @@ fn check(node: &Node, errors: &mut Vec<String>) {
             check(child, errors);
         }
     }
+}
+
+fn has_table(children: &[Node]) -> bool {
+    children.iter().any(|child| match child {
+        Node::Element(element) => element.kind == Kind::Table || has_table(&element.children),
+        Node::Text(_) => false,
+    })
 }
 
 /// An editor on a page, with its blocks and selection, and a clock the test moves.
@@ -334,9 +384,13 @@ impl Session {
     pub(crate) fn run(&mut self, command: Command) -> bool {
         let outcome = self.editor.run(&self.blocks, self.selection, command);
         let taken = outcome != Outcome::Pass;
-        if let Outcome::Changed { blocks, selection } = outcome {
-            self.blocks = blocks;
-            self.selection = selection;
+        match outcome {
+            Outcome::Changed { blocks, selection } => {
+                self.blocks = blocks;
+                self.selection = selection;
+            }
+            Outcome::Selected(selection) => self.selection = selection,
+            Outcome::Pass | Outcome::Stay => {}
         }
         let errors = schema_errors(self.editor.tree());
         assert!(errors.is_empty(), "{errors:?} in {}", self.show());
