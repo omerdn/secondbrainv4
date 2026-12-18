@@ -11,6 +11,7 @@ mod account;
 mod board;
 mod calendar;
 mod detail;
+mod editor;
 mod gallery;
 mod goal;
 mod log_lines;

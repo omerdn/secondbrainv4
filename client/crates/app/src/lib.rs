@@ -6,6 +6,8 @@ mod android;
 pub mod calendar;
 pub mod detail;
 #[cfg(debug_assertions)]
+pub mod editor_trial;
+#[cfg(debug_assertions)]
 pub mod gallery;
 pub mod goals;
 #[cfg(any(target_os = "macos", target_os = "ios"))]

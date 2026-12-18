@@ -36,6 +36,7 @@ expect_used = "warn"
 # The one server crate the client may use (T8.2.2).
 contracts = { path = "../server/crates/contracts" }
 client-core = { path = "crates/core" }
+client-editor = { path = "crates/editor" }
 # Tracker amounts are exact decimals (`T1`, `K1`); the same release as `contracts`.
 rust_decimal = { version = "1.43.0", default-features = false, features = ["std", "serde-with-str"] }
 client-platform = { path = "crates/platform" }
@@ -94,6 +95,10 @@ log = { version = "0.4", features = ["max_level_debug"] }
 proptest = "1.12.0"
 # The page document (ADR-0005, ADR-0034); the same release as the server.
 yrs = "0.28.2"
+# Editor text layout (ADR-0034): the release Slint uses inside, with the same font collection.
+parley = { version = "=0.12.0", default-features = false, features = ["system"] }
+# Caret steps by user-perceived character and word; already there because of Slint.
+unicode-segmentation = "1.14.0"
 # No default TLS: `client-core` builds its own from `rustls` and chooses the trusted roots
 # per platform.
 reqwest = { version = "0.13.5", default-features = false, features = ["http2", "rustls-no-provider"] }

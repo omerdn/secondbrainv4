@@ -1,0 +1,406 @@
+//! Connects a page to `PageEditor` in a window (`ui/slint/editor/page.slint`).
+//!
+//! Only the blocks in sight are handed to Slint (ADR-0034): when the view scrolls, the pieces of
+//! the blocks that came into sight replace the others; nothing is measured again unless the
+//! page column's width changed. Keys and the pointer move the selection here; Slint only draws.
+
+use std::cell::RefCell;
+use std::ops::Range;
+use std::rc::Rc;
+
+use client_ui::editor::{
+    EditorBackdrop, EditorBlock, EditorBox, EditorMarker, EditorPiece, PageEditor,
+};
+use slint::platform::Key as SlintKey;
+use slint::{ComponentHandle, Global, ModelRc, SharedString, VecModel, Weak};
+
+use crate::blocks::{Block, Marker, Shape, blocks};
+use crate::caret::{Key, Keys, Press, Selection, action};
+use crate::document::Node;
+use crate::layout::{CODE_PADDING, Laid, QUOTE_INDENT, Rect, Typesetter};
+use crate::sheet::Sheet;
+
+/// The page column's width before the view first reports it.
+const FIRST_WIDTH: f32 = 720.0;
+
+/// A page shown in `PageEditor`; cheap to clone.
+pub struct PageView<W: ComponentHandle> {
+    inner: Rc<Inner<W>>,
+}
+
+impl<W: ComponentHandle> Clone for PageView<W> {
+    fn clone(&self) -> Self {
+        Self {
+            inner: self.inner.clone(),
+        }
+    }
+}
+
+struct Inner<W: ComponentHandle> {
+    window: Weak<W>,
+    keys: Keys,
+    state: RefCell<State>,
+}
+
+struct State {
+    sheet: Sheet,
+    selection: Selection,
+    /// The view: from the page's top, and its height.
+    top: f32,
+    height: f32,
+    /// The blocks handed to Slint: those in sight and a screen's height around them.
+    drawn: Range<usize>,
+    reveal: i32,
+}
+
+impl<W> PageView<W>
+where
+    W: ComponentHandle + 'static,
+    for<'a> PageEditor<'a>: Global<'a, W>,
+{
+    /// Connects `PageEditor` in `window`; `keys` are the platform's keyboard conventions.
+    pub fn attach(window: &W, keys: Keys) -> Self {
+        let typesetter = Typesetter::new(slint::fontique_012::shared_collection());
+        let view = Self {
+            inner: Rc::new(Inner {
+                window: window.as_weak(),
+                keys,
+                state: RefCell::new(State {
+                    sheet: Sheet::new(typesetter, FIRST_WIDTH),
+                    selection: Selection::default(),
+                    top: 0.0,
+                    height: 0.0,
+                    drawn: 0..0,
+                    reveal: 0,
+                }),
+            }),
+        };
+        let weak = Rc::downgrade(&view.inner);
+        let with = move |run: &dyn Fn(&Self)| {
+            if let Some(inner) = weak.upgrade() {
+                run(&Self { inner });
+            }
+        };
+        let model = window.global::<PageEditor<'_>>();
+        let on = with.clone();
+        model.on_view(move |top, height, width| on(&|view| view.sight(top, height, width)));
+        let on = with.clone();
+        model.on_press(move |x, y, extend| {
+            on(&|view| view.pointer(|s, sheet| s.press(sheet, x, y, extend)));
+        });
+        let on = with.clone();
+        model.on_drag(move |x, y| on(&|view| view.pointer(|s, sheet| s.drag(sheet, x, y))));
+        let on = with.clone();
+        model.on_word(move |x, y| on(&|view| view.pointer(|s, sheet| s.word(sheet, x, y))));
+        let handled = std::cell::Cell::new(false);
+        model.on_key(move |event| {
+            handled.set(false);
+            with(&|view| handled.set(view.key(&event)));
+            handled.get()
+        });
+        view
+    }
+
+    /// Shows a page tree; the selection stays where it was as far as the page allows.
+    pub fn show(&self, root: &[Node]) {
+        {
+            let mut state = self.inner.state.borrow_mut();
+            let state = &mut *state;
+            state.sheet.set_blocks(blocks(root));
+            state.selection.clamp(&state.sheet);
+            state.drawn = 0..0;
+        }
+        self.draw();
+    }
+
+    /// The selection.
+    #[must_use]
+    pub fn selection(&self) -> Selection {
+        self.inner.state.borrow().selection
+    }
+
+    /// How many blocks were measured since the view was made.
+    #[must_use]
+    pub fn measured(&self) -> usize {
+        self.inner.state.borrow().sheet.measured()
+    }
+
+    fn sight(&self, top: f32, height: f32, width: f32) {
+        {
+            let mut state = self.inner.state.borrow_mut();
+            state.top = top;
+            state.height = height;
+            if (state.sheet.width() - width).abs() >= 0.5 && width > 0.0 {
+                state.sheet.set_width(width);
+                state.drawn = 0..0;
+            }
+        }
+        self.draw_if_moved();
+    }
+
+    fn pointer(&self, change: impl FnOnce(&mut Selection, &Sheet)) {
+        {
+            let mut state = self.inner.state.borrow_mut();
+            let state = &mut *state;
+            change(&mut state.selection, &state.sheet);
+        }
+        self.draw_selection(false);
+    }
+
+    fn key(&self, event: &slint::language::KeyEvent) -> bool {
+        let Some(press) = press(self.inner.keys, event) else {
+            return false;
+        };
+        let Some(action) = action(self.inner.keys, press) else {
+            return false;
+        };
+        {
+            let mut state = self.inner.state.borrow_mut();
+            let state = &mut *state;
+            let height = state.height;
+            state
+                .selection
+                .apply(&state.sheet, self.inner.keys, action, height);
+            state.reveal += 1;
+        }
+        self.draw_selection(true);
+        true
+    }
+
+    /// Hands Slint the blocks in sight if they are not the ones it has.
+    fn draw_if_moved(&self) {
+        let moved = {
+            let state = self.inner.state.borrow();
+            let needed = state.sheet.visible(state.top, state.height);
+            let drawn = &state.drawn;
+            (drawn.is_empty() && !needed.is_empty())
+                || needed.start < drawn.start
+                || needed.end > drawn.end
+        };
+        if moved {
+            self.draw();
+        }
+    }
+
+    fn draw(&self) {
+        let Some(window) = self.inner.window.upgrade() else {
+            return;
+        };
+        let model = window.global::<PageEditor<'_>>();
+        {
+            let mut state = self.inner.state.borrow_mut();
+            // A screen's height more above and below, so a short scroll needs no new pieces.
+            let margin = state.height.max(400.0);
+            let shown = state
+                .sheet
+                .visible(state.top - margin, state.height + 2.0 * margin);
+            let (pieces, markers, backdrops) = contents(&state.sheet, shown.clone());
+            model.set_pieces(list(pieces));
+            model.set_markers(list(markers));
+            model.set_blocks(list(backdrops));
+            model.set_page_height(state.sheet.height());
+            state.drawn = shown;
+        }
+        self.draw_selection(false);
+    }
+
+    fn draw_selection(&self, reveal: bool) {
+        let Some(window) = self.inner.window.upgrade() else {
+            return;
+        };
+        let model = window.global::<PageEditor<'_>>();
+        let state = self.inner.state.borrow();
+        if state.sheet.is_empty() {
+            model.set_selection(list(Vec::new()));
+            return;
+        }
+        model.set_selection(list(selection_boxes(&state.sheet, &state.selection)));
+        let focus = state.selection.focus;
+        model.set_caret(rect(
+            state.sheet.laid(focus.block).caret(focus.offset),
+            state.sheet.top(focus.block),
+        ));
+        if reveal {
+            model.set_reveal(state.reveal);
+        }
+    }
+}
+
+fn list<T: Clone + 'static>(rows: Vec<T>) -> ModelRc<T> {
+    ModelRc::from(Rc::new(VecModel::from(rows)))
+}
+
+fn rect(rect: Rect, top: f32) -> EditorBox {
+    EditorBox {
+        x: rect.x,
+        y: top + rect.y,
+        width: rect.width,
+        height: rect.height,
+    }
+}
+
+/// The selection's boxes in every block it covers; an empty block it crosses gets a narrow one.
+fn selection_boxes(sheet: &Sheet, selection: &Selection) -> Vec<EditorBox> {
+    let (start, end) = selection.ordered();
+    let mut out = Vec::new();
+    if selection.is_collapsed() {
+        return out;
+    }
+    for block in start.block..=end.block.min(sheet.len() - 1) {
+        let Some(range) = selection.range_in(sheet, block) else {
+            continue;
+        };
+        let laid = sheet.laid(block);
+        let top = sheet.top(block);
+        let boxes = laid.selection(range.clone());
+        if boxes.is_empty() && block != end.block {
+            let caret = laid.caret(range.start);
+            out.push(rect(
+                Rect {
+                    width: 6.0,
+                    ..caret
+                },
+                top,
+            ));
+        }
+        out.extend(boxes.into_iter().map(|b| rect(b, top)));
+    }
+    out
+}
+
+/// What the blocks in `range` draw: their pieces, list markers and backdrops.
+fn contents(
+    sheet: &Sheet,
+    range: Range<usize>,
+) -> (Vec<EditorPiece>, Vec<EditorMarker>, Vec<EditorBlock>) {
+    let (mut pieces, mut markers, mut backdrops) = (Vec::new(), Vec::new(), Vec::new());
+    for index in range {
+        let (block, laid, top) = (sheet.block(index), sheet.laid(index), sheet.top(index));
+        let faded = block.marker == Marker::Task { checked: true };
+        pieces.extend(laid.pieces.iter().map(|piece| EditorPiece {
+            x: piece.x,
+            y: top + piece.y,
+            width: piece.width,
+            height: piece.height,
+            baseline: piece.baseline,
+            line_factor: piece.line_factor,
+            text: SharedString::from(piece.text.as_str()),
+            family: SharedString::from(piece.family),
+            size: piece.size,
+            weight: piece.weight as i32,
+            italic: piece.ink.italic,
+            underline: piece.ink.underline,
+            strike: piece.ink.strike,
+            link: piece.ink.link,
+            code: piece.ink.code,
+            faded,
+        }));
+        if let Some(marker) = marker(block, laid, top) {
+            markers.push(marker);
+        }
+        backdrops.extend(backdrop(sheet, index, block, laid, top));
+    }
+    (pieces, markers, backdrops)
+}
+
+fn marker(block: &Block, laid: &Laid, top: f32) -> Option<EditorMarker> {
+    let caret = laid.caret(0);
+    let size = laid.kind.size;
+    let (x, text, task, checked) = match &block.marker {
+        Marker::None => return None,
+        Marker::Bullet => (laid.left - 17.0, "•".to_owned(), false, false),
+        Marker::Number(number) => (laid.left - 25.0, format!("{number}."), false, false),
+        Marker::Task { checked } => (laid.left - 24.0, String::new(), true, *checked),
+    };
+    // A text is placed like the block's own first piece; a box sits in the first line's middle.
+    let y = if task {
+        top + caret.y + (caret.height - 16.0) / 2.0
+    } else {
+        top + caret.y
+    };
+    let (height, line_factor) = laid.pieces.first().map_or((caret.height, 1.0), |piece| {
+        (piece.height, piece.line_factor)
+    });
+    Some(EditorMarker {
+        x,
+        y,
+        height,
+        line_factor,
+        size,
+        text: SharedString::from(text),
+        task,
+        checked,
+    })
+}
+
+fn backdrop(sheet: &Sheet, index: usize, block: &Block, laid: &Laid, top: f32) -> Vec<EditorBlock> {
+    let width = sheet.width();
+    let mut out = Vec::new();
+    if block.quoted {
+        // The bar runs through the gap above when the block above is quoted too.
+        let above = index
+            .checked_sub(1)
+            .filter(|above| sheet.block(*above).quoted)
+            .map_or(top, |above| sheet.top(above) + sheet.laid(above).height);
+        let code = if block.shape == Shape::Code {
+            CODE_PADDING.0
+        } else {
+            0.0
+        };
+        out.push(EditorBlock {
+            x: (laid.left - code - QUOTE_INDENT).max(0.0),
+            y: above,
+            width: 3.0,
+            height: top + laid.height - above,
+            kind: EditorBackdrop::Quote,
+        });
+    }
+    let kind = match block.shape {
+        Shape::Code => EditorBackdrop::Code,
+        Shape::Other(_) => EditorBackdrop::Other,
+        Shape::Paragraph | Shape::Heading(_) => return out,
+    };
+    let x = if kind == EditorBackdrop::Code {
+        laid.left - CODE_PADDING.0
+    } else {
+        laid.left
+    };
+    out.push(EditorBlock {
+        x,
+        y: top,
+        width: width - x,
+        height: laid.height,
+        kind,
+    });
+    out
+}
+
+/// A Slint key event as a caret key. Slint reports ⌘ as `control` on macOS and Ctrl as `meta`.
+fn press(keys: Keys, event: &slint::language::KeyEvent) -> Option<Press> {
+    let first = event.text.chars().next()?;
+    let key = [
+        (SlintKey::LeftArrow, Key::Left),
+        (SlintKey::RightArrow, Key::Right),
+        (SlintKey::UpArrow, Key::Up),
+        (SlintKey::DownArrow, Key::Down),
+        (SlintKey::Home, Key::Home),
+        (SlintKey::End, Key::End),
+        (SlintKey::PageUp, Key::PageUp),
+        (SlintKey::PageDown, Key::PageDown),
+    ]
+    .into_iter()
+    .find(|(slint, _)| char::from(*slint) == first)
+    .map_or(Key::Char(first), |(_, key)| key);
+    let modifiers = event.modifiers;
+    let (control, meta) = match keys {
+        Keys::Apple => (modifiers.meta, modifiers.control),
+        Keys::Other => (modifiers.control, modifiers.meta),
+    };
+    Some(Press {
+        key,
+        shift: modifiers.shift,
+        alt: modifiers.alt,
+        control,
+        meta,
+    })
+}

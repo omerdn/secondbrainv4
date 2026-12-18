@@ -1,0 +1,245 @@
+// The page body of the editor (ADR-0034, T8.6.2). `client-editor` measures the blocks with parley
+// and fills `PageEditor` with what the view shows: every piece of text at its place, the
+// selection's boxes, list markers, the caret. Nothing here lays text out; places are in page
+// coordinates, from the page column's top left.
+
+import { Texts } from "../texts.slint";
+import { Theme } from "theme.slint";
+
+// A piece of text on one line with one look: one `Text`.
+export struct EditorPiece {
+    x: length,
+    y: length,
+    width: length,
+    // The line's height; the text gets the same line with `line-factor`.
+    height: length,
+    // From the piece's top.
+    baseline: length,
+    line-factor: float,
+    text: string,
+    family: string,
+    size: length,
+    weight: int,
+    italic: bool,
+    underline: bool,
+    strike: bool,
+    link: bool,
+    code: bool,
+    // A ticked to-do item's text.
+    faded: bool,
+}
+
+export struct EditorBox {
+    x: length,
+    y: length,
+    width: length,
+    height: length,
+}
+
+// A bullet or a number before a list item, or its to-do box.
+export struct EditorMarker {
+    x: length,
+    y: length,
+    // The first line's height, and the factor that gives a text that line.
+    height: length,
+    line-factor: float,
+    size: length,
+    text: string,
+    task: bool,
+    checked: bool,
+}
+
+export enum EditorBackdrop {
+    code,
+    quote,
+    // A block this editor does not show yet: tables, embedded content, unknown nodes.
+    other,
+}
+
+export struct EditorBlock {
+    x: length,
+    y: length,
+    width: length,
+    height: length,
+    kind: EditorBackdrop,
+}
+
+export global PageEditor {
+    in property <[EditorPiece]> pieces;
+    in property <[EditorBox]> selection;
+    in property <[EditorMarker]> markers;
+    in property <[EditorBlock]> blocks;
+    in property <EditorBox> caret;
+    in property <length> page-height;
+    // Grows when the caret moved by a key; the view scrolls it into sight.
+    in property <int> reveal;
+
+    // The pointer, in page coordinates; `bool`: Shift is held.
+    callback press(length, length, bool);
+    callback drag(length, length);
+    callback word(length, length);
+    callback key(KeyEvent) -> bool;
+    // What is in sight changed: from the top, the view's height, the page column's width.
+    callback view(length, length, length);
+}
+
+export component PageText inherits Rectangle {
+    // The widest the writing column gets (the design's 720px).
+    in property <length> column: 720px;
+    out property <length> page-width: min(root.column, root.width - 2 * Theme.space-4);
+
+    property <length> top: -flick.content-y;
+    property <length> left: (root.width - root.page-width) / 2;
+    property <int> reveal: PageEditor.reveal;
+    property <string> sight: root.top / 1px + "|" + flick.height / 1px + "|" + root.page-width / 1px;
+
+    changed sight => {
+        PageEditor.view(root.top, flick.height, root.page-width);
+    }
+    changed reveal => {
+        let caret = PageEditor.caret;
+        if (caret.y + caret.height + Theme.space-6 > root.top + flick.height) {
+            flick.content-y = -(caret.y + caret.height + Theme.space-6 - flick.height);
+        } else if (caret.y < root.top) {
+            flick.content-y = -max(0px, caret.y - Theme.space-4);
+        }
+    }
+    init => {
+        PageEditor.view(root.top, flick.height, root.page-width);
+    }
+
+    public function grab() {
+        keys.focus();
+    }
+
+    keys := FocusScope {
+        key-pressed(event) => {
+            PageEditor.key(event) ? EventResult.accept : EventResult.reject
+        }
+
+        flick := Flickable {
+            content-height: max(self.height, PageEditor.page-height + Theme.space-8 * 2);
+            // With a finger the page scrolls; a mouse selects (touch selection is T8.6.8).
+            interactive: Platform.os == OperatingSystemType.android || Platform.os == OperatingSystemType.ios;
+
+            area := TouchArea {
+                mouse-cursor: text;
+                property <bool> down;
+                pointer-event(event) => {
+                    if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
+                        keys.focus();
+                        self.down = true;
+                        PageEditor.press(self.mouse-x - root.left, self.mouse-y - Theme.space-8, event.modifiers.shift);
+                    }
+                    if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
+                        self.down = false;
+                    }
+                }
+                moved => {
+                    if (self.down) {
+                        PageEditor.drag(self.mouse-x - root.left, self.mouse-y - Theme.space-8);
+                    }
+                }
+                double-clicked => {
+                    self.down = false;
+                    PageEditor.word(self.pressed-x - root.left, self.pressed-y - Theme.space-8);
+                }
+            }
+
+            page := Rectangle {
+                x: root.left;
+                y: Theme.space-8;
+                width: root.page-width;
+                height: PageEditor.page-height;
+
+                for block in PageEditor.blocks: Rectangle {
+                    x: block.kind == EditorBackdrop.quote ? block.x : block.x;
+                    y: block.y;
+                    width: block.kind == EditorBackdrop.quote ? 3px : block.width;
+                    height: block.height;
+                    border-radius: block.kind == EditorBackdrop.quote ? 2px : Theme.radius-sm;
+                    background: block.kind == EditorBackdrop.quote ? Theme.border-strong : Theme.surface-2;
+                    border-width: block.kind == EditorBackdrop.other ? 1px : 0;
+                    border-color: Theme.border;
+
+                    if block.kind == EditorBackdrop.other: Text {
+                        x: Theme.space-4;
+                        text: Texts.t("editor.notShown");
+                        color: Theme.ink-muted;
+                        font-family: Theme.font-body;
+                        font-size: Theme.text-small;
+                        vertical-alignment: center;
+                    }
+                }
+
+                for box in PageEditor.selection: Rectangle {
+                    x: box.x;
+                    y: box.y;
+                    width: max(box.width, 4px);
+                    height: box.height;
+                    background: keys.has-focus ? Theme.primary.with-alpha(0.25) : Theme.ink-subtle.with-alpha(0.2);
+                }
+
+                for marker in PageEditor.markers: Rectangle {
+                    x: marker.x;
+                    y: marker.y;
+                    width: marker.task ? 16px : 0;
+                    height: marker.task ? 16px : 0;
+                    border-radius: 4px;
+                    border-width: marker.task && !marker.checked ? 1.5px : 0;
+                    border-color: Theme.ink-muted;
+                    background: marker.checked ? Theme.primary : transparent;
+
+                    if !marker.task: Text {
+                        x: 0;
+                        y: 0;
+                        height: marker.height;
+                        line-height-factor: marker.line-factor;
+                        vertical-alignment: TextVerticalAlignment.top;
+                        text: marker.text;
+                        font-family: "Newsreader";
+                        font-size: marker.size;
+                        color: Theme.ink-muted;
+                        accessible-role: none;
+                    }
+                }
+
+                for piece in PageEditor.pieces: Text {
+                    x: piece.x;
+                    y: piece.y;
+                    height: piece.height;
+                    line-height-factor: piece.line-factor;
+                    vertical-alignment: TextVerticalAlignment.top;
+                    text: piece.text;
+                    font-family: piece.family;
+                    font-size: piece.size;
+                    font-weight: piece.weight;
+                    font-italic: piece.italic;
+                    color: piece.link ? Theme.primary-ink : piece.faded ? Theme.ink-muted : Theme.ink;
+                    accessible-role: none;
+
+                    if piece.underline || piece.link: Rectangle {
+                        y: piece.baseline + 2px;
+                        width: piece.width;
+                        height: 1px;
+                        background: piece.link ? Theme.primary-ink : Theme.ink;
+                    }
+                    if piece.strike || piece.faded: Rectangle {
+                        y: piece.baseline - piece.size * 0.28;
+                        width: piece.width;
+                        height: 1px;
+                        background: piece.faded ? Theme.ink-muted : Theme.ink;
+                    }
+                }
+
+                if keys.has-focus: Rectangle {
+                    x: PageEditor.caret.x;
+                    y: PageEditor.caret.y;
+                    width: PageEditor.caret.width;
+                    height: PageEditor.caret.height;
+                    background: Theme.primary;
+                }
+            }
+        }
+    }
+}
