@@ -1317,3 +1317,136 @@ fn the_calendar_day_looks_as_agreed() {
     let window = calendar_window(0, "17 Aralık 2026 Perşembe", calendar_days(1, 17, false));
     ui::assert_screenshots(&window, env!("CARGO_MANIFEST_DIR"), "calendar-day");
 }
+
+/// `W1`–`W5`: a session with a pomodoro running, its log and its totals.
+fn session_window(focus: bool) -> client_ui::shell::AppWindow {
+    use client_ui::sessions::{
+        Bar, Choice, SessionItemRow, SessionLogRow, SessionPage, SessionPastRow, SessionPresetRow,
+        TabItem,
+    };
+    use client_ui::shell::Navigation;
+    use slint::{ComponentHandle, ModelRc, VecModel};
+
+    ui::start();
+    let window = client_app::window(Locale::default()).unwrap();
+    let page = window.global::<SessionPage<'_>>();
+    page.set_none(false);
+    page.set_state(0);
+    page.set_clock("13:42".into());
+    page.set_countdown(true);
+    page.set_share(0.45);
+    page.set_mode_name("Pomodoro".into());
+    page.set_has_item(true);
+    page.set_item_title("Taşınma raporu".into());
+    page.set_presets(ModelRc::new(VecModel::from(
+        [
+            ("Pomodoro", "25 dk"),
+            ("Kısa mola", "5 dk"),
+            ("Uzun mola", "15 dk"),
+            ("Kronometre", ""),
+            ("Serbest mola", ""),
+        ]
+        .map(|(name, detail)| SessionPresetRow {
+            name: name.into(),
+            detail: detail.into(),
+        })
+        .to_vec(),
+    )));
+    page.set_log(ModelRc::new(VecModel::from(vec![
+        SessionLogRow {
+            title: "25 dk · Taşınma raporu".into(),
+            detail: "08:30 başladı · 08:40 duraklatıldı · 08:45 devam etti · 09:00 durdu".into(),
+            paused: "5 dk duraklatıldı".into(),
+            current: false,
+            rest: false,
+        },
+        SessionLogRow {
+            title: "5 dk mola".into(),
+            detail: "09:00 başladı · 09:05 durdu".into(),
+            paused: "".into(),
+            current: false,
+            rest: true,
+        },
+        SessionLogRow {
+            title: "11 dk · Taşınma raporu".into(),
+            detail: "09:05 başladı".into(),
+            paused: "".into(),
+            current: true,
+            rest: false,
+        },
+    ])));
+    page.set_endings(ModelRc::new(VecModel::from(
+        ["Sıfırda dur", "Saymaya devam et"]
+            .map(|text| Choice {
+                text: text.into(),
+                ..Choice::default()
+            })
+            .to_vec(),
+    )));
+    page.set_work_total("2 sa 5 dk".into());
+    page.set_break_total("20 dk".into());
+    page.set_bars_label("Son 7 gün".into());
+    page.set_bars(ModelRc::new(VecModel::from(
+        [
+            ("Cum", 0.4),
+            ("Cmt", 0.0),
+            ("Paz", 0.2),
+            ("Pzt", 1.0),
+            ("Sal", 0.7),
+            ("Çar", 0.5),
+            ("Per", 0.8),
+        ]
+        .iter()
+        .enumerate()
+        .map(|(index, (name, share))| Bar {
+            given: true,
+            share: *share,
+            name: (*name).into(),
+            label: (*name).into(),
+            strong: index == 6,
+        })
+        .collect::<Vec<_>>(),
+    )));
+    page.set_scopes(ModelRc::new(VecModel::from(
+        ["Bugün", "Bu hafta", "Tümü"]
+            .map(|text| TabItem {
+                text: text.into(),
+                ..TabItem::default()
+            })
+            .to_vec(),
+    )));
+    page.set_items(ModelRc::new(VecModel::from(vec![
+        SessionItemRow {
+            title: "Taşınma raporu".into(),
+            total: "2 sa 6 dk".into(),
+            line: "3 oturum · ortalama 42 dk".into(),
+        },
+        SessionItemRow {
+            title: "Sabah yürüyüşü".into(),
+            total: "40 dk".into(),
+            line: "2 oturum · ortalama 20 dk".into(),
+        },
+    ])));
+    page.set_past(ModelRc::new(VecModel::from(vec![SessionPastRow {
+        title: "17 Aralık 2026 Perşembe".into(),
+        line: "50 dk çalışma · 10 dk mola · 3 dilim".into(),
+        open: true,
+    }])));
+    page.set_focus(focus);
+    window
+        .global::<Navigation<'_>>()
+        .set_screen("session".into());
+    window
+}
+
+#[test]
+fn the_session_looks_as_agreed() {
+    let window = session_window(false);
+    ui::assert_screenshots(&window, env!("CARGO_MANIFEST_DIR"), "session");
+}
+
+#[test]
+fn focus_mode_looks_as_agreed() {
+    let window = session_window(true);
+    ui::assert_screenshots(&window, env!("CARGO_MANIFEST_DIR"), "session-focus");
+}

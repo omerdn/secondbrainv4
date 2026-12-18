@@ -50,6 +50,7 @@ feature-tasks = { path = "crates/features/tasks" }
 feature-routines = { path = "crates/features/routines" }
 feature-goals = { path = "crates/features/goals" }
 feature-calendar = { path = "crates/features/calendar" }
+feature-sessions = { path = "crates/features/sessions" }
 feature-trackers = { path = "crates/features/trackers" }
 # Pinned: the generated code, the compiler and the runtime must be the same release. Renderers and
 # window backends are chosen per platform in `app`.
