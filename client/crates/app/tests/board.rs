@@ -174,11 +174,11 @@ fn g7_a_card_moves_by_dragging_and_by_the_menu() {
         .set(&format!("PUT /board/tasks/{REPORT}"), after.clone());
     trial.backend.set("GET /board", after);
     board_of(&trial).invoke_move_to(0, 0, 1);
-    trial.until(|trial| titles(trial)[1] == ["Rapor", "Koşu"]);
-    assert_eq!(
-        trial.backend.asked(&format!("PUT /board/tasks/{REPORT}")),
-        1
-    );
+    // The screen moves first; the request reaches the server a moment later.
+    trial.until(|trial| {
+        titles(trial)[1] == ["Rapor", "Koşu"]
+            && trial.backend.asked(&format!("PUT /board/tasks/{REPORT}")) == 1
+    });
 
     // Down one place in its column.
     let trial = on_the_board();
