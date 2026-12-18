@@ -52,7 +52,7 @@ async fn search_extensions_are_available() {
 async fn each_test_db_is_isolated() {
     let a = TestDb::new().await;
     let b = TestDb::new().await;
-    assert_ne!(a.schema(), b.schema());
+    assert_ne!(database_of(a.pool()).await, database_of(b.pool()).await);
 
     sqlx::query("CREATE TABLE notes (body text)")
         .execute(a.pool())
@@ -65,6 +65,32 @@ async fn each_test_db_is_isolated() {
 
     assert!(table_exists(a.pool(), "notes").await);
     assert!(!table_exists(b.pool(), "notes").await);
+}
+
+#[tokio::test]
+async fn a_test_database_is_dropped_with_its_helper() {
+    let db = TestDb::new().await;
+    let name = database_of(db.pool()).await;
+    let pool = db.pool().clone();
+    pool.close().await;
+    drop(db);
+
+    // Any other test database still sees the server's catalogue.
+    let other = TestDb::new().await;
+    let left: bool =
+        sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM pg_database WHERE datname = $1)")
+            .bind(&name)
+            .fetch_one(other.pool())
+            .await
+            .unwrap();
+    assert!(!left, "{name} was not dropped");
+}
+
+async fn database_of(pool: &db::PgPool) -> String {
+    sqlx::query_scalar("SELECT current_database()::text")
+        .fetch_one(pool)
+        .await
+        .unwrap()
 }
 
 #[tokio::test]

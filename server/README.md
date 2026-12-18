@@ -127,7 +127,7 @@ scheduler.add("weekly-summary", "0 0 8 * * Mon", SendWeeklySummary { .. })?;
 - Jobs that depend on the user's time zone (e.g. routine reminders) are queued one by one with `run_at`, not with cron.
 
 ## Database tests
-`db::testing::TestDb` (feature `testing`) opens a separate schema for each test, applies all migrations in it and gives a pool bound to that schema:
+`db::testing::TestDb` (feature `testing`) gives each test a database of its own with all migrations applied, and a pool bound to it (T8.2.22):
 
 ```rust
 // Cargo.toml → [dev-dependencies] db = { path = "../db", features = ["testing"] }
@@ -135,11 +135,13 @@ let db = db::testing::TestDb::new().await;
 sqlx::query("...").execute(db.pool()).await?;
 ```
 
-An empty schema for testing the migration flow itself: `TestDb::new_unmigrated()`.
+- The migrations run once, into a template database `test_tpl_<hash of the migrations>`; every `TestDb::new()` copies it (`CREATE DATABASE … TEMPLATE`, ~0.1 s instead of running 68 migrations). The template is built under an advisory lock, so parallel test processes build it once; a new or changed migration gives a new template. The tables are in `public`, so `db.schema()` is `public` and LISTEN/NOTIFY channels named after it are per database.
+- A test's database is dropped when its `TestDb` is dropped (also after a panic). A query on cluster-wide views such as `pg_stat_activity` must filter on `datname = current_database()`: other tests have the same schema and channel names.
+- An empty schema in the server's own database for testing the migration flow itself: `TestDb::new_unmigrated()`.
 
-- On first use testcontainers starts **a single Postgres 17 container** (`secondbrainv4-test-postgres`) and reuses it in later runs. Test schemas older than an hour are deleted automatically. To remove the container completely: `docker rm -f secondbrainv4-test-postgres`.
+- On first use testcontainers starts **a single Postgres 17 container** (`secondbrainv4-test-postgres`) and reuses it in later runs. Test databases and schemas older than an hour (left by a killed run) are deleted automatically; old templates stay (about 10 MB each). To remove the container completely: `docker rm -f secondbrainv4-test-postgres`.
 - Docker is required. **If you use OrbStack**, testcontainers cannot find the Docker socket by itself; set this in your shell: `export DOCKER_HOST=unix://$HOME/.orbstack/run/docker.sock`.
-- To use an existing server instead of a container: `TEST_DATABASE_URL=postgres://...` (e.g. the compose database).
+- To use an existing server instead of a container: `TEST_DATABASE_URL=postgres://...` (e.g. the compose database). Its user needs `CREATEDB`.
 
 - **Visibility rules (V1–V12)** are under `crates/app/tests/visibility/`, one file per rule. Scenarios not implemented yet name the task that opens them with `#[ignore = "T<x.y.z>: …"]` (a meta test checks this and that the task is in the ROADMAP). When the task is done, remove `#[ignore]` from the scenario and write the real scenario instead of `pending()`. To see the pending ones: `cargo test -p app --test visibility -- --ignored`.
 

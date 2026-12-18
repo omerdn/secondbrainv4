@@ -187,10 +187,12 @@ async fn the_listener_recovers_after_losing_its_connection() {
     let user = UserId::new();
     let (_, mut inbox) = subscriber(&a.hub, user);
 
-    // Kill the backend that holds this channel's LISTEN (only the bridge listens on it).
+    // Kill the backend that holds this channel's LISTEN (only the bridge listens on it). Other
+    // tests' databases have a channel of the same name, so only this database's is looked at.
     let killed: Vec<bool> = sqlx::query_scalar(
         "SELECT pg_terminate_backend(pid) FROM pg_stat_activity \
-         WHERE pid <> pg_backend_pid() AND query = format('LISTEN \"%s\"', $1::text)",
+         WHERE pid <> pg_backend_pid() AND datname = current_database() \
+           AND query = format('LISTEN \"%s\"', $1::text)",
     )
     .bind(db.schema())
     .fetch_all(db.pool())
