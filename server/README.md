@@ -228,6 +228,8 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
+CI runs the tests with `cargo nextest run --workspace` (every test in its own process, binaries in parallel) plus `cargo test --doc`, against one Postgres container started by the job (`TEST_DATABASE_URL`); it skips the server jobs when a PR does not touch `server/` (T8.2.21). Locally, `cargo nextest run --workspace` is faster too: with `brew install cargo-nextest`, start the test database once with plain `cargo test` or set `TEST_DATABASE_URL`, since parallel processes would race to create the shared container.
+
 Coverage (≥ 90% expected for `access`, `tracking`, `recurrence`, `goals`): once `cargo install cargo-llvm-cov --locked` and `rustup component add llvm-tools-preview`, then `cargo llvm-cov -p <crate> --summary-only`. The stable toolchain gives region and line coverage; a real branch counter (`--branch`) needs nightly. Region coverage counts each branch arm separately, so region coverage is used as the measure.
 
 ## Collaborative editing (`/collab/{page_id}`, T2.5.2)

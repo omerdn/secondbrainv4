@@ -1,5 +1,7 @@
 # CI (T0.1.4, ARCHITECTURE §17). Every job must pass before a PR is merged.
-# Job names are stable: they are the checks to mark as "required" on main.
+# Job names are stable: they are the checks to mark as "required" on main. `changes` skips the
+# server jobs when a change cannot affect them (T8.2.21); a job skipped that way counts as passed.
+# The other jobs take under a minute and always run (Prettier checks the whole repository).
 name: CI
 
 on:
@@ -21,8 +23,32 @@ env:
   RUSTFLAGS: "-D warnings"
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      server: ${{ steps.filter.outputs.server }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # A PR is checked out merged into main, so the first parent is main in both cases.
+          fetch-depth: 2
+      - id: filter
+        run: |
+          changed=$(git diff --name-only HEAD^1 HEAD | grep -v '\.md$' || true)
+          echo "$changed"
+          affects() {
+            if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || grep -qE "$2" <<<"$changed"; then
+              echo "$1=true" >>"$GITHUB_OUTPUT"
+            fi
+          }
+          # The Rust job also checks that packages/api-types matches the DTOs.
+          affects server "^\.github/workflows/ci\.yml$|^server/|^rust-toolchain\.toml$|^packages/api-types/"
+
   rust:
     name: Rust (fmt, clippy, test)
+    needs: changes
+    if: needs.changes.outputs.server == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -51,9 +77,24 @@ jobs:
       - name: cargo clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
-      # testcontainers-based integration tests use the runner's Docker daemon.
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: nextest
+
+      # One database for all test processes (each test still gets its own schema, see
+      # server/README.md). Started here, not by testcontainers, because nextest runs every test
+      # in its own process and they would race to create the shared container.
+      - name: Start the test database
+        run: |
+          docker run -d --name test-db -p 5432:5432 -e POSTGRES_PASSWORD=postgres postgres:17 \
+            postgres -c fsync=off -c synchronous_commit=off -c full_page_writes=off -c max_connections=400
+          echo "TEST_DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/postgres" >> "$GITHUB_ENV"
+
+      # nextest runs the test binaries in parallel; `cargo test` ran them one after another.
       - name: cargo test
-        run: cargo test --workspace --locked
+        run: |
+          cargo nextest run --workspace --locked --no-fail-fast
+          cargo test --workspace --locked --doc
 
       # T0.2.7: packages/api-types must match the Rust DTOs (never edited by hand).
       - name: API types are up to date
@@ -71,6 +112,8 @@ jobs:
   # Over-threshold measurements warn; this job is not a required check and does not fail on them.
   access-perf:
     name: Access performance
+    needs: changes
+    if: needs.changes.outputs.server == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
