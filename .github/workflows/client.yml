@@ -53,26 +53,11 @@ jobs:
           # The server must keep working with this client.
           affects end-to-end "$client|^server/|^compose\.yaml$|^infra/postgres/"
 
-  # Lint and tests run side by side (T8.2.17). macOS: a platform the client supports, unlike Linux.
-  lint:
-    needs: changes
-    if: needs.changes.outputs.client == 'true'
-    runs-on: macos-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-      - run: rustup toolchain install
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: client
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-      - run: cargo fmt --all --check
-      - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
-
   checks:
     needs: changes
     if: needs.changes.outputs.client == 'true'
-    # The tests build the application for macOS.
+    # macOS: a platform the client supports, unlike Linux. The tests build the application for it.
+    # Lint stays in this job: macOS runners are few, and a third macOS job waited for one (T8.2.17).
     runs-on: macos-latest
     timeout-minutes: 30
     env:
@@ -85,6 +70,10 @@ jobs:
         with:
           workspaces: client
           save-if: ${{ github.ref == 'refs/heads/main' }}
+      # The license list (`app/build.rs`) reads every package offline, other platforms' too.
+      - run: cargo fetch --locked
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
       # Includes the interface tests and screenshots; they need no screen.
       - run: cargo test --workspace --locked
       - name: Keep the differing screenshots
@@ -184,7 +173,7 @@ jobs:
 
   client:
     name: Client
-    needs: [changes, lint, checks, end-to-end, windows, android, ios]
+    needs: [changes, checks, end-to-end, windows, android, ios]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
