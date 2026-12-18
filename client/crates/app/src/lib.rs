@@ -23,6 +23,7 @@ pub mod tasks;
 pub mod text_size;
 mod texts;
 mod theme;
+pub mod today;
 pub mod trackers;
 mod values;
 
@@ -150,6 +151,16 @@ fn open(folders: Option<Folders>) -> Result<(), slint::PlatformError> {
         &navigator,
         &signing,
         &_detail,
+        filter.clone(),
+        toasts.clone(),
+        Arc::new(SystemClock),
+    );
+    let today = today::start(
+        &window,
+        &navigator,
+        &signing,
+        &_routines,
+        &_tasks,
         filter,
         toasts,
         Arc::new(SystemClock),
@@ -172,6 +183,7 @@ fn open(folders: Option<Folders>) -> Result<(), slint::PlatformError> {
         account::open_address(&signing, &navigator, &address);
     }
     ThemeSwitch::new(&window, preferences, Arc::new(SystemClock)).follow()?;
+    today::follow_wakes(&today)?;
     text_size::follow(&window, text_size::USUAL);
     #[cfg(any(target_os = "macos", target_os = "ios"))]
     motion::follow();

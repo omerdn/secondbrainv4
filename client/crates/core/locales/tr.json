@@ -1570,7 +1570,10 @@
     "thresholdLabel": "Gün",
     "thresholdInvalid": "1 ile 365 arasında bir tam sayı gir.",
     "save": "Kaydet",
-    "saveFailed": "Kaydedilemedi. Tekrar dene."
+    "saveFailed": "Kaydedilemedi. Tekrar dene.",
+    "retry": "Tekrar dene",
+    "cancel": "Vazgeç",
+    "sessionGo": "Oturuma git"
   },
   "sessions": {
     "form": {

@@ -15,13 +15,39 @@ pub mod turns;
 use chrono::{Days, NaiveDate};
 use uuid::Uuid;
 
+use crate::api::Change;
 use crate::contracts::items::{Item, ItemFilter, ItemMembers};
 use crate::contracts::page::Page;
 use crate::contracts::routines::{
-    CompletionMode, PeopleDays, PlanVersionView, RoutineDay, RoutineRotation, RoutineStreak,
-    RoutineView,
+    CompleteRoutineRequest, CompletionMode, PeopleDays, PlanVersionView, RoutineDay,
+    RoutineRotation, RoutineStreak, RoutineView, TrackerAmount,
 };
-use crate::state::{Query, Topic};
+use crate::state::{Mutation, Query, Topic};
+
+/// Adds one to `date` of `routine`, with what it writes to the linked trackers (`R3`, `R4`,
+/// `R14`); the server answers the day as it now stands.
+pub fn plus(routine: Uuid, date: NaiveDate, entries: Vec<TrackerAmount>) -> Mutation {
+    let mut topics = vec![Topic::Item(routine), Topic::Items];
+    if !entries.is_empty() {
+        topics.push(Topic::kind("tracker"));
+        topics.extend(entries.iter().map(|entry| Topic::Item(entry.tracker_id)));
+    }
+    let body = CompleteRoutineRequest {
+        date: Some(date),
+        count: None,
+        // A tracker left out gets nothing ("Kaydetme").
+        entries: (!entries.is_empty()).then_some(entries),
+    };
+    Mutation::new(Change::post(format!("/routines/{routine}/completions")).json(&body))
+        .affects(topics)
+}
+
+/// Takes back the user's latest entry on `date` (`R7`), with its tracker entries (`R14`).
+pub fn take_back(routine: Uuid, date: NaiveDate) -> Mutation {
+    let change =
+        Change::delete(format!("/routines/{routine}/completions")).query("date", date.to_string());
+    Mutation::new(change).affects([Topic::Item(routine), Topic::Items, Topic::kind("tracker")])
+}
 
 /// Days on a card's strip, today included (`R15`).
 pub const STRIP_DAYS: usize = 7;

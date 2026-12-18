@@ -2,12 +2,13 @@
 //! afterwards everything about the routine is asked for again.
 
 use chrono::NaiveDate;
-use client_core::api::{ApiError, Change, Failure, Submission};
+use client_core::api::{ApiError, Failure, Submission};
 use client_core::contracts::error::ErrorCode;
-use client_core::contracts::routines::{CompleteRoutineRequest, RoutineDay, TrackerAmount};
+use client_core::contracts::routines::{RoutineDay, TrackerAmount};
 use client_core::i18n::Key;
 use client_core::key;
-use client_core::state::{Mutation, Store, Topic};
+use client_core::routine;
+use client_core::state::Store;
 use uuid::Uuid;
 
 /// Adds one to `date` of `routine`, with what it writes to the linked trackers (`R14`).
@@ -18,20 +19,8 @@ pub(crate) async fn plus(
     date: NaiveDate,
     entries: Vec<TrackerAmount>,
 ) -> Result<RoutineDay, ApiError> {
-    let mut topics = vec![Topic::Item(routine), Topic::Items];
-    if !entries.is_empty() {
-        topics.push(Topic::kind("tracker"));
-        topics.extend(entries.iter().map(|entry| Topic::Item(entry.tracker_id)));
-    }
-    let body = CompleteRoutineRequest {
-        date: Some(date),
-        count: None,
-        // A tracker left out gets nothing ("Kaydetme").
-        entries: (!entries.is_empty()).then_some(entries),
-    };
-    let change = Change::post(format!("/routines/{routine}/completions")).json(&body);
     store
-        .submit(submission, Mutation::new(change).affects(topics))
+        .submit(submission, routine::plus(routine, date, entries))
         .await
 }
 
@@ -42,18 +31,8 @@ pub(crate) async fn undo(
     routine: Uuid,
     date: NaiveDate,
 ) -> Result<RoutineDay, ApiError> {
-    let change =
-        Change::delete(format!("/routines/{routine}/completions")).query("date", date.to_string());
     store
-        .submit(
-            submission,
-            // Undoing deletes the tracker entries too (`R14`).
-            Mutation::new(change).affects([
-                Topic::Item(routine),
-                Topic::Items,
-                Topic::kind("tracker"),
-            ]),
-        )
+        .submit(submission, routine::take_back(routine, date))
         .await
 }
 

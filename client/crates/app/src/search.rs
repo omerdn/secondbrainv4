@@ -69,6 +69,31 @@ pub fn start(
             }
         }
     };
+    // The windows are on their screens; elsewhere N does nothing.
+    let new = {
+        let navigator = navigator.clone();
+        let window = window.as_weak();
+        move || {
+            let Some(window) = window.upgrade() else {
+                return false;
+            };
+            match navigator.current().screen {
+                Screen::Today => {
+                    window
+                        .global::<client_ui::today::TodayPage<'_>>()
+                        .set_focus_asked(true);
+                    true
+                }
+                Screen::Tasks => {
+                    window
+                        .global::<client_ui::tasks::NewTask<'_>>()
+                        .set_open(true);
+                    true
+                }
+                _ => false,
+            }
+        }
+    };
     window
         .global::<client_ui::shell::Navigation<'_>>()
         .set_search_keys(shortcuts::keys(Shortcut::Search, platform).into());
@@ -80,6 +105,7 @@ pub fn start(
             platform,
             open: Rc::new(open),
             run: Rc::new(run),
+            new: Rc::new(new),
             evening: Rc::new(evening),
             tags: {
                 let tags = tags.clone();

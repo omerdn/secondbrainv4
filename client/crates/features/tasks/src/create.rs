@@ -60,6 +60,8 @@ struct Inner<W: ComponentHandle + 'static> {
     /// Who is signed in.
     me: Cell<Option<Uuid>>,
     state: RefCell<State>,
+    /// The title the next opening starts with: what was typed into quick add (`H7`).
+    carried: RefCell<String>,
 }
 
 #[derive(Default)]
@@ -104,6 +106,7 @@ where
                 around,
                 me: Cell::new(None),
                 state: RefCell::default(),
+                carried: RefCell::default(),
             }),
         };
         let weak = Rc::downgrade(&panel.inner);
@@ -199,6 +202,13 @@ where
         self.inner.me.set(Some(me));
     }
 
+    /// Opens the window with `title` already written, as quick add does (`H7`). Nothing in it is
+    /// parsed.
+    pub fn start_with(&self, title: &str) {
+        title.clone_into(&mut self.inner.carried.borrow_mut());
+        self.model(|model| model.set_open(true));
+    }
+
     fn language(&self) -> Language {
         self.inner.around.localization.current().language
     }
@@ -218,9 +228,9 @@ where
         }
     }
 
-    /// The window opened: everything starts empty.
+    /// The window opened: everything starts empty, but for a title carried from quick add.
     fn begin(&self) {
-        let opening = {
+        let (opening, title) = {
             let mut state = self.inner.state.borrow_mut();
             let opening = state.opening + 1;
             *state = State {
@@ -228,7 +238,8 @@ where
                 ..State::default()
             };
             state.draft.steps.push(String::new());
-            opening
+            state.draft.title = self.inner.carried.take();
+            (opening, state.draft.title.clone())
         };
         let language = self.language();
         let quick: Vec<SharedString> = task::quick_due(self.today())
@@ -244,7 +255,7 @@ where
             .collect();
         self.model(|model| {
             model.set_step(0);
-            model.set_title("".into());
+            model.set_title(title.into());
             model.set_description("".into());
             model.set_start(Day::default());
             model.set_due(Day::default());

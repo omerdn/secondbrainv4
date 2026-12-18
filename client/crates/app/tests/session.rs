@@ -252,13 +252,20 @@ fn w2_the_clock_runs_from_the_servers_timer_once_a_second() {
     assert!(page(&trial).get_clock_label().ends_with("kaldı · Pomodoro"));
     // The screen is there (its timer with it).
     trial.until(|trial| trial.says("Duraklat"));
-    // The face changes at most once a second: over 2.5 s, three faces at most, and it moves.
+    // The face changes at most once a second, and it moves. A slow machine takes longer than the
+    // pauses add up to, so the real time counts.
     let mut faces = BTreeSet::new();
+    let started = std::time::Instant::now();
     for _ in 0..50 {
         faces.insert(page(&trial).get_clock().to_string());
         trial.pause(Duration::from_millis(50));
     }
-    assert!((2..=4).contains(&faces.len()), "{faces:?}");
+    let most = usize::try_from(started.elapsed().as_secs()).unwrap() + 2;
+    assert!(
+        (2..=most).contains(&faces.len()),
+        "{faces:?} in {:?}",
+        started.elapsed()
+    );
     // Paused: the face stands and the tick stops.
     trial.backend.set(
         TIMER,
@@ -406,9 +413,11 @@ fn w5_w7_the_totals_stand_beside_the_session() {
 
 fn w2_w8_settings_change_the_lengths_and_the_end() {
     let trial = screen(Some(session(stopped(None), json!([]), "stop", true)));
-    trial.until(|trial| page(trial).get_presets().row_count() == 5 && !page(trial).get_none());
-    page(&trial).invoke_open_settings();
-    assert!(page(&trial).get_settings_open());
+    // The settings open once the session is read.
+    trial.until(|trial| {
+        page(trial).invoke_open_settings();
+        page(trial).get_settings_open()
+    });
     assert_eq!(page(&trial).get_set_work(), "25");
     assert_eq!(page(&trial).get_ending(), 0);
     page(&trial).set_set_work("50".into());

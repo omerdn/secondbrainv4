@@ -23,6 +23,7 @@ pub mod state;
 pub mod tags;
 pub mod task;
 pub mod theme;
+pub mod today;
 pub mod tracker;
 pub mod version;
 pub mod work;

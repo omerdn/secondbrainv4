@@ -22,6 +22,8 @@ pub struct Routines {
     pub list: RoutinesPanel<AppWindow>,
     pub detail: RoutineDetailPanel<AppWindow>,
     pub form: RoutineFormPanel<AppWindow>,
+    /// Asks for the trackers' amounts of a +1; Bugün asks with it too.
+    pub amounts: AmountsPrompt<AppWindow>,
 }
 
 /// Connects the cards; a routine opens over them in the detail panel.
@@ -88,5 +90,10 @@ pub fn start(
         following.1.entered(user.id.into());
         following.2.entered(user.id.into(), &user.timezone);
     });
-    Routines { list, detail, form }
+    Routines {
+        list,
+        detail,
+        form,
+        amounts,
+    }
 }

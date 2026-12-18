@@ -281,6 +281,9 @@ component GoalWarning inherits GoalWarningDialog {
 
 // The window, and the warning that may follow it. It opens when `NewTask.open` is set.
 export component NewTaskWindow {
+    // False while the screen it is on is going away: another screen's copy answers then.
+    in property <bool> active: true;
+
     width: 0px;
     height: 0px;
 
@@ -329,7 +332,7 @@ export component NewTaskWindow {
 
     warning := GoalWarning { }
 
-    property <bool> wanted: NewTask.open;
+    property <bool> wanted: NewTask.open && root.active;
     changed wanted => {
         if self.wanted {
             NewTask.begin();

@@ -871,6 +871,7 @@ dependencies = [
  "feature-sharing",
  "feature-tags",
  "feature-tasks",
+ "feature-today",
  "feature-trackers",
  "i-slint-backend-testing",
  "i-slint-core",
@@ -1601,6 +1602,18 @@ dependencies = [
  "client-core",
  "client-ui",
  "serde_json",
+ "slint",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "feature-today"
+version = "0.3.0"
+dependencies = [
+ "chrono",
+ "client-core",
+ "client-ui",
  "slint",
  "tracing",
  "uuid",

@@ -11,6 +11,7 @@ import { Texts } from "texts.slint";
 import { Theme } from "theme.slint";
 import { Choice, Choices, Colors, Dates, Day, MaskedDay, Swatch, TimeOfDay, Times, TypedHour } from "values.slint";
 import { Board, BoardCardRow, BoardColumnRow, BoardMetrics, GoalWarned, NewTask, TaskDetail, TaskPart, TaskStepRow, TasksScreen } from "features/tasks/tasks.slint";
+import { NewTaskWindow } from "features/tasks/new-task.slint";
 import { Account, AccountNotice, AccountPage, AccountProblem, AccountScreen, LegalText } from "features/account/account.slint";
 import { Dialog } from "components/layers.slint";
 import { LinkState, ReconnectingLayer, Status, StatusScreen } from "shell/status.slint";
@@ -23,12 +24,13 @@ import { CommandRow, FoundRow, Search, SearchState, SearchWindow, TagChoice } fr
 import { RoutineCardRow, Routines, RoutinesScreen } from "features/routines/routines.slint";
 import { PeopleDayRow, RoutineDetail, RoutinePart } from "features/routines/routine-detail.slint";
 import { RoutineForm } from "features/routines/routine-form.slint";
-import { AmountRow, RoutineAmounts } from "features/routines/amounts.slint";
+import { AmountRow, AmountsWindow, RoutineAmounts } from "features/routines/amounts.slint";
 import { Bar, ChartMark, HeatCell, HeatLevel, StripDay, StripState } from "components/charts.slint";
 import { GoalCardRow, GoalPace, Goals, GoalsScreen, GoalTab } from "features/goals/goals.slint";
 import { GoalCandidateRow, GoalDetail, GoalLinkRow, GoalPart, GoalShareRow, GoalWaiter } from "features/goals/goal-detail.slint";
-import { GoalPicked, NewGoal } from "features/goals/goal-form.slint";
+import { GoalPicked, NewGoal, NewGoalWindow } from "features/goals/goal-form.slint";
 import { CalendarDayRow, CalendarEntryRow, CalendarPage, CalendarScreen } from "features/calendar/calendar.slint";
+import { TodayPage, TodayRoutineRow, TodayRow, TodayScreen } from "features/today/today.slint";
 import { TabItem } from "components/toggles.slint";
 import { FocusMode, SessionInviteRow, SessionItemRow, SessionLogRow, SessionOpenRow, SessionPage, SessionPastRow, SessionPickRow, SessionPresetRow, SessionScreen } from "features/sessions/sessions.slint";
 import { TrackerCardRow, TrackerPreset, Trackers, TrackersScreen } from "features/trackers/trackers.slint";
@@ -46,6 +48,7 @@ export { Appearance, Board, BoardCardRow, BoardColumnRow, BoardMetrics, GoalWarn
 export { AmountRow, ChartMark, HeatCell, HeatLevel, PeopleDayRow, RoutineAmounts, RoutineCardRow, RoutineDetail, RoutineForm, Routines, StripDay, StripState }
 export { GoalCandidateRow, GoalCardRow, GoalDetail, GoalLinkRow, GoalPace, GoalPicked, Goals, GoalShareRow, GoalTab, GoalWaiter, NewGoal }
 export { CalendarDayRow, CalendarEntryRow, CalendarPage, TabItem }
+export { TodayPage, TodayRoutineRow, TodayRow }
 export { SessionInviteRow, SessionItemRow, SessionLogRow, SessionOpenRow, SessionPage, SessionPastRow, SessionPickRow, SessionPresetRow }
 export { Bar, NewTracker, TrackerCardRow, TrackerDetail, TrackerEntryRow, TrackerPreset, Trackers }
 export { Choice, Choices, Colors, Dates, Day, MaskedDay, Swatch, TimeOfDay, Times, TypedHour }
@@ -167,6 +170,26 @@ export component AppWindow inherits Window {
                             padding-top: root.wide && Tags.rows.length > 0 ? Theme.space-8 + Theme.space-2 : root.wide ? Theme.space-6 : Theme.space-4;
                             padding-right: (root.wide ? Theme.space-6 : Theme.space-4) + root.safe-area-insets.right;
 
+                            if Navigation.screen == "today": TodayScreen {
+                                titled: root.wide;
+                                vertical-stretch: 1;
+                            }
+
+                            // What Bugün opens, from the screens they belong to. While the screens
+                            // change, only the shown screen's copy answers.
+                            if Navigation.screen == "today": NewTaskWindow {
+                                active: Navigation.screen == "today";
+                            }
+
+                            if Navigation.screen == "today": NewGoalWindow {
+                                active: Navigation.screen == "today";
+                            }
+
+                            if Navigation.screen == "today": AmountsWindow {
+                                in-detail: false;
+                                active: Navigation.screen == "today";
+                            }
+
                             if Navigation.screen == "tasks": TasksScreen {
                                 titled: root.wide;
                                 vertical-stretch: 1;
@@ -202,7 +225,7 @@ export component AppWindow inherits Window {
                                 vertical-stretch: 1;
                             }
 
-                            if Navigation.screen != "tasks" && Navigation.screen != "tags" && Navigation.screen != "routines" && Navigation.screen != "goals" && Navigation.screen != "trackers" && Navigation.screen != "calendar" && Navigation.screen != "session": Coming {
+                            if Navigation.screen != "today" && Navigation.screen != "tasks" && Navigation.screen != "tags" && Navigation.screen != "routines" && Navigation.screen != "goals" && Navigation.screen != "trackers" && Navigation.screen != "calendar" && Navigation.screen != "session": Coming {
                                 titled: root.wide;
                                 vertical-stretch: 1;
                             }
