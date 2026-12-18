@@ -55,12 +55,15 @@ jobs:
 
   checks:
     needs: changes
-    if: needs.changes.outputs.client == 'true'
+    # Not after a merge (T8.2.21): main is protected and up to date with the PR, which already ran
+    # this, and the owner's Mac has no cache to save. The next PR then does not wait for it.
+    if: needs.changes.outputs.client == 'true' && github.event_name != 'push'
     # macOS: a platform the client supports, unlike Linux. The tests build the application for it.
     # Both macOS jobs run on the owner's Mac (T8.2.18): GitHub's macOS machines queued for up to 15
-    # minutes and took about 20 more. A pull request from someone else's fork never runs there: it
+    # minutes and took about 20 more. Each has a runner of its own there (T8.2.21), so they run at
+    # the same time and each build folder stays warm; only the `checks` runner can use the Keychain. A pull request from someone else's fork never runs there: it
     # gets GitHub's machine, and an outside contributor's run waits for the owner's approval.
-    runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'macos-latest' || fromJSON('["self-hosted", "routune-mac"]') }}
+    runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'macos-latest' || fromJSON('["self-hosted", "routune-mac-checks"]') }}
     timeout-minutes: 30
     env:
       # Line numbers are enough for a panic; full debug information made every link slower.
@@ -119,15 +122,16 @@ jobs:
           workspaces: client
           save-if: ${{ github.ref == 'refs/heads/main' }}
       # No `+crt-static`: there is no prebuilt Skia for it and building Skia here fails.
-      - run: cargo build --release --locked
+      # The `ci` profile is `release` without LTO (T8.2.21).
+      - run: cargo build --profile ci --locked
       # T8.3.8: the component gallery is only in debug builds.
-      - run: "! grep -aq 'Routune galeri' target/release/routune.exe"
-      # Against the real Credential Manager. `--release` uses what the build above compiled.
-      - run: cargo test --release --locked -p client-platform
+      - run: "! grep -aq 'Routune galeri' target/ci/routune.exe"
+      # Against the real Credential Manager. `--profile ci` uses what the build above compiled.
+      - run: cargo test --profile ci --locked -p client-platform
       - uses: actions/upload-artifact@v5
         with:
           name: routune-windows
-          path: client/target/release/routune.exe
+          path: client/target/ci/routune.exe
           retention-days: 7
 
   android:
@@ -162,8 +166,9 @@ jobs:
 
   ios:
     needs: changes
-    if: needs.changes.outputs.client == 'true'
-    runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'macos-latest' || fromJSON('["self-hosted", "routune-mac"]') }}
+    # Not after a merge, as `checks`.
+    if: needs.changes.outputs.client == 'true' && github.event_name != 'push'
+    runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'macos-latest' || fromJSON('["self-hosted", "routune-mac-ios"]') }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7

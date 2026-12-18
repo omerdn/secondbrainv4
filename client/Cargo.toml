@@ -120,3 +120,10 @@ webbrowser = "1.2.8"
 lto = "thin"
 codegen-units = 4
 strip = true
+
+# The Windows CI build (T8.2.21): the release settings without link-time optimisation, which made
+# that build the slowest job. Packages are still built with `release`.
+[profile.ci]
+inherits = "release"
+lto = false
+codegen-units = 16
