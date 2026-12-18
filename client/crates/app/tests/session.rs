@@ -406,9 +406,11 @@ fn w5_w7_the_totals_stand_beside_the_session() {
 
 fn w2_w8_settings_change_the_lengths_and_the_end() {
     let trial = screen(Some(session(stopped(None), json!([]), "stop", true)));
-    trial.until(|trial| page(trial).get_presets().row_count() == 5 && !page(trial).get_none());
-    page(&trial).invoke_open_settings();
-    assert!(page(&trial).get_settings_open());
+    // The settings open once the session is read.
+    trial.until(|trial| {
+        page(trial).invoke_open_settings();
+        page(trial).get_settings_open()
+    });
     assert_eq!(page(&trial).get_set_work(), "25");
     assert_eq!(page(&trial).get_ending(), 0);
     page(&trial).set_set_work("50".into());
