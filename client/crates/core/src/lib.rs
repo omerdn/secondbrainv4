@@ -8,6 +8,7 @@ pub mod board;
 pub mod calendar;
 pub mod charts;
 pub mod clock;
+pub mod collab;
 pub mod colors;
 pub mod connection;
 pub mod creation;

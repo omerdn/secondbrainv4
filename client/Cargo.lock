@@ -883,14 +883,17 @@ dependencies = [
  "feature-tasks",
  "feature-today",
  "feature-trackers",
+ "futures-util",
  "i-slint-backend-testing",
  "i-slint-core",
  "serde_json",
  "slint",
  "tokio",
+ "tokio-tungstenite",
  "toml",
  "tracing",
  "uuid",
+ "yrs",
 ]
 
 [[package]]
@@ -924,11 +927,16 @@ dependencies = [
 name = "client-editor"
 version = "0.3.0"
 dependencies = [
+ "client-core",
  "client-ui",
  "parley",
  "proptest",
+ "serde_json",
  "slint",
+ "tokio",
+ "tracing",
  "unicode-segmentation",
+ "uuid",
  "yrs",
 ]
 

@@ -10,13 +10,15 @@ use std::ops::Range;
 use std::rc::Rc;
 
 use client_ui::editor::{
-    EditorBackdrop, EditorBlock, EditorBox, EditorMarker, EditorPiece, PageEditor,
+    EditorBackdrop, EditorBlock, EditorBox, EditorMarker, EditorPeer, EditorPeerBox, EditorPiece,
+    PageEditor,
 };
 use slint::platform::Key as SlintKey;
 use slint::{ComponentHandle, Global, ModelRc, SharedString, VecModel, Weak};
 
 use crate::blocks::{Block, Marker, Shape};
-use crate::caret::{Action, Key, Keys, Press, Selection, action};
+use crate::caret::{Action, Key, Keys, Point, Press, Selection, action};
+use crate::collab::{Anchored, Peer};
 use crate::commands::Command;
 use crate::document::{Node, Page};
 use crate::editor::{Editor, Outcome};
@@ -26,6 +28,15 @@ use crate::sheet::Sheet;
 
 /// The page column's width before the view first reports it.
 const FIRST_WIDTH: f32 = 720.0;
+
+/// What the person did on the page, for whoever sends it to others.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Change {
+    /// The page changed.
+    Edited,
+    /// Only the selection moved.
+    Selected,
+}
 
 /// A page shown in `PageEditor`; cheap to clone.
 pub struct PageView<W: ComponentHandle> {
@@ -40,10 +51,13 @@ impl<W: ComponentHandle> Clone for PageView<W> {
     }
 }
 
+type Changed = Rc<dyn Fn(Change)>;
+
 struct Inner<W: ComponentHandle> {
     window: Weak<W>,
     keys: Keys,
     state: RefCell<State>,
+    changed: RefCell<Option<Changed>>,
 }
 
 struct State {
@@ -56,6 +70,8 @@ struct State {
     /// The blocks handed to Slint: those in sight and a screen's height around them.
     drawn: Range<usize>,
     reveal: i32,
+    editable: bool,
+    peers: Vec<Peer>,
 }
 
 impl<W> PageView<W>
@@ -78,7 +94,10 @@ where
                     height: 0.0,
                     drawn: 0..0,
                     reveal: 0,
+                    editable: true,
+                    peers: Vec::new(),
                 }),
+                changed: RefCell::new(None),
             }),
         };
         let weak = Rc::downgrade(&view.inner);
@@ -138,6 +157,85 @@ where
             .unwrap_or_default()
     }
 
+    /// Closes the page: nothing of it stays on screen (`V10`).
+    pub fn close(&self) {
+        {
+            let mut state = self.inner.state.borrow_mut();
+            state.editor = None;
+            state.sheet.set_blocks(Vec::new());
+            state.selection = Selection::default();
+            state.peers.clear();
+            state.drawn = 0..0;
+        }
+        self.draw();
+    }
+
+    /// Whether the page can be changed here: not while it is only to read, nor while it is out of
+    /// step with the server. The selection still moves.
+    pub fn set_editable(&self, editable: bool) {
+        self.inner.state.borrow_mut().editable = editable;
+        if let Some(window) = self.inner.window.upgrade() {
+            window.global::<PageEditor<'_>>().set_editable(editable);
+        }
+    }
+
+    /// Whether the page can be changed here.
+    #[must_use]
+    pub fn is_editable(&self) -> bool {
+        self.inner.state.borrow().editable
+    }
+
+    /// Calls `changed` after every change the person makes, to pass it on.
+    pub fn on_change(&self, changed: impl Fn(Change) + 'static) {
+        *self.inner.changed.borrow_mut() = Some(Rc::new(changed));
+    }
+
+    /// Takes in a change from elsewhere (`/collab`); the selection stays on its letters.
+    ///
+    /// # Errors
+    /// When the bytes are not a Yjs update.
+    pub fn receive(&self, update: &[u8]) -> Result<(), crate::document::Unreadable> {
+        {
+            let mut state = self.inner.state.borrow_mut();
+            let state = &mut *state;
+            let Some(editor) = state.editor.as_mut() else {
+                return Ok(());
+            };
+            let anchored = Anchored::new(editor.page(), state.sheet.blocks(), state.selection);
+            let blocks = editor.receive(update)?;
+            let kept = anchored.and_then(|anchored| anchored.resolve(editor.page(), &blocks));
+            state.sheet.set_blocks(blocks);
+            match kept {
+                Some((anchor, focus)) => state.selection = Selection::new(anchor, focus),
+                None => state.selection.clamp(&state.sheet),
+            }
+            state.drawn = 0..0;
+        }
+        self.draw();
+        Ok(())
+    }
+
+    /// Runs `with` on the blocks as they are now.
+    pub fn with_blocks<T>(&self, with: impl FnOnce(&[Block]) -> T) -> T {
+        with(self.inner.state.borrow().sheet.blocks())
+    }
+
+    /// Runs `with` on the page, if one is open.
+    pub fn with_page<T>(&self, with: impl FnOnce(&Page) -> T) -> Option<T> {
+        self.inner
+            .state
+            .borrow()
+            .editor
+            .as_ref()
+            .map(|editor| with(editor.page()))
+    }
+
+    /// Shows the others on the page with their selections.
+    pub fn set_peers(&self, peers: Vec<Peer>) {
+        self.inner.state.borrow_mut().peers = peers;
+        self.draw_peers();
+    }
+
     /// Runs an editing command on the selection, as a key or the toolbar does; `false` when it
     /// is not for the page.
     pub fn run(&self, command: Command) -> bool {
@@ -147,6 +245,10 @@ where
             let Some(editor) = state.editor.as_mut() else {
                 return false;
             };
+            if !state.editable {
+                // Taken, so the key does nothing else either.
+                return true;
+            }
             editor.run(state.sheet.blocks(), state.selection, command)
         };
         match outcome {
@@ -162,8 +264,16 @@ where
                 }
                 self.draw();
                 self.draw_selection(true);
+                self.tell(Change::Edited);
                 true
             }
+        }
+    }
+
+    fn tell(&self, change: Change) {
+        let changed = self.inner.changed.borrow().clone();
+        if let Some(changed) = changed {
+            changed(change);
         }
     }
 
@@ -221,6 +331,7 @@ where
             }
         }
         self.draw_selection(false);
+        self.tell(Change::Selected);
     }
 
     fn key(&self, event: &slint::language::KeyEvent) -> bool {
@@ -251,6 +362,7 @@ where
             state.reveal += 1;
         }
         self.draw_selection(true);
+        self.tell(Change::Selected);
         true
     }
 
@@ -309,6 +421,58 @@ where
             state.drawn = shown;
         }
         self.draw_selection(false);
+        self.draw_peers();
+    }
+
+    fn draw_peers(&self) {
+        let Some(window) = self.inner.window.upgrade() else {
+            return;
+        };
+        let model = window.global::<PageEditor<'_>>();
+        let state = self.inner.state.borrow();
+        let (mut carets, mut boxes) = (Vec::new(), Vec::new());
+        for peer in &state.peers {
+            let Some((anchor, head)) = peer.selection else {
+                continue;
+            };
+            let fits = |point: Point| {
+                point.block < state.sheet.len()
+                    && state
+                        .sheet
+                        .block(point.block)
+                        .text
+                        .is_char_boundary(point.offset)
+            };
+            if !fits(anchor) || !fits(head) {
+                continue;
+            }
+            let color = color(&peer.color);
+            let caret = rect(
+                state.sheet.laid(head.block).caret(head.offset),
+                state.sheet.top(head.block),
+            );
+            carets.push(EditorPeer {
+                x: caret.x,
+                y: caret.y,
+                height: caret.height,
+                color,
+                name: SharedString::from(peer.name.as_str()),
+            });
+            let selection = Selection::new(anchor, head);
+            boxes.extend(
+                selection_boxes(&state.sheet, &selection)
+                    .into_iter()
+                    .map(|b| EditorPeerBox {
+                        x: b.x,
+                        y: b.y,
+                        width: b.width,
+                        height: b.height,
+                        color,
+                    }),
+            );
+        }
+        model.set_peers(list(carets));
+        model.set_peer_selection(list(boxes));
     }
 
     fn draw_selection(&self, reveal: bool) {
@@ -331,6 +495,12 @@ where
             model.set_reveal(state.reveal);
         }
     }
+}
+
+/// `#rrggbb` as a Slint colour.
+fn color(hex: &str) -> slint::Color {
+    let value = u32::from_str_radix(hex.trim_start_matches('#'), 16).unwrap_or(0x25_63eb);
+    slint::Color::from_rgb_u8((value >> 16) as u8, (value >> 8) as u8, value as u8)
 }
 
 fn list<T: Clone + 'static>(rows: Vec<T>) -> ModelRc<T> {

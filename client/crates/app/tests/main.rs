@@ -10,6 +10,7 @@ mod support;
 mod account;
 mod board;
 mod calendar;
+mod collab;
 mod detail;
 mod editor;
 mod gallery;

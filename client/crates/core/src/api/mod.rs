@@ -135,6 +135,14 @@ impl Api {
         url
     }
 
+    /// Address of a page's live editing channel (`/collab/{page}`).
+    pub(crate) fn collab_url(&self, page: uuid::Uuid) -> Url {
+        let mut url = self.url(&format!("/collab/{page}"), &[]);
+        let scheme = if url.scheme() == "https" { "wss" } else { "ws" };
+        let _ = url.set_scheme(scheme);
+        url
+    }
+
     pub(crate) fn user_agent(&self) -> &str {
         &self.user_agent
     }

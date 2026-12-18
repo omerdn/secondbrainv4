@@ -143,6 +143,12 @@ slint::spawn_local(async move {
 - Splitting a process page line keeps `blockId` and `date` on the original line only (TipTap would copy them), so a line is never tied to the same entry twice.
 - `vendor/yrs` is yrs 0.28.2 with an undo fix; see `vendor/README.md`.
 
+## Editing with others (`client_core::collab`, `client_editor::{collab, live}`)
+- `client_core::collab::CollabLink` is the page's `/collab/{id}` socket: bearer token, pings, reconnects with a growing wait (or at once on `retry`). 404/403 ends it as `AccessLost`, 401 as `SessionEnded`; frames are bytes, it knows nothing of Yjs.
+- `client_editor::collab::Collab` is y-sync and awareness without I/O, in the web editor's form: the awareness state is `{"user":{id,name,color},"cursor":{anchor,head}}` with y-prosemirror relative positions, the colour from `cursorColor`. Updates from the socket carry the `REMOTE` origin, so they are neither sent back nor undone here. A cursor is renewed every 15 s while the socket is open (Yjs forgets it after 30 s).
+- `client_editor::live::LivePage` joins the link, the protocol and `PageView`. The page can be changed only while it is in step with the server and the person has EDIT; a drop makes it read-only until the next sync, which sends what was typed before. `AccessLost` (from the socket or the live events, `access_lost`) closes the page (`V10`). The local selection keeps its letters through others' changes (`Anchored`).
+- Trying it: `cargo run -p client-app -- --editor <page-id>` against a local server, signed in on the device or with `ROUTUNE_TRIAL_TOKEN`; open the same page in the old web client.
+
 ## Device preferences (`client_core::preferences`)
 
 - The theme (`UX8`) and the selected tags per user (`E7`) are kept on the device in a plain JSON file; the server does not know them. A new preference is a new field in `Preferences`.

@@ -67,8 +67,11 @@ slint = { workspace = true, features = ["backend-android-activity-06", "unstable
 
 [dev-dependencies]
 client-testing = { workspace = true, features = ["ui"] }
+futures-util.workspace = true
 i-slint-backend-testing.workspace = true
 serde_json.workspace = true
 toml.workspace = true
 uuid.workspace = true
-tokio = { workspace = true, features = ["net", "rt-multi-thread", "time"] }
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt-multi-thread", "time"] }
+tokio-tungstenite.workspace = true
+yrs.workspace = true
