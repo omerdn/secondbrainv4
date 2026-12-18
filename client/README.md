@@ -136,6 +136,13 @@ slint::spawn_local(async move {
 - `view` fills `PageEditor` (`ui/slint/editor/page.slint`) with the blocks in sight and a screen's height around them; scrolling inside that range sends nothing new.
 - `cargo run -p client-app -- --editor` (debug builds) opens the page body alone on a made-up 10,000-word page.
 
+## Editing commands and undo (`client_editor::{commands, rules, keymap, editor}`)
+- `commands` are pure functions on the page tree, with TipTap's behaviour as the reference (Enter, Backspace, Delete, Tab in lists, quotes and code blocks; marks; block kinds). Each must leave a tree the web schema accepts: the web editor deletes nodes it cannot fit (y-prosemirror's `createChecked`). `fixtures::Session` checks this after every command in tests.
+- `rules` are the web editor's Markdown input rules (`# `, `- `, `1. `, `[ ] `, `> `, ```` ``` ````, `---`, `**bold**`…). Backspace right after a rule takes it back.
+- `editor` writes only the difference to the Yjs document (`sync`), in transactions with its own origin, so the yrs `UndoManager` undoes only this user's changes; typing within 500 ms is one step. In tests it also checks that the document reads back as the command's tree.
+- Splitting a process page line keeps `blockId` and `date` on the original line only (TipTap would copy them), so a line is never tied to the same entry twice.
+- `vendor/yrs` is yrs 0.28.2 with an undo fix; see `vendor/README.md`.
+
 ## Device preferences (`client_core::preferences`)
 
 - The theme (`UX8`) and the selected tags per user (`E7`) are kept on the device in a plain JSON file; the server does not know them. A new preference is a new field in `Preferences`.

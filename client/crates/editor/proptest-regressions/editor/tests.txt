@@ -1,0 +1,9 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc c4aa138a58c47cbab0f12da7d9b999d8721ec29ca6bfb869c95ca67a4681bdd7 # shrinks to steps = [(10, 10, 0, Outdent), (3, 20, 4, Insert("`")), (0, 20, 1, Mark(Bold)), (34, 8, 2, Task(1)), (38, 1, 6, Enter), (28, 9, 3, Delete { forward: false, to: None }), (17, 3, 11, Heading(2)), (15, 17, 7, Insert(" ")), (23, 34, 4, Quote), (38, 29, 7, Heading(2)), (7, 6, 0, Task(4)), (30, 34, 4, Enter), (27, 7, 10, Task(9)), (6, 26, 6, Quote), (4, 33, 9, Heading(3)), (29, 38, 10, Delete { forward: true, to: None }), (20, 23, 5, Paragraph), (29, 23, 10, List(BulletList)), (3, 18, 4, Quote), (22, 18, 11, Task(10)), (17, 35, 7, Quote), (36, 11, 3, Heading(1))]
+cc d6c0af166457b7852c28b400273c835438ea9c612f474543a4cbe8c1d25f4092 # shrinks to steps = [(26, 11, 3, Insert("#")), (16, 1, 0, Insert("*")), (35, 22, 10, Task(8)), (14, 15, 8, Quote), (38, 17, 1, Delete { forward: false, to: None }), (7, 24, 4, HardBreak), (26, 23, 1, Heading(3)), (31, 11, 9, Heading(1)), (19, 33, 6, Delete { forward: false, to: None }), (0, 37, 5, Outdent)]
+cc 9679f6284e06d815072fead6d38f4742577dc591f5775b2a22a1d193fdfddcac # shrinks to steps = [(39, 15, 10, Indent), (4, 3, 7, Insert("1")), (18, 31, 0, Delete { forward: true, to: None }), (31, 25, 5, Heading(3)), (22, 25, 7, Code), (37, 25, 11, Heading(2)), (33, 16, 0, Enter), (18, 36, 7, Heading(1))]

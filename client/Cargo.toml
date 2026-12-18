@@ -4,6 +4,7 @@
 resolver = "3"
 members = ["crates/app", "crates/core", "crates/editor", "crates/features/*", "crates/platform", "crates/testing", "crates/ui"]
 default-members = ["crates/app"]
+exclude = ["vendor"]
 
 [workspace.package]
 version = "0.3.0"
@@ -127,3 +128,8 @@ strip = true
 inherits = "release"
 lto = false
 codegen-units = 16
+
+# yrs 0.28.2 with one fix (vendor/README.md): undoing an insertion inside a redone block
+# deleted the text redone next to it.
+[patch.crates-io]
+yrs = { path = "vendor/yrs" }

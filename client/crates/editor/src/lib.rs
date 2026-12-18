@@ -2,9 +2,15 @@
 
 pub mod blocks;
 pub mod caret;
+pub mod commands;
 pub mod document;
+pub mod editor;
+pub mod keymap;
 pub mod layout;
+pub mod rules;
 pub mod sheet;
+mod sync;
+pub mod tree;
 pub mod view;
 
 #[cfg(test)]
