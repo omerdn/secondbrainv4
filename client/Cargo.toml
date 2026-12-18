@@ -46,6 +46,7 @@ feature-sharing = { path = "crates/features/sharing" }
 feature-tags = { path = "crates/features/tags" }
 feature-tasks = { path = "crates/features/tasks" }
 feature-routines = { path = "crates/features/routines" }
+feature-goals = { path = "crates/features/goals" }
 # Pinned: the generated code, the compiler and the runtime must be the same release. Renderers and
 # window backends are chosen per platform in `app`.
 slint = { version = "=1.19.1", default-features = false, features = ["std", "compat-1-2"] }

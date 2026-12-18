@@ -6,6 +6,7 @@ mod android;
 pub mod detail;
 #[cfg(debug_assertions)]
 pub mod gallery;
+pub mod goals;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 mod motion;
 pub mod navigation;
@@ -109,6 +110,15 @@ fn open(folders: Option<Folders>) -> Result<(), slint::PlatformError> {
     // One list of toasts for the window: a second would take the first one's place.
     let toasts = client_ui::toasts::Toasts::new(&window);
     let _routines = routines::start(
+        &window,
+        &navigator,
+        &signing,
+        &_detail,
+        filter.clone(),
+        toasts.clone(),
+        Arc::new(SystemClock),
+    );
+    let _goals = goals::start(
         &window,
         &navigator,
         &signing,

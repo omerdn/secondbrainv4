@@ -1856,6 +1856,7 @@
         "completed": "Completed",
         "ended": "Ended"
       },
+      "tabLabel": "{{name}}, {{count}} goals",
       "none": {
         "running": "No goal is running right now.",
         "completed": "You have not completed a goal yet.",

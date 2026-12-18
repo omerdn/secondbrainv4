@@ -41,6 +41,7 @@ pub(crate) struct Trial {
     _search: feature_search::SearchPanel<AppWindow>,
     _tasks: client_app::tasks::Tasks,
     _routines: client_app::routines::Routines,
+    _goals: client_app::goals::Goals,
     // Kept for the requests.
     _runtime: Runtime,
 }
@@ -175,6 +176,15 @@ pub(crate) fn start_with(platform: Platform, prepare: impl FnOnce(&Backend)) -> 
         toasts.clone(),
         Arc::new(client_testing::TestClock::at("2026-12-17T09:00:00+03:00")),
     );
+    let goals = client_app::goals::start(
+        &window,
+        &navigator,
+        &signing,
+        &detail,
+        filter.clone(),
+        toasts.clone(),
+        Arc::new(client_testing::TestClock::at("2026-12-17T09:00:00+03:00")),
+    );
     let tasks = client_app::tasks::start(
         &window,
         &navigator,
@@ -200,6 +210,7 @@ pub(crate) fn start_with(platform: Platform, prepare: impl FnOnce(&Backend)) -> 
         _search: search,
         _tasks: tasks,
         _routines: routines,
+        _goals: goals,
         _runtime: runtime,
     });
     trial.until(|trial| trial.page() == AccountPage::Login);

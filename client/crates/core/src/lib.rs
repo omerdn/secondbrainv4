@@ -10,6 +10,7 @@ pub mod clock;
 pub mod colors;
 pub mod connection;
 pub mod creation;
+pub mod goal;
 pub mod i18n;
 pub mod preferences;
 pub mod route;

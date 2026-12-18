@@ -1,0 +1,481 @@
+// A goal's own part of its detail (T8.5.5, PRD `D1`–`D7`, `D11`): its dates, which its owner and
+// assignees move from the pencil next to them (`D7`), the actual progress and the pace together
+// (`D4`), every linked object's part of it (`D6`), and marking it completed or opening it again by
+// hand (`D11`). `feature-goals` fills `GoalDetail` while a goal is open.
+
+import { Button, ButtonKind, ButtonSize, IconButton } from "../../components/button.slint";
+import { Card } from "../../components/card.slint";
+import { ProgressRing } from "../../components/charts.slint";
+import { DateField } from "../../components/date-field.slint";
+import { Dialog, NarrowDialog } from "../../components/layers.slint";
+import { AppText, TextStep, TextTone } from "../../components/text.slint";
+import { Icons } from "../../icons.slint";
+import { Texts } from "../../texts.slint";
+import { Day } from "../../values.slint";
+import { GoalPace } from "goals.slint";
+import { Theme } from "theme.slint";
+
+// One linked object's part of the goal (`D6`).
+export struct GoalShareRow {
+    // "Görev", "Rutin"…
+    kind: string,
+    title: string,
+    // A page: linked, but never counted (`D2`).
+    page: bool,
+    // Nothing to do in the range yet: left out.
+    not-started: bool,
+    actual: float,
+    expected: float,
+    // "Gerçekleşen %40 · beklenen %50".
+    actual-line: string,
+    // "2 / 5 · beklenen 2,5".
+    figures: string,
+    // "Hedefe katkısı: %13 (payı %33)".
+    contribution: string,
+}
+
+export global GoalDetail {
+    // A goal is open and read.
+    in property <bool> shown;
+    // Its owner or an assignee may change it.
+    in property <bool> editable;
+    // "01.12.2026 – 31.12.2026".
+    in property <string> dates;
+    // "14 gün kaldı".
+    in property <string> left;
+    in property <bool> completed;
+    // "16.12.2026 tarihinde tamamlandı".
+    in property <string> completed-on;
+    in property <bool> busy;
+    in property <string> problem;
+    // The progress was read, or could not be.
+    in property <bool> measured;
+    in property <bool> unmeasured;
+    in property <float> actual;
+    in property <float> expected;
+    // "%30".
+    in property <string> actual-value;
+    in property <string> actual-text;
+    in property <string> pace-text;
+    in property <GoalPace> pace;
+    // "Plandasın · Bugüne kadar beklenen: %40".
+    in property <string> pace-hint;
+    in property <[GoalShareRow]> shares;
+    // The window that moves the dates (`D7`).
+    in-out property <bool> dates-open;
+    in-out property <Day> start;
+    in-out property <Day> end;
+    in property <string> start-error;
+    in property <string> end-error;
+    in property <bool> dates-busy;
+    in property <string> dates-failed;
+
+    callback complete();
+    callback reopen();
+    callback edit-dates();
+    callback dates-edited(start: Day, end: Day);
+    callback save-dates();
+    callback retry();
+}
+
+component Heading inherits AppText {
+    step: TextStep.small;
+    font-weight: 600;
+}
+
+// A share as a bar; the mark shows where the plan expects it to be.
+component PlanBar {
+    in property <float> value;
+    in property <float> expected;
+    in property <string> label;
+    in property <string> value-text;
+
+    property <float> share: max(0, min(1, root.value));
+    property <float> mark: max(0, min(1, root.expected));
+
+    height: 8px;
+    min-width: 48px;
+    accessible-role: progress-indicator;
+    accessible-label: root.label;
+    accessible-value: root.value-text;
+    accessible-value-minimum: 0;
+    accessible-value-maximum: 1;
+
+    Rectangle {
+        border-radius: root.height / 2;
+        background: Theme.surface-2;
+    }
+
+    if root.share > 0: Rectangle {
+        x: 0;
+        width: max(root.height, root.width * root.share);
+        border-radius: root.height / 2;
+        background: Theme.type-hedef;
+    }
+
+    Rectangle {
+        x: min(root.width - self.width, root.width * root.mark);
+        width: 2px;
+        height: root.height + 6px;
+        y: -3px;
+        background: Theme.ink;
+    }
+}
+
+component ShareRow inherits VerticalLayout {
+    in property <GoalShareRow> share;
+
+    spacing: 4px;
+
+    Rectangle {
+        height: 1px;
+        background: Theme.divider;
+    }
+
+    Rectangle {
+        height: Theme.space-2;
+    }
+
+    AppText {
+        text: root.share.kind;
+        step: TextStep.meta;
+        tone: TextTone.muted;
+    }
+
+    AppText {
+        text: root.share.title;
+        font-weight: 600;
+        wrap: word-wrap;
+    }
+
+    if root.share.page: AppText {
+        text: Texts.t("goals.pageNote");
+        step: TextStep.meta;
+        tone: TextTone.muted;
+        wrap: word-wrap;
+    }
+
+    if !root.share.page && root.share.not-started: AppText {
+        text: Texts.t("goals.notStarted");
+        step: TextStep.meta;
+        tone: TextTone.muted;
+        wrap: word-wrap;
+    }
+
+    if !root.share.page && !root.share.not-started: VerticalLayout {
+        spacing: 4px;
+
+        PlanBar {
+            value: root.share.actual;
+            expected: root.share.expected;
+            label: root.share.title;
+            value-text: root.share.actual-line;
+        }
+
+        AppText {
+            text: root.share.actual-line;
+            step: TextStep.meta;
+            wrap: word-wrap;
+        }
+
+        AppText {
+            text: root.share.figures;
+            step: TextStep.meta;
+            tone: TextTone.muted;
+            wrap: word-wrap;
+        }
+
+        AppText {
+            text: root.share.contribution;
+            step: TextStep.meta;
+            tone: TextTone.muted;
+            wrap: word-wrap;
+        }
+    }
+}
+
+// Moving the dates (`D1`, `D7`). Inside the detail: a layer opened beside it would close it.
+component GoalDatesWindow {
+    width: 0px;
+    height: 0px;
+
+    dialog := Dialog {
+        title: Texts.t("goals.editDatesTitle");
+        narrow: NarrowDialog.sheet;
+        dialog-width: 480px;
+        cancel: Texts.t("shell.cancel");
+        action: Texts.t("goals.saveDates");
+        busy: GoalDetail.dates-busy;
+        confirmed => {
+            GoalDetail.save-dates();
+        }
+
+        VerticalLayout {
+            spacing: Theme.space-4;
+
+            HorizontalLayout {
+                spacing: Theme.space-3;
+
+                DateField {
+                    horizontal-stretch: 1;
+                    label: Texts.t("goals.fields.startDate");
+                    day <=> GoalDetail.start;
+                    error: GoalDetail.start-error;
+                    edited(day) => {
+                        GoalDetail.dates-edited(day, GoalDetail.end);
+                    }
+                }
+
+                DateField {
+                    horizontal-stretch: 1;
+                    label: Texts.t("goals.fields.endDate");
+                    day <=> GoalDetail.end;
+                    error: GoalDetail.end-error;
+                    edited(day) => {
+                        GoalDetail.dates-edited(GoalDetail.start, day);
+                    }
+                }
+            }
+
+            AppText {
+                text: Texts.t("goals.editDatesHint");
+                step: TextStep.meta;
+                tone: TextTone.muted;
+                wrap: word-wrap;
+            }
+
+            if GoalDetail.dates-failed != "": AppText {
+                text: GoalDetail.dates-failed;
+                tone: TextTone.danger;
+                wrap: word-wrap;
+                accessible-role: text;
+            }
+        }
+    }
+
+    property <bool> wanted: GoalDetail.dates-open;
+    changed wanted => {
+        if self.wanted {
+            dialog.show();
+        } else {
+            dialog.close();
+        }
+    }
+    property <bool> open: dialog.is-open;
+    changed open => {
+        if !self.open {
+            GoalDetail.dates-open = false;
+        }
+    }
+}
+
+export component GoalPart inherits VerticalLayout {
+    spacing: Theme.space-4;
+
+    Card {
+        VerticalLayout {
+            spacing: Theme.space-3;
+
+            HorizontalLayout {
+                spacing: Theme.space-2;
+
+                VerticalLayout {
+                    alignment: center;
+                    horizontal-stretch: 1;
+
+                    AppText {
+                        text: GoalDetail.dates;
+                        font-weight: 600;
+                        wrap: word-wrap;
+                    }
+
+                    AppText {
+                        text: GoalDetail.left;
+                        step: TextStep.meta;
+                        tone: TextTone.muted;
+                    }
+                }
+
+                if GoalDetail.editable: VerticalLayout {
+                    alignment: center;
+
+                    IconButton {
+                        icon: Icons.rename;
+                        label: Texts.t("goals.editDates");
+                        clicked => {
+                            GoalDetail.edit-dates();
+                        }
+                    }
+                }
+            }
+
+            if GoalDetail.completed: HorizontalLayout {
+                spacing: Theme.space-3;
+
+                AppText {
+                    text: GoalDetail.completed-on;
+                    tone: TextTone.primary;
+                    font-weight: 600;
+                    wrap: word-wrap;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+
+                if GoalDetail.editable: Button {
+                    text: Texts.t("goals.completion.reopen");
+                    kind: ButtonKind.secondary;
+                    size: ButtonSize.small;
+                    loading: GoalDetail.busy;
+                    disabled: GoalDetail.busy;
+                    clicked => {
+                        GoalDetail.reopen();
+                    }
+                }
+            }
+
+            if !GoalDetail.completed && GoalDetail.editable: HorizontalLayout {
+                alignment: start;
+
+                Button {
+                    text: Texts.t("goals.completion.complete");
+                    kind: ButtonKind.soft;
+                    size: ButtonSize.small;
+                    icon: Icons.confirm;
+                    loading: GoalDetail.busy;
+                    disabled: GoalDetail.busy;
+                    clicked => {
+                        GoalDetail.complete();
+                    }
+                }
+            }
+
+            if GoalDetail.problem != "": AppText {
+                text: GoalDetail.problem;
+                step: TextStep.small;
+                tone: TextTone.danger;
+                wrap: word-wrap;
+                accessible-role: text;
+            }
+        }
+    }
+
+    Card {
+        VerticalLayout {
+            spacing: Theme.space-4;
+
+            Heading {
+                text: Texts.t("goals.progress");
+            }
+
+            if !GoalDetail.measured && !GoalDetail.unmeasured: AppText {
+                text: Texts.t("common.loading");
+                tone: TextTone.muted;
+            }
+
+            if GoalDetail.unmeasured: HorizontalLayout {
+                alignment: start;
+                spacing: Theme.space-3;
+
+                AppText {
+                    text: Texts.t("goals.progressFailed");
+                    tone: TextTone.danger;
+                    vertical-alignment: center;
+                }
+
+                Button {
+                    text: Texts.t("items.detail.retry");
+                    kind: ButtonKind.secondary;
+                    size: ButtonSize.small;
+                    icon: Icons.retry;
+                    clicked => {
+                        GoalDetail.retry();
+                    }
+                }
+            }
+
+            if GoalDetail.measured: HorizontalLayout {
+                spacing: Theme.space-4;
+
+                VerticalLayout {
+                    alignment: start;
+
+                    ProgressRing {
+                        value: GoalDetail.actual;
+                        label: Texts.t("goals.progress");
+                        value-text: GoalDetail.actual-value;
+
+                        AppText {
+                            text: GoalDetail.actual-value;
+                            step: TextStep.small;
+                            font-weight: 700;
+                            accessible-role: none;
+                        }
+                    }
+                }
+
+                VerticalLayout {
+                    alignment: center;
+                    spacing: Theme.space-2;
+                    horizontal-stretch: 1;
+
+                    VerticalLayout {
+                        AppText {
+                            text: GoalDetail.actual-text;
+                            font-weight: 700;
+                            wrap: word-wrap;
+                        }
+
+                        AppText {
+                            text: Texts.t("goals.actualHint");
+                            step: TextStep.meta;
+                            tone: TextTone.muted;
+                        }
+                    }
+
+                    VerticalLayout {
+                        AppText {
+                            text: GoalDetail.pace-text;
+                            font-weight: 700;
+                            tone: GoalDetail.pace == GoalPace.behind ? TextTone.danger : GoalDetail.pace == GoalPace.ahead ? TextTone.primary : TextTone.normal;
+                            wrap: word-wrap;
+                        }
+
+                        AppText {
+                            text: GoalDetail.pace-hint;
+                            step: TextStep.meta;
+                            tone: TextTone.muted;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+            }
+
+            if GoalDetail.measured: PlanBar {
+                value: GoalDetail.actual;
+                expected: GoalDetail.expected;
+                label: Texts.t("goals.progress");
+                value-text: GoalDetail.actual-value;
+            }
+
+            if GoalDetail.measured: VerticalLayout {
+                spacing: Theme.space-3;
+
+                Heading {
+                    text: Texts.t("goals.breakdown");
+                }
+
+                if GoalDetail.shares.length == 0: AppText {
+                    text: Texts.t("goals.noBreakdown");
+                    tone: TextTone.muted;
+                    wrap: word-wrap;
+                }
+
+                for row in GoalDetail.shares: ShareRow {
+                    share: row;
+                }
+            }
+        }
+    }
+
+    GoalDatesWindow { }
+}

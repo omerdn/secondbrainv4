@@ -1856,6 +1856,7 @@
         "completed": "Tamamlanan",
         "ended": "Süresi dolan"
       },
+      "tabLabel": "{{name}}, {{count}} hedef",
       "none": {
         "running": "Şu an süren bir hedefin yok.",
         "completed": "Henüz tamamladığın bir hedef yok.",
