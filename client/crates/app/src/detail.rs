@@ -44,6 +44,8 @@ pub struct Shown {
     pub id: Uuid,
     pub kind: &'static str,
     pub editable: bool,
+    /// The user may move it to the trash: its owner (`V6`, `K4`).
+    pub deletable: bool,
 }
 
 #[derive(Default)]
@@ -243,6 +245,8 @@ impl DetailView {
             id: item.id,
             kind: kind_of(&item.kind),
             editable,
+            deletable: explanation.permissions.contains(&Permission::Delete)
+                && item.deleted_at.is_none(),
         };
         self.0.state.borrow_mut().item = Some(item);
         self.tell(Some(shown));

@@ -42,6 +42,7 @@ pub(crate) struct Trial {
     _tasks: client_app::tasks::Tasks,
     _routines: client_app::routines::Routines,
     _goals: client_app::goals::Goals,
+    _trackers: client_app::trackers::Trackers,
     // Kept for the requests.
     _runtime: Runtime,
 }
@@ -185,6 +186,8 @@ pub(crate) fn start_with(platform: Platform, prepare: impl FnOnce(&Backend)) -> 
         toasts.clone(),
         Arc::new(client_testing::TestClock::at("2026-12-17T09:00:00+03:00")),
     );
+    let trackers =
+        client_app::trackers::start(&window, &navigator, &signing, &detail, filter.clone());
     let tasks = client_app::tasks::start(
         &window,
         &navigator,
@@ -211,6 +214,7 @@ pub(crate) fn start_with(platform: Platform, prepare: impl FnOnce(&Backend)) -> 
         _tasks: tasks,
         _routines: routines,
         _goals: goals,
+        _trackers: trackers,
         _runtime: runtime,
     });
     trial.until(|trial| trial.page() == AccountPage::Login);

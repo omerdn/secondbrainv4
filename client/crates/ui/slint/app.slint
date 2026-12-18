@@ -24,10 +24,13 @@ import { RoutineCardRow, Routines, RoutinesScreen } from "features/routines/rout
 import { PeopleDayRow, RoutineDetail, RoutinePart } from "features/routines/routine-detail.slint";
 import { RoutineForm } from "features/routines/routine-form.slint";
 import { AmountRow, RoutineAmounts } from "features/routines/amounts.slint";
-import { ChartMark, HeatCell, HeatLevel, StripDay, StripState } from "components/charts.slint";
+import { Bar, ChartMark, HeatCell, HeatLevel, StripDay, StripState } from "components/charts.slint";
 import { GoalCardRow, GoalPace, Goals, GoalsScreen, GoalTab } from "features/goals/goals.slint";
 import { GoalCandidateRow, GoalDetail, GoalLinkRow, GoalPart, GoalShareRow, GoalWaiter } from "features/goals/goal-detail.slint";
 import { GoalPicked, NewGoal } from "features/goals/goal-form.slint";
+import { TrackerCardRow, TrackerPreset, Trackers, TrackersScreen } from "features/trackers/trackers.slint";
+import { NewTracker } from "features/trackers/tracker-form.slint";
+import { TrackerDetail, TrackerEntryRow, TrackerPart } from "features/trackers/tracker-detail.slint";
 
 export { Account, AccountNotice, AccountPage, AccountProblem, LegalText }
 export { LinkState, Status }
@@ -39,6 +42,7 @@ export { ActivityRow, LinkRow, MemberRow, PendingRow, ReasonRow, Sharing, Sharin
 export { Appearance, Board, BoardCardRow, BoardColumnRow, BoardMetrics, GoalWarned, Look, NewTask, TaskDetail, TaskStepRow, Navigation, Texts, Toasts, ToastRow, ToastTone }
 export { AmountRow, ChartMark, HeatCell, HeatLevel, PeopleDayRow, RoutineAmounts, RoutineCardRow, RoutineDetail, RoutineForm, Routines, StripDay, StripState }
 export { GoalCandidateRow, GoalCardRow, GoalDetail, GoalLinkRow, GoalPace, GoalPicked, Goals, GoalShareRow, GoalTab, GoalWaiter, NewGoal }
+export { Bar, NewTracker, TrackerCardRow, TrackerDetail, TrackerEntryRow, TrackerPreset, Trackers }
 export { Choice, Choices, Colors, Dates, Day, MaskedDay, Swatch, TimeOfDay, Times, TypedHour }
 
 // A screen that is not built yet.
@@ -178,7 +182,12 @@ export component AppWindow inherits Window {
                                 vertical-stretch: 1;
                             }
 
-                            if Navigation.screen != "tasks" && Navigation.screen != "tags" && Navigation.screen != "routines" && Navigation.screen != "goals": Coming {
+                            if Navigation.screen == "trackers": TrackersScreen {
+                                titled: root.wide;
+                                vertical-stretch: 1;
+                            }
+
+                            if Navigation.screen != "tasks" && Navigation.screen != "tags" && Navigation.screen != "routines" && Navigation.screen != "goals" && Navigation.screen != "trackers": Coming {
                                 titled: root.wide;
                                 vertical-stretch: 1;
                             }
@@ -360,6 +369,11 @@ export component AppWindow inherits Window {
 
         // A goal's dates, progress and the part of every linked object (T8.5.5).
         if Detail.kind == "goal" && !Detail.loading && !Detail.failed && GoalDetail.shown: GoalPart {
+            padding-top: Theme.space-5;
+        }
+
+        // A tracker's period, entries and history (T8.5.7).
+        if Detail.kind == "tracker" && !Detail.loading && !Detail.failed && TrackerDetail.shown: TrackerPart {
             padding-top: Theme.space-5;
         }
 

@@ -1,0 +1,338 @@
+// The Takipler screen (T8.5.7, PRD `K1`, `K2`, `K5`, `T5`): a card per tracker with its sentence,
+// this period's value against the target and, for a limit, what is left or how far it went over.
+// With none yet, the five presets invite the first one. `feature-trackers` fills `Trackers` and
+// answers it; every figure is the server's.
+
+import { Button, ButtonKind, ButtonSize } from "../../components/button.slint";
+import { CardButton } from "../../components/card.slint";
+import { ProgressBar } from "../../components/charts.slint";
+import { Pressable } from "../../components/pressable.slint";
+import { AppText, TextStep, TextTone } from "../../components/text.slint";
+import { Icon, Icons, IconShape } from "../../icons.slint";
+import { Texts } from "../../texts.slint";
+import { NewTracker, NewTrackerWindow } from "tracker-form.slint";
+import { Theme } from "theme.slint";
+
+// Each preset's icon and colours (`K5`), by its place in `Trackers.presets`.
+export global TrackerLook {
+    public pure function icon(preset: int) -> IconShape {
+        return preset == 1 ? Icons.wallet : preset == 2 ? Icons.plus-one : preset == 3 ? Icons.tracker : preset == 4 ? Icons.star : Icons.add;
+    }
+    public pure function tint(preset: int) -> color {
+        return preset == 1 ? Theme.type-rutin : preset == 2 ? Theme.primary : preset == 3 ? Theme.type-not : preset == 4 ? Theme.type-hedef : Theme.type-gorev;
+    }
+    public pure function soft(preset: int) -> color {
+        return preset == 1 ? Theme.type-rutin-soft : preset == 2 ? Theme.primary-soft : preset == 3 ? Theme.type-not-soft : preset == 4 ? Theme.type-hedef-soft : Theme.type-gorev-soft;
+    }
+}
+
+// A preset: "Biriktir" and what it is for.
+export struct TrackerPreset {
+    name: string,
+    hint: string,
+}
+
+export struct TrackerCardRow {
+    // Its place in `Trackers.rows`.
+    index: int,
+    title: string,
+    // The preset its settings are, or -1.
+    preset: int,
+    // "Her hafta en az 3 kez"; empty until the tracker is read.
+    sentence: string,
+    // The summary was read, or could not be.
+    measured: bool,
+    unmeasured: bool,
+    // "250 / 1.000 TL kullanıldı".
+    status: string,
+    // 0 to 1.
+    share: float,
+    // A limit that was passed (`K2`).
+    over: bool,
+    // "Kalan: 750 TL", "Sınır 50 TL aşıldı"; empty when it is not a limit.
+    note: string,
+}
+
+export global Trackers {
+    in property <[TrackerCardRow]> rows;
+    in property <[TrackerPreset]> presets;
+    // There are trackers at all, whatever the tag filter.
+    in property <bool> any;
+    in property <bool> loading;
+    in property <bool> failed;
+    callback open(index: int);
+    callback retry();
+}
+
+component PresetIcon inherits Rectangle {
+    in property <int> preset;
+    in property <length> size: 36px;
+
+    width: root.size;
+    height: root.size;
+    border-radius: root.size * 0.28;
+    background: TrackerLook.soft(root.preset);
+
+    Icon {
+        icon: TrackerLook.icon(root.preset);
+        size: root.size / 2;
+        color: TrackerLook.tint(root.preset);
+    }
+}
+
+component TrackerCard inherits CardButton {
+    in property <TrackerCardRow> card;
+    property <int> index: root.card.index;
+
+    label: root.card.title;
+    clicked => {
+        Trackers.open(root.index);
+    }
+
+    VerticalLayout {
+        spacing: Theme.space-4;
+
+        HorizontalLayout {
+            spacing: Theme.space-3;
+
+            VerticalLayout {
+                alignment: start;
+
+                PresetIcon {
+                    preset: root.card.preset;
+                    size: 44px;
+                }
+            }
+
+            VerticalLayout {
+                alignment: center;
+                spacing: 2px;
+                horizontal-stretch: 1;
+
+                AppText {
+                    text: root.card.title;
+                    step: TextStep.section;
+                    wrap: word-wrap;
+                    accessible-role: none;
+                }
+
+                if root.card.sentence != "": AppText {
+                    text: root.card.sentence;
+                    step: TextStep.small;
+                    tone: TextTone.muted;
+                    wrap: word-wrap;
+                    accessible-role: none;
+                }
+            }
+        }
+
+        if !root.card.measured: AppText {
+            text: root.card.unmeasured ? Texts.t("trackers.page.summaryFailed") : Texts.t("common.loading");
+            step: TextStep.meta;
+            tone: root.card.unmeasured ? TextTone.danger : TextTone.muted;
+            accessible-role: none;
+        }
+
+        if root.card.measured: Rectangle {
+            border-radius: Theme.radius-md;
+            background: Theme.bg;
+
+            VerticalLayout {
+                padding: 14px;
+                spacing: Theme.space-2;
+
+                AppText {
+                    text: root.card.status;
+                    font-weight: 600;
+                    wrap: word-wrap;
+                    accessible-role: none;
+                }
+
+                ProgressBar {
+                    value: root.card.share;
+                    label: root.card.title;
+                    value-text: root.card.status;
+                    thickness: 6px;
+                    tint: root.card.over ? Theme.danger : Theme.primary;
+                    track: Theme.border;
+                }
+
+                if root.card.note != "": AppText {
+                    text: root.card.note;
+                    step: TextStep.meta;
+                    tone: root.card.over ? TextTone.danger : TextTone.muted;
+                    wrap: word-wrap;
+                    accessible-role: none;
+                }
+            }
+        }
+    }
+}
+
+// "Ne takip etmek istersin?": the presets as tiles; one opens the form with it chosen (`K5`).
+component PresetPicker inherits Rectangle {
+    in property <bool> two;
+
+    border-radius: 20px;
+    border-width: 1px;
+    border-color: Theme.border;
+    background: Theme.surface;
+
+    VerticalLayout {
+        padding: Theme.space-5;
+        spacing: Theme.space-4;
+
+        VerticalLayout {
+            spacing: Theme.space-1;
+
+            AppText {
+                text: Texts.t("trackers.page.emptyTitle");
+                step: TextStep.section;
+                wrap: word-wrap;
+            }
+
+            AppText {
+                text: Texts.t("trackers.page.emptyHint");
+                tone: TextTone.muted;
+                wrap: word-wrap;
+            }
+        }
+
+        for preset[index] in Trackers.presets: Pressable {
+            label: preset.name + ": " + preset.hint;
+            accessible-role: button;
+            clicked => {
+                NewTracker.preset = index;
+                NewTracker.open = true;
+            }
+
+            Rectangle {
+                border-radius: 14px;
+                border-width: 1px;
+                border-color: Theme.border;
+
+                HorizontalLayout {
+                    padding: Theme.space-3;
+                    spacing: Theme.space-3;
+
+                    VerticalLayout {
+                        alignment: start;
+
+                        PresetIcon {
+                            preset: index;
+                        }
+                    }
+
+                    VerticalLayout {
+                        alignment: center;
+                        spacing: 2px;
+                        horizontal-stretch: 1;
+
+                        AppText {
+                            text: preset.name;
+                            font-weight: 700;
+                            accessible-role: none;
+                        }
+
+                        AppText {
+                            text: preset.hint;
+                            step: TextStep.small;
+                            tone: TextTone.muted;
+                            wrap: word-wrap;
+                            accessible-role: none;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component TrackersScreen inherits Rectangle {
+    // A narrow screen names it in its top row.
+    in property <bool> titled: true;
+
+    Flickable {
+        content-height: page.preferred-height;
+
+        page := VerticalLayout {
+            alignment: start;
+            spacing: Theme.space-4;
+
+            HorizontalLayout {
+                spacing: Theme.space-3;
+
+                VerticalLayout {
+                    alignment: start;
+                    horizontal-stretch: 1;
+
+                    if root.titled: AppText {
+                        text: Texts.t("nav.trackers");
+                        step: TextStep.page;
+                        accessible-role: none;
+                    }
+
+                    AppText {
+                        text: Texts.t("trackers.page.subtitle");
+                        step: TextStep.small;
+                        tone: TextTone.muted;
+                        wrap: word-wrap;
+                    }
+                }
+
+                VerticalLayout {
+                    alignment: start;
+
+                    Button {
+                        text: Texts.t("trackers.new");
+                        icon: Icons.add;
+                        clicked => {
+                            NewTracker.preset = -1;
+                            NewTracker.open = true;
+                        }
+                    }
+                }
+            }
+
+            if Trackers.loading && !Trackers.any: AppText {
+                text: Texts.t("common.loading");
+                tone: TextTone.muted;
+            }
+
+            if Trackers.failed && !Trackers.any: HorizontalLayout {
+                alignment: start;
+                spacing: Theme.space-3;
+
+                AppText {
+                    text: Texts.t("trackers.loadFailed");
+                    tone: TextTone.danger;
+                    vertical-alignment: center;
+                }
+
+                Button {
+                    text: Texts.t("items.detail.retry");
+                    kind: ButtonKind.secondary;
+                    size: ButtonSize.small;
+                    icon: Icons.retry;
+                    clicked => {
+                        Trackers.retry();
+                    }
+                }
+            }
+
+            if !Trackers.loading && !Trackers.failed && !Trackers.any: PresetPicker { }
+
+            if Trackers.any && Trackers.rows.length == 0: AppText {
+                text: Texts.t("tagFilter.noMatch");
+                tone: TextTone.muted;
+                wrap: word-wrap;
+            }
+
+            for row in Trackers.rows: TrackerCard {
+                card: row;
+            }
+        }
+    }
+
+    NewTrackerWindow { }
+}

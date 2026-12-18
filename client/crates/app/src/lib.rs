@@ -21,6 +21,7 @@ pub mod tasks;
 pub mod text_size;
 mod texts;
 mod theme;
+pub mod trackers;
 mod values;
 
 use std::sync::Arc;
@@ -127,6 +128,7 @@ fn open(folders: Option<Folders>) -> Result<(), slint::PlatformError> {
         toasts.clone(),
         Arc::new(SystemClock),
     );
+    let _trackers = trackers::start(&window, &navigator, &signing, &_detail, filter.clone());
     let _tasks = tasks::start(
         &window,
         &navigator,

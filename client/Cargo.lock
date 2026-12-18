@@ -859,6 +859,7 @@ dependencies = [
  "feature-sharing",
  "feature-tags",
  "feature-tasks",
+ "feature-trackers",
  "i-slint-backend-testing",
  "i-slint-core",
  "serde_json",
@@ -881,6 +882,7 @@ dependencies = [
  "log",
  "proptest",
  "reqwest",
+ "rust_decimal",
  "rustls",
  "rustls-platform-verifier",
  "serde",
@@ -1561,6 +1563,19 @@ dependencies = [
  "client-core",
  "client-ui",
  "serde_json",
+ "slint",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "feature-trackers"
+version = "0.3.0"
+dependencies = [
+ "chrono",
+ "client-core",
+ "client-ui",
+ "rust_decimal",
  "slint",
  "tracing",
  "uuid",
