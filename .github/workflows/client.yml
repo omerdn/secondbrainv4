@@ -57,8 +57,10 @@ jobs:
     needs: changes
     if: needs.changes.outputs.client == 'true'
     # macOS: a platform the client supports, unlike Linux. The tests build the application for it.
-    # Lint stays in this job: macOS runners are few, and a third macOS job waited for one (T8.2.17).
-    runs-on: macos-latest
+    # Both macOS jobs run on the owner's Mac (T8.2.18): GitHub's macOS machines queued for up to 15
+    # minutes and took about 20 more. A pull request from someone else's fork never runs there: it
+    # gets GitHub's machine, and an outside contributor's run waits for the owner's approval.
+    runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'macos-latest' || fromJSON('["self-hosted", "routune-mac"]') }}
     timeout-minutes: 30
     env:
       # Line numbers are enough for a panic; full debug information made every link slower.
@@ -67,6 +69,8 @@ jobs:
       - uses: actions/checkout@v7
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
+        # The owner's Mac keeps its own build folder between runs.
+        if: runner.environment == 'github-hosted'
         with:
           workspaces: client
           save-if: ${{ github.ref == 'refs/heads/main' }}
@@ -159,12 +163,14 @@ jobs:
   ios:
     needs: changes
     if: needs.changes.outputs.client == 'true'
-    runs-on: macos-latest
+    runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'macos-latest' || fromJSON('["self-hosted", "routune-mac"]') }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       - run: rustup toolchain install && rustup target add aarch64-apple-ios-sim
       - uses: Swatinem/rust-cache@v2
+        # The owner's Mac keeps its own build folder between runs.
+        if: runner.environment == 'github-hosted'
         with:
           workspaces: client
           save-if: ${{ github.ref == 'refs/heads/main' }}
