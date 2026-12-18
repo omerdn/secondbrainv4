@@ -1,5 +1,6 @@
-// The Çalışma oturumu screen (T8.5.9, PRD `W1`–`W5`, `W7`–`W9`, ADR-0015): one personal session
-// made of slices, the clock of the slice at hand, the log of slices and, beside them, the totals.
+// The Çalışma oturumu screen (T8.5.9, T8.5.10, PRD `W1`–`W10`, ADR-0015). It opens on the list of
+// open sessions and invitations (`W10`); a session, personal or shared with friends (`W6`), opens on
+// its own: slices, the clock of the slice at hand, the log of slices and, beside them, the totals.
 // `feature-sessions` fills `SessionPage` and answers it; every time is worked out there from the
 // server's timer.
 //
@@ -61,7 +62,48 @@ export struct SessionPastRow {
     open: bool,
 }
 
+// A session in the list (`W10`).
+export struct SessionOpenRow {
+    // "Kişisel oturum", "Katılımcılar: Sen, Ada".
+    title: string,
+    // "Pomodoro · Duraklatıldı".
+    line: string,
+    // What the open button says to a screen reader.
+    label: string,
+}
+
+// An invitation to a friend's shared session (`W6`).
+export struct SessionInviteRow {
+    // "Ada seni ortak oturuma çağırıyor."
+    text: string,
+    // "Ada kişisinin oturumuna katıl".
+    label: string,
+}
+
 export global SessionPage {
+    // The list of open sessions is shown (`W10`); otherwise one session.
+    in property <bool> listing: true;
+    in property <bool> list-loading;
+    in property <[SessionOpenRow]> opens;
+    // A personal session is open: no "start" button for it.
+    in property <bool> has-personal;
+    // The user has friends to share a session with.
+    in property <bool> can-share;
+    in property <bool> need-friends;
+    in property <[SessionInviteRow]> invites;
+
+    // The session shown is shared (`W6`).
+    in property <bool> shared;
+    // Someone closed it for everyone (`W10`).
+    in property <bool> gone;
+    // Leaving, not closing for everyone: someone else opened it.
+    in property <bool> leaves;
+    in property <[string]> people;
+    // Friends who are not in it yet.
+    in property <[SessionPickRow]> invitable;
+    // "Davet gönderildi."
+    in property <string> invite-note;
+
     in property <bool> loading;
     in property <bool> failed;
     // No session is open: the start card.
@@ -128,6 +170,12 @@ export global SessionPage {
     in-out property <bool> focus;
 
     callback tick();
+    callback open-row(index: int);
+    callback start-personal();
+    callback start-shared();
+    callback join(index: int);
+    callback back();
+    callback invite(index: int);
     callback open-session();
     callback start();
     callback pause();
@@ -441,6 +489,10 @@ component ClockCard inherits Card {
 
 // The slices, oldest first (`W4`).
 component LogCard inherits Card {
+    // `W6`: the one who opened a shared session closes it for everyone; the others leave.
+    property <string> close-text: !SessionPage.shared ? Texts.t("sessions.close")
+        : SessionPage.leaves ? Texts.t("sessions.shared.leave") : Texts.t("sessions.shared.closeForAll");
+
     VerticalLayout {
         spacing: Theme.space-2;
 
@@ -516,7 +568,7 @@ component LogCard inherits Card {
             spacing: Theme.space-2;
 
             if !SessionPage.closing: Button {
-                text: Texts.t("sessions.close");
+                text: root.close-text;
                 kind: ButtonKind.quiet;
                 size: ButtonSize.small;
                 icon: Icons.close;
@@ -526,7 +578,7 @@ component LogCard inherits Card {
             }
 
             if SessionPage.closing: Button {
-                text: Texts.t("sessions.close");
+                text: root.close-text;
                 kind: ButtonKind.danger;
                 size: ButtonSize.small;
                 loading: SessionPage.busy;
@@ -716,6 +768,228 @@ component PastCard inherits Card {
                 tone: TextTone.muted;
                 wrap: word-wrap;
                 accessible-role: none;
+            }
+        }
+    }
+}
+
+// The open sessions, personal and shared, and starting one (`W10`).
+component ListCard inherits Card {
+    VerticalLayout {
+        spacing: Theme.space-3;
+
+        Heading {
+            text: Texts.t("sessions.list.title");
+            step: TextStep.section;
+        }
+
+        if SessionPage.list-loading && SessionPage.opens.length == 0: AppText {
+            text: Texts.t("common.loading");
+            tone: TextTone.muted;
+        }
+
+        if !SessionPage.list-loading && SessionPage.opens.length == 0: AppText {
+            text: Texts.t("sessions.list.empty");
+            tone: TextTone.muted;
+            wrap: word-wrap;
+        }
+
+        for row[index] in SessionPage.opens: HorizontalLayout {
+            spacing: Theme.space-3;
+
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                accessible-role: text;
+                accessible-label: row.title + ": " + row.line;
+
+                AppText {
+                    text: row.title;
+                    font-weight: 600;
+                    wrap: word-wrap;
+                    accessible-role: none;
+                }
+
+                AppText {
+                    text: row.line;
+                    step: TextStep.meta;
+                    tone: TextTone.muted;
+                    accessible-role: none;
+                }
+            }
+
+            VerticalLayout {
+                alignment: center;
+
+                Button {
+                    text: Texts.t("sessions.shared.open");
+                    label: row.label;
+                    kind: ButtonKind.secondary;
+                    size: ButtonSize.small;
+                    clicked => {
+                        SessionPage.open-row(index);
+                    }
+                }
+            }
+        }
+
+        HorizontalLayout {
+            alignment: start;
+            spacing: Theme.space-2;
+
+            if !SessionPage.has-personal && !SessionPage.list-loading: Button {
+                text: Texts.t("sessions.list.startPersonal");
+                icon: Icons.start;
+                size: ButtonSize.small;
+                clicked => {
+                    SessionPage.start-personal();
+                }
+            }
+
+            Button {
+                text: Texts.t("sessions.shared.start");
+                icon: Icons.friends;
+                kind: ButtonKind.secondary;
+                size: ButtonSize.small;
+                enabled: SessionPage.can-share && !SessionPage.busy;
+                loading: SessionPage.busy;
+                clicked => {
+                    SessionPage.start-shared();
+                }
+            }
+        }
+
+        if SessionPage.need-friends: AppText {
+            text: Texts.t("sessions.shared.needFriends");
+            step: TextStep.meta;
+            tone: TextTone.muted;
+            wrap: word-wrap;
+        }
+
+        if SessionPage.problem != "": AppText {
+            text: SessionPage.problem;
+            tone: TextTone.danger;
+            wrap: word-wrap;
+            accessible-role: text;
+        }
+    }
+}
+
+// Invitations to friends' shared sessions (`W6`).
+component InvitesCard inherits Card {
+    VerticalLayout {
+        spacing: Theme.space-3;
+
+        Heading {
+            text: Texts.t("sessions.shared.title");
+            step: TextStep.section;
+        }
+
+        AppText {
+            text: Texts.t("sessions.shared.hint");
+            tone: TextTone.muted;
+            wrap: word-wrap;
+        }
+
+        for row[index] in SessionPage.invites: HorizontalLayout {
+            spacing: Theme.space-3;
+
+            AppText {
+                text: row.text;
+                horizontal-stretch: 1;
+                vertical-alignment: center;
+                wrap: word-wrap;
+            }
+
+            VerticalLayout {
+                alignment: center;
+
+                Button {
+                    text: Texts.t("sessions.shared.join");
+                    label: row.label;
+                    size: ButtonSize.small;
+                    enabled: !SessionPage.busy;
+                    clicked => {
+                        SessionPage.join(index);
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Who is in a shared session, and calling friends who are not (`W6`).
+component PeopleCard inherits Card {
+    VerticalLayout {
+        spacing: Theme.space-2;
+
+        Heading {
+            text: Texts.t("sessions.shared.participants");
+        }
+
+        for name in SessionPage.people: AppText {
+            text: name;
+        }
+
+        if SessionPage.invitable.length > 0: AppText {
+            text: Texts.t("sessions.shared.inviteHint");
+            step: TextStep.small;
+            tone: TextTone.muted;
+        }
+
+        for friend[index] in SessionPage.invitable: HorizontalLayout {
+            spacing: Theme.space-3;
+
+            AppText {
+                text: friend.title;
+                horizontal-stretch: 1;
+                vertical-alignment: center;
+                overflow: elide;
+                accessible-role: none;
+            }
+
+            Button {
+                text: Texts.t("sessions.shared.invite");
+                label: Texts.t("sessions.shared.invite") + ": " + friend.title;
+                kind: ButtonKind.secondary;
+                size: ButtonSize.small;
+                icon: Icons.person-add;
+                enabled: !SessionPage.busy;
+                clicked => {
+                    SessionPage.invite(index);
+                }
+            }
+        }
+
+        if SessionPage.invite-note != "": AppText {
+            text: SessionPage.invite-note;
+            step: TextStep.small;
+            tone: TextTone.primary;
+            accessible-role: text;
+        }
+    }
+}
+
+// Someone closed the shared session for everyone (`W10`).
+component GoneCard inherits Card {
+    VerticalLayout {
+        spacing: Theme.space-3;
+
+        AppText {
+            text: Texts.t("sessions.shared.gone");
+            step: TextStep.section;
+            font-weight: 700;
+        }
+
+        HorizontalLayout {
+            alignment: start;
+
+            Button {
+                text: Texts.t("sessions.shared.back");
+                icon: Icons.back;
+                clicked => {
+                    SessionPage.back();
+                }
             }
         }
     }
@@ -916,7 +1190,7 @@ export component SessionScreen inherits Rectangle {
                 }
             }
 
-            if SessionPage.loading && !SessionPage.none && SessionPage.log.length == 0 && SessionPage.state == 2 && !SessionPage.failed: AppText {
+            if !SessionPage.listing && SessionPage.loading && !SessionPage.none && SessionPage.log.length == 0 && SessionPage.state == 2 && !SessionPage.failed: AppText {
                 text: Texts.t("common.loading");
                 tone: TextTone.muted;
             }
@@ -950,11 +1224,33 @@ export component SessionScreen inherits Rectangle {
                     spacing: Theme.space-4;
                     horizontal-stretch: 1;
 
-                    if SessionPage.none && !SessionPage.failed: StartCard { }
+                    if SessionPage.listing: ListCard { }
 
-                    if !SessionPage.none && !SessionPage.failed && !SessionPage.loading: ClockCard { }
+                    if SessionPage.listing && SessionPage.invites.length > 0: InvitesCard { }
 
-                    if !SessionPage.none && !SessionPage.failed && !SessionPage.loading: LogCard { }
+                    if !SessionPage.listing && !SessionPage.gone: HorizontalLayout {
+                        alignment: start;
+
+                        Button {
+                            text: Texts.t("sessions.shared.back");
+                            kind: ButtonKind.quiet;
+                            size: ButtonSize.small;
+                            icon: Icons.back;
+                            clicked => {
+                                SessionPage.back();
+                            }
+                        }
+                    }
+
+                    if !SessionPage.listing && SessionPage.gone: GoneCard { }
+
+                    if !SessionPage.listing && !SessionPage.gone && SessionPage.none && !SessionPage.failed: StartCard { }
+
+                    if !SessionPage.listing && !SessionPage.gone && !SessionPage.none && !SessionPage.failed && !SessionPage.loading: ClockCard { }
+
+                    if !SessionPage.listing && !SessionPage.gone && SessionPage.shared && !SessionPage.failed && !SessionPage.loading: PeopleCard { }
+
+                    if !SessionPage.listing && !SessionPage.gone && !SessionPage.none && !SessionPage.failed && !SessionPage.loading: LogCard { }
 
                     if !root.beside: HorizontalLayout {
                         alignment: start;

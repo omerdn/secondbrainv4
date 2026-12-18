@@ -93,8 +93,8 @@ pub mod calendar {
 
 pub mod sessions {
     pub use crate::generated::{
-        Bar, Choice, SessionItemRow, SessionLogRow, SessionPage, SessionPastRow, SessionPickRow,
-        SessionPresetRow, TabItem,
+        Bar, Choice, SessionInviteRow, SessionItemRow, SessionLogRow, SessionOpenRow, SessionPage,
+        SessionPastRow, SessionPickRow, SessionPresetRow, TabItem,
     };
 }
 

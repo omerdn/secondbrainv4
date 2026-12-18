@@ -1330,6 +1330,7 @@ fn session_window(focus: bool) -> client_ui::shell::AppWindow {
     ui::start();
     let window = client_app::window(Locale::default()).unwrap();
     let page = window.global::<SessionPage<'_>>();
+    page.set_listing(false);
     page.set_none(false);
     page.set_state(0);
     page.set_clock("13:42".into());
@@ -1449,4 +1450,42 @@ fn the_session_looks_as_agreed() {
 fn focus_mode_looks_as_agreed() {
     let window = session_window(true);
     ui::assert_screenshots(&window, env!("CARGO_MANIFEST_DIR"), "session-focus");
+}
+
+/// `W10`: the open sessions, personal and shared, and an invitation.
+#[test]
+fn the_session_list_looks_as_agreed() {
+    use client_ui::sessions::{SessionInviteRow, SessionOpenRow, SessionPage};
+    use client_ui::shell::Navigation;
+    use slint::{ComponentHandle, ModelRc, VecModel};
+
+    ui::start();
+    let window = client_app::window(Locale::default()).unwrap();
+    let page = window.global::<SessionPage<'_>>();
+    page.set_listing(true);
+    page.set_has_personal(true);
+    page.set_can_share(true);
+    page.set_opens(ModelRc::new(VecModel::from(vec![
+        SessionOpenRow {
+            title: "Kişisel oturum".into(),
+            line: "Pomodoro · Duraklatıldı".into(),
+            label: "Kişisel oturumu aç".into(),
+        },
+        SessionOpenRow {
+            title: "Katılımcılar: Ada, Sen".into(),
+            line: "Kronometre".into(),
+            label: "Ada, Sen ile oturumu aç".into(),
+        },
+    ])));
+    page.set_invites(ModelRc::new(VecModel::from(vec![SessionInviteRow {
+        text: "Can seni ortak oturuma çağırıyor.".into(),
+        label: "Can kişisinin oturumuna katıl".into(),
+    }])));
+    page.set_work_total("2 sa 5 dk".into());
+    page.set_break_total("20 dk".into());
+    page.set_bars_label("Son 7 gün".into());
+    window
+        .global::<Navigation<'_>>()
+        .set_screen("session".into());
+    ui::assert_screenshots(&window, env!("CARGO_MANIFEST_DIR"), "session-list");
 }

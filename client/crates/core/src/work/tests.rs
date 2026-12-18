@@ -1,5 +1,6 @@
 use chrono::{DateTime, NaiveDate, Utc};
 use contracts::sessions::{Segment, SegmentPause};
+use contracts::social::Friend;
 use proptest::prelude::*;
 
 use super::*;
@@ -270,4 +271,56 @@ proptest! {
         let elapsed = elapsed_ms(&running, start + TimeDelta::milliseconds(a));
         prop_assert_eq!(early.ms - early.over_ms, planned - elapsed);
     }
+}
+
+fn shared_session(created_by: Uuid, participants: Vec<Uuid>) -> WorkSession {
+    WorkSession {
+        id: Uuid::from_u128(9),
+        open: true,
+        shared: true,
+        created_by,
+        participants,
+        timer: timer(State::Stopped, None, 0, None),
+        pomodoro: PomodoroConfig::default(),
+        segments: Vec::new(),
+        created_at: at("2026-12-18T08:00:00Z"),
+        closed_at: None,
+        server_time: at("2026-12-18T08:00:00Z"),
+    }
+}
+
+fn friend(id: u128, name: &str) -> Friend {
+    Friend {
+        user_id: Uuid::from_u128(id),
+        display_name: name.to_owned(),
+        since: at("2026-12-01T08:00:00Z"),
+    }
+}
+
+#[test]
+fn w6_only_whoever_opened_a_shared_session_closes_it_for_everyone() {
+    let (me, ada) = (Uuid::from_u128(1), Uuid::from_u128(2));
+    assert!(!leaves(&shared_session(me, vec![me, ada]), me));
+    assert!(leaves(&shared_session(ada, vec![ada, me]), me));
+    let mut personal = shared_session(me, vec![me]);
+    personal.shared = false;
+    assert!(!leaves(&personal, me));
+}
+
+#[test]
+fn w6_participants_are_named_and_friends_outside_can_be_called() {
+    let me = Uuid::from_u128(1);
+    let friends = [friend(2, "Ada"), friend(3, "Can")];
+    let session = shared_session(me, vec![me, Uuid::from_u128(2), Uuid::from_u128(7)]);
+    let names: Vec<&str> = session
+        .participants
+        .iter()
+        .map(|id| participant(*id, Some(me), &friends, "Sen", "Katılımcı"))
+        .collect();
+    assert_eq!(names, ["Sen", "Ada", "Katılımcı"]);
+    let outside: Vec<&str> = invitable(&friends, &session)
+        .iter()
+        .map(|friend| friend.display_name.as_str())
+        .collect();
+    assert_eq!(outside, ["Can"]);
 }

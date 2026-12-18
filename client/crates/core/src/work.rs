@@ -1,5 +1,5 @@
-//! Work Session (PRD `W1`–`W5`, `W7`–`W9`, ADR-0015, T8.5.9): the queries and commands of a
-//! personal session, and the arithmetic that turns the server's timer into what the clock shows.
+//! Work Session (PRD `W1`–`W10`, ADR-0015, T8.5.9, T8.5.10): the queries and commands of personal
+//! and shared sessions, and the arithmetic that turns the server's timer into what the clock shows.
 //!
 //! The server owns the timer (ARCHITECTURE §11). The client keeps only its offset from the
 //! server's clock and works out `planned − (accumulated + (now_server − started_at))` whenever it
@@ -17,9 +17,11 @@ use crate::contracts::error::ErrorCode;
 use crate::contracts::items::{Item, ItemFilter};
 use crate::contracts::page::Page;
 use crate::contracts::sessions::{
-    Command, DayStats, ItemScope, ItemStatsList, Mode, OnEnd, OpenRequest, PomodoroConfig, Segment,
-    SessionStats, SessionSummary, State, TimerView, UpdateRequest, WorkSession,
+    Command, DayStats, InviteRequest, ItemScope, ItemStatsList, JoinRequest, Mode, OnEnd,
+    OpenRequest, PomodoroConfig, Segment, SessionInvitation, SessionStats, SessionSummary, State,
+    TimerView, UpdateRequest, WorkSession,
 };
+use crate::contracts::social::Friend;
 use crate::state::{Mutation, Query, Topic};
 
 /// The kinds a slice can go to (`W3`).
@@ -79,6 +81,26 @@ pub fn items() -> Query<Page<Item>> {
         .about(Topic::Items)
 }
 
+/// One session the user is in, personal or shared; a 404 once they are no longer in it.
+pub fn session(id: Uuid) -> Query<WorkSession> {
+    Query::new(format!("/sessions/{id}")).about(Topic::Sessions)
+}
+
+/// The open shared sessions the user is in, newest first (`W6`, `W10`).
+pub fn shared() -> Query<Vec<WorkSession>> {
+    Query::new("/sessions/shared").about(Topic::Sessions)
+}
+
+/// Invitations to friends' open shared sessions (`W6`, `W10`).
+pub fn invitations() -> Query<Vec<SessionInvitation>> {
+    Query::new("/sessions/invitations").about(Topic::Sessions)
+}
+
+/// Who can be called to a shared session, and the names of those in one (`W6`, `V1`).
+pub fn friends() -> Query<Vec<Friend>> {
+    Query::new("/friends")
+}
+
 /// Opens the session, or answers the one already open (`W1`).
 pub fn open(pomodoro: PomodoroConfig) -> Mutation {
     Mutation::new(Change::post("/sessions").json(&OpenRequest {
@@ -97,6 +119,66 @@ pub fn command(session: Uuid, command: Command) -> Mutation {
 pub fn settings(session: Uuid, pomodoro: PomodoroConfig) -> Mutation {
     Mutation::new(Change::patch(format!("/sessions/{session}")).json(&UpdateRequest { pomodoro }))
         .affects([Topic::Sessions])
+}
+
+/// Opens a shared session with the user in it (`W6`), with the server's lengths.
+pub fn open_shared() -> Mutation {
+    Mutation::new(Change::post("/sessions/shared").json(&OpenRequest { pomodoro: None }))
+        .affects([Topic::Sessions])
+}
+
+/// Calls a friend to a shared session (`W6`).
+pub fn invite(session: Uuid, friend: Uuid) -> Mutation {
+    Mutation::new(
+        Change::post(format!("/sessions/{session}/invitations"))
+            .json(&InviteRequest { user_id: friend }),
+    )
+    .affects([Topic::Sessions])
+}
+
+/// Joins a shared session one was called to, without an item yet (`W3`, `W6`).
+pub fn join(session: Uuid) -> Mutation {
+    Mutation::new(
+        Change::post(format!("/sessions/{session}/join")).json(&JoinRequest { item_id: None }),
+    )
+    .affects([Topic::Sessions])
+}
+
+/// Leaves a shared session; the others keep it (`W6`).
+pub fn leave(session: Uuid) -> Mutation {
+    Mutation::new(Change::post(format!("/sessions/{session}/leave"))).affects([Topic::Sessions])
+}
+
+/// Whether `me` leaves `session` rather than closing it: a shared session is closed for everyone
+/// only by whoever opened it (`W6`).
+pub fn leaves(session: &WorkSession, me: Uuid) -> bool {
+    session.shared && session.created_by != me
+}
+
+/// The name of a participant: "Sen", a friend's name, or "Katılımcı" for someone the user does
+/// not know (`W6`).
+pub fn participant<'a>(
+    id: Uuid,
+    me: Option<Uuid>,
+    friends: &'a [Friend],
+    you: &'a str,
+    someone: &'a str,
+) -> &'a str {
+    if Some(id) == me {
+        return you;
+    }
+    friends
+        .iter()
+        .find(|friend| friend.user_id == id)
+        .map_or(someone, |friend| friend.display_name.as_str())
+}
+
+/// Friends who are not in `session` yet, in the order of the list (`W6`).
+pub fn invitable<'a>(friends: &'a [Friend], session: &WorkSession) -> Vec<&'a Friend> {
+    friends
+        .iter()
+        .filter(|friend| !session.participants.contains(&friend.user_id))
+        .collect()
 }
 
 /// Closes the session (`W1`).

@@ -33,7 +33,7 @@ pub fn start(
         },
     );
     let following = panel.clone();
-    signing.when_entered(move |_| following.follow());
+    signing.when_entered(move |user| following.follow(user.id.into()));
     let mut notices = signing.connection.notices();
     // The notices come from the runtime; they are handled on the interface thread.
     let (sender, mut receiver) = tokio::sync::mpsc::unbounded_channel();
