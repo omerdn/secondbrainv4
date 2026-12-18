@@ -39,6 +39,8 @@ pub struct Surroundings {
     pub open: Rc<dyn Fn(&Item)>,
     /// Does what a command says.
     pub run: Rc<dyn Fn(Command)>,
+    /// N: quick add on Bugün, "Yeni görev" on Görevler (`H7`); `true` when the screen has one.
+    pub new: Rc<dyn Fn() -> bool>,
     /// Whether the evening look is on, for the theme command's text.
     pub evening: Rc<dyn Fn() -> bool>,
     /// The tags the user sees, as the strip shows them (`E2`, `E3`).
@@ -152,6 +154,7 @@ where
                 (self.inner.around.run)(Command::Session);
                 true
             }
+            Some(Shortcut::New) => (self.inner.around.new)(),
             // The rest belong to screens that come with their modules (E8.5).
             _ => false,
         }

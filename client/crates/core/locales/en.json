@@ -1570,7 +1570,10 @@
     "thresholdLabel": "Days",
     "thresholdInvalid": "Enter a whole number between 1 and 365.",
     "save": "Save",
-    "saveFailed": "Could not save. Try again."
+    "saveFailed": "Could not save. Try again.",
+    "retry": "Try again",
+    "cancel": "Cancel",
+    "sessionGo": "Go to session"
   },
   "sessions": {
     "form": {

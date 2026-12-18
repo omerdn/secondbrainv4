@@ -39,6 +39,10 @@ fn text_grows_with_the_system_and_when_it_changes() {
     text_size::follow(&window, Some(14.0));
     let appearance = window.global::<Appearance<'_>>();
     assert_eq!(appearance.get_text_scale(), 1.0);
+    // A screen still to come.
+    window
+        .global::<client_ui::shell::Navigation<'_>>()
+        .set_screen("notebooks".into());
     window.show().unwrap();
     let title = ui::element(&window, "Bu bölüm sonraki sürümlerde gelecek.");
     let usual = title.size().height;

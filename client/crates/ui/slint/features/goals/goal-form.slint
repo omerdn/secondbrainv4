@@ -211,6 +211,9 @@ component PickedPart inherits VerticalLayout {
 
 // The window. It opens when `NewGoal.open` is set.
 export component NewGoalWindow {
+    // False while the screen it is on is going away: another screen's copy answers then.
+    in property <bool> active: true;
+
     width: 0px;
     height: 0px;
 
@@ -252,7 +255,7 @@ export component NewGoalWindow {
         NewGoal.moved(self.at);
     }
 
-    property <bool> wanted: NewGoal.open;
+    property <bool> wanted: NewGoal.open && root.active;
     changed wanted => {
         if self.wanted {
             NewGoal.begin();

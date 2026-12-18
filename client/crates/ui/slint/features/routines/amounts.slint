@@ -33,6 +33,8 @@ export global RoutineAmounts {
 export component AmountsWindow {
     // Where this one is: on the Rutinler screen or in the detail panel.
     in property <bool> in-detail;
+    // False while the screen it is on is going away: another screen's copy answers then.
+    in property <bool> active: true;
 
     width: 0px;
     height: 0px;
@@ -75,7 +77,7 @@ export component AmountsWindow {
         }
     }
 
-    property <bool> wanted: RoutineAmounts.open && RoutineAmounts.in-detail == root.in-detail;
+    property <bool> wanted: RoutineAmounts.open && RoutineAmounts.in-detail == root.in-detail && root.active;
     changed wanted => {
         if self.wanted {
             dialog.show();

@@ -1489,3 +1489,92 @@ fn the_session_list_looks_as_agreed() {
         .set_screen("session".into());
     ui::assert_screenshots(&window, env!("CARGO_MANIFEST_DIR"), "session-list");
 }
+
+/// `H1`–`H7`: the day with routines, a late task, what comes next and an open session.
+#[test]
+fn today_looks_as_agreed() {
+    use client_ui::shell::Navigation;
+    use client_ui::today::{TodayPage, TodayRoutineRow, TodayRow};
+    use slint::{ComponentHandle, ModelRc, VecModel};
+
+    let row = |index: i32, title: &str, kind: &str, line: &str, late: bool, share: f32| TodayRow {
+        index,
+        title: title.into(),
+        kind: kind.into(),
+        line: line.into(),
+        late,
+        share,
+    };
+    let rows = |rows: Vec<TodayRow>| ModelRc::new(VecModel::from(rows));
+    ui::start();
+    let window = client_app::window(Locale::default()).unwrap();
+    let page = window.global::<TodayPage<'_>>();
+    page.set_known(true);
+    page.set_date_line("17 Aralık Perşembe".into());
+    page.set_greeting("Günaydın, ada".into());
+    page.set_summary(
+        "Bugün seni 1 rutin ve 1 geciken görev bekliyor. Küçük bir adımla başla.".into(),
+    );
+    page.set_progress(1.0 / 3.0);
+    page.set_progress_label("Bugünün ilerlemesi: 3 işten 1 tamamlandı".into());
+    page.set_progress_hint("Güzel gidiyorsun.".into());
+    page.set_routines(ModelRc::new(VecModel::from(vec![
+        TodayRoutineRow {
+            index: 0,
+            title: "Yürüyüş".into(),
+            line: "1 / 1 · tamam".into(),
+            done: 1,
+            target: 1,
+            complete: true,
+            ..TodayRoutineRow::default()
+        },
+        TodayRoutineRow {
+            index: 1,
+            title: "Okuma".into(),
+            line: "0 / 2 bugün".into(),
+            done: 0,
+            target: 2,
+            ..TodayRoutineRow::default()
+        },
+    ])));
+    page.set_routines_count("1 / 2 tamamlandı".into());
+    page.set_overdue(rows(vec![row(
+        0,
+        "Rapor",
+        "task",
+        "Dün bitecekti · 1/3 alt adım",
+        true,
+        -1.0,
+    )]));
+    page.set_overdue_count("Dünden kaldı".into());
+    page.set_upcoming(rows(vec![row(
+        1,
+        "Sunum",
+        "task",
+        "2 gün sonra bitecek · 0/2 alt adım",
+        false,
+        -1.0,
+    )]));
+    page.set_goals(rows(vec![row(
+        2,
+        "Yıl hedefi",
+        "goal",
+        "Gerçekleşen %40 · tempo %80",
+        false,
+        0.4,
+    )]));
+    page.set_resume(rows(vec![row(
+        3,
+        "Notlar",
+        "task",
+        "Taslak bitti",
+        false,
+        -1.0,
+    )]));
+    page.set_forgotten(rows(vec![row(4, "Su", "tracker", "Takip", false, -1.0)]));
+    page.set_forgotten_heading("7 gündür dokunulmayanlar".into());
+    page.set_has_session(true);
+    page.set_session_line("Pomodoro · Duraklatıldı".into());
+    window.global::<Navigation<'_>>().set_screen("today".into());
+    ui::assert_screenshots(&window, env!("CARGO_MANIFEST_DIR"), "today");
+}
