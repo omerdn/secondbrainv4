@@ -22,9 +22,9 @@ Domains: `app.routune.dev` (web) and `api.routune.dev` (API and `/ws`). They are
 
 `.github/workflows/deploy.yml` does this on every push to `main` that changes the server, `infra/`, the frozen web (`apps/`, `packages/`, `design/`, pnpm files) or the workflow itself; a push touching only the new client, documents or spikes deploys nothing (T8.2.19). `workflow_dispatch` deploys `main` by hand:
 
-1. Builds both images in GitHub Actions. No registry is used.
-2. Copies the images and the `infra/edge`, `infra/production` files over SSH to the `deploy` user.
-3. Runs `/opt/routune/deploy.sh <commit>`. The script loads the images and tags them `current`, starts the edge and the application, writes the site file and reloads Caddy, checks `/health` and deletes images other than the last 3 versions.
+1. Copies the `infra/edge`, `infra/production` files and the old mobile app's OTA bundles over SSH to the `deploy` user. No image is uploaded and no registry is used (ADR-0037).
+2. Runs `/opt/routune/build.sh <commit>`. The script fetches that commit of the public repository into `/opt/routune/src` and builds `routune-server:<commit>` and `routune-web:<commit>` with Docker there. An image whose inputs did not change since the commit its `current` image was built from (label `routune.commit`) is tagged again instead of rebuilt. The build cache is capped at 15 GB (`CACHE_LIMIT`) and the Rust build runs 2 compiler jobs (`BUILD_JOBS`), since the host has no swap and the services keep running.
+3. `build.sh` then runs `deploy.sh <commit>`. The script tags the images `current`, starts the edge and the application, writes the site file and reloads Caddy, checks `/health` and deletes images other than the last 3 versions.
 4. Checks `https://api.routune.dev/health` from outside.
 
 GitHub secrets the workflow needs: `DEPLOY_HOST`, `DEPLOY_SSH_KEY` (the `deploy` user's private key), `DEPLOY_KNOWN_HOSTS`. To run it by hand: Actions → Deploy → Run workflow.

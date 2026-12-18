@@ -527,7 +527,7 @@ Coverage expectation: branch coverage ≥ 90% in the `access`, `tracking`, `recu
 
 ## 17. Environments and distribution
 - **local:** Postgres with `docker compose up`, the server with `cargo run`. The new client is a desktop app run directly on the machine; its commands are in `client/README.md`. The old web client can be opened with `pnpm dev` if needed.
-- **production (ADR-0021):** a single environment, a single VDS in Turkey (`routune.dev`). A shared edge Caddy (`infra/edge`) provides TLS and routes the sites. The application is the Compose under `infra/production`: `server`, `web` (the old static client, until T8.9.6), `postgres`. Every merge to `main` is deployed automatically with GitHub Actions. A daily `pg_dump` and the WAL archive go to S3-compatible storage (T0.7.3).
+- **production (ADR-0021):** a single environment, a single VDS in Turkey (`routune.dev`). A shared edge Caddy (`infra/edge`) provides TLS and routes the sites. The application is the Compose under `infra/production`: `server`, `web` (the old static client, until T8.9.6), `postgres`. Every merge to `main` that changes the server, `infra/` or the old web is deployed automatically: GitHub Actions copies the small files and the server builds the images itself (ADR-0037). A daily `pg_dump` and the WAL archive go to S3-compatible storage (T0.7.3).
 - **CI (GitHub Actions):**
   - Server: `fmt`, `clippy -D warnings`, `test`.
   - Until the old client is removed: `lint`, `typecheck`, `test` and a check that `api-types` is current.
