@@ -49,6 +49,7 @@ feature-tags = { path = "crates/features/tags" }
 feature-tasks = { path = "crates/features/tasks" }
 feature-routines = { path = "crates/features/routines" }
 feature-goals = { path = "crates/features/goals" }
+feature-calendar = { path = "crates/features/calendar" }
 feature-trackers = { path = "crates/features/trackers" }
 # Pinned: the generated code, the compiler and the runtime must be the same release. Renderers and
 # window backends are chosen per platform in `app`.
@@ -81,6 +82,8 @@ objc2-foundation = { version = "0.3.2", default-features = false, features = ["b
 objc2-ui-kit = { version = "0.3.2", default-features = false, features = ["UIAccessibility", "UIApplication", "UIResponder", "std"] }
 windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis", "Win32_Networking_WinSock", "Win32_System_Power", "Win32_UI_WindowsAndMessaging"] }
 chrono = { version = "0.4.45", default-features = false, features = ["clock", "serde", "std"] }
+# Only in tests: real time zones with summer time, the same release as the server (`C1`).
+chrono-tz = "0.10.4"
 fastrand = "2.5.0"
 futures-util = { version = "0.3.34", default-features = false, features = ["sink", "std"] }
 # Not called: the feature removes the trace output of libraries that use `log`, because tungstenite

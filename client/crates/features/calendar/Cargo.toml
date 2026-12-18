@@ -1,0 +1,19 @@
+[package]
+name = "feature-calendar"
+description = "The calendar screen: day, week and month views."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+chrono.workspace = true
+client-core.workspace = true
+client-ui.workspace = true
+slint.workspace = true
+tracing.workspace = true
+uuid.workspace = true
