@@ -299,10 +299,8 @@ fn d11_a_goal_is_completed_by_hand_and_opened_again() {
         trial.backend.asked(&format!("PUT /goals/{RUN}/completion")),
         1
     );
-    assert_eq!(
-        part(&trial).get_completed_on(),
-        "16.12.2026 tarihinde tamamlandı"
-    );
+    // Until the server answers, the date is the moment it was pressed: wait for the server's.
+    trial.until(|trial| part(trial).get_completed_on() == "16.12.2026 tarihinde tamamlandı");
     assert!(trial.says("Kitap okumak tamamlandı"));
     // Opening it again.
     serve_run(&trial);
