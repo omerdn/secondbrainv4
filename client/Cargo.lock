@@ -867,6 +867,7 @@ version = "0.3.0"
 dependencies = [
  "chrono",
  "client-core",
+ "client-editor",
  "client-platform",
  "client-testing",
  "client-ui",
@@ -923,7 +924,11 @@ dependencies = [
 name = "client-editor"
 version = "0.3.0"
 dependencies = [
+ "client-ui",
+ "parley",
  "proptest",
+ "slint",
+ "unicode-segmentation",
  "yrs",
 ]
 

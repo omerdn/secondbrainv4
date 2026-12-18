@@ -36,7 +36,8 @@ pub mod shell {
 #[cfg(debug_assertions)]
 pub mod gallery {
     pub use crate::generated::{
-        Bar, ChartMark, Gallery, HeatCell, HeatLevel, StripDay, StripState, ToastTone, Touch,
+        Bar, ChartMark, EditorTrial, Gallery, HeatCell, HeatLevel, StripDay, StripState, ToastTone,
+        Touch,
     };
 }
 
@@ -87,6 +88,13 @@ pub mod routines {
 }
 
 /// The Hedefler screen and a goal's detail (`slint/features/goals`).
+/// The editor's page body (`slint/editor`), filled by `client-editor`.
+pub mod editor {
+    pub use crate::generated::{
+        EditorBackdrop, EditorBlock, EditorBox, EditorMarker, EditorPiece, PageEditor,
+    };
+}
+
 pub mod today {
     pub use crate::generated::{TodayPage, TodayRoutineRow, TodayRow};
 }

@@ -128,6 +128,14 @@ slint::spawn_local(async move {
 - yrs writes the keys of a map in no fixed order, so compare pages by content and state vector, not by bytes.
 - `tests/fixtures/web-page.bin` is a page made with the web editor's own libraries; `make-page.cjs` beside it makes it again.
 
+## Editor layout, caret and selection (`client_editor::{blocks, layout, sheet, caret, view}`)
+- `blocks` reads the page tree as the flat list of blocks the screen shows. Paragraphs, headings and code blocks are text blocks wherever they sit (lists, to-do lists, quotes); anything else is one `Shape::Other` block the caret steps over. A line break is `\n`, any other inline node U+FFFC, so offsets stay in step; `Block::utf16` and `Block::byte` convert to the UTF-16 offsets Yjs counts in.
+- `layout` measures a block with `parley` and the font collection Slint draws with (ADR-0034). Every piece of a line is one Slint `Text` that gets the whole parley line and the `line-height-factor` that makes Slint lay out the same line. A box only as high as the font cuts off the accents of capitals (`İ`, `Ğ`).
+- `sheet` keeps a measurement by what the block looks like, not by its place: typing re-measures one block, a block added above re-measures none, a new width re-measures all. `examples/typing.rs` times a key on a 10,000-word page (release: median about 0.2 ms).
+- `caret` steps by grapheme cluster, so emoji, combining accents and Turkish letters are one step. Shortcuts follow `Keys`: on Apple systems ⌥ jumps words and ⌘ goes to line and page ends; elsewhere Ctrl jumps words, Home/End go to line ends, Ctrl+Home/End to page ends. Slint reports ⌘ as `control` on macOS; `view` swaps it back.
+- `view` fills `PageEditor` (`ui/slint/editor/page.slint`) with the blocks in sight and a screen's height around them; scrolling inside that range sends nothing new.
+- `cargo run -p client-app -- --editor` (debug builds) opens the page body alone on a made-up 10,000-word page.
+
 ## Device preferences (`client_core::preferences`)
 
 - The theme (`UX8`) and the selected tags per user (`E7`) are kept on the device in a plain JSON file; the server does not know them. A new preference is a new field in `Preferences`.

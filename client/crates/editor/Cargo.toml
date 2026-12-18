@@ -11,6 +11,11 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+client-ui.workspace = true
+parley.workspace = true
+# Its font collection is the one `parley` measures with (ADR-0034).
+slint = { workspace = true, features = ["unstable-fontique-012"] }
+unicode-segmentation.workspace = true
 yrs.workspace = true
 
 [dev-dependencies]

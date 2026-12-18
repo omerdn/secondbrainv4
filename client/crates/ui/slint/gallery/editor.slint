@@ -1,0 +1,21 @@
+// A window with only the editor's page body, to try layout, caret and selection on a long page
+// (T8.6.2). Only debug builds have it; `cargo run -p client-app -- --editor` opens it.
+
+import { PageText } from "../editor/page.slint";
+import { Theme } from "theme.slint";
+
+export component EditorTrial inherits Window {
+    title: "Routune · editor";
+    preferred-width: 900px;
+    preferred-height: 760px;
+    background: Theme.bg;
+
+    text := PageText {
+        width: 100%;
+        height: 100%;
+    }
+
+    init => {
+        text.grab();
+    }
+}
