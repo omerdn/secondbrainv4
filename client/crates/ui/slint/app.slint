@@ -5,7 +5,7 @@ import { Icons } from "icons.slint";
 import { AppText, TextStep, TextTone } from "components/text.slint";
 import { ToastRow, Toasts, ToastTone } from "components/toasts.slint";
 import { NarrowTop, BottomTabs, TopBar } from "shell/bars.slint";
-import { Navigation } from "shell/navigation.slint";
+import { Navigation, PinnedView } from "shell/navigation.slint";
 import { SidebarContent } from "shell/sidebar.slint";
 import { Texts } from "texts.slint";
 import { Theme } from "theme.slint";
@@ -24,6 +24,7 @@ import { FriendActivityRow, FriendRow, Friends, FriendsScreen, NudgeNote, Reacti
 import { BudgetChoice, BudgetLine, BudgetPage, BudgetScreen, SubscriptionLine } from "features/budget/budget.slint";
 import { AlongLine, BelongingsScreen, BooksScreen, CalorieLine, CaloriesScreen, LifestylePage, MealLine, PlaceGroup, ProgressLine, ProgressWords, SeriesScreen, ThingLine } from "features/lifestyle/lifestyle.slint";
 import { FriendChoice, PlannedLine, TemplateGroup, TemplateLine, TemplatesPage, TemplatesScreen } from "features/templates/templates.slint";
+import { ArchiveScreen, PickChip, FilterRow, ItemLine, ShelfPage, TrashScreen, ViewsPage, ViewsScreen } from "features/collections/collections.slint";
 import { ActivityLine, BoardLine, FilterChip, MatrixLine, MemberLine, PermissionCell, TeamInvitationLine, TeamLine, TeamNote, TeamNotebookLine, TeamTagLine, TeamsPage, TeamsScreen } from "features/teams/teams.slint";
 import { ChannelChip, NotificationCenter, NotificationRow, NotificationsScreen, PreferenceRow, SummaryPartRow } from "features/notifications/notifications.slint";
 import { CommandRow, FoundRow, Search, SearchState, SearchWindow, TagChoice } from "features/search/search.slint";
@@ -56,10 +57,11 @@ export { ChannelChip, NotificationCenter, NotificationRow, PreferenceRow, Summar
 export { BudgetChoice, BudgetLine, BudgetPage, SubscriptionLine }
 export { AlongLine, CalorieLine, LifestylePage, MealLine, PlaceGroup, ProgressLine, ProgressWords, ThingLine }
 export { FriendChoice, PlannedLine, TemplateGroup, TemplateLine, TemplatesPage }
+export { PickChip, FilterRow, ItemLine, ShelfPage, ViewsPage }
 export { ActivityLine, BoardLine, FilterChip, MatrixLine, MemberLine, PermissionCell, TeamInvitationLine, TeamLine, TeamNote, TeamNotebookLine, TeamTagLine, TeamsPage }
 export { CommandRow, FoundRow, Search, SearchState, TagChoice }
 export { ActivityRow, LinkRow, MemberRow, PendingRow, ReasonRow, Sharing, SharingNote, WarnedObject, Warning }
-export { Appearance, Board, BoardCardRow, BoardColumnRow, BoardMetrics, GoalWarned, Look, NewTask, TaskDetail, TaskStepRow, Navigation, Texts, Toasts, ToastRow, ToastTone }
+export { Appearance, Board, BoardCardRow, BoardColumnRow, BoardMetrics, GoalWarned, Look, NewTask, TaskDetail, TaskStepRow, Navigation, PinnedView, Texts, Toasts, ToastRow, ToastTone }
 export { AmountRow, ChartMark, HeatCell, HeatLevel, PeopleDayRow, RoutineAmounts, RoutineCardRow, RoutineDetail, RoutineForm, Routines, StripDay, StripState }
 export { GoalCandidateRow, GoalCardRow, GoalDetail, GoalLinkRow, GoalPace, GoalPicked, Goals, GoalShareRow, GoalTab, GoalWaiter, NewGoal }
 export { CalendarDayRow, CalendarEntryRow, CalendarPage, TabItem }
@@ -69,26 +71,6 @@ export { SessionInviteRow, SessionItemRow, SessionLogRow, SessionOpenRow, Sessio
 export { Bar, NewTracker, TrackerCardRow, TrackerDetail, TrackerEntryRow, TrackerPersonRow, TrackerPreset, Trackers }
 export { MenuEntry, NotebookRow, Notes, PageChip, PagePerson, PageRow, VersionRow }
 export { Choice, Choices, Colors, Dates, Day, MaskedDay, Swatch, TimeOfDay, Times, TypedHour }
-
-// A screen that is not built yet.
-component Coming inherits VerticalLayout {
-    // A narrow screen names it in its top row.
-    in property <bool> titled: true;
-
-    alignment: start;
-    spacing: Theme.space-2;
-
-    if root.titled: AppText {
-        text: Navigation.label-of(Navigation.screen);
-        step: TextStep.page;
-    }
-
-    AppText {
-        text: Texts.t("common.comingSoon.description");
-        tone: TextTone.muted;
-        wrap: word-wrap;
-    }
-}
 
 export component AppWindow inherits Window {
     in property <string> version;
@@ -238,6 +220,23 @@ export component AppWindow inherits Window {
                                 vertical-stretch: 1;
                             }
 
+                            if Navigation.screen == "archive": ArchiveScreen {
+                                titled: root.wide;
+                                vertical-stretch: 1;
+                            }
+
+                            if Navigation.screen == "trash": TrashScreen {
+                                titled: root.wide;
+                                vertical-stretch: 1;
+                            }
+
+                            if Navigation.screen == "views": ViewsScreen {
+                                titled: root.wide;
+                                title: Texts.t("nav.views");
+                                per-row: root.wide ? 6 : 3;
+                                vertical-stretch: 1;
+                            }
+
                             if Navigation.screen == "templates": TemplatesScreen {
                                 titled: root.wide;
                                 vertical-stretch: 1;
@@ -294,11 +293,6 @@ export component AppWindow inherits Window {
                             }
 
                             if Navigation.screen == "session": SessionScreen {
-                                titled: root.wide;
-                                vertical-stretch: 1;
-                            }
-
-                            if Navigation.screen != "today" && Navigation.screen != "tasks" && Navigation.screen != "tags" && Navigation.screen != "friends" && Navigation.screen != "notifications" && Navigation.screen != "teams" && Navigation.screen != "routines" && Navigation.screen != "goals" && Navigation.screen != "trackers" && Navigation.screen != "calendar" && Navigation.screen != "session" && Navigation.screen != "notebooks" && Navigation.screen != "budget" && Navigation.screen != "calories" && Navigation.screen != "series" && Navigation.screen != "books" && Navigation.screen != "belongings" && Navigation.screen != "templates": Coming {
                                 titled: root.wide;
                                 vertical-stretch: 1;
                             }

@@ -23,7 +23,9 @@ pub mod toasts;
 
 /// The window that holds the whole application.
 pub mod shell {
-    pub use crate::generated::{AppWindow, Appearance, Look, Navigation, TextValue, Texts};
+    pub use crate::generated::{
+        AppWindow, Appearance, Look, Navigation, PinnedView, TextValue, Texts,
+    };
     /// What the pickers ask `client-core` for (`slint/values.slint`).
     pub mod values {
         pub use crate::generated::{
@@ -90,6 +92,10 @@ pub mod lifestyle {
         AlongLine, CalorieLine, LifestylePage, MealLine, PlaceGroup, ProgressLine, TabItem,
         ThingLine,
     };
+}
+
+pub mod collections {
+    pub use crate::generated::{FilterRow, ItemLine, PickChip, ShelfPage, ViewsPage};
 }
 
 pub mod templates {

@@ -39,12 +39,12 @@ fn text_grows_with_the_system_and_when_it_changes() {
     text_size::follow(&window, Some(14.0));
     let appearance = window.global::<Appearance<'_>>();
     assert_eq!(appearance.get_text_scale(), 1.0);
-    // A screen still to come.
+    // An empty screen.
     window
         .global::<client_ui::shell::Navigation<'_>>()
         .set_screen("archive".into());
     window.show().unwrap();
-    let title = ui::element(&window, "Bu bölüm sonraki sürümlerde gelecek.");
+    let title = ui::element(&window, "Arşiv boş");
     let usual = title.size().height;
 
     system_size(21.0);

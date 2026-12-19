@@ -206,7 +206,16 @@
     "archiveHint": "Arşivlediğin nesneler listelerden kalkar, burada durur.",
     "loadFailed": "Liste yüklenemedi",
     "failed": "İşlem yapılamadı. Tekrar dene.",
-    "notAllowed": "Bunu yapma yetkin yok."
+    "notAllowed": "Bunu yapma yetkin yok.",
+    "restoreOf": "Geri yükle: {{title}}",
+    "unarchiveOf": "Arşivden çıkar: {{title}}",
+    "purge": "Kalıcı olarak sil",
+    "purgeOf": "Kalıcı olarak sil: {{title}}",
+    "purgeAsk": "“{{title}}” ve ona bağlı kayıtlar kalıcı olarak silinecek. Bu geri alınamaz.",
+    "purgeType": "Onaylamak için “{{word}}” yaz",
+    "purgeWord": "sil",
+    "purgeConfirm": "Kalıcı olarak sil",
+    "cancel": "Vazgeç"
   },
   "share": {
     "title": "Paylaşımı onayla",
@@ -265,7 +274,9 @@
     "confirmDelete": "Evet, sil",
     "cancel": "Vazgeç",
     "nameTaken": "Bu adda bir görünümün var.",
-    "failed": "İşlem yapılamadı. Tekrar dene."
+    "failed": "İşlem yapılamadı. Tekrar dene.",
+    "nameMissing": "Bir ad yaz.",
+    "openView": "{{name}} görünümünü aç"
   },
   "items": {
     "actions": {

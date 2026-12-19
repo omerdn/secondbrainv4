@@ -12,6 +12,7 @@ mod board;
 mod budget;
 mod calendar;
 mod collab;
+mod collections;
 mod detail;
 mod editor;
 mod friends;

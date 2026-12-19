@@ -5,6 +5,7 @@ pub mod account;
 mod android;
 pub mod budget;
 pub mod calendar;
+pub mod collections;
 pub mod detail;
 #[cfg(debug_assertions)]
 pub mod editor_trial;
@@ -128,6 +129,7 @@ fn open(folders: Option<Folders>) -> Result<(), slint::PlatformError> {
     let _budget = budget::start(&window, &navigator, &signing);
     let _lifestyle = lifestyle::start(&window, &navigator, &signing);
     let _templates = templates::start(&window, &navigator, &signing, Arc::new(SystemClock));
+    let _collections = collections::start(&window, &navigator, &signing, Arc::new(SystemClock));
     // One list of toasts for the window: a second would take the first one's place.
     let toasts = client_ui::toasts::Toasts::new(&window);
     let _routines = routines::start(

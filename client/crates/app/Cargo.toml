@@ -49,6 +49,7 @@ feature-tasks.workspace = true
 feature-routines.workspace = true
 feature-goals.workspace = true
 feature-calendar.workspace = true
+feature-collections.workspace = true
 feature-today.workspace = true
 feature-sessions.workspace = true
 feature-trackers.workspace = true

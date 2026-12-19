@@ -15,7 +15,7 @@ use std::sync::Arc;
 use contracts::identity::{CurrentUser, DateFormat};
 use tokio::sync::watch;
 
-pub use casing::contains;
+pub use casing::{contains, same};
 pub use dates::{DayStyle, Width, is_complete_day, month_grid, shift_day};
 pub use numbers::parse_decimal;
 pub use texts::Key;

@@ -37,6 +37,9 @@ pub enum Topic {
     /// The template gallery (`ŞB1`–`ŞB3`). No event says it changed: the user's own changes and a
     /// reconnect refresh it.
     Templates,
+    /// The user's saved views (`F2`). No event says they changed: the user's own changes and a
+    /// reconnect refresh them.
+    Views,
 }
 
 impl Topic {

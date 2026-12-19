@@ -1,0 +1,568 @@
+// The archive, the trash and saved views (T8.7.8, PRD `N4`, `F1`–`F3`). What is said and checked
+// comes from `feature-collections`.
+
+import { Button, ButtonKind, ButtonSize } from "../../components/button.slint";
+import { Card } from "../../components/card.slint";
+import { EmptyState } from "../../components/messages.slint";
+import { Pressable } from "../../components/pressable.slint";
+import { TagButton } from "../../components/tag.slint";
+import { TextField } from "../../components/text-field.slint";
+import { AppText, TextStep, TextTone } from "../../components/text.slint";
+import { Icons } from "../../icons.slint";
+import { Texts } from "../../texts.slint";
+import { Theme } from "theme.slint";
+
+export struct ItemLine {
+    id: string,
+    // "Görev".
+    kind: string,
+    title: string,
+    // "12 gün kaldı" in the trash.
+    note: string,
+    busy: bool,
+    // Why bringing it back failed.
+    problem: string,
+}
+
+// A value in a filter row, or a saved view.
+export struct PickChip {
+    id: string,
+    text: string,
+    on: bool,
+}
+
+// One row of the filter: its values are alternatives (`F1`).
+export struct FilterRow {
+    // Which row: "state", "kind", "status", "date", "field", "tag", "team" or "person".
+    key: string,
+    label: string,
+    choices: [PickChip],
+}
+
+// The archive and the trash (`N4`).
+export global ShelfPage {
+    in property <bool> archive-loading;
+    in property <bool> archive-failed;
+    in property <[ItemLine]> archived;
+    in property <bool> trash-loading;
+    in property <bool> trash-failed;
+    in property <[ItemLine]> trashed;
+
+    // The item being deleted for good, "" for none, and what was typed for it.
+    in property <string> purging;
+    in-out property <string> typed;
+    in property <string> purge-ask;
+    in property <string> purge-hint;
+    in property <bool> purge-allowed;
+    in property <bool> purge-busy;
+    in property <bool> purge-failed;
+
+    callback retry();
+    callback open(id: string);
+    callback unarchive(id: string);
+    callback restore(id: string);
+    callback purge(id: string);
+    callback typed-edited();
+    callback confirm-purge();
+    callback cancel-purge();
+}
+
+// Saved views and the filter (`F1`, `F2`).
+export global ViewsPage {
+    in property <[PickChip]> views;
+    // The open view, "" for none.
+    in property <string> chosen;
+    in property <bool> chosen-pinned;
+    // The open view's filter was changed.
+    in property <bool> dirty;
+    in property <[FilterRow]> rows;
+    // Something is chosen, so it can be saved.
+    in property <bool> can-save;
+
+    in property <bool> loading;
+    in property <bool> failed;
+    in property <[ItemLine]> results;
+    in property <bool> more;
+    in property <bool> loading-more;
+
+    // Saving the filter as a view.
+    in property <bool> naming;
+    in-out property <string> name;
+    in-out property <bool> pin-new: true;
+    in property <string> name-error;
+    in property <bool> busy;
+    in property <bool> problem;
+    in property <bool> confirming;
+
+    callback choose(id: string);
+    callback toggled(row: string, id: string);
+    callback open(id: string);
+    callback load-more();
+    callback retry();
+    callback start-saving();
+    callback save();
+    callback cancel-saving();
+    callback toggle-pin();
+    callback save-changes();
+    callback delete();
+}
+
+component Danger inherits AppText {
+    tone: TextTone.danger;
+    wrap: word-wrap;
+}
+
+component Muted inherits AppText {
+    tone: TextTone.muted;
+    wrap: word-wrap;
+}
+
+// An item: its kind and title; pressing it opens it.
+component ItemRow inherits Card {
+    in property <ItemLine> line;
+    callback opened();
+
+    VerticalLayout {
+        spacing: Theme.space-2;
+
+        Pressable {
+            label: root.line.kind + ": " + root.line.title;
+            radius: Theme.radius-md;
+            clicked => {
+                root.opened();
+            }
+
+            VerticalLayout {
+                spacing: 2px;
+
+                Muted {
+                    text: root.line.kind;
+                    step: TextStep.small;
+                    accessible-role: none;
+                }
+
+                AppText {
+                    text: root.line.title;
+                    wrap: word-wrap;
+                    accessible-role: none;
+                }
+            }
+        }
+
+        @children
+    }
+}
+
+// A row of chips that wraps after `per-row`.
+component Chips inherits VerticalLayout {
+    in property <string> label;
+    in property <[PickChip]> choices;
+    in property <int> per-row: 4;
+    callback pressed(id: string);
+
+    spacing: Theme.space-1;
+
+    if root.label != "": Muted {
+        text: root.label;
+        step: TextStep.small;
+    }
+
+    for line-no in (root.choices.length + root.per-row - 1) / root.per-row: HorizontalLayout {
+        alignment: start;
+
+        for choice[index] in root.choices: HorizontalLayout {
+            property <bool> here: index >= line-no * root.per-row && index < (line-no + 1) * root.per-row;
+
+            padding-right: self.here && index + 1 < (line-no + 1) * root.per-row ? Theme.space-2 : 0px;
+            padding-bottom: self.here ? Theme.space-1 : 0px;
+
+            if self.here: TagButton {
+                text: choice.text;
+                selected: choice.on;
+                accessible-role: checkbox;
+                accessible-checkable: true;
+                accessible-checked: choice.on;
+                clicked => {
+                    root.pressed(choice.id);
+                }
+            }
+        }
+    }
+}
+
+component Page inherits Rectangle {
+    in property <bool> titled;
+    in property <string> title;
+
+    Flickable {
+        content-height: page.preferred-height;
+
+        page := VerticalLayout {
+            alignment: start;
+            spacing: Theme.space-4;
+
+            if root.titled: AppText {
+                text: root.title;
+                step: TextStep.page;
+            }
+
+            @children
+        }
+    }
+}
+
+export component ArchiveScreen inherits Page {
+    title: Texts.t("nav.archive");
+
+    if ShelfPage.archive-loading: Muted {
+        text: Texts.t("common.loading");
+    }
+
+    if ShelfPage.archive-failed: EmptyState {
+        framed: true;
+        icon: Icons.archive;
+        title: Texts.t("archive.loadFailed");
+        action: Texts.t("detail.retry");
+        action-kind: ButtonKind.secondary;
+        action-clicked => {
+            ShelfPage.retry();
+        }
+    }
+
+    if !ShelfPage.archive-loading && !ShelfPage.archive-failed && ShelfPage.archived.length == 0: EmptyState {
+        framed: true;
+        icon: Icons.archive;
+        title: Texts.t("archive.archiveEmpty");
+        description: Texts.t("archive.archiveHint");
+    }
+
+    for line in ShelfPage.archived: ItemRow {
+        line: line;
+        opened => {
+            ShelfPage.open(line.id);
+        }
+
+        HorizontalLayout {
+            alignment: start;
+
+            Button {
+                text: Texts.t("archive.unarchive");
+                label: Texts.fill("archive.unarchiveOf", [{ name: "title", value: line.title }]);
+                kind: ButtonKind.secondary;
+                size: ButtonSize.small;
+                loading: line.busy;
+                clicked => {
+                    ShelfPage.unarchive(line.id);
+                }
+            }
+        }
+
+        if line.problem != "": Danger {
+            text: line.problem;
+        }
+    }
+}
+
+// Deleting one item for good: it says what goes, and needs the word typed (`N4`).
+component PurgePanel inherits VerticalLayout {
+    spacing: Theme.space-3;
+
+    Rectangle {
+        height: 1px;
+        background: Theme.border;
+    }
+
+    AppText {
+        text: ShelfPage.purge-ask;
+        wrap: word-wrap;
+    }
+
+    TextField {
+        label: ShelfPage.purge-hint;
+        text <=> ShelfPage.typed;
+        edited => {
+            ShelfPage.typed-edited();
+        }
+        accepted => {
+            ShelfPage.confirm-purge();
+        }
+    }
+
+    if ShelfPage.purge-failed: Danger {
+        text: Texts.t("archive.failed");
+    }
+
+    HorizontalLayout {
+        alignment: start;
+        spacing: Theme.space-2;
+
+        Button {
+            text: Texts.t("archive.purgeConfirm");
+            kind: ButtonKind.danger;
+            size: ButtonSize.small;
+            disabled: !ShelfPage.purge-allowed;
+            loading: ShelfPage.purge-busy;
+            clicked => {
+                ShelfPage.confirm-purge();
+            }
+        }
+
+        Button {
+            text: Texts.t("archive.cancel");
+            kind: ButtonKind.quiet;
+            size: ButtonSize.small;
+            clicked => {
+                ShelfPage.cancel-purge();
+            }
+        }
+    }
+}
+
+export component TrashScreen inherits Page {
+    title: Texts.t("nav.trash");
+
+    if ShelfPage.trash-loading: Muted {
+        text: Texts.t("common.loading");
+    }
+
+    if ShelfPage.trash-failed: EmptyState {
+        framed: true;
+        icon: Icons.trash;
+        title: Texts.t("archive.loadFailed");
+        action: Texts.t("detail.retry");
+        action-kind: ButtonKind.secondary;
+        action-clicked => {
+            ShelfPage.retry();
+        }
+    }
+
+    if !ShelfPage.trash-loading && !ShelfPage.trash-failed && ShelfPage.trashed.length == 0: EmptyState {
+        framed: true;
+        icon: Icons.trash;
+        title: Texts.t("archive.trashEmpty");
+        description: Texts.t("archive.trashHint");
+    }
+
+    if ShelfPage.trashed.length > 0: Muted {
+        text: Texts.t("archive.trashHint");
+    }
+
+    for line in ShelfPage.trashed: ItemRow {
+        line: line;
+        opened => {
+            ShelfPage.open(line.id);
+        }
+
+        HorizontalLayout {
+            spacing: Theme.space-2;
+
+            Muted {
+                text: line.note;
+                step: TextStep.small;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+
+            Button {
+                text: Texts.t("archive.restore");
+                label: Texts.fill("archive.restoreOf", [{ name: "title", value: line.title }]);
+                kind: ButtonKind.secondary;
+                size: ButtonSize.small;
+                loading: line.busy;
+                clicked => {
+                    ShelfPage.restore(line.id);
+                }
+            }
+
+            Button {
+                text: Texts.t("archive.purge");
+                label: Texts.fill("archive.purgeOf", [{ name: "title", value: line.title }]);
+                kind: ButtonKind.quiet;
+                size: ButtonSize.small;
+                clicked => {
+                    ShelfPage.purge(line.id);
+                }
+            }
+        }
+
+        if line.problem != "": Danger {
+            text: line.problem;
+        }
+
+        if ShelfPage.purging == line.id: PurgePanel { }
+    }
+}
+
+// Naming the filter to keep it (`F2`).
+component SavePanel inherits Card {
+    VerticalLayout {
+        spacing: Theme.space-3;
+
+        AppText {
+            text: Texts.t("views.saveTitle");
+            step: TextStep.section;
+        }
+
+        TextField {
+            label: Texts.t("views.name");
+            text <=> ViewsPage.name;
+            error: ViewsPage.name-error;
+            accepted => {
+                ViewsPage.save();
+            }
+        }
+
+        Chips {
+            choices: [{ id: "pin", text: Texts.t("views.pinToSidebar"), on: ViewsPage.pin-new }];
+            pressed => {
+                ViewsPage.pin-new = !ViewsPage.pin-new;
+            }
+        }
+
+        if ViewsPage.problem: Danger {
+            text: Texts.t("views.failed");
+        }
+
+        HorizontalLayout {
+            alignment: start;
+            spacing: Theme.space-2;
+
+            Button {
+                text: Texts.t("views.save");
+                loading: ViewsPage.busy;
+                clicked => {
+                    ViewsPage.save();
+                }
+            }
+
+            Button {
+                text: Texts.t("views.cancel");
+                kind: ButtonKind.quiet;
+                clicked => {
+                    ViewsPage.cancel-saving();
+                }
+            }
+        }
+    }
+}
+
+// What can be done with the open view.
+component ViewActions inherits VerticalLayout {
+    spacing: Theme.space-2;
+
+    HorizontalLayout {
+        alignment: start;
+        spacing: Theme.space-2;
+
+        Button {
+            text: ViewsPage.chosen-pinned ? Texts.t("views.unpin") : Texts.t("views.pin");
+            kind: ButtonKind.secondary;
+            size: ButtonSize.small;
+            clicked => {
+                ViewsPage.toggle-pin();
+            }
+        }
+
+        if ViewsPage.dirty: Button {
+            text: Texts.t("views.saveChanges");
+            size: ButtonSize.small;
+            loading: ViewsPage.busy;
+            clicked => {
+                ViewsPage.save-changes();
+            }
+        }
+
+        Button {
+            text: ViewsPage.confirming ? Texts.t("views.confirmDelete") : Texts.t("views.delete");
+            kind: ViewsPage.confirming ? ButtonKind.danger : ButtonKind.quiet;
+            size: ButtonSize.small;
+            clicked => {
+                ViewsPage.delete();
+            }
+        }
+    }
+
+    if ViewsPage.problem: Danger {
+        text: Texts.t("views.failed");
+    }
+}
+
+export component ViewsScreen inherits Page {
+    in property <int> per-row: 4;
+
+    if ViewsPage.views.length > 0: Chips {
+        choices: ViewsPage.views;
+        per-row: root.per-row;
+        pressed(id) => {
+            ViewsPage.choose(id);
+        }
+    }
+
+    for row in ViewsPage.rows: Chips {
+        label: row.label;
+        choices: row.choices;
+        per-row: root.per-row;
+        pressed(id) => {
+            ViewsPage.toggled(row.key, id);
+        }
+    }
+
+    if ViewsPage.chosen != "": ViewActions { }
+
+    if ViewsPage.chosen == "" && !ViewsPage.naming: HorizontalLayout {
+        alignment: start;
+
+        Button {
+            text: Texts.t("views.saveAsView");
+            kind: ButtonKind.secondary;
+            size: ButtonSize.small;
+            disabled: !ViewsPage.can-save;
+            clicked => {
+                ViewsPage.start-saving();
+            }
+        }
+    }
+
+    if ViewsPage.naming: SavePanel { }
+
+    if ViewsPage.loading: Muted {
+        text: Texts.t("common.loading");
+    }
+
+    if ViewsPage.failed: EmptyState {
+        framed: true;
+        icon: Icons.views;
+        title: Texts.t("views.loadFailed");
+        action: Texts.t("detail.retry");
+        action-kind: ButtonKind.secondary;
+        action-clicked => {
+            ViewsPage.retry();
+        }
+    }
+
+    if !ViewsPage.loading && !ViewsPage.failed && ViewsPage.results.length == 0: EmptyState {
+        framed: true;
+        icon: Icons.views;
+        title: Texts.t("views.noResults");
+    }
+
+    for line in ViewsPage.results: ItemRow {
+        line: line;
+        opened => {
+            ViewsPage.open(line.id);
+        }
+    }
+
+    if ViewsPage.more: HorizontalLayout {
+        alignment: start;
+
+        Button {
+            text: Texts.t("views.loadMore");
+            kind: ButtonKind.secondary;
+            loading: ViewsPage.loading-more;
+            clicked => {
+                ViewsPage.load-more();
+            }
+        }
+    }
+}

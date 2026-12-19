@@ -45,6 +45,12 @@ pub fn contains(text: &str, typed: &str) -> bool {
     fold(text).contains(&fold(typed.trim()))
 }
 
+/// Whether the user typed exactly `word`, ignoring case and the spaces around it, as in a typed
+/// confirmation.
+pub fn same(word: &str, typed: &str) -> bool {
+    fold(word.trim()) == fold(typed.trim())
+}
+
 fn fold(text: &str) -> String {
     Language::Turkish.lowercase(text).replace('ı', "i")
 }

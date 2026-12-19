@@ -44,6 +44,7 @@ pub(crate) struct Trial {
     _budget: feature_budget::BudgetPanel<AppWindow>,
     _lifestyle: feature_lifestyle::LifestylePanel<AppWindow>,
     _templates: feature_templates::TemplatesPanel<AppWindow>,
+    _collections: client_app::collections::Collections,
     _search: feature_search::SearchPanel<AppWindow>,
     _tasks: client_app::tasks::Tasks,
     _routines: client_app::routines::Routines,
@@ -214,6 +215,8 @@ pub(crate) fn start_with(platform: Platform, prepare: impl FnOnce(&Backend)) -> 
     let lifestyle = client_app::lifestyle::start(&window, &navigator, &signing);
     let templates =
         client_app::templates::start(&window, &navigator, &signing, Arc::new(clock.clone()));
+    let collections =
+        client_app::collections::start(&window, &navigator, &signing, Arc::new(clock.clone()));
     let search = client_app::search::start(
         &window,
         &navigator,
@@ -310,6 +313,7 @@ pub(crate) fn start_with(platform: Platform, prepare: impl FnOnce(&Backend)) -> 
         _budget: budget,
         _lifestyle: lifestyle,
         _templates: templates,
+        _collections: collections,
         _search: search,
         _tasks: tasks,
         _routines: routines,

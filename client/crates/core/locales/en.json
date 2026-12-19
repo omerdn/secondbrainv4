@@ -206,7 +206,16 @@
     "archiveHint": "Archived items leave your lists and wait here.",
     "loadFailed": "Could not load the list",
     "failed": "That didn't work. Try again.",
-    "notAllowed": "You don't have permission to do this."
+    "notAllowed": "You don't have permission to do this.",
+    "restoreOf": "Restore: {{title}}",
+    "unarchiveOf": "Unarchive: {{title}}",
+    "purge": "Delete forever",
+    "purgeOf": "Delete forever: {{title}}",
+    "purgeAsk": "“{{title}}” and what is recorded on it will be deleted for good. This cannot be undone.",
+    "purgeType": "Type “{{word}}” to confirm",
+    "purgeWord": "delete",
+    "purgeConfirm": "Delete forever",
+    "cancel": "Cancel"
   },
   "share": {
     "title": "Confirm sharing",
@@ -265,7 +274,9 @@
     "confirmDelete": "Yes, delete",
     "cancel": "Cancel",
     "nameTaken": "You already have a view with this name.",
-    "failed": "That didn't work. Try again."
+    "failed": "That didn't work. Try again.",
+    "nameMissing": "Write a name.",
+    "openView": "Open the {{name}} view"
   },
   "items": {
     "actions": {
