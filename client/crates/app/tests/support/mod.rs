@@ -46,6 +46,7 @@ pub(crate) struct Trial {
     _calendar: feature_calendar::CalendarPanel<client_ui::shell::AppWindow>,
     _sessions: feature_sessions::SessionPanel<client_ui::shell::AppWindow>,
     pub(crate) today: feature_today::TodayPanel<client_ui::shell::AppWindow>,
+    pub(crate) notes: client_app::notes::Notes,
     pub(crate) clock: client_testing::TestClock,
     // Kept for the requests.
     _runtime: Runtime,
@@ -246,6 +247,15 @@ pub(crate) fn start_with(platform: Platform, prepare: impl FnOnce(&Backend)) -> 
         toasts.clone(),
         Arc::new(client_core::clock::SystemClock),
     );
+    let notes = client_app::notes::start(
+        &window,
+        &navigator,
+        &signing,
+        &runtime,
+        sharing.clone(),
+        preferences.clone(),
+        toasts.clone(),
+    );
     // Bugün's clock, which a test may move to the next day.
     let clock = client_testing::TestClock::at("2026-12-17T09:00:00+03:00");
     let today = client_app::today::start(
@@ -279,6 +289,7 @@ pub(crate) fn start_with(platform: Platform, prepare: impl FnOnce(&Backend)) -> 
         _calendar: calendar,
         _sessions: sessions,
         today,
+        notes,
         clock,
         _runtime: runtime,
     });

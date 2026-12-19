@@ -1094,7 +1094,20 @@
     "errors": {
       "required": "Bu alan gerekli.",
       "tooLong": "En fazla 500 karakter olabilir."
-    }
+    },
+    "versions": {
+      "title": "Sürüm geçmişi",
+      "close": "Kapat",
+      "restore": "Bu sürüme dön",
+      "none": "Bu sayfanın henüz kayıtlı bir sürümü yok.",
+      "restored": "Sayfa seçilen sürüme döndü."
+    },
+    "deletePage": "{{title}} sayfası çöpe atılsın mı? 30 gün içinde geri alınabilir.",
+    "renameNotebook": "Defterin adını değiştir",
+    "renamePage": "Sayfanın adını değiştir",
+    "newPageTitle": "Yeni sayfa",
+    "untitled": "Adsız sayfa",
+    "moved": "Sayfa {{notebook}} defterine taşındı."
   },
   "people": {
     "search": "Arkadaşlarında ara",

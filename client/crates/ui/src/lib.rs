@@ -118,6 +118,12 @@ pub mod trackers {
     };
 }
 
+pub mod notes {
+    pub use crate::generated::{
+        MenuEntry, NotebookRow, Notes, PageChip, PagePerson, PageRow, VersionRow,
+    };
+}
+
 pub mod goals {
     pub use crate::generated::{
         Choice, Day, GoalCandidateRow, GoalCardRow, GoalDetail, GoalLinkRow, GoalPace, GoalPicked,

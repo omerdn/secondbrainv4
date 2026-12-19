@@ -37,6 +37,8 @@ pub struct Preferences {
     pub theme: Theme,
     /// The tags selected in the strip, per user: several people may use one device (`E7`).
     pub selected_tags: BTreeMap<Uuid, BTreeSet<Uuid>>,
+    /// The last notebook and page open, per user (`Y6`).
+    pub notebooks: BTreeMap<Uuid, crate::notes::Opened>,
 }
 
 impl Preferences {
@@ -51,6 +53,7 @@ impl Preferences {
         Ok(Self {
             theme: field(&mut json, "theme"),
             selected_tags: field(&mut json, "selected_tags"),
+            notebooks: field(&mut json, "notebooks"),
         })
     }
 }

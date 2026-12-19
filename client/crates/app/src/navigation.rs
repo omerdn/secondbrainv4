@@ -15,9 +15,14 @@ use uuid::Uuid;
 #[derive(Clone)]
 pub struct Navigator(Rc<Inner>);
 
+/// Told of a route shown.
+type Listener = Rc<dyn Fn(&Route)>;
+
 struct Inner {
     window: Weak<AppWindow>,
     history: RefCell<History>,
+    /// Told of every route shown.
+    listeners: RefCell<Vec<Listener>>,
 }
 
 /// The keys of the screens `keep` keeps, in the sidebar's order.
@@ -43,6 +48,7 @@ impl Navigator {
         let navigator = Self(Rc::new(Inner {
             window: window.as_weak(),
             history: RefCell::new(History::default()),
+            listeners: RefCell::default(),
         }));
         // The window keeps the navigator; the navigator only knows the window weakly.
         let this = navigator.clone();
@@ -59,6 +65,13 @@ impl Navigator {
         navigation.on_close_detail(move || this.close_detail());
         navigator.show();
         navigator
+    }
+
+    /// Runs `told` with every route shown from now on, and with the current one now.
+    pub fn when_shown(&self, told: impl Fn(&Route) + 'static) {
+        let told: Listener = Rc::new(told);
+        self.0.listeners.borrow_mut().push(Rc::clone(&told));
+        told(&self.current());
     }
 
     /// Where the user is.
@@ -121,6 +134,12 @@ impl Navigator {
                 .into(),
         );
         navigation.set_can_go_back(history.can_go_back());
+        drop(history);
+        // A listener may move on again: each is told of the route as it was.
+        let listeners: Vec<_> = self.0.listeners.borrow().clone();
+        for told in listeners {
+            told(&route);
+        }
     }
 }
 

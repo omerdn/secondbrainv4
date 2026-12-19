@@ -93,7 +93,7 @@ fn keys_move_the_caret_and_bring_it_into_sight() {
     assert!(model.get_selection().row_count() > 0);
 
     // The page's end, with the platform's own keys.
-    let (modifier, key) = match editor_trial::keys() {
+    let (modifier, key) = match client_app::page::keys() {
         Keys::Apple => (Key::Control, Key::DownArrow),
         Keys::Other => (Key::Control, Key::End),
     };

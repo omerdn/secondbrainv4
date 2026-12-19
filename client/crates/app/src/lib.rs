@@ -13,6 +13,8 @@ pub mod goals;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 mod motion;
 pub mod navigation;
+pub mod notes;
+pub mod page;
 pub mod routines;
 pub mod search;
 pub mod sessions;
@@ -103,6 +105,7 @@ fn open(folders: Option<Folders>) -> Result<(), slint::PlatformError> {
         },
     );
     let sharing = sharing::start(&window, &signing, &runtime);
+    let sharing_here = sharing.clone();
     let _detail = detail::DetailView::start(
         &window,
         &navigator,
@@ -156,6 +159,15 @@ fn open(folders: Option<Folders>) -> Result<(), slint::PlatformError> {
         filter.clone(),
         toasts.clone(),
         Arc::new(SystemClock),
+    );
+    let _notes = notes::start(
+        &window,
+        &navigator,
+        &signing,
+        &runtime,
+        sharing_here,
+        preferences.clone(),
+        toasts.clone(),
     );
     let today = today::start(
         &window,

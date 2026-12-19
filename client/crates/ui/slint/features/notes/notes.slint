@@ -1,0 +1,897 @@
+// The Defterler screen (PRD `Y1`–`Y3`, `Y5`–`Y9`, T8.6.9). On a wide screen the notebook's own
+// menu stands beside the app's sidebar: the open notebook with a switch between notebooks on top,
+// its pages under it; the open page is on the right. On a narrow screen one goes from the list to
+// the page and back (`Y6`).
+//
+// Over the page a fixed bar (`Y9`): what the page is linked to, the people added to it and who has
+// it open now, with a green dot. Moving the page (`Y8`) and linking it (`V4`) show who would gain
+// or lose access first (`V7`); a version can be restored (`Y3`). `feature-notes` fills `Notes` and
+// answers it; what anyone may do is the server's.
+
+import { Avatar, AvatarSize } from "../../components/avatar.slint";
+import { Button, ButtonKind, ButtonSize, IconButton, IconButtonSize } from "../../components/button.slint";
+import { ConfirmDialog, Dialog, NarrowDialog } from "../../components/layers.slint";
+import { Menu, MenuButton, MenuEntry } from "../../components/menu.slint";
+import { EmptyState } from "../../components/messages.slint";
+import { Pressable } from "../../components/pressable.slint";
+import { Screen } from "../../components/screen.slint";
+import { AppText, TextStep, TextTone } from "../../components/text.slint";
+import { TextField } from "../../components/text-field.slint";
+import { PageBody } from "../../editor/body.slint";
+import { Icon, Icons } from "../../icons.slint";
+import { Texts } from "../../texts.slint";
+import { Theme } from "theme.slint";
+
+export struct NotebookRow {
+    title: string,
+    shared: bool,
+    is-default: bool,
+    current: bool,
+}
+
+export struct PageRow {
+    title: string,
+    current: bool,
+}
+
+// Something the page is linked to (`Y9`).
+export struct PageChip {
+    // Written out, like "Görev".
+    kind: string,
+    title: string,
+}
+
+// Someone added to the page, or someone who has it open.
+export struct PagePerson {
+    name: string,
+    // Has the page open now.
+    here: bool,
+}
+
+export struct VersionRow {
+    // "19.12.2026 14:05".
+    when: string,
+    preview: string,
+}
+
+export global Notes {
+    in property <[NotebookRow]> notebooks;
+    in property <string> notebook-title;
+    in property <bool> notebook-shared;
+    // The notebook switch's menu: the notebooks, then the actions.
+    in property <[MenuEntry]> switcher;
+    in property <[PageRow]> pages;
+    in property <bool> loading;
+    in property <bool> failed;
+    in property <bool> pages-loading;
+    // The page's own "…" menu.
+    in property <[MenuEntry]> page-menu;
+
+    // A page is chosen; and how it is.
+    in property <bool> page-open;
+    in property <string> page-title;
+    in property <bool> page-loading;
+    in property <bool> page-failed;
+    // Out of sight, gone or never there: the page itself is not shown.
+    in property <bool> page-gone;
+    in property <[PageChip]> links;
+    in property <[PagePerson]> people;
+    in property <[PagePerson]> present;
+    in property <bool> can-share;
+    // "Bağlanıyor…", "Bağlantı yok · salt okunur", "Salt okunur"; "" while it is live.
+    in property <string> live-note;
+    // On a narrow screen: the page is shown instead of the list.
+    in-out property <bool> reading;
+
+    // A dialog the feature wants open; each turns itself off when it closes.
+    in-out property <bool> naming;
+    in-out property <bool> moving;
+    in-out property <bool> warning;
+    in-out property <bool> deleting;
+    in-out property <bool> listing-versions;
+
+    // The name dialog: its title, its button and what it starts with.
+    in property <string> name-title;
+    in property <string> name-action;
+    in property <string> name-start;
+    in property <bool> name-busy;
+    in property <string> name-error;
+
+    // Where the page may move (`Y8`), and what it says.
+    in property <[NotebookRow]> move-targets;
+    in property <string> move-hint;
+    in property <bool> move-busy;
+    in property <bool> move-failed;
+    // Who would gain and who would lose access (`V7`, `Y8`).
+    in property <[string]> gaining;
+    in property <[string]> losing;
+
+    in property <string> delete-message;
+    in property <bool> delete-busy;
+
+    in property <[VersionRow]> versions;
+    in property <bool> versions-loading;
+    in property <bool> versions-failed;
+    in property <int> version-chosen: -1;
+    in property <string> version-text;
+    in property <bool> version-loading;
+    in property <bool> may-restore;
+    in property <bool> restoring;
+    in property <bool> restore-failed;
+
+    callback switched(index: int);
+    callback choose-page(index: int);
+    callback new-page();
+    callback page-action(index: int);
+    callback share-page();
+    callback open-link(index: int);
+    callback named(text: string);
+    callback move-to(index: int);
+    callback confirm-move();
+    callback confirm-delete();
+    callback choose-version(index: int);
+    callback restore();
+    callback retry();
+    // The sharing window closed: what it changed is read again.
+    callback shared();
+}
+
+// The notebook switch (`Y6`): the open notebook's name; a press lists the notebooks and actions.
+component Switcher inherits Pressable {
+    label: Texts.fill("notebooks.switcher", [{ name: "notebook", value: Notes.notebook-title }]);
+    accessible-expandable: true;
+    accessible-expanded: menu.is-open;
+    min-height: 44px;
+    clicked => {
+        menu.show();
+    }
+
+    HorizontalLayout {
+        padding-left: Theme.space-3;
+        padding-right: Theme.space-2;
+        spacing: Theme.space-2;
+
+        Icon {
+            icon: Icons.notebook;
+            y: (parent.height - self.height) / 2;
+        }
+
+        VerticalLayout {
+            alignment: center;
+
+            AppText {
+                text: Notes.notebook-title;
+                font-weight: 700;
+                overflow: elide;
+                accessible-role: none;
+            }
+
+            AppText {
+                text: Notes.notebook-shared ? Texts.t("notebooks.sharedNotebook") : Texts.t("notebooks.personal");
+                step: TextStep.meta;
+                tone: TextTone.muted;
+                accessible-role: none;
+            }
+        }
+
+        Icon {
+            icon: Icons.expand;
+            y: (parent.height - self.height) / 2;
+        }
+    }
+
+    menu := Menu {
+        label: Texts.t("notebooks.menu");
+        entries: Notes.switcher;
+        anchor: {
+            x: root.absolute-position.x,
+            y: root.absolute-position.y,
+            width: root.width,
+            height: root.height,
+        };
+        chosen(index) => {
+            Notes.switched(index);
+        }
+    }
+}
+
+component PageEntry inherits Pressable {
+    in property <PageRow> page;
+    in property <int> index;
+
+    label: root.page.title;
+    accessible-role: list-item;
+    accessible-item-selected: root.page.current;
+    min-height: 40px;
+    clicked => {
+        Notes.choose-page(root.index);
+    }
+
+    Rectangle {
+        border-radius: Theme.radius-md;
+        background: root.page.current ? Theme.surface-2 : transparent;
+    }
+
+    HorizontalLayout {
+        padding-left: Theme.space-3;
+        padding-right: Theme.space-3;
+        spacing: Theme.space-2;
+
+        Icon {
+            icon: Icons.page;
+            y: (parent.height - self.height) / 2;
+        }
+
+        AppText {
+            text: root.page.title;
+            font-weight: root.page.current ? 600 : 400;
+            overflow: elide;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+}
+
+// The notebook's own menu: the switch and the pages.
+component NotebookMenu inherits Rectangle {
+    background: Theme.surface;
+
+    VerticalLayout {
+        padding: Theme.space-2;
+        spacing: Theme.space-1;
+
+        Switcher { }
+
+        HorizontalLayout {
+            padding-left: Theme.space-3;
+            padding-top: Theme.space-2;
+            alignment: space-between;
+
+            AppText {
+                text: Texts.t("notebooks.pages");
+                step: TextStep.label;
+                tone: TextTone.muted;
+                vertical-alignment: center;
+            }
+
+            IconButton {
+                icon: Icons.page-add;
+                size: IconButtonSize.small;
+                label: Texts.fill("notebooks.newPageIn", [{ name: "notebook", value: Notes.notebook-title }]);
+                clicked => {
+                    Notes.new-page();
+                }
+            }
+        }
+
+        if Notes.pages-loading: AppText {
+            text: Texts.t("common.loading");
+            tone: TextTone.muted;
+        }
+
+        if !Notes.pages-loading && Notes.pages.length == 0: AppText {
+            text: Texts.t("notebooks.noPages");
+            tone: TextTone.muted;
+            wrap: word-wrap;
+        }
+
+        Flickable {
+            vertical-stretch: 1;
+            content-height: max(self.height, rows.preferred-height);
+            accessible-role: list;
+            accessible-label: Texts.t("notebooks.pages");
+
+            rows := VerticalLayout {
+                width: parent.width;
+                alignment: start;
+                spacing: 2px;
+
+                for row[index] in Notes.pages: PageEntry {
+                    page: row;
+                    index: index;
+                }
+            }
+        }
+    }
+
+    Rectangle {
+        x: parent.width - 1px;
+        width: 1px;
+        background: Theme.border;
+    }
+}
+
+// A linked object, as a small chip.
+component LinkChip inherits Pressable {
+    in property <PageChip> chip;
+    in property <int> index;
+
+    label: Texts.fill("notebooks.links.open", [{ name: "kind", value: root.chip.kind }, { name: "title", value: root.chip.title }]);
+    radius: 999px;
+    height: 28px;
+    width: min(220px, chip-row.preferred-width);
+    clicked => {
+        Notes.open-link(root.index);
+    }
+
+    Rectangle {
+        border-radius: 14px;
+        background: Theme.surface-2;
+        border-width: 1px;
+        border-color: Theme.border;
+    }
+
+    chip-row := HorizontalLayout {
+        padding-left: Theme.space-2;
+        padding-right: Theme.space-3;
+        spacing: 4px;
+
+        Icon {
+            icon: Icons.link;
+            size: 14px;
+            y: (parent.height - self.height) / 2;
+        }
+
+        AppText {
+            text: root.chip.title;
+            step: TextStep.meta;
+            overflow: elide;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+}
+
+// Someone, as an avatar; with a green dot while they have the page open.
+component Face inherits Rectangle {
+    in property <PagePerson> person;
+
+    width: 28px;
+    height: 28px;
+    accessible-role: image;
+    accessible-label: root.person.here ? Texts.fill("notebooks.bar.here", [{ name: "name", value: root.person.name }]) : root.person.name;
+
+    Avatar {
+        width: 24px;
+        height: 24px;
+        x: 2px;
+        y: 2px;
+        name: root.person.name;
+        size: AvatarSize.small;
+        accessible-role: none;
+    }
+
+    if root.person.here: Rectangle {
+        x: parent.width - self.width;
+        y: parent.height - self.height;
+        width: 10px;
+        height: 10px;
+        border-radius: 5px;
+        background: #22a55a;
+        border-width: 2px;
+        border-color: Theme.bg;
+    }
+}
+
+// The page's fixed bar (`Y9`): links, people, who is here; then sharing and the page's menu.
+component PageBar inherits Rectangle {
+    height: max(52px, bar.preferred-height);
+    background: Theme.bg;
+
+    bar := HorizontalLayout {
+        padding-left: Theme.space-3;
+        padding-right: Theme.space-3;
+        padding-top: Theme.space-2;
+        padding-bottom: Theme.space-2;
+        spacing: Theme.space-2;
+
+        if !Screen.wide: IconButton {
+            icon: Icons.back;
+            label: Texts.t("notebooks.pages");
+            clicked => {
+                Notes.reading = false;
+            }
+        }
+
+        AppText {
+            text: Notes.page-title;
+            font-weight: 700;
+            overflow: elide;
+            vertical-alignment: center;
+            max-width: 240px;
+            horizontal-stretch: 0;
+        }
+
+        Flickable {
+            horizontal-stretch: 1;
+            height: 36px;
+            content-width: max(self.width, row.preferred-width);
+            interactive: row.preferred-width > self.width;
+
+            row := HorizontalLayout {
+                alignment: start;
+                spacing: Theme.space-2;
+
+                for chip[index] in Notes.links: VerticalLayout {
+                    alignment: center;
+
+                    LinkChip {
+                        chip: chip;
+                        index: index;
+                    }
+                }
+
+                if (Notes.links.length > 0) && (Notes.people.length + Notes.present.length > 0): Rectangle {
+                    width: 1px;
+                    height: 20px;
+                    y: 8px;
+                    background: Theme.border;
+                }
+
+                for person in Notes.people: VerticalLayout {
+                    alignment: center;
+
+                    Face {
+                        person: person;
+                    }
+                }
+
+                for person in Notes.present: VerticalLayout {
+                    alignment: center;
+
+                    Face {
+                        person: person;
+                    }
+                }
+            }
+        }
+
+        if Notes.can-share: IconButton {
+            icon: Icons.members;
+            label: Texts.fill("notebooks.sharePage", [{ name: "title", value: Notes.page-title }]);
+            clicked => {
+                Notes.share-page();
+            }
+        }
+
+        MenuButton {
+            icon: Icons.more;
+            label: Texts.t("notebooks.pageMore");
+            entries: Notes.page-menu;
+            chosen(index) => {
+                Notes.page-action(index);
+            }
+        }
+    }
+
+    Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: Theme.border;
+    }
+}
+
+component PagePane inherits Rectangle {
+    public function grab() {
+        if Notes.page-open && !Notes.page-loading && !Notes.page-failed && !Notes.page-gone {
+            body.grab();
+        }
+    }
+
+    if !Notes.page-open: EmptyState {
+        width: parent.width;
+        height: parent.height;
+        icon: Icons.page;
+        title: Texts.t("notebooks.pickPage");
+    }
+
+    if Notes.page-open && Notes.page-gone: EmptyState {
+        width: parent.width;
+        height: parent.height;
+        icon: Icons.page;
+        title: Texts.t("items.detail.notFound");
+        description: Texts.t("items.detail.notFoundHint");
+    }
+
+    if Notes.page-open && Notes.page-failed && !Notes.page-gone: EmptyState {
+        width: parent.width;
+        height: parent.height;
+        icon: Icons.warning;
+        title: Texts.t("notebooks.loadFailed");
+        action: Texts.t("items.detail.retry");
+        action-clicked => {
+            Notes.retry();
+        }
+    }
+
+    VerticalLayout {
+        visible: Notes.page-open && !Notes.page-gone && !Notes.page-failed;
+
+        PageBar { }
+
+        if Notes.live-note != "": Rectangle {
+            height: note.preferred-height + Theme.space-2;
+            background: Theme.surface-2;
+
+            note := AppText {
+                x: Theme.space-4;
+                text: Notes.live-note;
+                step: TextStep.meta;
+                tone: TextTone.muted;
+                vertical-alignment: center;
+            }
+        }
+
+        body := PageBody { }
+    }
+}
+
+// Where the page goes (`Y8`).
+component MoveDialog inherits Dialog {
+    title: Texts.t("notebooks.moveTitle");
+    subtitle: Notes.page-title;
+    narrow: NarrowDialog.sheet;
+    dialog-width: 440px;
+    cancel: Texts.t("notebooks.cancel");
+    cancel-stays: true;
+
+    VerticalLayout {
+        spacing: Theme.space-2;
+
+        AppText {
+            text: Notes.move-hint;
+            tone: TextTone.muted;
+            wrap: word-wrap;
+        }
+
+        if Notes.move-targets.length == 0: AppText {
+            text: Texts.t("notebooks.noMoveTargets");
+            wrap: word-wrap;
+        }
+
+        for target[index] in Notes.move-targets: Button {
+            text: target.title;
+            kind: ButtonKind.secondary;
+            icon: Icons.notebook;
+            loading: Notes.move-busy;
+            disabled: Notes.move-busy;
+            clicked => {
+                Notes.move-to(index);
+            }
+        }
+
+        if Notes.move-failed: AppText {
+            text: Texts.t("notebooks.saveFailed");
+            tone: TextTone.danger;
+            wrap: word-wrap;
+            accessible-role: text;
+        }
+    }
+}
+
+// Who would gain or lose access by the move, before it happens (`V7`, `Y8`).
+component MoveWarning inherits Dialog {
+    title: Texts.t("share.title");
+    narrow: NarrowDialog.sheet;
+    dialog-width: 480px;
+    cancel: Texts.t("share.cancel");
+    action: Texts.t("notebooks.move");
+    busy: Notes.move-busy;
+    confirmed => {
+        Notes.confirm-move();
+    }
+
+    VerticalLayout {
+        spacing: Theme.space-3;
+
+        if Notes.gaining.length > 0: VerticalLayout {
+            spacing: Theme.space-1;
+
+            AppText {
+                text: Texts.t("share.people");
+                wrap: word-wrap;
+            }
+
+            for person in Notes.gaining: AppText {
+                text: person == "" ? Texts.t("share.unknownPerson") : person;
+                font-weight: 600;
+                overflow: elide;
+            }
+        }
+
+        if Notes.losing.length > 0: VerticalLayout {
+            spacing: Theme.space-1;
+
+            AppText {
+                text: Texts.t("share.losingPeople");
+                wrap: word-wrap;
+            }
+
+            for person in Notes.losing: AppText {
+                text: person == "" ? Texts.t("share.unknownPerson") : person;
+                font-weight: 600;
+                overflow: elide;
+            }
+        }
+
+        if Notes.move-failed: AppText {
+            text: Texts.t("notebooks.saveFailed");
+            tone: TextTone.danger;
+            wrap: word-wrap;
+        }
+    }
+}
+
+// A name for a new notebook or page, or a new one for the page.
+component NameDialog inherits Dialog {
+    title: Notes.name-title;
+    narrow: NarrowDialog.sheet;
+    dialog-width: 440px;
+    cancel: Texts.t("notebooks.cancel");
+    action: Notes.name-action;
+    busy: Notes.name-busy;
+    action-enabled: field.text != "";
+    confirmed => {
+        Notes.named(field.text);
+    }
+
+    // The window's content is made each time it opens.
+    field := TextField {
+        init => {
+            self.text = Notes.name-start;
+            self.focus();
+            self.select-all();
+        }
+        label: Texts.t("notebooks.name");
+        error: Notes.name-error;
+        accepted(text) => {
+            if text != "" {
+                Notes.named(text);
+            }
+        }
+    }
+}
+
+// The page's versions, newest first; one chosen shows its text and can be restored (`Y3`).
+component VersionsDialog inherits Dialog {
+    title: Texts.t("notebooks.versions.title");
+    subtitle: Notes.page-title;
+    narrow: NarrowDialog.full;
+    dialog-width: 640px;
+    cancel: Texts.t("notebooks.versions.close");
+    action: Notes.may-restore && Notes.version-chosen >= 0 ? Texts.t("notebooks.versions.restore") : "";
+    busy: Notes.restoring;
+    cancel-stays: true;
+    confirmed => {
+        Notes.restore();
+    }
+
+    VerticalLayout {
+        spacing: Theme.space-3;
+
+        if Notes.versions-loading: AppText {
+            text: Texts.t("common.loading");
+            tone: TextTone.muted;
+        }
+
+        if Notes.versions-failed: AppText {
+            text: Texts.t("notebooks.loadFailed");
+            tone: TextTone.danger;
+        }
+
+        if !Notes.versions-loading && !Notes.versions-failed && Notes.versions.length == 0: AppText {
+            text: Texts.t("notebooks.versions.none");
+            tone: TextTone.muted;
+            wrap: word-wrap;
+        }
+
+        VerticalLayout {
+            spacing: 2px;
+            accessible-role: list;
+            accessible-label: Texts.t("notebooks.versions.title");
+
+            for version[index] in Notes.versions: Pressable {
+                label: version.when + " · " + version.preview;
+                accessible-role: list-item;
+                accessible-item-selected: Notes.version-chosen == index;
+                min-height: 44px;
+                clicked => {
+                    Notes.choose-version(index);
+                }
+
+                Rectangle {
+                    border-radius: Theme.radius-md;
+                    background: Notes.version-chosen == index ? Theme.surface-2 : transparent;
+                }
+
+                HorizontalLayout {
+                    padding-left: Theme.space-3;
+                    padding-right: Theme.space-3;
+                    spacing: Theme.space-3;
+
+                    AppText {
+                        text: version.when;
+                        font-weight: 600;
+                        vertical-alignment: center;
+                        accessible-role: none;
+                    }
+
+                    AppText {
+                        text: version.preview;
+                        tone: TextTone.muted;
+                        overflow: elide;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                        accessible-role: none;
+                    }
+                }
+            }
+        }
+
+        if Notes.version-chosen >= 0: Rectangle {
+            border-radius: Theme.radius-md;
+            background: Theme.surface-2;
+            height: min(text.preferred-height + 2 * Theme.space-3, 280px);
+            clip: true;
+
+            text := AppText {
+                x: Theme.space-3;
+                y: Theme.space-3;
+                width: parent.width - 2 * Theme.space-3;
+                text: Notes.version-loading ? Texts.t("common.loading") : Notes.version-text;
+                wrap: word-wrap;
+                vertical-alignment: top;
+            }
+        }
+
+        if Notes.restore-failed: AppText {
+            text: Texts.t("notebooks.saveFailed");
+            tone: TextTone.danger;
+            wrap: word-wrap;
+        }
+    }
+}
+
+export component NotesScreen inherits Rectangle {
+    // The page column's width on a wide screen.
+    property <length> menu-width: 260px;
+
+    init => {
+        // A dialog left asked for while the screen was away is not opened by surprise.
+        Notes.naming = false;
+        Notes.moving = false;
+        Notes.warning = false;
+        Notes.deleting = false;
+        Notes.listing-versions = false;
+    }
+
+    if Notes.failed: EmptyState {
+        width: parent.width;
+        height: parent.height;
+        icon: Icons.warning;
+        title: Texts.t("notebooks.loadFailed");
+        action: Texts.t("items.detail.retry");
+        action-clicked => {
+            Notes.retry();
+        }
+    }
+
+    if !Notes.failed && Screen.wide: HorizontalLayout {
+        width: parent.width;
+        height: parent.height;
+        NotebookMenu {
+            width: root.menu-width;
+        }
+
+        wide-pane := PagePane { }
+    }
+
+    if !Notes.failed && !Screen.wide && !Notes.reading: NotebookMenu {
+        width: parent.width;
+        height: parent.height;
+    }
+
+    if !Notes.failed && !Screen.wide && Notes.reading: PagePane {
+        width: parent.width;
+        height: parent.height;
+    }
+
+    // Dialogs: the feature asks for them, and each says when it is gone.
+    name := NameDialog {
+        label: Notes.name-title;
+    }
+    property <bool> naming: Notes.naming;
+    changed naming => {
+        if Notes.naming {
+            name.show();
+        } else {
+            name.close();
+        }
+    }
+    property <bool> name-open: name.is-open;
+    changed name-open => {
+        if !self.name-open {
+            Notes.naming = false;
+        }
+    }
+
+    move := MoveDialog {
+        label: Texts.t("notebooks.moveTitle");
+    }
+    property <bool> moving: Notes.moving;
+    changed moving => {
+        if Notes.moving {
+            move.show();
+        } else {
+            move.close();
+        }
+    }
+    property <bool> move-open: move.is-open;
+    changed move-open => {
+        if !self.move-open {
+            Notes.moving = false;
+        }
+    }
+
+    warning := MoveWarning {
+        label: Texts.t("share.title");
+    }
+    property <bool> warned: Notes.warning;
+    changed warned => {
+        if Notes.warning {
+            warning.show();
+        } else {
+            warning.close();
+        }
+    }
+    property <bool> warning-open: warning.is-open;
+    changed warning-open => {
+        if !self.warning-open {
+            Notes.warning = false;
+        }
+    }
+
+    delete := ConfirmDialog {
+        label: Texts.t("notebooks.delete");
+        title: Texts.t("notebooks.delete");
+        message: Notes.delete-message;
+        cancel: Texts.t("notebooks.cancel");
+        action: Texts.t("notebooks.confirmDelete");
+        busy: Notes.delete-busy;
+        confirmed => {
+            Notes.confirm-delete();
+        }
+    }
+    property <bool> deleting: Notes.deleting;
+    changed deleting => {
+        if Notes.deleting {
+            delete.show();
+        } else {
+            delete.close();
+        }
+    }
+    property <bool> delete-open: delete.is-open;
+    changed delete-open => {
+        if !self.delete-open {
+            Notes.deleting = false;
+        }
+    }
+
+    versions := VersionsDialog {
+        label: Texts.t("notebooks.versions.title");
+    }
+    property <bool> listing: Notes.listing-versions;
+    changed listing => {
+        if Notes.listing-versions {
+            versions.show();
+        } else {
+            versions.close();
+        }
+    }
+    property <bool> versions-open: versions.is-open;
+    changed versions-open => {
+        if !self.versions-open {
+            Notes.listing-versions = false;
+        }
+    }
+}
