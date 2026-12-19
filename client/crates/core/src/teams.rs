@@ -10,16 +10,22 @@
 //! - A team object is seen by the whole team or only by its assignees and the roles above
 //!   (`V12`). Widening asks first who would gain access (`V7`).
 
+use std::collections::HashMap;
+
+use chrono::{DateTime, Duration, NaiveDate, Utc};
 use uuid::Uuid;
 
 use crate::api::ApiError;
-use crate::contracts::items::TeamVisibilityMode;
+use crate::contracts::items::{Activity, ActivityFilter, ActivityKind, TeamVisibilityMode};
 use crate::contracts::items::{Owner, Tag};
 use crate::contracts::notebooks::NotebookSummary;
+use crate::contracts::page::Page;
 use crate::contracts::teams::{
     ItemPermission, RoleRights, Team, TeamDetail, TeamInvitation, TeamMatrix, TeamPermission,
     TeamRole,
 };
+use crate::contracts::today::TeamDashboard;
+use crate::i18n::{Key, Language};
 use crate::state::{Query, Topic};
 
 /// Colors offered for a new team (`#rrggbb`, lower case as the server stores them).
@@ -240,6 +246,127 @@ pub fn parse_visibility(name: &str) -> Option<TeamVisibilityMode> {
 /// Whether going from `from` to `to` lets more people see the object, so it is asked first (`V7`).
 pub fn widens(from: TeamVisibilityMode, to: TeamVisibilityMode) -> bool {
     from == TeamVisibilityMode::Assignees && to == TeamVisibilityMode::All
+}
+
+/// Events on the team's page; the whole log has a tab of its own (`TK6`).
+pub const LATEST: u32 = 20;
+
+/// Events read at a time in the log (`A2`).
+pub const LOG_PAGE: u32 = 50;
+
+/// What the log narrows by, in the order they are shown (`A2`).
+pub const ACTIVITY_KINDS: [ActivityKind; 8] = [
+    ActivityKind::Created,
+    ActivityKind::Completed,
+    ActivityKind::Assigned,
+    ActivityKind::Shared,
+    ActivityKind::Linked,
+    ActivityKind::Unlinked,
+    ActivityKind::Recorded,
+    ActivityKind::OwnerChanged,
+];
+
+/// The "last days" the log can be narrowed to.
+pub const LAST_DAYS: [u32; 3] = [1, 7, 30];
+
+/// The team's visible goals, routine adherence and overdue tasks on `today` (`TK6`, `V9`).
+pub fn dashboard(team: Uuid, today: NaiveDate) -> Query<TeamDashboard> {
+    Query::new(format!("/teams/{team}/dashboard"))
+        .param("today", today.to_string())
+        .about(topic())
+        .about(Topic::Items)
+}
+
+/// What the log is narrowed to; empty and `None` mean everything.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Selection {
+    pub people: Vec<Uuid>,
+    pub kinds: Vec<ActivityKind>,
+    pub last_days: Option<u32>,
+}
+
+/// The `GET /activity` filter for the team's log: always the team, then only what was chosen; the
+/// server never sees an empty list. "Last days" counts back from `now` (`A2`).
+pub fn filter(team: Uuid, selection: &Selection, now: DateTime<Utc>) -> ActivityFilter {
+    ActivityFilter {
+        team_ids: Some(vec![team]),
+        people: (!selection.people.is_empty()).then(|| selection.people.clone()),
+        kinds: (!selection.kinds.is_empty()).then(|| selection.kinds.clone()),
+        since: selection
+            .last_days
+            .map(|days| now - Duration::days(i64::from(days))),
+        until: None,
+    }
+}
+
+/// A page of the team's activity: only events on what the user can see come back (`V9`).
+pub fn activity(
+    filter: &ActivityFilter,
+    limit: u32,
+    cursor: Option<&str>,
+) -> Query<Page<Activity>> {
+    let filter = serde_json::to_string(filter).unwrap_or_default();
+    let query = Query::new("/activity")
+        .param("filter", filter)
+        .param("limit", limit.to_string());
+    match cursor {
+        Some(cursor) => query.param("cursor", cursor),
+        None => query,
+    }
+    .about(topic())
+    .about(Topic::Items)
+}
+
+/// `created`, …; also the text's key under `teams.activityLog.kinds.` and
+/// `teams.dashboard.activity.`.
+pub fn kind_name(kind: ActivityKind) -> Option<&'static str> {
+    Some(match kind {
+        ActivityKind::Created => "created",
+        ActivityKind::Completed => "completed",
+        ActivityKind::Assigned => "assigned",
+        ActivityKind::Shared => "shared",
+        ActivityKind::Linked => "linked",
+        ActivityKind::Unlinked => "unlinked",
+        ActivityKind::Recorded => "recorded",
+        ActivityKind::OwnerChanged => "owner_changed",
+        ActivityKind::Unknown => return None,
+    })
+}
+
+/// "mert, Koşu nesnesini tamamladı": who is named from the team's members; someone who left is
+/// "Biri", a change the system made "Sistem" (`V13`). A kind this client does not know says nothing.
+pub fn activity_text(
+    event: &Activity,
+    names: &HashMap<Uuid, String>,
+    language: Language,
+) -> Option<String> {
+    let key = Key::find(&format!(
+        "teams.dashboard.activity.{}",
+        kind_name(event.kind)?
+    ))?;
+    let who = match event.actor_id {
+        None => language
+            .text(crate::key!("teams.dashboard.system"))
+            .to_owned(),
+        Some(actor) => names.get(&actor).cloned().unwrap_or_else(|| {
+            language
+                .text(crate::key!("teams.dashboard.someone"))
+                .to_owned()
+        }),
+    };
+    Some(language.fill(key, &[("who", &who), ("title", &event.item_title)]))
+}
+
+/// A ratio as a whole percent; what cannot be read is 0.
+pub fn percent(ratio: f64) -> i64 {
+    if ratio.is_finite() {
+        // A ratio is a small number; a percent of it fits.
+        #[allow(clippy::cast_possible_truncation)]
+        let percent = (ratio * 100.0).round() as i64;
+        percent
+    } else {
+        0
+    }
 }
 
 #[cfg(test)]

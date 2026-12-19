@@ -11,6 +11,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+chrono.workspace = true
 client-core.workspace = true
 client-ui.workspace = true
 slint.workspace = true

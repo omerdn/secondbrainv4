@@ -167,3 +167,88 @@ fn tk3_a_refused_role_change_is_the_last_admin_and_a_refused_invitation_the_name
     assert_eq!(refused(&error(422), true), Refused::Name);
     assert_eq!(refused(&error(500), true), Refused::Failed);
 }
+
+fn event(kind: ActivityKind, actor: Option<Uuid>) -> Activity {
+    serde_json::from_value(serde_json::json!({
+        "id": Uuid::from_u128(9), "actor_id": actor, "item_id": Uuid::from_u128(8),
+        "item_kind": "task", "item_title": "Koşu", "kind": kind,
+        "related_item_id": null, "member_user_id": null, "member_role": null,
+        "created_at": "2026-12-19T08:00:00Z", "reactions": []
+    }))
+    .unwrap()
+}
+
+#[test]
+fn a2_the_log_filter_always_names_the_team_and_only_what_was_chosen() {
+    let team = Uuid::from_u128(1);
+    let now = DateTime::parse_from_rfc3339("2026-12-19T12:00:00Z")
+        .unwrap()
+        .with_timezone(&Utc);
+    let all = filter(team, &Selection::default(), now);
+    assert_eq!(
+        serde_json::to_value(&all).unwrap(),
+        serde_json::json!({ "team_ids": [team] })
+    );
+    let narrowed = filter(
+        team,
+        &Selection {
+            people: vec![Uuid::from_u128(2)],
+            kinds: vec![ActivityKind::Completed],
+            last_days: Some(7),
+        },
+        now,
+    );
+    assert_eq!(narrowed.people, Some(vec![Uuid::from_u128(2)]));
+    assert_eq!(narrowed.kinds, Some(vec![ActivityKind::Completed]));
+    assert_eq!(narrowed.since, Some(now - Duration::days(7)));
+}
+
+#[test]
+fn a1_who_did_what_is_named_from_the_team() {
+    let language = Language::Turkish;
+    let mert = Uuid::from_u128(2);
+    let names = HashMap::from([(mert, "mert".to_owned())]);
+    assert_eq!(
+        activity_text(
+            &event(ActivityKind::Completed, Some(mert)),
+            &names,
+            language
+        )
+        .unwrap(),
+        "mert, Koşu nesnesini tamamladı"
+    );
+    // Someone no longer in the team, and the system (`V13`).
+    assert_eq!(
+        activity_text(
+            &event(ActivityKind::Created, Some(Uuid::from_u128(3))),
+            &names,
+            language
+        )
+        .unwrap(),
+        "Biri, Koşu nesnesini oluşturdu"
+    );
+    assert!(
+        activity_text(&event(ActivityKind::Created, None), &names, language)
+            .unwrap()
+            .starts_with("Sistem")
+    );
+    assert_eq!(
+        activity_text(&event(ActivityKind::Unknown, None), &names, language),
+        None
+    );
+    for kind in ACTIVITY_KINDS {
+        let name = kind_name(kind).unwrap();
+        assert!(crate::i18n::Key::find(&format!("teams.activityLog.kinds.{name}")).is_some());
+    }
+    for days in LAST_DAYS {
+        assert!(days > 0);
+    }
+}
+
+#[test]
+fn tk6_ratios_are_whole_percents() {
+    assert_eq!(percent(0.456), 46);
+    assert_eq!(percent(1.0), 100);
+    assert_eq!(percent(f64::NAN), 0);
+    assert_eq!(percent(f64::INFINITY), 0);
+}
