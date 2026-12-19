@@ -95,6 +95,7 @@ pub fn router(state: ItemsHttpState) -> Router {
         .route("/items/{id}/archive", post(archive))
         .route("/items/{id}/unarchive", post(unarchive))
         .route("/items/{id}/restore", post(restore))
+        .route("/items/{id}/purge", post(purge))
         .route("/items/{id}/tags", get(item_tags))
         .route(
             "/items/{id}/tags/{tag_id}",
@@ -698,6 +699,15 @@ async fn restore(
         .set_trashed(auth.user_id.as_uuid(), id, false)
         .await
         .map(Json)
+}
+
+async fn purge(
+    State(state): State<ItemsHttpState>,
+    Authenticated(auth): Authenticated,
+    Path(id): Path<Uuid>,
+) -> Result<StatusCode, AppError> {
+    state.items.purge(auth.user_id.as_uuid(), id).await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 async fn list_modules(

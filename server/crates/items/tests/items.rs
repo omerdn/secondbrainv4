@@ -2186,6 +2186,54 @@ async fn archive_is_a_reversible_state_separate_from_the_trash() {
 }
 
 #[tokio::test]
+async fn n4_v6_the_owner_deletes_a_trashed_item_permanently() {
+    let w = World::new().await;
+    let (ali, ayse, can) = (Uuid::now_v7(), Uuid::now_v7(), Uuid::now_v7());
+    let item = w.items.create(ali, World::task("Old")).await.unwrap();
+    w.grant(RelationTuple::new(item.id, R::Watcher, ayse)).await;
+
+    // Deletion goes through the trash first.
+    assert!(matches!(
+        w.items.purge(ali, item.id).await,
+        Err(AppError::Conflict(_))
+    ));
+    w.items.set_trashed(ali, item.id, true).await.unwrap();
+    // Only the owner; someone who never saw it learns nothing (V9).
+    assert!(matches!(
+        w.items.purge(ayse, item.id).await,
+        Err(AppError::Forbidden | AppError::NotFound)
+    ));
+    assert!(matches!(
+        w.items.purge(can, item.id).await,
+        Err(AppError::NotFound)
+    ));
+
+    w.items.purge(ali, item.id).await.unwrap();
+    let rows: i64 = sqlx::query_scalar("SELECT count(*) FROM items WHERE id = $1")
+        .bind(item.id)
+        .fetch_one(w.db.pool())
+        .await
+        .unwrap();
+    assert_eq!(rows, 0);
+    assert!(
+        w.items
+            .list(ali, ListState::Trash)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert!(matches!(
+        w.items.get(ayse, item.id).await,
+        Err(AppError::NotFound)
+    ));
+    // Gone: a second press is not found.
+    assert!(matches!(
+        w.items.purge(ali, item.id).await,
+        Err(AppError::NotFound)
+    ));
+}
+
+#[tokio::test]
 async fn trash_restore_and_purge_after_30_days() {
     let w = World::new().await;
     let (ali, ayse) = (Uuid::now_v7(), Uuid::now_v7());
@@ -2386,6 +2434,26 @@ async fn endpoints() {
         .call(Method::POST, &format!("{uri}/restore"), &ali, None)
         .await;
     assert_eq!(json_body(restored).await["deleted_at"], Value::Null);
+
+    // N4: deleting it for good needs it in the trash first.
+    let purge = format!("{uri}/purge");
+    assert_eq!(
+        w.call(Method::POST, &purge, &ali, None).await.status(),
+        StatusCode::CONFLICT
+    );
+    w.call(Method::DELETE, &uri, &ali, None).await;
+    assert_eq!(
+        w.call(Method::POST, &purge, &can, None).await.status(),
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        w.call(Method::POST, &purge, &ali, None).await.status(),
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        w.call(Method::GET, &uri, &ali, None).await.status(),
+        StatusCode::NOT_FOUND
+    );
 }
 
 // --- AK4: emoji reactions to friends' completions (T3.5.2) -------------------------------------

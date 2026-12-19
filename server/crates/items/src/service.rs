@@ -469,6 +469,50 @@ impl ItemsService {
         row.map(Item::from).ok_or(AppError::NotFound)
     }
 
+    /// Permanently deletes one item from the trash before its 30 days are over (N4), with its
+    /// access relations and invitations. Only the owner may (DELETE, V6), and only an item already
+    /// in the trash: deletion always goes through the trash first.
+    ///
+    /// # Errors
+    /// [`AppError::NotFound`], [`AppError::Forbidden`], [`AppError::Conflict`] when it is not in
+    /// the trash, or [`AppError::Internal`].
+    pub async fn purge(&self, actor: Uuid, id: Uuid) -> Result<(), AppError> {
+        self.require(actor, id, Perms::DELETE).await?;
+        let mut tx = self.pool.begin().await.map_err(internal)?;
+        let trashed: Option<bool> =
+            sqlx::query_scalar("SELECT deleted_at IS NOT NULL FROM items WHERE id = $1 FOR UPDATE")
+                .bind(id)
+                .fetch_optional(&mut *tx)
+                .await
+                .map_err(internal)?;
+        match trashed {
+            None => return Err(AppError::NotFound),
+            Some(false) => {
+                return Err(AppError::Conflict(
+                    "only an item in the trash can be deleted permanently".into(),
+                ));
+            }
+            Some(true) => {}
+        }
+        // Its other devices drop it; the owner is the only one who sees the trash.
+        self.announce(&mut tx, id).await.map_err(internal)?;
+        sqlx::query("DELETE FROM items WHERE id = $1")
+            .bind(id)
+            .execute(&mut *tx)
+            .await
+            .map_err(internal)?;
+        self.access
+            .remove_item(&mut tx, id)
+            .await
+            .map_err(internal)?;
+        sqlx::query("DELETE FROM invitations WHERE kind = 'item_member' AND object_id = $1")
+            .bind(id)
+            .execute(&mut *tx)
+            .await
+            .map_err(internal)?;
+        tx.commit().await.map_err(internal)
+    }
+
     /// Permanently deletes items whose trash time ran out before `now` (N4), with their access
     /// relations. Returns how many were purged.
     ///
