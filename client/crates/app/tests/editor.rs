@@ -706,3 +706,140 @@ fn touch_selection_looks_as_agreed() {
     long_press(&window, on_phone(x + 20.0, y));
     ui::assert_screenshots(&window, env!("CARGO_MANIFEST_DIR"), "editor-touch");
 }
+
+/// What the screen reader is given of the page: each block's label, role and description.
+fn read_out(window: &EditorTrial) -> Vec<(String, ui::AccessibleRole, String)> {
+    let roles = [
+        ui::AccessibleRole::Text,
+        ui::AccessibleRole::ListItem,
+        ui::AccessibleRole::Checkbox,
+        ui::AccessibleRole::Button,
+    ];
+    let mut found: Vec<(String, String, ui::AccessibleRole, String)> =
+        ui::ElementQuery::from_root(window)
+            .match_descendants()
+            .match_predicate(move |element| {
+                element
+                    .accessible_role()
+                    .is_some_and(|role| roles.contains(&role))
+                    && element
+                        .type_name()
+                        .is_some_and(|name| name.ends_with("Line"))
+            })
+            .find_all()
+            .into_iter()
+            .map(|element| {
+                (
+                    element.accessible_id().unwrap_or_default().to_string(),
+                    element.accessible_label().unwrap_or_default().to_string(),
+                    element.accessible_role().unwrap(),
+                    element
+                        .accessible_description()
+                        .unwrap_or_default()
+                        .to_string(),
+                )
+            })
+            .collect();
+    // The query's order is the tree's, which is what the screen reader follows.
+    // One element can come as several handles, one for each component it is made of.
+    let mut seen = std::collections::HashSet::new();
+    found.retain(|line| seen.insert(line.0.clone()));
+    found
+        .drain(..)
+        .map(|(_, label, role, description)| (label, role, description))
+        .collect()
+}
+
+/// `UX1`: every block of the page, drawn or not, is one element for the screen reader with its
+/// role, level or state, in the page's order (T8.6.12).
+#[test]
+fn every_block_reaches_the_screen_reader() {
+    let (window, view) = window();
+    let read = read_out(&window);
+    let blocks = texts(&view);
+
+    assert_eq!(read.len(), blocks.len());
+    for ((label, _, _), text) in read.iter().zip(&blocks) {
+        let expected = if text.is_empty() { "Boş satır" } else { text };
+        assert_eq!(label, expected);
+    }
+    let find = |label: &str| {
+        read.iter()
+            .find(|(found, _, _)| found == label)
+            .unwrap_or_else(|| panic!("no {label:?}"))
+            .clone()
+    };
+    use ui::AccessibleRole as Role;
+    assert_eq!(find("Deneme sayfası").1, Role::Text);
+    assert_eq!(find("Deneme sayfası").2, "Başlık, düzey 1");
+    assert_eq!(find("Birinci madde").1, Role::ListItem);
+    assert_eq!(find("Birinci madde").2, "Liste öğesi");
+    assert_eq!(find("Sıralı iki").2, "Liste öğesi 2");
+    assert_eq!(find("Bitmiş iş").1, Role::Checkbox);
+    assert_eq!(find("Ve bir tane daha.").2, "Alıntı");
+    assert!(find("fn main() {\n    println!(\"merhaba\");\n}").2 == "Kod bloğu");
+    assert!(
+        read.iter()
+            .any(|(_, _, description)| description == "Tablo hücresi, satır 2, sütun 1"),
+        "{read:?}"
+    );
+    let ticked = |label: &str| {
+        ui::elements(&window, label)
+            .into_iter()
+            .find(|element| element.accessible_role() == Some(Role::Checkbox))
+            .and_then(|element| element.accessible_checked())
+    };
+    assert_eq!(ticked("Bitmiş iş"), Some(true));
+    assert_eq!(ticked("Bekleyen iş"), Some(false));
+
+    // The last block is far below and not drawn; it is there all the same.
+    let last = blocks.last().unwrap().clone();
+    assert!(
+        !pieces(&window)
+            .iter()
+            .any(|(_, text)| last.starts_with(text.as_str()))
+    );
+    let id = format!("line-{}", blocks.len() - 1);
+    let element = ui::ElementQuery::from_root(&window)
+        .match_descendants()
+        .match_predicate(move |element| element.accessible_id().is_some_and(|found| found == id))
+        .find_first()
+        .expect("the last block");
+    assert_eq!(element.accessible_label().unwrap(), last.as_str());
+    // Pressing it there puts the caret in it, and the page scrolls to it.
+    element.invoke_accessible_default_action();
+    assert_eq!(view.selection().focus, Point::new(blocks.len() - 1, 0));
+    // Slint runs `changed` handlers on its next turn.
+    ui::advance(std::time::Duration::from_millis(16));
+    assert!(
+        pieces(&window)
+            .iter()
+            .any(|(_, text)| last.starts_with(text.as_str()))
+    );
+
+    // Pressing a to-do item ticks it.
+    let waiting = ui::elements(&window, "Bekleyen iş")
+        .into_iter()
+        .find(|element| element.accessible_role() == Some(Role::Checkbox))
+        .unwrap();
+    waiting.invoke_accessible_default_action();
+    assert_eq!(ticked("Bekleyen iş"), Some(true));
+}
+
+/// `UX1`: a card is a button among the blocks; pressing it opens it (T8.6.12).
+#[test]
+fn a_card_is_read_as_a_button() {
+    let (window, view) = window_with(&editor_trial::cards());
+    let opened = std::rc::Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
+    let seen = opened.clone();
+    view.on_open_link(move |address| seen.borrow_mut().push(address.to_owned()));
+    let read = read_out(&window);
+    let card = read
+        .iter()
+        .find(|(label, _, _)| label.ends_with("· Routune Blog"))
+        .expect("the card");
+    assert_eq!(card.1, ui::AccessibleRole::Button);
+    assert_eq!(card.2, "Bağlantı kartı");
+    ui::element(&window, &card.0).invoke_accessible_default_action();
+    assert_eq!(*opened.borrow(), ["https://routune.dev/yazi/odak"]);
+}

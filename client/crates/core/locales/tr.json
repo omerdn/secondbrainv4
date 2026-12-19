@@ -1021,6 +1021,19 @@
       "endHandle": "Seçimin sonu",
       "field": "Sayfa metni",
       "hideKeyboard": "Klavyeyi kapat"
+    },
+    "reading": {
+      "empty": "Boş satır",
+      "heading": "Başlık, düzey {{level}}",
+      "code": "Kod bloğu",
+      "quote": "Alıntı",
+      "bullet": "Liste öğesi",
+      "numbered": "Liste öğesi {{number}}",
+      "task": "Yapılacak",
+      "cell": "Tablo hücresi, satır {{row}}, sütun {{column}}",
+      "header": "Başlık hücresi, sütun {{column}}",
+      "card": "Bağlantı kartı",
+      "other": "Gösterilmeyen içerik"
     }
   },
   "notebooks": {

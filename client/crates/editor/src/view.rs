@@ -11,11 +11,12 @@ use std::ops::Range;
 use std::rc::Rc;
 
 use client_ui::editor::{
-    EditorBackdrop, EditorBlock, EditorBox, EditorCard, EditorEnds, EditorFormat, EditorMarker,
-    EditorPeer, EditorPeerBox, EditorPiece, EditorSlash, EditorSlashEntry, PageEditor,
+    EditorBackdrop, EditorBlock, EditorBox, EditorCard, EditorEnds, EditorFormat, EditorLine,
+    EditorLineKind, EditorMarker, EditorPeer, EditorPeerBox, EditorPiece, EditorSlash,
+    EditorSlashEntry, PageEditor,
 };
 use slint::platform::Key as SlintKey;
-use slint::{ComponentHandle, Global, ModelRc, SharedString, VecModel, Weak};
+use slint::{ComponentHandle, Global, Model as _, ModelRc, SharedString, VecModel, Weak};
 
 use crate::blocks::{Block, Marker, Shape};
 use crate::cards::{CardSource, Details};
@@ -80,6 +81,8 @@ struct Inner<W: ComponentHandle> {
     /// it did not come.
     details: RefCell<HashMap<String, Option<Details>>>,
     pictures: RefCell<HashMap<String, Option<slint::Image>>>,
+    /// Every block for the screen reader (T8.6.12), changed row by row.
+    lines: Rc<VecModel<EditorLine>>,
 }
 
 /// The open "/" menu.
@@ -145,6 +148,7 @@ where
                 again: std::cell::Cell::new(false),
                 details: RefCell::new(HashMap::new()),
                 pictures: RefCell::new(HashMap::new()),
+                lines: Rc::new(VecModel::default()),
             }),
         };
         let weak = Rc::downgrade(&view.inner);
@@ -154,6 +158,11 @@ where
             }
         };
         let model = window.global::<PageEditor<'_>>();
+        model.set_lines(ModelRc::from(view.inner.lines.clone()));
+        let on = with.clone();
+        model.on_reach(move |index, press| {
+            on(&|view| view.reach(usize::try_from(index).unwrap_or(usize::MAX), press));
+        });
         let on = with.clone();
         model.on_view(move |top, height, width| on(&|view| view.sight(top, height, width)));
         let on = with.clone();
@@ -855,6 +864,7 @@ where
             model.set_blocks(list(backdrops));
             model.set_page_height(state.sheet.height());
             state.drawn = shown;
+            self.read_out(&state.sheet);
         }
         self.inner.drawing.set(false);
         self.draw_selection(false);
@@ -972,6 +982,67 @@ where
         } else {
             self.draw();
         }
+    }
+
+    /// Hands the screen reader every block, drawn or not (`UX1`, T8.6.12). Only rows that
+    /// changed are set, so Slint keeps the others as they are.
+    fn read_out(&self, sheet: &Sheet) {
+        let lines = &self.inner.lines;
+        let details = self.inner.details.borrow();
+        for index in 0..sheet.len() {
+            let line = line(sheet, index, &details);
+            if index < lines.row_count() {
+                if lines.row_data(index).as_ref() != Some(&line) {
+                    lines.set_row_data(index, line);
+                }
+            } else {
+                lines.push(line);
+            }
+        }
+        while lines.row_count() > sheet.len() {
+            lines.remove(lines.row_count() - 1);
+        }
+    }
+
+    /// The screen reader moved to block `index`, or pressed it: the caret goes to the block's
+    /// start, which brings it into sight; a press ticks a to-do item or opens a card.
+    fn reach(&self, index: usize, press: bool) {
+        let (task, card) = {
+            let state = self.inner.state.borrow();
+            if index >= state.sheet.len() {
+                return;
+            }
+            let block = state.sheet.block(index);
+            (
+                matches!(block.marker, Marker::Task { .. }),
+                block.card.is_some(),
+            )
+        };
+        if press && card {
+            self.open_card(index);
+            return;
+        }
+        if press && task {
+            self.run(Command::Task(index));
+        }
+        {
+            let mut state = self.inner.state.borrow_mut();
+            let state = &mut *state;
+            if index >= state.sheet.len() || !state.sheet.block(index).is_text() {
+                return;
+            }
+            if state.selection.focus.block == index && !press {
+                return;
+            }
+            state.selection = Selection::caret(Point::new(index, 0));
+            if let Some(editor) = state.editor.as_mut() {
+                editor.moved();
+            }
+            state.reveal += 1;
+        }
+        self.update_menu(false);
+        self.draw_selection(true);
+        self.tell(Change::Selected);
     }
 
     /// Opens the card of block `index`.
@@ -1406,6 +1477,63 @@ fn contents(
     }
     cells.extend(backdrops);
     (pieces, markers, cells)
+}
+
+/// Block `index` for the screen reader. A card's title is its player's when that has come.
+fn line(sheet: &Sheet, index: usize, details: &HashMap<String, Option<Details>>) -> EditorLine {
+    let block = sheet.block(index);
+    let mut line = EditorLine {
+        index: i32::try_from(index).unwrap_or(i32::MAX),
+        y: sheet.top(index),
+        height: sheet.laid(index).height,
+        kind: EditorLineKind::Paragraph,
+        text: SharedString::from(block.text.as_str()),
+        level: 0,
+        number: 0,
+        checked: false,
+        quoted: block.quoted,
+        row: 0,
+        column: 0,
+        header: false,
+    };
+    if let Some(card) = &block.card {
+        let title = details
+            .get(&card.url)
+            .cloned()
+            .flatten()
+            .and_then(|details| details.title)
+            .filter(|title| !title.is_empty())
+            .or_else(|| (!card.title.is_empty()).then(|| card.title.clone()))
+            .unwrap_or_else(|| card.url.clone());
+        line.kind = EditorLineKind::Card;
+        line.text = SharedString::from(format!("{title} · {}", card.source()));
+        return line;
+    }
+    line.kind = match (&block.shape, &block.marker) {
+        (Shape::Other(_), _) => EditorLineKind::Other,
+        (_, Marker::Task { checked }) => {
+            line.checked = *checked;
+            EditorLineKind::Task
+        }
+        (_, Marker::Bullet) => EditorLineKind::Item,
+        (_, Marker::Number(number)) => {
+            line.number = i32::try_from(*number).unwrap_or(i32::MAX);
+            EditorLineKind::Item
+        }
+        (Shape::Heading(level), _) => {
+            line.level = i32::from(*level);
+            EditorLineKind::Heading
+        }
+        (Shape::Code, _) => EditorLineKind::Code,
+        (Shape::Paragraph, _) if block.cell.is_some() => EditorLineKind::Cell,
+        (Shape::Paragraph, _) => EditorLineKind::Paragraph,
+    };
+    if let Some(cell) = &block.cell {
+        line.row = i32::try_from(cell.row + 1).unwrap_or(i32::MAX);
+        line.column = i32::from(cell.column) + 1;
+        line.header = cell.header;
+    }
+    line
 }
 
 fn marker(block: &Block, laid: &Laid, top: f32) -> Option<EditorMarker> {

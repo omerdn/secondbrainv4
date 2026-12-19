@@ -86,6 +86,29 @@ export struct EditorBlock {
     kind: EditorBackdrop,
 }
 
+// What a block is, for the screen reader.
+export enum EditorLineKind { paragraph, heading, code, item, task, cell, card, other }
+
+// One block for the screen reader (`UX1`, T8.6.12): every block of the page is one, drawn or
+// not, in the page's order. Places are the block's own.
+export struct EditorLine {
+    index: int,
+    y: length,
+    height: length,
+    kind: EditorLineKind,
+    text: string,
+    // A heading's level.
+    level: int,
+    // A numbered item's number; 0 for a bullet.
+    number: int,
+    checked: bool,
+    quoted: bool,
+    // A table cell's row and column, from 1.
+    row: int,
+    column: int,
+    header: bool,
+}
+
 // The format at the caret, for the toolbar to show switched on (`Y4`).
 export struct EditorFormat {
     bold: bool,
@@ -160,6 +183,7 @@ export global PageEditor {
     in property <EditorFormat> format;
     in property <EditorSlash> slash;
     in property <[EditorCard]> cards;
+    in property <[EditorLine]> lines;
     // Used with a finger and the phone's keyboard: the page scrolls by dragging, a long press
     // selects, handles and a menu appear (ADR-0035).
     in property <bool> touch: Platform.os == OperatingSystemType.android || Platform.os == OperatingSystemType.ios;
@@ -199,6 +223,8 @@ export global PageEditor {
     callback choose(int);
     // A press on the card of the block with this index.
     callback open-card(int);
+    // The screen reader moved to block `index` (false) or pressed it (true).
+    callback reach(int, bool);
 }
 
 // A card has no text to edit: its picture on the left, then the title, a link's description
@@ -214,12 +240,8 @@ component PageCard inherits Rectangle {
     border-color: Theme.border;
     background: Theme.surface;
     clip: true;
-    accessible-role: button;
-    accessible-enabled: root.card.opens;
-    accessible-label: root.card.title + " · " + root.card.source;
-    accessible-action-default => {
-        PageEditor.open-card(root.card.index);
-    }
+    // The screen reader has the card among the page's blocks (`CardLine`).
+    accessible-role: none;
 
     TouchArea {
         mouse-cursor: root.card.opens ? MouseCursor.pointer : MouseCursor.default;
@@ -543,6 +565,60 @@ component EditItem inherits Rectangle {
     }
 }
 
+// A block as the screen reader reads it. It draws nothing and takes no clicks; moving to it or
+// pressing it puts the caret in the block, which brings it into sight (T8.6.12).
+component Line inherits FocusScope {
+    in property <EditorLine> line;
+    callback reached();
+    property <string> what: root.line.kind == EditorLineKind.heading
+        ? Texts.fill("editor.reading.heading", [{ name: "level", value: root.line.level }])
+        : root.line.kind == EditorLineKind.code ? Texts.t("editor.reading.code")
+        : root.line.kind == EditorLineKind.item && root.line.number > 0
+        ? Texts.fill("editor.reading.numbered", [{ name: "number", value: root.line.number }])
+        : root.line.kind == EditorLineKind.item ? Texts.t("editor.reading.bullet")
+        : root.line.kind == EditorLineKind.task ? Texts.t("editor.reading.task")
+        : root.line.kind == EditorLineKind.cell && root.line.header
+        ? Texts.fill("editor.reading.header", [{ name: "column", value: root.line.column }])
+        : root.line.kind == EditorLineKind.cell
+        ? Texts.fill("editor.reading.cell", [{ name: "row", value: root.line.row }, { name: "column", value: root.line.column }])
+        : root.line.kind == EditorLineKind.card ? Texts.t("editor.reading.card")
+        : "";
+    focus-on-click: false;
+    focus-on-tab-navigation: false;
+    accessible-id: "line-" + root.line.index;
+    accessible-label: root.line.kind == EditorLineKind.other ? Texts.t("editor.reading.other")
+        : root.line.text == "" ? Texts.t("editor.reading.empty") : root.line.text;
+    accessible-description: root.line.quoted && root.what != ""
+        ? Texts.t("editor.reading.quote") + ", " + root.what
+        : root.line.quoted ? Texts.t("editor.reading.quote") : root.what;
+    accessible-action-default => {
+        PageEditor.reach(root.line.index, true);
+        root.reached();
+    }
+    focus-gained => {
+        PageEditor.reach(root.line.index, false);
+        root.reached();
+    }
+}
+
+component TextLine inherits Line {
+    accessible-role: text;
+}
+
+component ItemLine inherits Line {
+    accessible-role: list-item;
+}
+
+component TaskLine inherits Line {
+    accessible-role: checkbox;
+    accessible-checkable: true;
+    accessible-checked: root.line.checked;
+}
+
+component CardLine inherits Line {
+    accessible-role: button;
+}
+
 export component PageText inherits Rectangle {
     // The widest the writing column gets (the design's 720px).
     in property <length> column: 720px;
@@ -619,6 +695,33 @@ export component PageText inherits Rectangle {
     keys := FocusScope {
         key-pressed(event) => {
             PageEditor.key(event) ? EventResult.accept : EventResult.reject
+        }
+
+        // The blocks for the screen reader, in the page's order, outside the scrolled area: an
+        // element clipped away is hidden from the screen reader. A block out of sight stands
+        // as a thin strip at the edge it is beyond; moving to it brings it into sight.
+        for line in PageEditor.lines: Rectangle {
+            property <length> at: root.page-top + line.y;
+            x: root.left;
+            y: clamp(self.at, 0, root.height - 2px);
+            width: root.page-width;
+            height: max(2px, min(self.at + line.height, root.height) - self.y);
+            if line.kind == EditorLineKind.item: ItemLine {
+                line: line;
+                reached => { root.grab(); }
+            }
+            if line.kind == EditorLineKind.task: TaskLine {
+                line: line;
+                reached => { root.grab(); }
+            }
+            if line.kind == EditorLineKind.card: CardLine {
+                line: line;
+                reached => { root.grab(); }
+            }
+            if line.kind != EditorLineKind.item && line.kind != EditorLineKind.task && line.kind != EditorLineKind.card: TextLine {
+                line: line;
+                reached => { root.grab(); }
+            }
         }
 
         flick := Flickable {
