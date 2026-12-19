@@ -143,9 +143,10 @@ pub(crate) fn start_with(platform: Platform, prepare: impl FnOnce(&Backend)) -> 
     prepare(&backend);
     let localization = Localization::new(&["tr-TR".to_owned()]);
     let (window, navigator) = client_app::shell(localization.current()).unwrap();
+    // Tall enough that every part of a detail is in view: what is scrolled away is not found.
     window
         .window()
-        .set_size(slint::LogicalSize::new(900.0, 1400.0));
+        .set_size(slint::LogicalSize::new(900.0, 1600.0));
     let signing = account::start(
         &window,
         &navigator,
@@ -184,13 +185,15 @@ pub(crate) fn start_with(platform: Platform, prepare: impl FnOnce(&Backend)) -> 
         )
     };
     let sharing = client_app::sharing::start(&window, &signing, &runtime);
+    // Bugün's clock, which a test may move to the next day; the detail's line counts days by it.
+    let clock = client_testing::TestClock::at("2026-12-17T09:00:00+03:00");
     let detail = client_app::detail::DetailView::start(
         &window,
         &navigator,
-        &signing.api,
+        &signing,
         runtime.handle(),
-        &signing.connection,
         sharing.clone(),
+        Arc::new(clock.clone()),
     )
     .unwrap();
     let filter = client_core::tags::TagFilter::default();
@@ -222,8 +225,14 @@ pub(crate) fn start_with(platform: Platform, prepare: impl FnOnce(&Backend)) -> 
         toasts.clone(),
         Arc::new(client_testing::TestClock::at("2026-12-17T09:00:00+03:00")),
     );
-    let trackers =
-        client_app::trackers::start(&window, &navigator, &signing, &detail, filter.clone());
+    let trackers = client_app::trackers::start(
+        &window,
+        &navigator,
+        &signing,
+        &detail,
+        filter.clone(),
+        Arc::new(clock.clone()),
+    );
     let calendar = client_app::calendar::start(
         &window,
         &navigator,
@@ -256,8 +265,6 @@ pub(crate) fn start_with(platform: Platform, prepare: impl FnOnce(&Backend)) -> 
         preferences.clone(),
         toasts.clone(),
     );
-    // Bugün's clock, which a test may move to the next day.
-    let clock = client_testing::TestClock::at("2026-12-17T09:00:00+03:00");
     let today = client_app::today::start(
         &window,
         &navigator,

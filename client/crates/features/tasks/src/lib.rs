@@ -27,12 +27,14 @@ use client_core::board::{self, Due, Metrics, Place, Quick};
 use client_core::clock::Clock;
 use client_core::colors;
 use client_core::contracts::error::ErrorCode;
+use client_core::contracts::notebooks::StatusLine;
 use client_core::contracts::tasks::{
     Board as Data, BoardCard, CreateBoardColumnRequest, MoveBoardTaskRequest,
     UpdateBoardColumnRequest,
 };
 use client_core::i18n::{Language, Localization};
 use client_core::key;
+use client_core::process;
 use client_core::state::{Mutation, Status, Store, Topic};
 use client_core::tags::TagFilter;
 use client_ui::tasks::{Board, BoardCardRow, BoardColumnRow};
@@ -41,8 +43,9 @@ use slint::{Color, ComponentHandle, Global, JoinHandle, ModelRc, VecModel, Weak}
 use uuid::Uuid;
 
 /// The sizes in `ui/slint/features/tasks/board.slint` (`BoardMetrics`); the column's place comes
-/// from the window, which knows its width.
+/// from the window, which knows its width. A card is taller when cards show a process line.
 const CARD: f32 = 104.0;
+const LINED_CARD: f32 = 126.0;
 const LEFT: f32 = 16.0;
 const TOP: f32 = 12.0 + 56.0;
 
@@ -90,6 +93,10 @@ struct State {
     /// The loops that follow the board and the tag filter.
     following: Vec<JoinHandle<()>>,
     submissions: HashMap<String, Submission>,
+    /// The last process lines of the cards (`S3`), the ids they are for, and their follower.
+    lines: HashMap<Uuid, StatusLine>,
+    line_ids: Vec<Uuid>,
+    lines_following: Option<JoinHandle<()>>,
 }
 
 impl Default for State {
@@ -105,6 +112,9 @@ impl Default for State {
             target: None,
             following: Vec::new(),
             submissions: HashMap::new(),
+            lines: HashMap::new(),
+            line_ids: Vec::new(),
+            lines_following: None,
         }
     }
 }
@@ -265,7 +275,7 @@ where
 
     fn pointer(&self, x: f32, y: f32, across: f32, place: f32) {
         let metrics = Metrics {
-            card: CARD,
+            card: self.card_height(),
             column: place,
             left: LEFT,
             top: TOP,
@@ -292,7 +302,23 @@ where
         let (column, row) = target.map_or((-1, -1), |(column, row)| (whole(column), whole(row)));
         model.set_drop_column(column);
         model.set_drop_row(row);
-        model.set_landing_y(TOP + row.max(0) as f32 * CARD - scroll);
+        model.set_landing_y(TOP + row.max(0) as f32 * self.card_height() - scroll);
+    }
+
+    /// What `BoardMetrics.card` is now.
+    fn card_height(&self) -> f32 {
+        if self.lined() { LINED_CARD } else { CARD }
+    }
+
+    /// Some card on the board has a process line (`S3`).
+    fn lined(&self) -> bool {
+        let state = self.inner.state.borrow();
+        state.shown.columns.iter().any(|column| {
+            column
+                .cards
+                .iter()
+                .any(|card| state.lines.contains_key(&card.task_id))
+        })
     }
 
     fn scrolled(&self, column: i32, y: f32) {
@@ -330,7 +356,7 @@ where
         if let Some(window) = self.inner.window.upgrade() {
             window
                 .global::<Board<'_>>()
-                .set_landing_y(TOP + landing as f32 * CARD - scroll);
+                .set_landing_y(TOP + landing as f32 * self.card_height() - scroll);
         }
         self.send_move(task, request);
         true
@@ -630,7 +656,14 @@ where
                 let cards: Vec<BoardCardRow> = column
                     .cards
                     .iter()
-                    .map(|card| card_row(card, language, today))
+                    .map(|card| {
+                        let line = state
+                            .lines
+                            .get(&card.task_id)
+                            .map(|line| process::line_text(line, today, language))
+                            .unwrap_or_default();
+                        card_row(card, language, today, line)
+                    })
                     .collect();
                 BoardColumnRow {
                     id: column.id.to_string().into(),
@@ -677,6 +710,46 @@ where
                 .unwrap_or_default(),
         ));
         model.set_late(whole(late));
+        drop(state);
+        model.set_lined(self.lined());
+        self.follow_lines();
+    }
+
+    /// Follows the last process lines of the cards on the screen (`S3`); a new set of cards asks
+    /// again, the same set keeps what it follows.
+    fn follow_lines(&self) {
+        let ids: Vec<Uuid> = {
+            let state = self.inner.state.borrow();
+            let mut ids: Vec<Uuid> = state
+                .shown
+                .columns
+                .iter()
+                .flat_map(|column| column.cards.iter().map(|card| card.task_id))
+                .collect();
+            ids.sort_unstable();
+            if ids == state.line_ids {
+                return;
+            }
+            ids
+        };
+        let weak = Rc::downgrade(&self.inner);
+        let following = process::follow_lines(&self.inner.around.store, &ids, move |lines| {
+            let Some(inner) = weak.upgrade() else {
+                return false;
+            };
+            inner.state.borrow_mut().lines = lines;
+            Self { inner }.show();
+            true
+        });
+        let mut state = self.inner.state.borrow_mut();
+        state.line_ids = ids;
+        if let Some(old) = state.lines_following.take() {
+            old.abort();
+        }
+        match slint::spawn_local(following) {
+            Ok(handle) => state.lines_following = Some(handle),
+            Err(error) => tracing::error!(%error, "the process lines cannot be followed"),
+        }
     }
 }
 
@@ -715,7 +788,7 @@ async fn each_step(
 }
 
 /// A card as `BoardCardRow` draws it.
-fn card_row(card: &BoardCard, language: Language, today: NaiveDate) -> BoardCardRow {
+fn card_row(card: &BoardCard, language: Language, today: NaiveDate, line: String) -> BoardCardRow {
     let done = card.subtasks_done.to_string();
     let total = card.subtasks_total.to_string();
     let finished = board::is_done(card);
@@ -752,6 +825,7 @@ fn card_row(card: &BoardCard, language: Language, today: NaiveDate) -> BoardCard
         late: board::is_late(card, today),
         due: due_text.into(),
         dated: due != Due::None,
+        line: line.into(),
     }
 }
 
@@ -778,7 +852,7 @@ mod tests {
             subtasks_done: 1,
             subtasks_total: 4,
         };
-        let row = card_row(&card, Language::Turkish, today);
+        let row = card_row(&card, Language::Turkish, today, String::new());
         assert_eq!(row.progress, "1/4 alt adım");
         assert_eq!(row.due, "3 gün geçti");
         assert!(row.late && row.dated && !row.done);
@@ -788,7 +862,7 @@ mod tests {
             due_date: NaiveDate::from_ymd_opt(2027, 1, 2),
             ..card
         };
-        let row = card_row(&done, Language::Turkish, today);
+        let row = card_row(&done, Language::Turkish, today, String::new());
         assert_eq!(row.progress, "4/4 · tamam");
         assert_eq!(row.due, "2 Oca");
         assert!(row.done && !row.late);

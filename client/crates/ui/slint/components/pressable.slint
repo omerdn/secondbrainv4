@@ -37,8 +37,9 @@ export component FocusRing {
 //
 // A click does not take the focus, so the ring is only seen by who uses the keyboard.
 export component Pressable inherits TouchArea {
-    // What a screen reader says.
+    // What a screen reader says, and what it adds after a pause.
     in property <string> label;
+    in property <string> description;
     in property <length> radius: Theme.radius-md;
     in property <bool> danger;
     out property <bool> held: self.pressed || around.pressed;
@@ -50,6 +51,7 @@ export component Pressable inherits TouchArea {
     forward-focus: keys;
     accessible-role: button;
     accessible-label: root.label;
+    accessible-description: root.description;
     accessible-enabled: root.enabled;
     accessible-action-default => {
         if root.enabled {

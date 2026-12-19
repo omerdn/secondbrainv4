@@ -2,7 +2,9 @@
 //! started with every user who signs in.
 
 use std::rc::Rc;
+use std::sync::Arc;
 
+use client_core::clock::Clock;
 use client_core::tags::TagFilter;
 use client_ui::shell::AppWindow;
 use feature_trackers::{
@@ -28,6 +30,7 @@ pub fn start(
     signing: &Signing,
     detail_view: &DetailView,
     filter: TagFilter,
+    clock: Arc<dyn Clock>,
 ) -> Trackers {
     let open: Rc<dyn Fn(uuid::Uuid)> = {
         let navigator = navigator.clone();
@@ -44,6 +47,7 @@ pub fn start(
             localization: signing.localization.clone(),
             filter,
             open: Rc::clone(&open),
+            clock,
         },
     );
     let form = TrackerFormPanel::attach(

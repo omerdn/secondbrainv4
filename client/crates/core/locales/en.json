@@ -2343,6 +2343,13 @@
       "message": "If you close it, your changes are lost.",
       "keep": "Keep editing",
       "action": "Close without saving"
+    },
+    "process": {
+      "title": "Process page",
+      "open": "Open process page",
+      "write": "Write a process note",
+      "opening": "Opening",
+      "failed": "The process page could not be opened. Try again."
     }
   }
 }

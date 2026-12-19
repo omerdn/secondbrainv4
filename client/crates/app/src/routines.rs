@@ -47,7 +47,7 @@ pub fn start(
         FormSurroundings {
             store: signing.store.clone(),
             localization: signing.localization.clone(),
-            clock,
+            clock: Arc::clone(&clock),
             toasts: toasts.clone(),
             open: Rc::clone(&open),
         },
@@ -61,6 +61,7 @@ pub fn start(
             toasts: toasts.clone(),
             open,
             ask: amounts.asker(false),
+            clock: Arc::clone(&clock),
         },
     );
     let edit = {

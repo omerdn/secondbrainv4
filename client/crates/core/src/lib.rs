@@ -17,6 +17,7 @@ pub mod i18n;
 pub mod notes;
 pub mod pictures;
 pub mod preferences;
+pub mod process;
 pub mod route;
 pub mod routine;
 pub mod search;

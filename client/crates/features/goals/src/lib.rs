@@ -25,10 +25,12 @@ use chrono::{Local, NaiveDate};
 use client_core::clock::Clock;
 use client_core::contracts::goals::{Goal, GoalProgress};
 use client_core::contracts::items::Item;
+use client_core::contracts::notebooks::StatusLine;
 use client_core::contracts::page::Page;
 use client_core::goal::{self, Phase};
 use client_core::i18n::{Key, Localization};
 use client_core::key;
+use client_core::process;
 use client_core::state::{Data, Query, Snapshot, Status, Store};
 use client_core::tags::TagFilter;
 use client_ui::goals::{GoalCardRow, GoalPace, GoalTab, Goals};
@@ -121,6 +123,10 @@ struct State {
     rows: Vec<Uuid>,
     tab: Option<Phase>,
     following: Vec<JoinHandle<()>>,
+    /// The last process lines of the cards (`S3`), the ids they are for, and their follower.
+    lines: HashMap<Uuid, StatusLine>,
+    line_ids: Vec<Uuid>,
+    lines_following: Option<JoinHandle<()>>,
 }
 
 impl<W> GoalsPanel<W>
@@ -227,7 +233,40 @@ where
         for id in new {
             self.follow_card(id);
         }
+        self.follow_lines();
         self.show();
+    }
+
+    /// Follows the last process lines of the cards on the screen (`S3`); a new set of cards asks
+    /// again, the same set keeps what it follows.
+    fn follow_lines(&self) {
+        let ids: Vec<Uuid> = {
+            let state = self.inner.state.borrow();
+            let mut ids: Vec<Uuid> = state.shown.iter().map(|item| item.id).collect();
+            ids.sort_unstable();
+            if ids == state.line_ids {
+                return;
+            }
+            ids
+        };
+        let weak = Rc::downgrade(&self.inner);
+        let following = process::follow_lines(&self.inner.around.store, &ids, move |lines| {
+            let Some(inner) = weak.upgrade() else {
+                return false;
+            };
+            inner.state.borrow_mut().lines = lines;
+            Self { inner }.show();
+            true
+        });
+        let mut state = self.inner.state.borrow_mut();
+        state.line_ids = ids;
+        if let Some(old) = state.lines_following.take() {
+            old.abort();
+        }
+        match slint::spawn_local(following) {
+            Ok(handle) => state.lines_following = Some(handle),
+            Err(error) => tracing::error!(%error, "the process lines cannot be followed"),
+        }
     }
 
     fn follow_card(&self, id: Uuid) {
@@ -333,6 +372,12 @@ where
                     index: whole(index),
                     id: item.id.to_string().into(),
                     title: item.title.as_str().into(),
+                    line: state
+                        .lines
+                        .get(&item.id)
+                        .map(|line| process::line_text(line, today, language))
+                        .unwrap_or_default()
+                        .into(),
                     known: goal.is_some(),
                     dates: goal
                         .map(|goal| words::dates(goal, locale))

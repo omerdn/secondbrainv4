@@ -18,6 +18,7 @@ mod goal;
 mod log_lines;
 mod navigation;
 mod notes;
+mod process;
 mod routine;
 mod screens;
 mod search;

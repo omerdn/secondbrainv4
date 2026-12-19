@@ -109,10 +109,10 @@ fn open(folders: Option<Folders>) -> Result<(), slint::PlatformError> {
     let _detail = detail::DetailView::start(
         &window,
         &navigator,
-        &signing.api,
+        &signing,
         runtime.handle(),
-        &signing.connection,
         sharing,
+        Arc::new(SystemClock),
     )?;
     let filter = TagFilter::default();
     let tags = tags::start(&window, &signing, preferences.clone(), filter.clone());
@@ -136,7 +136,14 @@ fn open(folders: Option<Folders>) -> Result<(), slint::PlatformError> {
         toasts.clone(),
         Arc::new(SystemClock),
     );
-    let _trackers = trackers::start(&window, &navigator, &signing, &_detail, filter.clone());
+    let _trackers = trackers::start(
+        &window,
+        &navigator,
+        &signing,
+        &_detail,
+        filter.clone(),
+        Arc::new(SystemClock),
+    );
     let _calendar = calendar::start(
         &window,
         &navigator,

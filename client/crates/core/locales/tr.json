@@ -2343,6 +2343,13 @@
       "message": "Kapatırsan yaptığın değişiklikler kaybolur.",
       "keep": "Düzenlemeye dön",
       "action": "Kaydetmeden kapat"
+    },
+    "process": {
+      "title": "Süreç sayfası",
+      "open": "Süreç sayfasını aç",
+      "write": "Süreç notu yaz",
+      "opening": "Açılıyor",
+      "failed": "Süreç sayfası açılamadı. Tekrar dene."
     }
   }
 }
