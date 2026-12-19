@@ -23,6 +23,7 @@ import { TagNote, TagProblem, TagRow, Tags, TagStrip, TagsScreen } from "feature
 import { FriendActivityRow, FriendRow, Friends, FriendsScreen, NudgeNote, ReactionChip, RequestRow, SendNote } from "features/friends/friends.slint";
 import { BudgetChoice, BudgetLine, BudgetPage, BudgetScreen, SubscriptionLine } from "features/budget/budget.slint";
 import { AlongLine, BelongingsScreen, BooksScreen, CalorieLine, CaloriesScreen, LifestylePage, MealLine, PlaceGroup, ProgressLine, ProgressWords, SeriesScreen, ThingLine } from "features/lifestyle/lifestyle.slint";
+import { FriendChoice, PlannedLine, TemplateGroup, TemplateLine, TemplatesPage, TemplatesScreen } from "features/templates/templates.slint";
 import { ActivityLine, BoardLine, FilterChip, MatrixLine, MemberLine, PermissionCell, TeamInvitationLine, TeamLine, TeamNote, TeamNotebookLine, TeamTagLine, TeamsPage, TeamsScreen } from "features/teams/teams.slint";
 import { ChannelChip, NotificationCenter, NotificationRow, NotificationsScreen, PreferenceRow, SummaryPartRow } from "features/notifications/notifications.slint";
 import { CommandRow, FoundRow, Search, SearchState, SearchWindow, TagChoice } from "features/search/search.slint";
@@ -54,6 +55,7 @@ export { FriendActivityRow, FriendRow, Friends, NudgeNote, ReactionChip, Request
 export { ChannelChip, NotificationCenter, NotificationRow, PreferenceRow, SummaryPartRow }
 export { BudgetChoice, BudgetLine, BudgetPage, SubscriptionLine }
 export { AlongLine, CalorieLine, LifestylePage, MealLine, PlaceGroup, ProgressLine, ProgressWords, ThingLine }
+export { FriendChoice, PlannedLine, TemplateGroup, TemplateLine, TemplatesPage }
 export { ActivityLine, BoardLine, FilterChip, MatrixLine, MemberLine, PermissionCell, TeamInvitationLine, TeamLine, TeamNote, TeamNotebookLine, TeamTagLine, TeamsPage }
 export { CommandRow, FoundRow, Search, SearchState, TagChoice }
 export { ActivityRow, LinkRow, MemberRow, PendingRow, ReasonRow, Sharing, SharingNote, WarnedObject, Warning }
@@ -236,6 +238,11 @@ export component AppWindow inherits Window {
                                 vertical-stretch: 1;
                             }
 
+                            if Navigation.screen == "templates": TemplatesScreen {
+                                titled: root.wide;
+                                vertical-stretch: 1;
+                            }
+
                             if Navigation.screen == "budget": BudgetScreen {
                                 titled: root.wide;
                                 vertical-stretch: 1;
@@ -291,7 +298,7 @@ export component AppWindow inherits Window {
                                 vertical-stretch: 1;
                             }
 
-                            if Navigation.screen != "today" && Navigation.screen != "tasks" && Navigation.screen != "tags" && Navigation.screen != "friends" && Navigation.screen != "notifications" && Navigation.screen != "teams" && Navigation.screen != "routines" && Navigation.screen != "goals" && Navigation.screen != "trackers" && Navigation.screen != "calendar" && Navigation.screen != "session" && Navigation.screen != "notebooks" && Navigation.screen != "budget" && Navigation.screen != "calories" && Navigation.screen != "series" && Navigation.screen != "books" && Navigation.screen != "belongings": Coming {
+                            if Navigation.screen != "today" && Navigation.screen != "tasks" && Navigation.screen != "tags" && Navigation.screen != "friends" && Navigation.screen != "notifications" && Navigation.screen != "teams" && Navigation.screen != "routines" && Navigation.screen != "goals" && Navigation.screen != "trackers" && Navigation.screen != "calendar" && Navigation.screen != "session" && Navigation.screen != "notebooks" && Navigation.screen != "budget" && Navigation.screen != "calories" && Navigation.screen != "series" && Navigation.screen != "books" && Navigation.screen != "belongings" && Navigation.screen != "templates": Coming {
                                 titled: root.wide;
                                 vertical-stretch: 1;
                             }

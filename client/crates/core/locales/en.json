@@ -1883,6 +1883,7 @@
     "create": "Create",
     "saveFailed": "Couldn't save. Try again.",
     "saveAs": "Save this goal as a template",
+    "saveAsShort": "Save as template",
     "saveAsHint": "The goal and the linked tasks, routines, trackers and page titles you can edit are saved with their dates; entries, members and contents are not.",
     "saved": "Template saved. You can share it with friends from the gallery.",
     "openGallery": "Open gallery",
@@ -1917,7 +1918,15 @@
         "total": "{{target}} {{unit}} in total",
         "range": "{{target}} {{unit}} in {{days}} days"
       }
-    }
+    },
+    "when": {
+      "span": "{{start}} – {{end}}",
+      "from": "Starts {{date}}",
+      "due": "Due {{date}}",
+      "none": "No dates"
+    },
+    "preview": "What will be created",
+    "cancel": "Cancel"
   },
   "goals": {
     "page": {
