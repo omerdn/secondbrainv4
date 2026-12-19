@@ -12,9 +12,14 @@
 //!   the app asks again when the device wakes up, as timers stand still while it sleeps.
 //! - The tag filter (`E6`) narrows every list.
 //!
+//! - Wrapped cards of the finished week, month and year follow the day ([`WrappedPanel`]).
+//!
 //! Everything runs on the interface thread; the [`Store`] does the waiting.
 
 mod words;
+mod wrapped;
+
+pub use wrapped::{Outcome, Share, WrappedPanel, WrappedSurroundings};
 
 use std::cell::RefCell;
 use std::collections::HashMap;

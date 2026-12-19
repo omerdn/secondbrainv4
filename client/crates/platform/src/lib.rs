@@ -10,6 +10,7 @@ pub mod logs;
 pub mod motion;
 pub mod secure_store;
 pub mod session;
+pub mod share;
 pub mod system;
 
 use client_core::api::Platform;

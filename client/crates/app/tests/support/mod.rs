@@ -53,6 +53,9 @@ pub(crate) struct Trial {
     _calendar: feature_calendar::CalendarPanel<client_ui::shell::AppWindow>,
     _sessions: feature_sessions::SessionPanel<client_ui::shell::AppWindow>,
     pub(crate) today: feature_today::TodayPanel<client_ui::shell::AppWindow>,
+    _wrapped: feature_today::WrappedPanel<AppWindow>,
+    /// The images the app made: their SVG and name. Each is "saved" at once.
+    pub(crate) images: Rc<RefCell<Vec<(String, String)>>>,
     pub(crate) notes: client_app::notes::Notes,
     pub(crate) clock: client_testing::TestClock,
     // Kept for the requests.
@@ -294,6 +297,17 @@ pub(crate) fn start_with(platform: Platform, prepare: impl FnOnce(&Backend)) -> 
         toasts,
         Arc::new(clock.clone()),
     );
+    let images = Rc::new(RefCell::new(Vec::new()));
+    let made = Rc::clone(&images);
+    let wrapped = client_app::today::start_wrapped(
+        &window,
+        &signing,
+        Rc::new(move |svg, name, answer| {
+            let file = format!("{name}.png");
+            made.borrow_mut().push((svg, name));
+            answer(feature_today::Outcome::Saved(file));
+        }),
+    );
     window.show().unwrap();
     let trial = Rc::new(Trial {
         window,
@@ -322,6 +336,8 @@ pub(crate) fn start_with(platform: Platform, prepare: impl FnOnce(&Backend)) -> 
         _calendar: calendar,
         _sessions: sessions,
         today,
+        _wrapped: wrapped,
+        images,
         notes,
         clock,
         _runtime: runtime,

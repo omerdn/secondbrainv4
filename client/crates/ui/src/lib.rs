@@ -147,7 +147,9 @@ pub mod editor {
 }
 
 pub mod today {
-    pub use crate::generated::{TodayPage, TodayRoutineRow, TodayRow};
+    pub use crate::generated::{
+        TodayPage, TodayRoutineRow, TodayRow, WrappedCard, WrappedCards, WrappedStat,
+    };
 }
 
 pub mod calendar {

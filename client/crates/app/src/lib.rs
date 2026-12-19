@@ -200,6 +200,11 @@ fn open(folders: Option<Folders>) -> Result<(), slint::PlatformError> {
         toasts,
         Arc::new(SystemClock),
     );
+    let _wrapped = today::start_wrapped(
+        &window,
+        &signing,
+        today::device_share(runtime.handle().clone()),
+    );
     let _search = search::start(
         &window,
         &navigator,

@@ -1847,7 +1847,10 @@
       "week": "My week",
       "month": "My {{month}}",
       "year": "My {{year}}"
-    }
+    },
+    "save": "Save image",
+    "saved": "Image saved to Downloads: {{file}}",
+    "unsupported": "Sharing an image needs Android 10 or later."
   },
   "glance": {
     "title": "Today",

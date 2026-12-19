@@ -39,6 +39,7 @@ pub mod today;
 pub mod tracker;
 pub mod version;
 pub mod work;
+pub mod wrapped;
 
 /// Requests, responses and `/ws` messages, shared with the server. Other crates reach them here.
 pub use contracts;
