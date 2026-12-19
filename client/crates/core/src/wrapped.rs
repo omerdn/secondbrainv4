@@ -221,7 +221,7 @@ pub fn svg(card: &ShareCard) -> String {
         let x = 120 + column * 440;
         let y = 430 + row * 220;
         out.push_str(&format!(
-            r##"<text x="{x}" y="{y}" font-family="Bricolage Grotesque" font-weight="700" font-size="96" fill="#6FC3A0">{value}</text>
+            r##"<text x="{x}" y="{y}" font-family="Bricolage Grotesque" font-weight="700" font-size="72" fill="#6FC3A0">{value}</text>
 <text x="{x}" y="{label_y}" font-family="Figtree" font-size="36" fill="#A79F92">{label}</text>
 "##,
             value = escape(&stat.value),
