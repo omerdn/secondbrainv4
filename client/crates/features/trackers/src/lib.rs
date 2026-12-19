@@ -22,10 +22,13 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use client_core::clock::Clock;
 use client_core::contracts::items::Item;
+use client_core::contracts::notebooks::StatusLine;
 use client_core::contracts::page::Page;
 use client_core::contracts::tracking::{TrackerSummary, TrackerView};
 use client_core::i18n::Localization;
+use client_core::process;
 use client_core::state::{Data, Query, Snapshot, Status, Store};
 use client_core::tags::TagFilter;
 use client_core::tracker::{self, Preset};
@@ -76,6 +79,8 @@ pub struct Surroundings {
     pub filter: TagFilter,
     /// Opens a tracker in the detail panel.
     pub open: Rc<dyn Fn(Uuid)>,
+    /// The user's day, for how long ago a card's last line was written (`S3`).
+    pub clock: Arc<dyn Clock>,
 }
 
 /// Fills `Trackers` and answers it. Clones share the same state.
@@ -115,6 +120,10 @@ struct State {
     /// The trackers the filter keeps, in order.
     shown: Vec<Item>,
     following: Vec<JoinHandle<()>>,
+    /// The last process lines of the cards (`S3`), the ids they are for, and their follower.
+    lines: HashMap<Uuid, StatusLine>,
+    line_ids: Vec<Uuid>,
+    lines_following: Option<JoinHandle<()>>,
 }
 
 impl<W> TrackersPanel<W>
@@ -224,7 +233,59 @@ where
         for id in new {
             self.follow_card(id);
         }
+        self.follow_lines();
         self.show();
+    }
+
+    /// Follows the last process lines of the cards on the screen (`S3`); a new set of cards asks
+    /// again, the same set keeps what it follows.
+    fn follow_lines(&self) {
+        let ids: Vec<Uuid> = {
+            let state = self.inner.state.borrow();
+            let mut ids: Vec<Uuid> = state.shown.iter().map(|item| item.id).collect();
+            ids.sort_unstable();
+            if ids == state.line_ids {
+                return;
+            }
+            ids
+        };
+        let weak = Rc::downgrade(&self.inner);
+        let following = process::follow_lines(&self.inner.around.store, &ids, move |lines| {
+            let Some(inner) = weak.upgrade() else {
+                return false;
+            };
+            inner.state.borrow_mut().lines = lines;
+            Self { inner }.show();
+            true
+        });
+        let mut state = self.inner.state.borrow_mut();
+        state.line_ids = ids;
+        if let Some(old) = state.lines_following.take() {
+            old.abort();
+        }
+        match slint::spawn_local(following) {
+            Ok(handle) => state.lines_following = Some(handle),
+            Err(error) => tracing::error!(%error, "the process lines cannot be followed"),
+        }
+    }
+
+    /// "Barre'da kaldım · 3 gün önce" under a card; empty without a line.
+    fn line_of(&self, id: Uuid) -> String {
+        let today = self
+            .inner
+            .around
+            .clock
+            .now()
+            .with_timezone(&chrono::Local)
+            .date_naive();
+        let language = self.inner.around.localization.current().language;
+        self.inner
+            .state
+            .borrow()
+            .lines
+            .get(&id)
+            .map(|line| process::line_text(line, today, language))
+            .unwrap_or_default()
     }
 
     fn follow_card(&self, id: Uuid) {
@@ -306,6 +367,7 @@ where
                 TrackerCardRow {
                     index: whole(index),
                     title: item.title.as_str().into(),
+                    line: self.line_of(item.id).into(),
                     preset: tracker.map_or(0, look),
                     sentence: tracker
                         .map(|tracker| words::tracker_sentence(tracker, locale))

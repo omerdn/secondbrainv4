@@ -5,7 +5,7 @@
 
 import { Button, ButtonKind, ButtonSize } from "../components/button.slint";
 import { TextField } from "../components/text-field.slint";
-import { AppText, TextTone } from "../components/text.slint";
+import { AppText, TextStep, TextTone } from "../components/text.slint";
 import { Texts } from "../texts.slint";
 import { Theme } from "theme.slint";
 
@@ -32,6 +32,14 @@ export global Detail {
     in property <bool> dirty;
     in property <bool> saving;
     in property <DetailNote> note;
+    // The object's process page (`S1`–`S3`): the kind has one, it was read, and it is made.
+    in property <bool> has-process;
+    in property <bool> process-known;
+    in property <bool> process-exists;
+    // "Barre'da kaldım · 3 gün önce"; empty for none.
+    in property <string> process-line;
+    in property <bool> process-busy;
+    in property <bool> process-failed;
 
     // `Navigation.detail` changed: an object's id, or empty when it closed.
     callback open(id: string);
@@ -43,6 +51,45 @@ export global Detail {
     callback people();
     // The changes may go.
     callback discarded();
+    // Open the process page, or make it to write the first note (`S1`).
+    callback process();
+}
+
+// The last line of the process page and the way to it.
+component ProcessPart inherits VerticalLayout {
+    spacing: Theme.space-2;
+
+    AppText {
+        text: Texts.t("detail.process.title");
+        step: TextStep.label;
+        tone: TextTone.muted;
+    }
+
+    if Detail.process-line != "": AppText {
+        text: Detail.process-line;
+        wrap: word-wrap;
+    }
+
+    if Detail.process-failed: AppText {
+        text: Texts.t("detail.process.failed");
+        tone: TextTone.danger;
+        wrap: word-wrap;
+    }
+
+    if Detail.process-exists || Detail.editable: HorizontalLayout {
+        alignment: start;
+
+        Button {
+            text: Detail.process-exists ? Texts.t("detail.process.open") : Texts.t("detail.process.write");
+            kind: ButtonKind.secondary;
+            size: ButtonSize.small;
+            loading: Detail.process-busy;
+            loading-text: Texts.t("detail.process.opening");
+            clicked => {
+                Detail.process();
+            }
+        }
+    }
 }
 
 export component DetailBody inherits VerticalLayout {
@@ -116,6 +163,10 @@ export component DetailBody inherits VerticalLayout {
                     Detail.save();
                 }
             }
+        }
+
+        if Detail.has-process && Detail.process-known && (Detail.process-exists || Detail.editable): ProcessPart {
+            padding-top: Theme.space-2;
         }
     }
 }

@@ -62,8 +62,17 @@ pub fn start(
         let editing = Rc::clone(&editing);
         let panel_slot = Rc::clone(&panel_slot);
         let localization = signing.localization.clone();
+        let store = signing.store.clone();
         Rc::new(move |page| {
             let mut now = editing.borrow_mut();
+            // Leaving a page: what was written there may be an object's last line now (`S3`).
+            let leaving = now
+                .page
+                .as_ref()
+                .is_some_and(|(open, _)| page.is_none_or(|(id, _)| id != *open));
+            if leaving {
+                store.invalidate(&[client_core::process::written()]);
+            }
             match page {
                 // Only what the user may do changed.
                 Some((id, may_edit)) if now.page.as_ref().is_some_and(|(open, _)| *open == id) => {
@@ -145,10 +154,17 @@ pub fn start(
     );
     *panel_slot.borrow_mut() = Some(panel.clone());
     let following = panel.clone();
+    let on_notebooks = Cell::new(false);
+    let store = signing.store.clone();
     navigator.when_shown(move |route| {
-        if route.screen == Screen::Notebooks {
+        let here = route.screen == Screen::Notebooks;
+        if here {
             following.asked(route.detail);
+        } else if on_notebooks.get() {
+            // The page stays open behind the other screen; what was written may be a last line.
+            store.invalidate(&[client_core::process::written()]);
         }
+        on_notebooks.set(here);
     });
     let starting = panel.clone();
     signing.when_entered(move |user| {

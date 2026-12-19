@@ -121,7 +121,7 @@ fn sharing_looks_as_agreed() {
 }
 
 /// `UX3`: the detail of an object, a panel from the right on a wide screen and the whole screen on a
-/// narrow one, with what every object has (T8.4.7).
+/// narrow one, with what every object has (T8.4.7) and its process page (T8.6.10).
 #[test]
 fn the_detail_looks_as_agreed() {
     use client_ui::detail::Detail;
@@ -137,6 +137,11 @@ fn the_detail_looks_as_agreed() {
     detail.set_description("Her gün yirmi sayfa.".into());
     detail.set_editable(true);
     detail.set_dirty(true);
+    // `S3`: the process page's last line and the way to it.
+    detail.set_has_process(true);
+    detail.set_process_known(true);
+    detail.set_process_exists(true);
+    detail.set_process_line("Barre'da kaldım · 3 gün önce".into());
     window
         .global::<Navigation<'_>>()
         .set_detail("0198f0a0-0000-7000-8000-0000000000a1".into());
@@ -274,6 +279,12 @@ fn the_board_looks_as_agreed() {
         late,
         due: due.into(),
         dated: due != "Tarih yok",
+        // `S3`: the first card's process page has a line.
+        line: if id == "a" {
+            "Taslak hazır, kaynakça kaldı · dün".into()
+        } else {
+            "".into()
+        },
     };
     let column =
         |id: &str, name: &str, inbox: bool, code: &str, cards: Vec<BoardCardRow>| BoardColumnRow {
@@ -310,6 +321,7 @@ fn the_board_looks_as_agreed() {
     ];
     let board = window.global::<Board<'_>>();
     board.set_columns(ModelRc::new(VecModel::from(columns)));
+    board.set_lined(true);
     board.set_summary("3 görev · 1 tanesi geride kaldı".into());
     board.set_late(1);
     window.global::<Navigation<'_>>().set_screen("tasks".into());
@@ -451,6 +463,11 @@ fn the_routines_screen_looks_as_agreed() {
             }),
             streak: "Seri: 4 tekrar".into(),
             pending: target > 0 && done < target,
+            line: if index == 0 {
+                "Barre'da kaldım · 3 gün önce".into()
+            } else {
+                "".into()
+            },
         };
     let rows = vec![
         row(0, "Su iç", "Her gün · günde 8 kez", "", 5, 8),
@@ -746,6 +763,11 @@ fn the_goals_screen_looks_as_agreed() {
             routines: links.1,
             other: links.2,
             unlinked: links == (0, 0, 0),
+            line: if index == 0 {
+                "Dördüncü kitaba başladım · bugün".into()
+            } else {
+                "".into()
+            },
         }
     };
     let rows = vec![
@@ -994,6 +1016,7 @@ fn the_trackers_screen_looks_as_agreed() {
             title: "Kitap okuma".into(),
             preset: 0,
             sentence: "Her hafta en az 20 sayfa".into(),
+            line: "Barre'da kaldım · 3 gün önce".into(),
             measured: true,
             status: "12,5 sayfa / 20 sayfa".into(),
             share: 0.625,

@@ -35,6 +35,8 @@ export struct BoardCardRow {
     // "Bugün", "3 gün geçti", "30 Ara", or "Tarih yok".
     due: string,
     dated: bool,
+    // The process page's last line (`S3`); empty for none.
+    line: string,
 }
 
 export struct BoardColumnRow {
@@ -64,6 +66,8 @@ export global Board {
     in property <length> landing-y;
     // A change was refused.
     in property <bool> problem;
+    // A card shows its process page's last line (`S3`): every card gets the room for one.
+    in property <bool> lined;
     callback choose-quick(index: int);
     // The pointer at `x`, `y` in the board, the board scrolled `across`, columns `place` apart.
     callback pointer(x: length, y: length, across: length, place: length);
@@ -84,7 +88,7 @@ export global Board {
 
 // The sizes `client_core::board::Metrics` is given.
 export global BoardMetrics {
-    out property <length> card: 104px;
+    out property <length> card: Board.lined ? 126px : 104px;
     out property <length> header: 56px;
     out property <length> top: 12px;
     out property <length> left: 16px;
@@ -150,6 +154,14 @@ component CardFace inherits Rectangle {
         AppText {
             text: root.card.title;
             font-weight: 600;
+            overflow: elide;
+            accessible-role: none;
+        }
+
+        if Board.lined: AppText {
+            text: root.card.line;
+            step: TextStep.meta;
+            tone: TextTone.muted;
             overflow: elide;
             accessible-role: none;
         }
@@ -536,7 +548,7 @@ component Column inherits Rectangle {
             width: flick.width;
             opacity: self.index-row == root.lifted ? 0.35 : self.card.id == root.hidden-id && self.card.id != "" ? 0 : 1;
             accessible-role: button;
-            accessible-label: Texts.fill("board.openCard", [{ name: "title", value: self.card.title }]) + ", " + self.card.progress + ", " + self.card.due;
+            accessible-label: Texts.fill("board.openCard", [{ name: "title", value: self.card.title }]) + ", " + self.card.progress + ", " + self.card.due + (self.card.line != "" ? ", " + self.card.line : "");
             accessible-description: Texts.t("board.moveHint");
             accessible-action-default => {
                 Board.open(root.index, self.index-row);

@@ -9,7 +9,7 @@ import { Button, ButtonKind, ButtonSize } from "../../components/button.slint";
 import { CardButton } from "../../components/card.slint";
 import { ProgressRing } from "../../components/charts.slint";
 import { Pressable } from "../../components/pressable.slint";
-import { AppText, TextStep, TextTone } from "../../components/text.slint";
+import { AppText, ProcessLine, TextStep, TextTone } from "../../components/text.slint";
 import { Icon, Icons } from "../../icons.slint";
 import { Texts } from "../../texts.slint";
 import { NewGoal, NewGoalWindow } from "goal-form.slint";
@@ -27,6 +27,8 @@ export struct GoalCardRow {
     index: int,
     id: string,
     title: string,
+    // The process page's last line (`S3`); empty for none.
+    line: string,
     // The goal was read.
     known: bool,
     // "01.12.2026 – 31.12.2026".
@@ -149,6 +151,8 @@ component GoalCard inherits CardButton {
     property <int> index: root.card.index;
 
     label: root.card.title;
+    // The last line of its process page (`S3`), which the card's texts do not say on their own.
+    description: root.card.line;
     clicked => {
         Goals.open(root.index);
     }
@@ -229,6 +233,11 @@ component GoalCard inherits CardButton {
                     text: root.card.left;
                     step: TextStep.meta;
                     tone: TextTone.muted;
+                }
+
+                if root.card.line != "": ProcessLine {
+                    text: root.card.line;
+                    accessible-role: none;
                 }
             }
         }

@@ -333,6 +333,13 @@ fn k1_t1_an_entry_keeps_every_digit() {
         json!({ "value": "12.3456", "note": "Market" })
     );
     assert!(!part(&trial).get_add_failed());
+    // `T3`: the note stays with the entry; it does not make a process page.
+    assert_eq!(
+        trial
+            .backend
+            .asked(&format!("POST /items/{BUDGET}/process-page")),
+        0
+    );
 }
 
 fn k4_entries_and_the_tracker_are_deleted_by_whom_they_belong_to() {

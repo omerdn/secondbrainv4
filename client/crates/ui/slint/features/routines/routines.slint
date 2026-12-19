@@ -7,7 +7,7 @@
 import { Button, ButtonKind, ButtonSize, IconButton } from "../../components/button.slint";
 import { CardButton, CardShape } from "../../components/card.slint";
 import { Pips, StripDay, WeekStrip } from "../../components/charts.slint";
-import { AppText, TextStep, TextTone } from "../../components/text.slint";
+import { AppText, ProcessLine, TextStep, TextTone } from "../../components/text.slint";
 import { Icon, Icons } from "../../icons.slint";
 import { Texts } from "../../texts.slint";
 import { Theme } from "theme.slint";
@@ -41,6 +41,8 @@ export struct RoutineCardRow {
     streak: string,
     // Today is not done yet but does not break the streak.
     pending: bool,
+    // The process page's last line (`S3`); empty for none.
+    line: string,
 }
 
 export global Routines {
@@ -63,6 +65,8 @@ component RoutineCard inherits CardButton {
     property <int> index: root.card.index;
 
     label: root.card.title;
+    // The last line of its process page (`S3`), which the card's texts do not say on their own.
+    description: root.card.line;
     clicked => {
         Routines.open(root.index);
     }
@@ -115,6 +119,11 @@ component RoutineCard inherits CardButton {
                     step: TextStep.small;
                     tone: TextTone.muted;
                     wrap: word-wrap;
+                }
+
+                if root.card.line != "": ProcessLine {
+                    text: root.card.line;
+                    accessible-role: none;
                 }
             }
         }

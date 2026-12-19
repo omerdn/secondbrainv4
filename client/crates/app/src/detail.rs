@@ -5,11 +5,19 @@
 
 use std::cell::RefCell;
 use std::rc::Rc;
+use std::sync::Arc;
 
-use client_core::api::{Api, ApiError, Change, Submission};
+use chrono::Local;
+use client_core::api::{Api, ApiError, Change, Failure, Submission};
+use client_core::clock::Clock;
 use client_core::connection::{Channel, Connection, Notice, Watch};
 use client_core::contracts::access::{Explanation, Permission};
+use client_core::contracts::error::ErrorCode;
 use client_core::contracts::items::{Item, UpdateItemRequest};
+use client_core::contracts::notebooks::ProcessPage;
+use client_core::i18n::Localization;
+use client_core::process;
+use client_core::route::{Route, Screen};
 use client_ui::detail::{Detail, DetailNote};
 use client_ui::shell::AppWindow;
 use feature_sharing::SharingPanel;
@@ -17,6 +25,7 @@ use slint::{ComponentHandle, Weak};
 use tokio::runtime::Handle;
 use uuid::Uuid;
 
+use crate::account::Signing;
 use crate::navigation::Navigator;
 
 /// The detail panel of a window. Clones share it; use it on the interface thread.
@@ -30,6 +39,8 @@ struct Inner {
     runtime: Handle,
     connection: Connection,
     sharing: SharingPanel<AppWindow>,
+    localization: Localization,
+    clock: Arc<dyn Clock>,
     /// Told which object is shown, once it is read, and when none is.
     watchers: RefCell<Vec<Watcher>>,
     state: RefCell<State>,
@@ -58,6 +69,9 @@ struct State {
     /// Counts the reads, so that an answer to an older one is left.
     read: u64,
     saving: Submission,
+    /// The object's process page, once read; `None` inside while it has none (`S1`).
+    process: Option<Option<ProcessPage>>,
+    opening: Submission,
 }
 
 /// The kinds a module adds a part for; another is only an object.
@@ -78,18 +92,20 @@ impl DetailView {
     pub fn start(
         window: &AppWindow,
         navigator: &Navigator,
-        api: &Api,
+        signing: &Signing,
         runtime: &Handle,
-        connection: &Connection,
         sharing: SharingPanel<AppWindow>,
+        clock: Arc<dyn Clock>,
     ) -> Result<Self, slint::PlatformError> {
         let view = Self(Rc::new(Inner {
             window: window.as_weak(),
             navigator: navigator.clone(),
-            api: api.clone(),
+            api: signing.api.clone(),
             runtime: runtime.clone(),
-            connection: connection.clone(),
+            connection: signing.connection.clone(),
             sharing,
+            localization: signing.localization.clone(),
+            clock,
             watchers: RefCell::default(),
             state: RefCell::default(),
         }));
@@ -123,7 +139,9 @@ impl DetailView {
                 }
             });
         });
-        detail.on_discarded(move || with(&|view| view.discard()));
+        let on = with.clone();
+        detail.on_discarded(move || on(&|view| view.discard()));
+        detail.on_process(move || with(&|view| view.process()));
         view.follow()?;
         Ok(view)
     }
@@ -155,6 +173,8 @@ impl DetailView {
             state.id = Some(id);
             state.item = None;
             state.saving = Submission::default();
+            state.process = None;
+            state.opening = Submission::default();
             state.watch = Some(self.0.connection.watch(Channel::Item(id)));
         }
         self.clear();
@@ -174,6 +194,12 @@ impl DetailView {
             detail.set_saving(false);
             detail.set_failed(false);
             detail.set_note(DetailNote::None);
+            detail.set_has_process(false);
+            detail.set_process_known(false);
+            detail.set_process_exists(false);
+            detail.set_process_line("".into());
+            detail.set_process_busy(false);
+            detail.set_process_failed(false);
         });
     }
 
@@ -184,6 +210,7 @@ impl DetailView {
             state.id = None;
             state.item = None;
             state.watch = None;
+            state.process = None;
             state.read += 1;
         }
         self.clear();
@@ -208,18 +235,31 @@ impl DetailView {
         let task = self.0.runtime.spawn(async move {
             let item_path = format!("/items/{id}");
             let explanation_path = format!("/access/items/{id}/explanation");
-            let (item, explanation) = tokio::join!(
+            let process_path = format!("/items/{id}/process-page");
+            let (item, explanation, process) = tokio::join!(
                 api.get::<Item>(&item_path, &[]),
                 api.get::<Explanation>(&explanation_path, &[]),
+                api.get::<ProcessPage>(&process_path, &[]),
             );
-            Ok::<_, ApiError>((item?, explanation?))
+            // An object without a page answers 404; another failure only leaves the line out.
+            let process = match process {
+                Ok(page) => Some(Some(page)),
+                Err(error) if matches!(error.failure, Failure::Server(ErrorCode::NotFound)) => {
+                    Some(None)
+                }
+                Err(_) => None,
+            };
+            Ok::<_, ApiError>((item?, explanation?, process))
         });
         self.wait(task, move |view, answer| {
             if view.0.state.borrow().read != read {
                 return;
             }
             match answer {
-                Ok((item, explanation)) => view.loaded(item, &explanation),
+                Ok((item, explanation, process)) => {
+                    view.0.state.borrow_mut().process = process;
+                    view.loaded(item, &explanation);
+                }
                 Err(_) => view.show(|detail| {
                     detail.set_loading(false);
                     detail.set_failed(true);
@@ -249,7 +289,101 @@ impl DetailView {
                 && item.deleted_at.is_none(),
         };
         self.0.state.borrow_mut().item = Some(item);
+        self.show_process();
         self.tell(Some(shown));
+    }
+
+    /// The process part: the last line, and opening or making the page (`S1`, `S3`).
+    fn show_process(&self) {
+        let state = self.0.state.borrow();
+        let has = state
+            .item
+            .as_ref()
+            .is_some_and(|item| process::has_page(&item.kind) && item.deleted_at.is_none());
+        let today = self.0.clock.now().with_timezone(&Local).date_naive();
+        let language = self.0.localization.current().language;
+        let line = state
+            .process
+            .as_ref()
+            .and_then(|page| page.as_ref())
+            .and_then(|page| page.latest.as_ref())
+            .map(|line| process::line_text(line, today, language))
+            .unwrap_or_default();
+        let known = state.process.is_some();
+        let exists = matches!(state.process, Some(Some(_)));
+        drop(state);
+        self.show(|detail| {
+            detail.set_has_process(has);
+            detail.set_process_known(known);
+            detail.set_process_exists(exists);
+            detail.set_process_line(line.into());
+        });
+    }
+
+    /// Opens the page on Defterler; without one, makes it first: the first note goes there (`S1`).
+    fn process(&self) {
+        let (id, page) = {
+            let state = self.0.state.borrow();
+            let Some(id) = state.id else {
+                return;
+            };
+            (id, state.process.clone().flatten())
+        };
+        if let Some(page) = page {
+            self.open_page(page.page.item.id);
+            return;
+        }
+        if self
+            .0
+            .window
+            .upgrade()
+            .is_some_and(|window| window.global::<Detail<'_>>().get_process_busy())
+        {
+            return;
+        }
+        self.show(|detail| {
+            detail.set_process_busy(true);
+            detail.set_process_failed(false);
+        });
+        let api = self.0.api.clone();
+        let mut submission = std::mem::take(&mut self.0.state.borrow_mut().opening);
+        let task = self.0.runtime.spawn(async move {
+            let change = Change::post(format!("/items/{id}/process-page"));
+            let answer = api.submit::<ProcessPage>(&mut submission, change).await;
+            (submission, answer)
+        });
+        self.wait(task, move |view, (submission, answer)| {
+            if view.0.state.borrow().id != Some(id) {
+                return;
+            }
+            view.show(|detail| detail.set_process_busy(false));
+            match answer {
+                Ok(page) => {
+                    let page_id = page.page.item.id;
+                    {
+                        let mut state = view.0.state.borrow_mut();
+                        state.process = Some(Some(page));
+                        state.opening = Submission::default();
+                    }
+                    view.show_process();
+                    view.open_page(page_id);
+                }
+                Err(_) => {
+                    // The same note is tried again with the same key.
+                    view.0.state.borrow_mut().opening = submission;
+                    view.show(|detail| detail.set_process_failed(true));
+                }
+            }
+        });
+    }
+
+    fn open_page(&self, page: Uuid) {
+        let address = Route {
+            screen: Screen::Notebooks,
+            detail: Some(page),
+        }
+        .address();
+        self.0.navigator.follow(&address);
     }
 
     fn edited(&self, title: &str, description: &str) {
