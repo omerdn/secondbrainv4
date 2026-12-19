@@ -83,10 +83,16 @@ pub enum Command {
 }
 
 impl Command {
-    /// Every command, the suggested ones first.
-    pub fn all() -> Vec<Self> {
+    /// Every command while the modules `on` are on, the suggested ones first. The screen of a
+    /// module that is off is not offered (`M1`).
+    pub fn all(on: &[String]) -> Vec<Self> {
         let mut all = vec![Self::Session, Self::Theme];
-        all.extend(Screen::ALL.into_iter().map(Self::GoTo));
+        all.extend(
+            Screen::ALL
+                .into_iter()
+                .filter(|screen| screen.shown_with(on))
+                .map(Self::GoTo),
+        );
         all.push(Self::Settings);
         all
     }
@@ -168,6 +174,9 @@ pub fn screen_of(kind: &str) -> Option<Screen> {
         "goal" => Some(Screen::Goals),
         "tracker" => Some(Screen::Trackers),
         "notebook" | "page" => Some(Screen::Notebooks),
+        // A budget category is a tracker: its history is the tracker's (ADR-0025).
+        crate::budget::CATEGORY_KIND => Some(Screen::Trackers),
+        crate::budget::SUBSCRIPTION_KIND => Some(Screen::Budget),
         _ => None,
     }
 }
@@ -230,15 +239,26 @@ mod tests {
     }
 
     #[test]
+    fn m1_the_screen_of_a_module_that_is_off_is_not_offered() {
+        let label = |command: Command| command.label(Language::Turkish, false);
+        let budget = [Command::GoTo(Screen::Budget)];
+        assert!(matching(&Command::all(&[]), "git bütçe", label).is_empty());
+        assert_eq!(
+            matching(&Command::all(&["budget".into()]), "git bütçe", label),
+            budget
+        );
+    }
+
+    #[test]
     fn a_hash_asks_for_tags_and_no_commands() {
         let label = |command: Command| command.label(Language::Turkish, false);
-        assert!(matching(&Command::all(), "#", label).is_empty());
-        assert!(matching(&Command::all(), "#akş", label).is_empty());
+        assert!(matching(&Command::all(&[]), "#", label).is_empty());
+        assert!(matching(&Command::all(&[]), "#akş", label).is_empty());
     }
 
     #[test]
     fn commands_match_the_start_of_their_words_in_turkish() {
-        let all = Command::all();
+        let all = Command::all(&[]);
         let label = |command: Command| command.label(Language::Turkish, false);
         assert_eq!(
             matching(&all, "", label),
@@ -278,6 +298,11 @@ mod tests {
     fn objects_open_on_their_screen() {
         assert_eq!(screen_of("task"), Some(Screen::Tasks));
         assert_eq!(screen_of("page"), Some(Screen::Notebooks));
-        assert_eq!(screen_of("module:budget"), None);
+        assert_eq!(screen_of("module:budget"), Some(Screen::Trackers));
+        assert_eq!(
+            screen_of("module:budget-subscription"),
+            Some(Screen::Budget)
+        );
+        assert_eq!(screen_of("module:calories"), None);
     }
 }

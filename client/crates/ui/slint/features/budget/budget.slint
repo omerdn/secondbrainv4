@@ -1,0 +1,535 @@
+// The budget module (T8.7.5, PRD `M1`, `M2`, `K2`): this month's spending per category against its
+// limit, adding a category or a spending, and subscriptions whose fee is written to a category on
+// the day they renew. What is said and checked comes from `feature-budget`.
+
+import { Button, ButtonKind, ButtonSize } from "../../components/button.slint";
+import { Card } from "../../components/card.slint";
+import { ProgressBar } from "../../components/charts.slint";
+import { DateField } from "../../components/date-field.slint";
+import { EmptyState } from "../../components/messages.slint";
+import { Pressable } from "../../components/pressable.slint";
+import { TagChip } from "../../components/tag.slint";
+import { TextField } from "../../components/text-field.slint";
+import { AppText, TextStep, TextTone } from "../../components/text.slint";
+import { TabItem, Tabs } from "../../components/toggles.slint";
+import { Icons } from "../../icons.slint";
+import { Texts } from "../../texts.slint";
+import { Day } from "../../values.slint";
+import { Theme } from "theme.slint";
+
+// A category with this month's spending.
+export struct BudgetLine {
+    id: string,
+    name: string,
+    // "450 TL / 2.000 TL".
+    spent: string,
+    share: float,
+    over: bool,
+    // "Kalan: 1.550 TL" or "Sınırı 50 TL aştın".
+    note: string,
+    // What was typed is no amount.
+    wrong: bool,
+    busy: bool,
+    failed: bool,
+    // Grows when a spending went through: the field empties.
+    cleared: int,
+}
+
+export struct SubscriptionLine {
+    name: string,
+    // "59,99 TL / ay".
+    fee: string,
+    // "Sonraki yenileme: 5 Oca 2027".
+    next: string,
+    // "Eğlence kategorisine yazılır · 3 gün önce hatırlatılır".
+    note: string,
+}
+
+export struct BudgetChoice {
+    id: string,
+    name: string,
+    on: bool,
+}
+
+export global BudgetPage {
+    // The module is off for the user (`M1`).
+    in property <bool> off;
+    in property <bool> loading;
+    in property <bool> failed;
+    in property <bool> has-categories;
+    in property <string> total-spent;
+    in property <float> total-share;
+    in property <bool> total-over;
+    in property <string> total-left;
+    // "2 kategori sınırı aştı", or empty.
+    in property <string> over-count;
+    in property <[BudgetLine]> categories;
+
+    in property <string> category-name-error;
+    in property <string> category-limit-error;
+    in property <bool> creating-category;
+    in property <bool> category-failed;
+    in property <int> category-created;
+
+    in property <bool> subscriptions-loading;
+    in property <bool> subscriptions-failed;
+    in property <[SubscriptionLine]> subscriptions;
+    in property <[TabItem]> every-options;
+    in-out property <int> every;
+    in property <[BudgetChoice]> category-choices;
+    in property <string> subscription-name-error;
+    in property <string> subscription-amount-error;
+    in property <string> subscription-day-error;
+    in property <string> subscription-remind-error;
+    in property <string> subscription-category-error;
+    in property <bool> creating-subscription;
+    in property <bool> subscription-failed;
+    in property <int> subscription-created;
+
+    callback retry();
+    callback open-settings();
+    callback history(id: string);
+    callback spend(id: string, amount: string);
+    callback create-category(name: string, limit: string);
+    callback choose-category(id: string);
+    callback create-subscription(name: string, amount: string, first: Day, unfinished: bool, remind: string);
+}
+
+component Section inherits Card {
+    in property <string> title;
+
+    VerticalLayout {
+        spacing: Theme.space-2;
+
+        AppText {
+            text: root.title;
+            step: TextStep.section;
+        }
+
+        @children
+    }
+}
+
+component Danger inherits AppText {
+    tone: TextTone.danger;
+    wrap: word-wrap;
+}
+
+component Muted inherits AppText {
+    tone: TextTone.muted;
+    wrap: word-wrap;
+}
+
+component Totals inherits Card {
+    VerticalLayout {
+        spacing: Theme.space-2;
+
+        Muted {
+            text: Texts.t("budget.thisMonth");
+            step: TextStep.small;
+        }
+
+        AppText {
+            text: BudgetPage.total-spent;
+            step: TextStep.section;
+        }
+
+        ProgressBar {
+            value: BudgetPage.total-share;
+            label: Texts.t("budget.thisMonth");
+            value-text: BudgetPage.total-spent;
+            tint: BudgetPage.total-over ? Theme.danger : Theme.primary;
+        }
+
+        Muted {
+            text: BudgetPage.total-left;
+        }
+
+        if BudgetPage.over-count != "": Danger {
+            text: BudgetPage.over-count;
+        }
+    }
+}
+
+component CategoryCard inherits Card {
+    in property <BudgetLine> line;
+
+    VerticalLayout {
+        spacing: Theme.space-2;
+
+        HorizontalLayout {
+            spacing: Theme.space-2;
+
+            AppText {
+                text: root.line.name;
+                horizontal-stretch: 1;
+                wrap: word-wrap;
+                vertical-alignment: center;
+            }
+
+            Button {
+                text: Texts.t("budget.history");
+                label: Texts.fill("budget.historyOf", [{ name: "name", value: root.line.name }]);
+                kind: ButtonKind.quiet;
+                size: ButtonSize.small;
+                clicked => {
+                    BudgetPage.history(root.line.id);
+                }
+            }
+        }
+
+        AppText {
+            text: root.line.spent;
+        }
+
+        ProgressBar {
+            value: root.line.share;
+            label: root.line.name;
+            value-text: root.line.spent;
+            tint: root.line.over ? Theme.danger : Theme.primary;
+        }
+
+        AppText {
+            text: root.line.note;
+            tone: root.line.over ? TextTone.danger : TextTone.muted;
+            wrap: word-wrap;
+        }
+
+        HorizontalLayout {
+            spacing: Theme.space-2;
+            alignment: stretch;
+
+            amount := TextField {
+                property <int> cleared: root.line.cleared;
+
+                horizontal-stretch: 1;
+                label: Texts.fill("budget.amountFor", [{ name: "name", value: root.line.name }]);
+                input-type: decimal;
+                error: root.line.wrong ? Texts.t("budget.errors.amount") : "";
+                changed cleared => {
+                    self.text = "";
+                }
+                accepted => {
+                    BudgetPage.spend(root.line.id, self.text);
+                }
+            }
+
+            VerticalLayout {
+                alignment: end;
+
+                Button {
+                    text: Texts.t("budget.spend");
+                    label: Texts.fill("budget.spendOn", [{ name: "name", value: root.line.name }]);
+                    loading: root.line.busy;
+                    clicked => {
+                        BudgetPage.spend(root.line.id, amount.text);
+                    }
+                }
+            }
+        }
+
+        if root.line.failed: Danger {
+            text: Texts.t("budget.failed");
+            accessible-role: text;
+        }
+    }
+}
+
+component NewCategory inherits Section {
+    title: Texts.t("budget.newCategory");
+
+    name := TextField {
+        property <int> created: BudgetPage.category-created;
+
+        label: Texts.t("budget.categoryName");
+        error: BudgetPage.category-name-error;
+        changed created => {
+            self.text = "";
+        }
+    }
+
+    limit := TextField {
+        property <int> created: BudgetPage.category-created;
+
+        label: Texts.t("budget.monthlyLimit");
+        input-type: decimal;
+        error: BudgetPage.category-limit-error;
+        changed created => {
+            self.text = "";
+        }
+        accepted => {
+            BudgetPage.create-category(name.text, limit.text);
+        }
+    }
+
+    if BudgetPage.category-failed: Danger {
+        text: Texts.t("budget.failed");
+    }
+
+    HorizontalLayout {
+        alignment: start;
+
+        Button {
+            text: Texts.t("budget.addCategory");
+            loading: BudgetPage.creating-category;
+            clicked => {
+                BudgetPage.create-category(name.text, limit.text);
+            }
+        }
+    }
+}
+
+component ChoiceChip inherits Pressable {
+    in property <BudgetChoice> choice;
+
+    label: root.choice.name;
+    accessible-role: radio-button;
+    accessible-checkable: true;
+    accessible-checked: root.choice.on;
+    horizontal-stretch: 0;
+    preferred-width: face.preferred-width;
+    height: face.height;
+    radius: 12px;
+
+    face := TagChip {
+        text: root.choice.name;
+        selected: root.choice.on;
+    }
+
+    clicked => {
+        BudgetPage.choose-category(root.choice.id);
+    }
+}
+
+component NewSubscription inherits VerticalLayout {
+    property <int> per-row: 3;
+    spacing: Theme.space-3;
+    padding-top: Theme.space-2;
+
+    Rectangle {
+        height: 1px;
+        background: Theme.border;
+    }
+
+    AppText {
+        text: Texts.t("budget.subscriptions.new");
+        step: TextStep.small;
+    }
+
+    name := TextField {
+        property <int> created: BudgetPage.subscription-created;
+
+        label: Texts.t("budget.subscriptions.name");
+        error: BudgetPage.subscription-name-error;
+        changed created => {
+            self.text = "";
+        }
+    }
+
+    amount := TextField {
+        property <int> created: BudgetPage.subscription-created;
+
+        label: Texts.t("budget.subscriptions.amount");
+        input-type: decimal;
+        error: BudgetPage.subscription-amount-error;
+        changed created => {
+            self.text = "";
+        }
+    }
+
+    HorizontalLayout {
+        alignment: start;
+
+        Tabs {
+            label: Texts.t("budget.subscriptions.amount");
+            items: BudgetPage.every-options;
+            current: BudgetPage.every;
+            selected(index) => {
+                BudgetPage.every = index;
+            }
+        }
+    }
+
+    first := DateField {
+        property <int> created: BudgetPage.subscription-created;
+
+        label: Texts.t("budget.subscriptions.firstRenewal");
+        error: BudgetPage.subscription-day-error;
+        changed created => {
+            self.day = { };
+        }
+    }
+
+    remind := TextField {
+        property <int> created: BudgetPage.subscription-created;
+
+        label: Texts.t("budget.subscriptions.remindDays");
+        input-type: number;
+        error: BudgetPage.subscription-remind-error;
+        changed created => {
+            self.text = "";
+        }
+    }
+
+    Muted {
+        text: Texts.t("budget.subscriptions.category");
+        step: TextStep.small;
+    }
+
+    for line-no in (BudgetPage.category-choices.length + root.per-row - 1) / root.per-row: HorizontalLayout {
+        alignment: start;
+
+        for choice[index] in BudgetPage.category-choices: HorizontalLayout {
+            property <bool> here: index >= line-no * root.per-row && index < (line-no + 1) * root.per-row;
+
+            padding-right: self.here && index + 1 < (line-no + 1) * root.per-row ? Theme.space-2 : 0px;
+            padding-bottom: self.here ? Theme.space-1 : 0px;
+
+            if self.here: ChoiceChip {
+                choice: choice;
+            }
+        }
+    }
+
+    if BudgetPage.subscription-category-error != "": Danger {
+        text: BudgetPage.subscription-category-error;
+    }
+
+    if BudgetPage.subscription-failed: Danger {
+        text: Texts.t("budget.failed");
+    }
+
+    HorizontalLayout {
+        alignment: start;
+
+        Button {
+            text: Texts.t("budget.subscriptions.add");
+            loading: BudgetPage.creating-subscription;
+            clicked => {
+                BudgetPage.create-subscription(name.text, amount.text, first.day, first.unfinished, remind.text);
+            }
+        }
+    }
+}
+
+component Subscriptions inherits Section {
+    title: Texts.t("budget.subscriptions.title");
+
+    if BudgetPage.subscriptions-loading: Muted {
+        text: Texts.t("common.loading");
+    }
+
+    if BudgetPage.subscriptions-failed: Danger {
+        text: Texts.t("budget.subscriptions.loadFailed");
+    }
+
+    if !BudgetPage.subscriptions-loading && !BudgetPage.subscriptions-failed && BudgetPage.subscriptions.length == 0: Muted {
+        text: Texts.t("budget.subscriptions.empty");
+    }
+
+    for line in BudgetPage.subscriptions: VerticalLayout {
+        spacing: Theme.space-1;
+        padding-top: Theme.space-2;
+
+        Rectangle {
+            height: 1px;
+            background: Theme.border;
+        }
+
+        HorizontalLayout {
+            spacing: Theme.space-2;
+
+            AppText {
+                text: line.name;
+                horizontal-stretch: 1;
+                wrap: word-wrap;
+            }
+
+            AppText {
+                text: line.fee;
+            }
+        }
+
+        Muted {
+            text: line.next;
+        }
+
+        Muted {
+            text: line.note;
+            step: TextStep.small;
+        }
+    }
+
+    if !BudgetPage.has-categories: Muted {
+        text: Texts.t("budget.subscriptions.needCategory");
+    }
+
+    if BudgetPage.has-categories: NewSubscription { }
+}
+
+export component BudgetScreen inherits Rectangle {
+    // A narrow screen names it in its top row.
+    in property <bool> titled: true;
+
+    Flickable {
+        content-height: page.preferred-height;
+
+        page := VerticalLayout {
+            alignment: start;
+            spacing: Theme.space-4;
+
+            if root.titled: AppText {
+                text: Texts.t("budget.title");
+                step: TextStep.page;
+            }
+
+            // Off for the user: nothing of it is read (`M1`).
+            if BudgetPage.off: EmptyState {
+                framed: true;
+                icon: Icons.wallet;
+                title: Texts.t("modules.off");
+                description: Texts.t("modules.offHint");
+                action: Texts.t("modules.openSettings");
+                action-clicked => {
+                    BudgetPage.open-settings();
+                }
+            }
+
+            if !BudgetPage.off && BudgetPage.loading: Muted {
+                text: Texts.t("common.loading");
+            }
+
+            if !BudgetPage.off && BudgetPage.failed: EmptyState {
+                framed: true;
+                icon: Icons.wallet;
+                title: Texts.t("budget.loadFailed");
+                action: Texts.t("detail.retry");
+                action-kind: ButtonKind.secondary;
+                action-clicked => {
+                    BudgetPage.retry();
+                }
+            }
+
+            if !BudgetPage.off && !BudgetPage.loading && !BudgetPage.failed: VerticalLayout {
+                spacing: Theme.space-4;
+
+                if !BudgetPage.has-categories: EmptyState {
+                    framed: true;
+                    icon: Icons.wallet;
+                    title: Texts.t("budget.empty");
+                    description: Texts.t("budget.emptyHint");
+                }
+
+                if BudgetPage.has-categories: Totals { }
+
+                for line in BudgetPage.categories: CategoryCard {
+                    line: line;
+                }
+
+                NewCategory { }
+
+                Subscriptions { }
+            }
+        }
+    }
+}

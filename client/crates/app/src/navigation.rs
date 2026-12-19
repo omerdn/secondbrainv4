@@ -23,6 +23,8 @@ struct Inner {
     history: RefCell<History>,
     /// Told of every route shown.
     listeners: RefCell<Vec<Listener>>,
+    /// The extra modules the user may use; the screens of the others are not offered (`M1`).
+    modules: RefCell<Vec<String>>,
 }
 
 /// The keys of the screens `keep` keeps, in the sidebar's order.
@@ -39,17 +41,13 @@ impl Navigator {
     /// Fills the sidebar and the tabs and starts at Bugün.
     pub fn new(window: &AppWindow) -> Self {
         let navigation = window.global::<Navigation<'_>>();
-        let in_group = |group| keys(move |screen| screen.group() == group);
-        navigation.set_focus(in_group(Group::Focus));
-        navigation.set_track(in_group(Group::Track));
-        navigation.set_organize(in_group(Group::Organize));
-        navigation.set_bottom(in_group(Group::Bottom));
-        navigation.set_tabs(keys(Screen::has_tab));
         let navigator = Self(Rc::new(Inner {
             window: window.as_weak(),
             history: RefCell::new(History::default()),
             listeners: RefCell::default(),
+            modules: RefCell::default(),
         }));
+        navigator.fill();
         // The window keeps the navigator; the navigator only knows the window weakly.
         let this = navigator.clone();
         navigation.on_open(move |key| {
@@ -65,6 +63,38 @@ impl Navigator {
         navigation.on_close_detail(move || this.close_detail());
         navigator.show();
         navigator
+    }
+
+    /// The sidebar and the tabs, with the screens of the modules that are on.
+    fn fill(&self) {
+        let Some(window) = self.0.window.upgrade() else {
+            return;
+        };
+        let navigation = window.global::<Navigation<'_>>();
+        let on = self.0.modules.borrow().clone();
+        let in_group = |group| {
+            let on = on.clone();
+            keys(move |screen| screen.group() == group && screen.shown_with(&on))
+        };
+        navigation.set_focus(in_group(Group::Focus));
+        navigation.set_track(in_group(Group::Track));
+        navigation.set_organize(in_group(Group::Organize));
+        navigation.set_bottom(in_group(Group::Bottom));
+        navigation.set_tabs(keys(Screen::has_tab));
+    }
+
+    /// The extra modules the user may use now (`M1`): their screens come and go in the sidebar.
+    pub fn set_modules(&self, on: Vec<String>) {
+        if *self.0.modules.borrow() == on {
+            return;
+        }
+        *self.0.modules.borrow_mut() = on;
+        self.fill();
+    }
+
+    /// The extra modules the user may use now.
+    pub fn modules(&self) -> Vec<String> {
+        self.0.modules.borrow().clone()
     }
 
     /// Runs `told` with every route shown from now on, and with the current one now.

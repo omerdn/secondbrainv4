@@ -106,6 +106,10 @@ pub fn start(
             open: Rc::new(open),
             run: Rc::new(run),
             new: Rc::new(new),
+            modules: {
+                let navigator = navigator.clone();
+                Rc::new(move || navigator.modules())
+            },
             evening: Rc::new(evening),
             tags: {
                 let tags = tags.clone();

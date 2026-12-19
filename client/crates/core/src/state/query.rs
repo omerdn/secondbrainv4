@@ -31,6 +31,9 @@ pub enum Topic {
     /// The tags the user sees and their order. No event says they changed: only the user's own
     /// changes and a reconnect refresh them.
     Tags,
+    /// Which extra modules the user may use (`M1`). No event says they changed: the user's own
+    /// switch and a reconnect refresh them.
+    Modules,
 }
 
 impl Topic {

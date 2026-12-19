@@ -61,6 +61,8 @@ pub struct Surroundings {
     pub open: Box<dyn Fn(&str)>,
     /// The account changed: its language and date format are followed.
     pub user_changed: Box<dyn Fn(&CurrentUser)>,
+    /// A module was turned on or off: the screens that come with it follow (`M1`).
+    pub modules_changed: Box<dyn Fn()>,
 }
 
 /// The settings of a window. Use it on the interface thread.
@@ -412,6 +414,7 @@ where
                 }
                 // The switch shows what the server has.
                 panel.load_modules();
+                (panel.inner.around.modules_changed)();
             },
         );
     }

@@ -1,0 +1,20 @@
+[package]
+name = "feature-budget"
+description = "The budget module: categories with this month's spending, spendings, and subscriptions; which modules are on."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+chrono.workspace = true
+client-core.workspace = true
+client-ui.workspace = true
+rust_decimal.workspace = true
+slint.workspace = true
+tracing.workspace = true
+uuid.workspace = true
