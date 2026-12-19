@@ -12,6 +12,7 @@ pub mod friends;
 #[cfg(debug_assertions)]
 pub mod gallery;
 pub mod goals;
+pub mod lifestyle;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 mod motion;
 pub mod navigation;
@@ -124,6 +125,7 @@ fn open(folders: Option<Folders>) -> Result<(), slint::PlatformError> {
     let _notifications = notifications::start(&window, &navigator, &signing);
     let _teams = teams::start(&window, &navigator, &signing);
     let _budget = budget::start(&window, &navigator, &signing);
+    let _lifestyle = lifestyle::start(&window, &navigator, &signing);
     // One list of toasts for the window: a second would take the first one's place.
     let toasts = client_ui::toasts::Toasts::new(&window);
     let _routines = routines::start(

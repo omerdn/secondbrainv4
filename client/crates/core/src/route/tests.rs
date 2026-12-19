@@ -67,7 +67,16 @@ fn ux6_the_screens_are_in_their_groups_and_three_have_tabs() {
     );
     assert_eq!(
         in_group(Group::Track),
-        ["trackers", "session", "notebooks", "budget"]
+        [
+            "trackers",
+            "session",
+            "notebooks",
+            "budget",
+            "calories",
+            "series",
+            "books",
+            "belongings"
+        ]
     );
     assert_eq!(
         in_group(Group::Organize),
@@ -77,9 +86,12 @@ fn ux6_the_screens_are_in_their_groups_and_three_have_tabs() {
     assert_eq!(in_group(Group::Top), ["calendar", "notifications"]);
     let tabs: Vec<_> = Screen::ALL.into_iter().filter(|s| s.has_tab()).collect();
     assert_eq!(tabs, [Screen::Today, Screen::Tasks, Screen::Routines]);
-    // Only the budget comes with a module (`M1`).
+    // Only the extra modules' screens come with a module (`M1`).
     let modules: Vec<_> = Screen::ALL.into_iter().filter_map(Screen::module).collect();
-    assert_eq!(modules, ["budget"]);
+    assert_eq!(
+        modules,
+        ["budget", "calories", "series", "books", "belongings"]
+    );
 }
 
 #[test]

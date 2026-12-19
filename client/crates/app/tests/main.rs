@@ -17,6 +17,7 @@ mod editor;
 mod friends;
 mod gallery;
 mod goal;
+mod lifestyle;
 mod log_lines;
 mod navigation;
 mod notes;

@@ -100,7 +100,7 @@ fn bl1_what_the_user_was_taken_out_of_is_not_opened() {
     assert_eq!(target(&nudge), None);
     // An object of a kind without a screen here opens nothing rather than the wrong screen.
     let module = payload(json!({
-        "type": "assignment", "item_id": id(2), "item_kind": "module:books", "item_title": "Kitap",
+        "type": "assignment", "item_id": id(2), "item_kind": "module:garden", "item_title": "Bahçe",
         "subtask_title": null, "from_user": id(3), "from_name": "Mert"
     }));
     assert_eq!(target(&module), None);
