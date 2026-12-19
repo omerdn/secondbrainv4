@@ -21,6 +21,7 @@ import { ActivityRow, LinkRow, MemberRow, PendingRow, ReasonRow, Sharing, Sharin
 import { ConfirmDialog } from "components/layers.slint";
 import { TagNote, TagProblem, TagRow, Tags, TagStrip, TagsScreen } from "features/tags/tags.slint";
 import { FriendActivityRow, FriendRow, Friends, FriendsScreen, NudgeNote, ReactionChip, RequestRow, SendNote } from "features/friends/friends.slint";
+import { ChannelChip, NotificationCenter, NotificationRow, NotificationsScreen, PreferenceRow, SummaryPartRow } from "features/notifications/notifications.slint";
 import { CommandRow, FoundRow, Search, SearchState, SearchWindow, TagChoice } from "features/search/search.slint";
 import { RoutineCardRow, Routines, RoutinesScreen } from "features/routines/routines.slint";
 import { PeopleDayRow, RoutineDetail, RoutinePart } from "features/routines/routine-detail.slint";
@@ -47,6 +48,7 @@ export { ExportState, ModuleRow, Settings, SettingsNote, SettingsProblem, Shared
 export { Detail, DetailNote }
 export { TagNote, TagProblem, TagRow, Tags }
 export { FriendActivityRow, FriendRow, Friends, NudgeNote, ReactionChip, RequestRow, SendNote }
+export { ChannelChip, NotificationCenter, NotificationRow, PreferenceRow, SummaryPartRow }
 export { CommandRow, FoundRow, Search, SearchState, TagChoice }
 export { ActivityRow, LinkRow, MemberRow, PendingRow, ReasonRow, Sharing, SharingNote, WarnedObject, Warning }
 export { Appearance, Board, BoardCardRow, BoardColumnRow, BoardMetrics, GoalWarned, Look, NewTask, TaskDetail, TaskStepRow, Navigation, Texts, Toasts, ToastRow, ToastTone }
@@ -223,6 +225,11 @@ export component AppWindow inherits Window {
                                 vertical-stretch: 1;
                             }
 
+                            if Navigation.screen == "notifications": NotificationsScreen {
+                                titled: root.wide;
+                                vertical-stretch: 1;
+                            }
+
                             if Navigation.screen == "routines": RoutinesScreen {
                                 titled: root.wide;
                                 vertical-stretch: 1;
@@ -248,7 +255,7 @@ export component AppWindow inherits Window {
                                 vertical-stretch: 1;
                             }
 
-                            if Navigation.screen != "today" && Navigation.screen != "tasks" && Navigation.screen != "tags" && Navigation.screen != "friends" && Navigation.screen != "routines" && Navigation.screen != "goals" && Navigation.screen != "trackers" && Navigation.screen != "calendar" && Navigation.screen != "session" && Navigation.screen != "notebooks": Coming {
+                            if Navigation.screen != "today" && Navigation.screen != "tasks" && Navigation.screen != "tags" && Navigation.screen != "friends" && Navigation.screen != "notifications" && Navigation.screen != "routines" && Navigation.screen != "goals" && Navigation.screen != "trackers" && Navigation.screen != "calendar" && Navigation.screen != "session" && Navigation.screen != "notebooks": Coming {
                                 titled: root.wide;
                                 vertical-stretch: 1;
                             }

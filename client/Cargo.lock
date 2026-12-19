@@ -876,6 +876,7 @@ dependencies = [
  "feature-friends",
  "feature-goals",
  "feature-notes",
+ "feature-notifications",
  "feature-routines",
  "feature-search",
  "feature-sessions",
@@ -1582,6 +1583,18 @@ dependencies = [
 
 [[package]]
 name = "feature-notes"
+version = "0.3.0"
+dependencies = [
+ "chrono",
+ "client-core",
+ "client-ui",
+ "slint",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "feature-notifications"
 version = "0.3.0"
 dependencies = [
  "chrono",

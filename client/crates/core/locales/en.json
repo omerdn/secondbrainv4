@@ -1421,7 +1421,11 @@
       "forgotten_reminder": "Forgotten items reminder",
       "weekly_summary": "Weekly summary",
       "subscription_reminder": "Subscription reminders"
-    }
+    },
+    "unknown": "A newer version of the app is needed to show this notification.",
+    "gone": "What this notification points to can no longer be opened. It may have been deleted, or you may no longer have access to it.",
+    "readFailed": "Couldn't mark as read. Try again.",
+    "answerOf": "{{action}}: {{text}}"
   },
   "account": {
     "export": {
