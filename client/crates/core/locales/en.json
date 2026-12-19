@@ -1021,6 +1021,19 @@
       "endHandle": "Selection end",
       "field": "Page text",
       "hideKeyboard": "Hide keyboard"
+    },
+    "reading": {
+      "empty": "Empty line",
+      "heading": "Heading, level {{level}}",
+      "code": "Code block",
+      "quote": "Quote",
+      "bullet": "List item",
+      "numbered": "List item {{number}}",
+      "task": "To-do",
+      "cell": "Table cell, row {{row}}, column {{column}}",
+      "header": "Header cell, column {{column}}",
+      "card": "Link card",
+      "other": "Content not shown"
     }
   },
   "notebooks": {
