@@ -79,6 +79,12 @@ pub mod tags {
 }
 
 /// The Arkadaşlar screen (`slint/features/friends`).
+pub mod notifications {
+    pub use crate::generated::{
+        ChannelChip, NotificationCenter, NotificationRow, PreferenceRow, SummaryPartRow,
+    };
+}
+
 pub mod friends {
     pub use crate::generated::{
         FriendActivityRow, FriendRow, Friends, NudgeNote, ReactionChip, RequestRow, SendNote,

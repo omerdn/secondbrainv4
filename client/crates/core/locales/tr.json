@@ -1421,7 +1421,11 @@
       "forgotten_reminder": "Unutulanlar hatırlatması",
       "weekly_summary": "Haftalık özet",
       "subscription_reminder": "Abonelik hatırlatmaları"
-    }
+    },
+    "unknown": "Bu bildirimi göstermek için uygulamanın yeni sürümü gerekiyor.",
+    "gone": "Bu bildirimin gösterdiği şey artık açılamıyor. Silinmiş olabilir ya da görme yetkin kalkmış olabilir.",
+    "readFailed": "Okundu işaretlenemedi. Tekrar dene.",
+    "answerOf": "{{action}}: {{text}}"
   },
   "account": {
     "export": {

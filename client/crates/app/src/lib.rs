@@ -15,6 +15,7 @@ pub mod goals;
 mod motion;
 pub mod navigation;
 pub mod notes;
+pub mod notifications;
 pub mod page;
 pub mod routines;
 pub mod search;
@@ -118,6 +119,7 @@ fn open(folders: Option<Folders>) -> Result<(), slint::PlatformError> {
     let filter = TagFilter::default();
     let tags = tags::start(&window, &signing, preferences.clone(), filter.clone());
     let _friends = friends::start(&window, &navigator, &signing);
+    let _notifications = notifications::start(&window, &navigator, &signing);
     // One list of toasts for the window: a second would take the first one's place.
     let toasts = client_ui::toasts::Toasts::new(&window);
     let _routines = routines::start(

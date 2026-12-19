@@ -39,6 +39,7 @@ pub(crate) struct Trial {
     pub(crate) filter: client_core::tags::TagFilter,
     _tags: feature_tags::TagsPanel<AppWindow>,
     _friends: feature_friends::FriendsPanel<AppWindow>,
+    _notifications: feature_notifications::NotificationsPanel<AppWindow>,
     _search: feature_search::SearchPanel<AppWindow>,
     _tasks: client_app::tasks::Tasks,
     _routines: client_app::routines::Routines,
@@ -200,6 +201,7 @@ pub(crate) fn start_with(platform: Platform, prepare: impl FnOnce(&Backend)) -> 
     let filter = client_core::tags::TagFilter::default();
     let tags = client_app::tags::start(&window, &signing, preferences.clone(), filter.clone());
     let friends = client_app::friends::start(&window, &navigator, &signing);
+    let notifications = client_app::notifications::start(&window, &navigator, &signing);
     let search = client_app::search::start(
         &window,
         &navigator,
@@ -291,6 +293,7 @@ pub(crate) fn start_with(platform: Platform, prepare: impl FnOnce(&Backend)) -> 
         filter,
         _tags: tags,
         _friends: friends,
+        _notifications: notifications,
         _search: search,
         _tasks: tasks,
         _routines: routines,
@@ -387,7 +390,7 @@ impl Trial {
             .find(|element| {
                 matches!(
                     element.accessible_role(),
-                    Some(AccessibleRole::Button | AccessibleRole::Checkbox)
+                    Some(AccessibleRole::Button | AccessibleRole::Checkbox | AccessibleRole::Tab)
                 )
             })
             .unwrap_or_else(|| panic!("no button {label}"));

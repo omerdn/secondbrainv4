@@ -19,6 +19,7 @@ mod goal;
 mod log_lines;
 mod navigation;
 mod notes;
+mod notifications;
 mod process;
 mod routine;
 mod screens;
