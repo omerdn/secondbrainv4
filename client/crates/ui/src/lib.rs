@@ -92,6 +92,12 @@ pub mod lifestyle {
     };
 }
 
+pub mod templates {
+    pub use crate::generated::{
+        Day, FriendChoice, PlannedLine, TabItem, TemplateGroup, TemplateLine, TemplatesPage,
+    };
+}
+
 pub mod budget {
     pub use crate::generated::{
         BudgetChoice, BudgetLine, BudgetPage, Day, SubscriptionLine, TabItem,

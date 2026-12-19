@@ -1883,6 +1883,7 @@
     "create": "Oluştur",
     "saveFailed": "Kaydedilemedi. Tekrar dene.",
     "saveAs": "Bu hedefi şablon olarak kaydet",
+    "saveAsShort": "Şablon olarak kaydet",
     "saveAsHint": "Hedef ve düzenleyebildiğin bağlı görevler, rutinler, takipler ve sayfa başlıkları tarihleriyle kaydedilir; kayıtlar, üyeler ve içerikler kaydedilmez.",
     "saved": "Şablon kaydedildi. Galeriden arkadaşlarınla paylaşabilirsin.",
     "openGallery": "Galeriyi aç",
@@ -1917,7 +1918,15 @@
         "total": "Toplam {{target}} {{unit}}",
         "range": "{{days}} günde {{target}} {{unit}}"
       }
-    }
+    },
+    "when": {
+      "span": "{{start}} – {{end}}",
+      "from": "{{date}} başlar",
+      "due": "Son gün {{date}}",
+      "none": "Tarihsiz"
+    },
+    "preview": "Oluşturulacaklar",
+    "cancel": "Vazgeç"
   },
   "goals": {
     "page": {

@@ -887,6 +887,7 @@ dependencies = [
  "feature-tags",
  "feature-tasks",
  "feature-teams",
+ "feature-templates",
  "feature-today",
  "feature-trackers",
  "futures-util",
@@ -1724,6 +1725,18 @@ dependencies = [
 
 [[package]]
 name = "feature-teams"
+version = "0.3.0"
+dependencies = [
+ "chrono",
+ "client-core",
+ "client-ui",
+ "slint",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "feature-templates"
 version = "0.3.0"
 dependencies = [
  "chrono",

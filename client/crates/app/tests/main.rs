@@ -35,6 +35,7 @@ mod system_bars;
 mod tags;
 mod task;
 mod teams;
+mod templates;
 mod text_size;
 mod texts;
 mod theme;

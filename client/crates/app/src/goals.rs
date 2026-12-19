@@ -5,6 +5,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use client_core::clock::Clock;
+use client_core::route::Screen;
 use client_core::tags::TagFilter;
 use client_ui::shell::AppWindow;
 use client_ui::toasts::Toasts;
@@ -64,6 +65,10 @@ pub fn start(
             localization: signing.localization.clone(),
             toasts,
             clock,
+            templates: {
+                let navigator = navigator.clone();
+                Rc::new(move || navigator.open(Screen::Templates))
+            },
         },
     );
     let part = detail.clone();
