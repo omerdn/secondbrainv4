@@ -884,6 +884,7 @@ dependencies = [
  "feature-sharing",
  "feature-tags",
  "feature-tasks",
+ "feature-teams",
  "feature-today",
  "feature-trackers",
  "futures-util",
@@ -1688,6 +1689,17 @@ dependencies = [
  "client-core",
  "client-ui",
  "serde_json",
+ "slint",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "feature-teams"
+version = "0.3.0"
+dependencies = [
+ "client-core",
+ "client-ui",
  "slint",
  "tracing",
  "uuid",

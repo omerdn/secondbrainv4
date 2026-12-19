@@ -130,7 +130,7 @@ where
         let tags_loop = self.watch(tags::tags(), |panel, status, data| {
             panel.tags_arrived(status, data);
         });
-        let teams_loop = self.watch(Query::new("/teams"), |panel, _, data| {
+        let teams_loop = self.watch(client_core::teams::teams(), |panel, _, data| {
             panel.inner.state.borrow_mut().teams = data;
         });
         self.inner.state.borrow_mut().following =

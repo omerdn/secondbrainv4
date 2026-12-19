@@ -11,6 +11,7 @@ import { Dialog, ConfirmDialog, NarrowDialog } from "../../components/layers.sli
 import { PeoplePicker } from "../../components/people-picker.slint";
 import { Select } from "../../components/select.slint";
 import { TextField } from "../../components/text-field.slint";
+import { Tabs } from "../../components/toggles.slint";
 import { AppText, TextStep, TextTone } from "../../components/text.slint";
 import { Icons } from "../../icons.slint";
 import { Texts } from "../../texts.slint";
@@ -106,6 +107,10 @@ export global Sharing {
     in property <[PendingRow]> pending;
     // The titles of the objects whose members change together with this one's.
     in property <string> synced-with;
+    // A team object: who in the team sees it (`V12`); 0 the whole team, 1 the assignees only, -1
+    // not a team object.
+    in property <int> visibility: -1;
+    in property <bool> can-set-visibility;
     in property <bool> can-invite;
     // The roles a friend can be invited with, like `assignee` and `watcher`.
     in property <[string]> roles;
@@ -148,6 +153,8 @@ export global Sharing {
     callback make-owner(index: int);
     callback transfer-confirmed();
     callback unlink(index: int);
+    // Widening asks first who would gain access (`V7`).
+    callback visibility-chosen(index: int);
 
     public pure function role-name(role: string) -> string {
         return role == "owner" ? Texts.t("items.roles.owner")
@@ -288,7 +295,9 @@ component WarningDialog inherits Dialog {
     narrow: NarrowDialog.sheet;
     dialog-width: 480px;
     cancel: Texts.t("share.cancel");
-    action: Sharing.warned-action == "link" ? Texts.t("links.confirm") : Texts.t("members.invite");
+    action: Sharing.warned-action == "link" ? Texts.t("links.confirm")
+        : Sharing.warned-action == "visibility" ? Texts.t("placement.widen")
+        : Texts.t("members.invite");
     action-enabled: Sharing.warning == Warning.shown;
     busy: Sharing.busy;
 
@@ -463,6 +472,31 @@ export component SharingWindow inherits Dialog {
                     disabled: Sharing.busy;
                     clicked => {
                         Sharing.remove(index);
+                    }
+                }
+            }
+
+            if Sharing.visibility >= 0: VerticalLayout {
+                spacing: Theme.space-1;
+
+                Muted {
+                    text: Texts.t("placement.visibility");
+                }
+
+                HorizontalLayout {
+                    alignment: start;
+
+                    Tabs {
+                        label: Texts.t("placement.visibility");
+                        items: [
+                            { text: Texts.t("teams.visibility.all") },
+                            { text: Texts.t("teams.visibility.assignees") },
+                        ];
+                        current: Sharing.visibility;
+                        enabled: Sharing.can-set-visibility && !Sharing.busy;
+                        selected(index) => {
+                            Sharing.visibility-chosen(index);
+                        }
                     }
                 }
             }

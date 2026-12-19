@@ -36,6 +36,7 @@ fn sharing_window() {
     d8_a_refused_goal_link_says_why();
     links_and_members_are_taken_away();
     who_leaves_sees_it_no_more();
+    v12_who_in_the_team_sees_a_team_object_is_chosen();
 }
 
 fn sharing(trial: &Trial) -> Sharing<'_> {
@@ -378,4 +379,77 @@ fn who_leaves_sees_it_no_more() {
     trial.backend.reply(&leave, 204, json!(null));
     sharing(&trial).invoke_remove(1);
     trial.until(|trial| !sharing(trial).get_open());
+}
+
+fn v12_who_in_the_team_sees_a_team_object_is_chosen() {
+    const TEAM: &str = "0198f0a0-0000-7000-8000-0000000000f9";
+    let trial = start_signed_in();
+    serve(&trial, everything(), true);
+    let mut task = item(TASK, "task", "Kitap oku");
+    task["owner"] = json!({ "type": "team", "team_id": TEAM });
+    task["team_visibility"] = json!("all");
+    trial
+        .backend
+        .set(&format!("GET /items/{TASK}"), task.clone());
+    open(&trial);
+    trial.until(|trial| sharing(trial).get_visibility() == 0);
+    assert!(sharing(&trial).get_can_set_visibility());
+    assert!(trial.says("Takımda kim görür"));
+    let put = format!("PUT /items/{TASK}/visibility");
+    trial.backend.reply(&put, 204, json!(null));
+
+    // Narrowing is done at once: nobody gains access.
+    task["team_visibility"] = json!("assignees");
+    trial
+        .backend
+        .set(&format!("GET /items/{TASK}"), task.clone());
+    trial.press("Seçili kişiler");
+    trial.until(move |trial| {
+        trial
+            .backend
+            .asked(&format!("PUT /items/{TASK}/visibility"))
+            == 1
+    });
+    assert_eq!(
+        trial.backend.body(&put),
+        json!({ "visibility": "assignees" })
+    );
+    assert_eq!(trial.backend.asked("POST /access/preview"), 0);
+    trial.until(|trial| sharing(trial).get_visibility() == 1);
+
+    // Widening says first who would see it (`V7`).
+    trial.backend.set(
+        "POST /access/preview",
+        json!({
+            "items": [{ "item_id": TASK, "kind": "task", "title": "Kitap oku", "new_viewers": [BOB] }],
+            "people": [{ "id": BOB, "display_name": "bob" }]
+        }),
+    );
+    trial.press("Tüm takım");
+    trial.until(|trial| sharing(trial).get_warning() == Warning::Shown);
+    assert_eq!(
+        trial.backend.body("POST /access/preview"),
+        json!({ "action": "set_visibility", "item_id": TASK, "visibility": "all" })
+    );
+    assert_eq!(texts(&sharing(&trial).get_warned_people()), ["bob"]);
+    assert_eq!(trial.backend.asked(&put), 1);
+    task["team_visibility"] = json!("all");
+    trial.backend.set(&format!("GET /items/{TASK}"), task);
+    trial.backend.reply(&put, 204, json!(null));
+    sharing(&trial).invoke_warning_confirmed();
+    trial.until(move |trial| {
+        trial
+            .backend
+            .asked(&format!("PUT /items/{TASK}/visibility"))
+            == 2
+    });
+    assert_eq!(trial.backend.body(&put), json!({ "visibility": "all" }));
+    trial.until(|trial| sharing(trial).get_visibility() == 0);
+
+    // A personal object has no team to choose in.
+    let personal = start_signed_in();
+    serve(&personal, everything(), true);
+    open(&personal);
+    assert_eq!(sharing(&personal).get_visibility(), -1);
+    assert!(!personal.says("Takımda kim görür"));
 }

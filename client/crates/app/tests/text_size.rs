@@ -42,7 +42,7 @@ fn text_grows_with_the_system_and_when_it_changes() {
     // A screen still to come.
     window
         .global::<client_ui::shell::Navigation<'_>>()
-        .set_screen("teams".into());
+        .set_screen("templates".into());
     window.show().unwrap();
     let title = ui::element(&window, "Bu bölüm sonraki sürümlerde gelecek.");
     let usual = title.size().height;

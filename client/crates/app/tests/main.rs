@@ -32,6 +32,7 @@ mod status;
 mod system_bars;
 mod tags;
 mod task;
+mod teams;
 mod text_size;
 mod texts;
 mod theme;
