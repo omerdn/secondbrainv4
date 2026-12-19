@@ -64,9 +64,18 @@ fn the_file_holds_no_text_of_the_user() {
     preferences
         .selected_tags
         .insert(Uuid::new_v4(), [Uuid::new_v4()].into());
+    // Ids of the notebook and the page, not their titles (`Y6`).
+    preferences.notebooks.insert(
+        Uuid::new_v4(),
+        client_core::notes::Opened {
+            notebook: Some(Uuid::new_v4()),
+            page: Some(Uuid::new_v4()),
+        },
+    );
     let Preferences {
         theme: _,
         selected_tags: _,
+        notebooks: _,
     } = &preferences;
     fn harmless(value: &Value) -> bool {
         match value {

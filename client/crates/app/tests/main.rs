@@ -17,6 +17,7 @@ mod gallery;
 mod goal;
 mod log_lines;
 mod navigation;
+mod notes;
 mod routine;
 mod screens;
 mod search;

@@ -20,7 +20,7 @@ use uuid::Uuid;
 
 use client_ui::editor::PageEditor;
 
-use crate::collab::{Collab, Me};
+use crate::collab::{Collab, Me, Peer};
 use crate::document::Page;
 use crate::view::{Change, PageView};
 
@@ -43,6 +43,7 @@ pub enum LiveState {
 }
 
 type Told = Rc<dyn Fn(LiveState)>;
+type Seen = Rc<dyn Fn(&[Peer])>;
 
 /// A page open with its channel; closes the channel when dropped.
 pub struct LivePage<W: ComponentHandle> {
@@ -57,6 +58,7 @@ struct Inner<W: ComponentHandle> {
     may_edit: Cell<bool>,
     renew: slint::Timer,
     told: RefCell<Option<Told>>,
+    seen: RefCell<Option<Seen>>,
 }
 
 impl<W> LivePage<W>
@@ -116,6 +118,7 @@ where
                 may_edit: Cell::new(may_edit),
                 renew: slint::Timer::default(),
                 told: RefCell::new(None),
+                seen: RefCell::new(None),
             }),
         };
         let weak = Rc::downgrade(&live.inner);
@@ -146,6 +149,11 @@ where
     /// Calls `told` whenever the state changes.
     pub fn on_state(&self, told: impl Fn(LiveState) + 'static) {
         *self.inner.told.borrow_mut() = Some(Rc::new(told));
+    }
+
+    /// Calls `seen` with everyone else who has the page open, whenever that changes (`Y9`).
+    pub fn on_peers(&self, seen: impl Fn(&[Peer]) + 'static) {
+        *self.inner.seen.borrow_mut() = Some(Rc::new(seen));
     }
 
     /// What the person's access allows now, as the server last said.
@@ -182,6 +190,7 @@ where
                 let had_peers = self.inner.collab.borrow_mut().dropped();
                 if had_peers {
                     self.inner.view.set_peers(Vec::new());
+                    self.tell_peers(&[]);
                 }
                 self.set_state(LiveState::Reconnecting);
             }
@@ -237,7 +246,15 @@ where
             let collab = self.inner.collab.borrow();
             self.inner.view.with_blocks(|blocks| collab.peers(blocks))
         };
+        self.tell_peers(&peers);
         self.inner.view.set_peers(peers);
+    }
+
+    fn tell_peers(&self, peers: &[Peer]) {
+        let seen = self.inner.seen.borrow().clone();
+        if let Some(seen) = seen {
+            seen(peers);
+        }
     }
 
     fn send(&self, frames: Vec<Vec<u8>>) {
@@ -248,6 +265,7 @@ where
 
     fn close(&self, state: LiveState) {
         self.inner.view.close();
+        self.tell_peers(&[]);
         self.set_state(state);
     }
 

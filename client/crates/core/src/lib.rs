@@ -14,6 +14,7 @@ pub mod connection;
 pub mod creation;
 pub mod goal;
 pub mod i18n;
+pub mod notes;
 pub mod pictures;
 pub mod preferences;
 pub mod route;

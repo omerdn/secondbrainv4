@@ -1578,3 +1578,116 @@ fn today_looks_as_agreed() {
     window.global::<Navigation<'_>>().set_screen("today".into());
     ui::assert_screenshots(&window, env!("CARGO_MANIFEST_DIR"), "today");
 }
+
+/// Defterler with a page open (`Y6`, `Y9`): the notebook's menu beside the page on a wide screen;
+/// on a narrow one the page alone, with a way back to the list (T8.6.9).
+fn notebooks_window(reading: bool) -> client_ui::shell::AppWindow {
+    use client_ui::notes::{NotebookRow, Notes, PageChip, PagePerson, PageRow};
+    use client_ui::shell::Navigation;
+    use slint::{ComponentHandle, ModelRc, VecModel};
+
+    ui::start();
+    let window = client_app::window(Locale::default()).unwrap();
+    let notes = window.global::<Notes<'_>>();
+    notes.set_notebooks(ModelRc::new(VecModel::from(vec![NotebookRow {
+        title: "Ortak proje".into(),
+        shared: true,
+        current: true,
+        ..NotebookRow::default()
+    }])));
+    notes.set_notebook_title("Ortak proje".into());
+    notes.set_notebook_shared(true);
+    let pages: Vec<PageRow> = ["Haftalık plan", "Okuma notları", "Fikirler"]
+        .iter()
+        .enumerate()
+        .map(|(index, title)| PageRow {
+            title: (*title).into(),
+            current: index == 0,
+        })
+        .collect();
+    notes.set_pages(ModelRc::new(VecModel::from(pages)));
+    notes.set_page_open(true);
+    notes.set_page_title("Haftalık plan".into());
+    notes.set_links(ModelRc::new(VecModel::from(vec![PageChip {
+        kind: "Görev".into(),
+        title: "Rapor yaz".into(),
+    }])));
+    notes.set_people(ModelRc::new(VecModel::from(vec![
+        PagePerson {
+            name: "Mert".into(),
+            here: true,
+        },
+        PagePerson {
+            name: "Ayşe".into(),
+            here: false,
+        },
+    ])));
+    notes.set_can_share(true);
+    notes.set_reading(reading);
+    window
+        .global::<Navigation<'_>>()
+        .set_screen("notebooks".into());
+    window
+}
+
+#[test]
+fn the_notebooks_look_as_agreed() {
+    let window = notebooks_window(false);
+    ui::assert_screenshots(&window, env!("CARGO_MANIFEST_DIR"), "notebooks");
+}
+
+#[test]
+fn a_page_of_a_notebook_looks_as_agreed() {
+    let window = notebooks_window(true);
+    ui::assert_screenshots(&window, env!("CARGO_MANIFEST_DIR"), "notebooks-page");
+}
+
+/// `Y8`, `V7`: who would gain and who would lose access, before a page moves.
+#[test]
+fn the_move_warning_looks_as_agreed() {
+    use client_ui::notes::Notes;
+    use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
+
+    let window = notebooks_window(true);
+    let notes = window.global::<Notes<'_>>();
+    let names = |names: &[&str]| -> ModelRc<SharedString> {
+        ModelRc::new(VecModel::from(
+            names
+                .iter()
+                .map(|name| SharedString::from(*name))
+                .collect::<Vec<_>>(),
+        ))
+    };
+    notes.set_gaining(names(&["Mert"]));
+    notes.set_losing(names(&["Ayşe", ""]));
+    // The screen is there before the dialog is asked for, as in the app.
+    let _ = window.window().take_snapshot();
+    notes.set_warning(true);
+    ui::assert_screenshots(&window, env!("CARGO_MANIFEST_DIR"), "notebooks-move");
+}
+
+/// `Y3`: the versions, newest first, and the text of the one chosen.
+#[test]
+fn the_version_history_looks_as_agreed() {
+    use client_ui::notes::{Notes, VersionRow};
+    use slint::{ComponentHandle, ModelRc, VecModel};
+
+    let window = notebooks_window(true);
+    let notes = window.global::<Notes<'_>>();
+    notes.set_versions(ModelRc::new(VecModel::from(vec![
+        VersionRow {
+            when: "19.12.2026 14:05".into(),
+            preview: "Pazartesi: spor, okuma".into(),
+        },
+        VersionRow {
+            when: "18.12.2026 09:40".into(),
+            preview: "Pazartesi: spor".into(),
+        },
+    ])));
+    notes.set_version_chosen(0);
+    notes.set_version_text("Pazartesi: spor, okuma\nSalı: yüzme ve kitap.".into());
+    notes.set_may_restore(true);
+    let _ = window.window().take_snapshot();
+    notes.set_listing_versions(true);
+    ui::assert_screenshots(&window, env!("CARGO_MANIFEST_DIR"), "notebooks-versions");
+}

@@ -37,6 +37,8 @@ import { FocusMode, SessionInviteRow, SessionItemRow, SessionLogRow, SessionOpen
 import { TrackerCardRow, TrackerPreset, Trackers, TrackersScreen } from "features/trackers/trackers.slint";
 import { NewTracker } from "features/trackers/tracker-form.slint";
 import { TrackerDetail, TrackerEntryRow, TrackerPart } from "features/trackers/tracker-detail.slint";
+import { NotebookRow, Notes, NotesScreen, PageChip, PagePerson, PageRow, VersionRow } from "features/notes/notes.slint";
+import { MenuEntry } from "components/menu.slint";
 
 export { Account, AccountNotice, AccountPage, AccountProblem, LegalText }
 export { LinkState, Status }
@@ -53,6 +55,7 @@ export { TodayPage, TodayRoutineRow, TodayRow }
 export { EditorBackdrop, EditorBlock, EditorBox, EditorCard, EditorEnds, EditorFormat, EditorMarker, EditorPiece, EditorSlash, EditorSlashEntry, PageEditor }
 export { SessionInviteRow, SessionItemRow, SessionLogRow, SessionOpenRow, SessionPage, SessionPastRow, SessionPickRow, SessionPresetRow }
 export { Bar, NewTracker, TrackerCardRow, TrackerDetail, TrackerEntryRow, TrackerPreset, Trackers }
+export { MenuEntry, NotebookRow, Notes, PageChip, PagePerson, PageRow, VersionRow }
 export { Choice, Choices, Colors, Dates, Day, MaskedDay, Swatch, TimeOfDay, Times, TypedHour }
 
 // A screen that is not built yet.
@@ -166,11 +169,22 @@ export component AppWindow inherits Window {
                     Rectangle {
                         vertical-stretch: 1;
 
+                        // Defterler fills the area itself: its own menu beside the page (`Y6`).
+                        if Navigation.screen == "notebooks": NotesScreen {
+                            width: parent.width - root.safe-area-insets.right;
+                            height: parent.height;
+                        }
+
                         VerticalLayout {
                             padding: root.wide ? Theme.space-6 : Theme.space-4;
                             // Room for the lower half of the strip.
                             padding-top: root.wide && Tags.rows.length > 0 ? Theme.space-8 + Theme.space-2 : root.wide ? Theme.space-6 : Theme.space-4;
                             padding-right: (root.wide ? Theme.space-6 : Theme.space-4) + root.safe-area-insets.right;
+
+                            // Keeps the area as tall as the window while Defterler fills it.
+                            if Navigation.screen == "notebooks": Rectangle {
+                                vertical-stretch: 1;
+                            }
 
                             if Navigation.screen == "today": TodayScreen {
                                 titled: root.wide;
@@ -227,7 +241,7 @@ export component AppWindow inherits Window {
                                 vertical-stretch: 1;
                             }
 
-                            if Navigation.screen != "today" && Navigation.screen != "tasks" && Navigation.screen != "tags" && Navigation.screen != "routines" && Navigation.screen != "goals" && Navigation.screen != "trackers" && Navigation.screen != "calendar" && Navigation.screen != "session": Coming {
+                            if Navigation.screen != "today" && Navigation.screen != "tasks" && Navigation.screen != "tags" && Navigation.screen != "routines" && Navigation.screen != "goals" && Navigation.screen != "trackers" && Navigation.screen != "calendar" && Navigation.screen != "session" && Navigation.screen != "notebooks": Coming {
                                 titled: root.wide;
                                 vertical-stretch: 1;
                             }
@@ -309,6 +323,26 @@ export component AppWindow inherits Window {
         // An object opening with it takes the keyboard itself.
         if Navigation.detail == "" {
             keys.focus();
+        }
+    }
+
+    // A page's people and sharing on Defterler (T8.6.9), where the detail panel and its own copy
+    // do not open.
+    notes-sharing := SharingWindow { }
+    property <bool> notes-sharing-wanted: Sharing.open && Navigation.screen == "notebooks";
+    changed notes-sharing-wanted => {
+        if root.notes-sharing-wanted {
+            notes-sharing.show();
+            Sharing.opened();
+        } else {
+            notes-sharing.close();
+        }
+    }
+    property <bool> notes-sharing-shown: notes-sharing.is-open;
+    changed notes-sharing-shown => {
+        if !root.notes-sharing-shown {
+            Sharing.open = false;
+            Notes.shared();
         }
     }
 
@@ -442,7 +476,8 @@ export component AppWindow inherits Window {
         }
     }
 
-    property <string> detail-id: Navigation.detail;
+    // On Defterler the id is the page or notebook open on the screen itself, not a detail (`Y6`).
+    property <string> detail-id: Navigation.screen == "notebooks" ? "" : Navigation.detail;
     changed detail-id => {
         if root.detail-id != "" {
             Detail.open(root.detail-id);
@@ -452,7 +487,7 @@ export component AppWindow inherits Window {
         }
     }
 
-    property <bool> detail-wanted: Navigation.detail != "";
+    property <bool> detail-wanted: Navigation.detail != "" && Navigation.screen != "notebooks";
     changed detail-wanted => {
         if root.detail-wanted {
             detail.show();

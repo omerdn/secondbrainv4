@@ -1094,7 +1094,20 @@
     "errors": {
       "required": "This field is required.",
       "tooLong": "At most 500 characters."
-    }
+    },
+    "versions": {
+      "title": "Version history",
+      "close": "Close",
+      "restore": "Restore this version",
+      "none": "This page has no saved version yet.",
+      "restored": "The page is back to the chosen version."
+    },
+    "deletePage": "Move {{title}} to the trash? It can be restored within 30 days.",
+    "renameNotebook": "Rename the notebook",
+    "renamePage": "Rename the page",
+    "newPageTitle": "New page",
+    "untitled": "Untitled page",
+    "moved": "The page moved to {{notebook}}."
   },
   "people": {
     "search": "Search your friends",

@@ -12,7 +12,6 @@ use client_core::contracts::access::{Explanation, Permission};
 use client_core::contracts::identity::CurrentUser;
 use client_core::i18n::Locale;
 use client_core::session::{Session, Token};
-use client_editor::caret::Keys;
 use client_editor::collab::Me;
 use client_editor::document::{Element, Kind, Node, Page, Run, Text, Value};
 use client_editor::live::LivePage;
@@ -21,17 +20,8 @@ use client_platform::session::TokenStore;
 use client_ui::gallery::EditorTrial;
 use slint::ComponentHandle;
 
+use crate::page::{connect_system, keys};
 use crate::texts;
-
-/// The platform's keyboard conventions.
-#[must_use]
-pub fn keys() -> Keys {
-    if cfg!(any(target_os = "macos", target_os = "ios")) {
-        Keys::Apple
-    } else {
-        Keys::Other
-    }
-}
 
 /// Opens the window and runs until it is closed.
 pub fn run() -> Result<(), slint::PlatformError> {
@@ -111,33 +101,6 @@ pub fn window() -> Result<(EditorTrial, PageView<EditorTrial>), slint::PlatformE
     page.append(&sample(10_000));
     view.open(page);
     Ok((window, view))
-}
-
-/// The system clipboard (`Y4`) and the browser for links in the page.
-fn connect_system(view: &PageView<EditorTrial>) {
-    view.set_clipboard(std::rc::Rc::new(SystemClipboard));
-    view.on_open_link(|address| {
-        client_platform::open_link(address);
-    });
-}
-
-struct SystemClipboard;
-
-impl client_editor::clip::Clipboard for SystemClipboard {
-    fn read(&self) -> client_editor::clip::Clip {
-        let contents = client_platform::clipboard::read();
-        client_editor::clip::Clip {
-            text: contents.text,
-            html: contents.html,
-        }
-    }
-
-    fn write(&self, clip: &client_editor::clip::Clip) {
-        client_platform::clipboard::write(
-            clip.text.as_deref().unwrap_or_default(),
-            clip.html.as_deref(),
-        );
-    }
 }
 
 fn element(kind: Kind, children: Vec<Node>) -> Node {

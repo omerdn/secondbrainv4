@@ -55,6 +55,7 @@ feature-calendar = { path = "crates/features/calendar" }
 feature-today = { path = "crates/features/today" }
 feature-sessions = { path = "crates/features/sessions" }
 feature-trackers = { path = "crates/features/trackers" }
+feature-notes = { path = "crates/features/notes" }
 # Pinned: the generated code, the compiler and the runtime must be the same release. Renderers and
 # window backends are chosen per platform in `app`.
 slint = { version = "=1.19.1", default-features = false, features = ["std", "compat-1-2"] }
