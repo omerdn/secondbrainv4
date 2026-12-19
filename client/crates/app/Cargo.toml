@@ -41,6 +41,7 @@ feature-sharing.workspace = true
 feature-tags.workspace = true
 feature-friends.workspace = true
 feature-notifications.workspace = true
+feature-teams.workspace = true
 feature-tasks.workspace = true
 feature-routines.workspace = true
 feature-goals.workspace = true

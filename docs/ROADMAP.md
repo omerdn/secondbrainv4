@@ -1068,6 +1068,8 @@ Moving the remaining screens.
   - Depends on: T8.4.8
 - **T8.7.9** · Weekly summary and Wrapped · client · M (#736)
   - Depends on: T8.5.11
+- **T8.7.10** · Team placement in the creation forms · client · M (#842)
+  - Depends on: T8.7.3
 
 ### E8.8 · Platform integration and distribution (#671)
 macOS, Windows and Android packages; keeping iOS ready to build and distribute without distributing it.

@@ -1271,7 +1271,13 @@
     "visibility": {
       "all": "Whole team",
       "assignees": "Chosen people"
-    }
+    },
+    "cellOf": "{{role}}: {{permission}}",
+    "joinOf": "Join: {{text}}",
+    "declineOf": "Decline: {{text}}",
+    "back": "Back to teams",
+    "roleOf": "{{name}}'s role",
+    "inviteRole": "Role to invite as"
   },
   "placement": {
     "owner": "Owner",

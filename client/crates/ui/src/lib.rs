@@ -85,6 +85,17 @@ pub mod notifications {
     };
 }
 
+pub mod teams {
+    pub use crate::generated::{
+        MatrixLine, MemberLine, PermissionCell, TeamInvitationLine, TeamLine, TeamNote,
+        TeamNotebookLine, TeamTagLine, TeamsPage,
+    };
+}
+
+pub mod toggles {
+    pub use crate::generated::TabItem;
+}
+
 pub mod friends {
     pub use crate::generated::{
         FriendActivityRow, FriendRow, Friends, NudgeNote, ReactionChip, RequestRow, SendNote,

@@ -1,0 +1,808 @@
+// Teams (PRD `TK1`–`TK5`, `TK7`, `V12`, T8.7.3): the user's teams and team invitations, creating
+// and leaving a team, and a team's settings: members and their roles, the role × permission
+// matrix, the team's tags and notebooks. The settings are the team's page on this screen
+// (`routune://teams/<id>`), only for admins and managers (`TK5`).
+//
+// `feature-teams` fills `TeamsPage` and answers its callbacks; which buttons show is decided there.
+
+import { Button, ButtonKind, ButtonSize, IconButton } from "../../components/button.slint";
+import { Card } from "../../components/card.slint";
+import { ColorPicker } from "../../components/color-picker.slint";
+import { ConfirmDialog } from "../../components/layers.slint";
+import { EmptyState } from "../../components/messages.slint";
+import { Pressable } from "../../components/pressable.slint";
+import { TagChip } from "../../components/tag.slint";
+import { TextField } from "../../components/text-field.slint";
+import { TabItem, Tabs } from "../../components/toggles.slint";
+import { AppText, TextStep, TextTone } from "../../components/text.slint";
+import { Icons } from "../../icons.slint";
+import { Navigation } from "../../shell/navigation.slint";
+import { Texts } from "../../texts.slint";
+import { Theme } from "theme.slint";
+
+export struct TeamLine {
+    id: string,
+    name: string,
+    color: color,
+    // "Yönetici".
+    role: string,
+    // Admins and managers open the settings (`TK5`).
+    manages: bool,
+}
+
+export struct TeamInvitationLine {
+    team: string,
+    // "Ev takımına Üye olarak davet edildin."
+    text: string,
+}
+
+export struct MemberLine {
+    id: string,
+    name: string,
+    // "Yönetici", or "Davet bekliyor" until they say yes (`TK2`).
+    role: string,
+    // 0 admin … 3 guest; -1 while invited.
+    role-index: int,
+    // The caller may change the role: admins only (`TK3`).
+    can-change: bool,
+    removable: bool,
+}
+
+export struct PermissionCell {
+    // `item.view`, `team.assign`.
+    key: string,
+    name: string,
+    on: bool,
+}
+
+export struct MatrixLine {
+    // `manager`, `member`, `guest`: the admin row is not edited.
+    role: string,
+    name: string,
+    item: [PermissionCell],
+    team: [PermissionCell],
+}
+
+export struct TeamTagLine {
+    id: string,
+    name: string,
+}
+
+export struct TeamNotebookLine {
+    title: string,
+    // "Tüm takım" or "Seçili kişiler" (`V12`).
+    visibility: string,
+}
+
+// What is said about the last change.
+export enum TeamNote { none, failed, last-admin, name, invite-sent }
+
+export global TeamsPage {
+    in property <[TeamLine]> teams;
+    in property <[TeamInvitationLine]> invitations;
+    in property <[string]> colors;
+    in property <bool> loading;
+    in property <bool> load-failed;
+    in property <bool> busy;
+    in property <TeamNote> note;
+    // Goes up after a team was created, a tag added or a notebook created: the fields empty.
+    in property <int> created;
+
+    // A team's page (`TK5`).
+    in property <bool> settings-loading;
+    // Not a member, or a member or guest: nothing of the settings is shown.
+    in property <bool> no-access;
+    in property <string> team-name;
+    in property <color> team-color;
+    in property <string> my-role;
+    in property <bool> admin;
+    in property <[MemberLine]> members;
+    in property <[TabItem]> roles;
+    in property <[TabItem]> invite-roles;
+    in property <[MatrixLine]> matrix;
+    in property <bool> matrix-loading;
+    in property <bool> matrix-dirty;
+    in property <[TeamTagLine]> tags;
+    in property <[TeamNotebookLine]> notebooks;
+
+    callback create(string, string);
+    callback join(string);
+    callback decline(string);
+    callback leave(string);
+    callback open(string);
+    callback retry();
+    callback invite(string, int);
+    callback set-role(string, int);
+    callback remove(string);
+    callback toggle(string, string);
+    callback save-matrix();
+    callback discard-matrix();
+    callback add-tag(string);
+    callback delete-tag(string);
+    callback create-notebook(string, int);
+}
+
+component Section inherits Card {
+    in property <string> title;
+
+    VerticalLayout {
+        spacing: Theme.space-2;
+
+        AppText {
+            text: root.title;
+            step: TextStep.section;
+        }
+
+        @children
+    }
+}
+
+component Divided inherits VerticalLayout {
+    spacing: Theme.space-2;
+    padding-top: Theme.space-2;
+
+    Rectangle {
+        height: 1px;
+        background: Theme.border;
+    }
+
+    @children
+}
+
+component Note inherits AppText {
+    in property <TeamNote> note;
+
+    text: root.note == TeamNote.last-admin ? Texts.t("teams.lastAdmin")
+        : root.note == TeamNote.name ? Texts.t("teams.inviteInvalid")
+        : root.note == TeamNote.invite-sent ? Texts.t("teams.inviteSent")
+        : root.note == TeamNote.failed ? Texts.t("teams.failed") : "";
+    tone: root.note == TeamNote.invite-sent ? TextTone.muted : TextTone.danger;
+    wrap: word-wrap;
+    accessible-role: text;
+}
+
+component CellButton inherits Pressable {
+    in property <PermissionCell> cell;
+    in property <string> role-name;
+    in property <bool> editable;
+
+    label: Texts.fill("teams.cellOf", [{ name: "role", value: root.role-name }, { name: "permission", value: root.cell.name }]);
+    accessible-role: checkbox;
+    accessible-checkable: true;
+    accessible-checked: root.cell.on;
+    enabled: root.editable;
+    mouse-cursor: root.editable ? pointer : default;
+    radius: 16px;
+    min-height: 32px;
+    horizontal-stretch: 0;
+
+    Rectangle {
+        border-radius: 16px;
+        border-width: 1px;
+        border-color: root.cell.on ? Theme.primary : Theme.border;
+        background: root.cell.on ? Theme.primary-soft : transparent;
+
+        HorizontalLayout {
+            padding-left: Theme.space-3;
+            padding-right: Theme.space-3;
+            alignment: center;
+
+            AppText {
+                text: root.cell.name;
+                tone: root.cell.on ? TextTone.primary : TextTone.muted;
+                step: TextStep.small;
+                vertical-alignment: center;
+                accessible-role: none;
+            }
+        }
+    }
+}
+
+// Wraps chips onto as many rows as the width needs.
+component Chips inherits VerticalLayout {
+    in property <[PermissionCell]> cells;
+    in property <string> role;
+    in property <string> role-name;
+    in property <bool> editable;
+    in property <int> per-row: 3;
+
+    spacing: Theme.space-2;
+
+    for line-no in (root.cells.length + root.per-row - 1) / root.per-row: HorizontalLayout {
+        alignment: start;
+
+        // Only this line's chips take room; the others leave nothing, not even spacing.
+        for cell[index] in root.cells: HorizontalLayout {
+            property <bool> here: index >= line-no * root.per-row && index < (line-no + 1) * root.per-row;
+
+            padding-right: self.here && index + 1 < (line-no + 1) * root.per-row ? Theme.space-2 : 0px;
+
+            if self.here: CellButton {
+                cell: cell;
+                role-name: root.role-name;
+                editable: root.editable;
+                clicked => {
+                    TeamsPage.toggle(root.role, cell.key);
+                }
+            }
+        }
+    }
+}
+
+component TeamList inherits VerticalLayout {
+    in property <bool> titled;
+
+    property <string> leaving-id;
+    property <string> leaving-name;
+    property <string> new-color: TeamsPage.colors.length > 0 ? TeamsPage.colors[0] : "";
+    alignment: start;
+    spacing: Theme.space-4;
+
+    if root.titled: AppText {
+        text: Texts.t("nav.teams");
+        step: TextStep.page;
+    }
+
+    if TeamsPage.invitations.length > 0: Section {
+        title: Texts.t("teams.invitations");
+
+        for invitation in TeamsPage.invitations: Divided {
+            AppText {
+                text: invitation.text;
+                wrap: word-wrap;
+            }
+
+            HorizontalLayout {
+                alignment: start;
+                spacing: Theme.space-2;
+
+                Button {
+                    text: Texts.t("teams.join");
+                    label: Texts.fill("teams.joinOf", [{ name: "text", value: invitation.text }]);
+                    size: ButtonSize.small;
+                    disabled: TeamsPage.busy;
+                    clicked => {
+                        TeamsPage.join(invitation.team);
+                    }
+                }
+
+                Button {
+                    text: Texts.t("teams.decline");
+                    label: Texts.fill("teams.declineOf", [{ name: "text", value: invitation.text }]);
+                    kind: ButtonKind.secondary;
+                    size: ButtonSize.small;
+                    disabled: TeamsPage.busy;
+                    clicked => {
+                        TeamsPage.decline(invitation.team);
+                    }
+                }
+            }
+        }
+    }
+
+    if TeamsPage.loading && TeamsPage.teams.length == 0: AppText {
+        text: Texts.t("common.loading");
+        tone: TextTone.muted;
+    }
+
+    if TeamsPage.load-failed: HorizontalLayout {
+        spacing: Theme.space-2;
+
+        AppText {
+            text: Texts.t("teams.loadFailed");
+            tone: TextTone.danger;
+            vertical-alignment: center;
+        }
+
+        Button {
+            text: Texts.t("detail.retry");
+            kind: ButtonKind.secondary;
+            size: ButtonSize.small;
+            clicked => {
+                TeamsPage.retry();
+            }
+        }
+    }
+
+    if !TeamsPage.loading && !TeamsPage.load-failed && TeamsPage.teams.length == 0: EmptyState {
+        framed: true;
+        icon: Icons.teams;
+        title: Texts.t("teams.empty");
+    }
+
+    if TeamsPage.teams.length > 0: Section {
+        title: Texts.t("teams.mine");
+
+        for team in TeamsPage.teams: Divided {
+            HorizontalLayout {
+                spacing: Theme.space-2;
+
+                TagChip {
+                    text: team.name;
+                    team: true;
+                    color: team.color;
+                }
+
+                AppText {
+                    text: team.role;
+                    tone: TextTone.muted;
+                    vertical-alignment: center;
+                }
+
+                Rectangle {
+                    horizontal-stretch: 1;
+                }
+
+                if team.manages: Button {
+                    text: Texts.t("teams.settings");
+                    label: Texts.fill("teams.settingsOf", [{ name: "name", value: team.name }]);
+                    icon: Icons.settings;
+                    kind: ButtonKind.secondary;
+                    size: ButtonSize.small;
+                    clicked => {
+                        TeamsPage.open(team.id);
+                    }
+                }
+
+                Button {
+                    text: Texts.t("teams.leave");
+                    label: Texts.fill("teams.leaveOf", [{ name: "name", value: team.name }]);
+                    kind: ButtonKind.quiet;
+                    size: ButtonSize.small;
+                    disabled: TeamsPage.busy;
+                    clicked => {
+                        root.leaving-id = team.id;
+                        root.leaving-name = team.name;
+                        leave.show();
+                    }
+                }
+            }
+        }
+    }
+
+    if TeamsPage.note != TeamNote.none: Note {
+        note: TeamsPage.note;
+    }
+
+    Section {
+        title: Texts.t("teams.create");
+
+        name := TextField {
+            property <int> created: TeamsPage.created;
+            changed created => {
+                self.text = "";
+            }
+
+            label: Texts.t("teams.name");
+            accepted => {
+                if self.text != "" {
+                    TeamsPage.create(self.text, root.new-color);
+                }
+            }
+        }
+
+        AppText {
+            text: Texts.t("teams.color");
+            step: TextStep.small;
+            font-weight: 600;
+        }
+
+        ColorPicker {
+            label: Texts.t("teams.color");
+            colors: TeamsPage.colors;
+            chosen: root.new-color;
+            none: false;
+            selected(code) => {
+                root.new-color = code;
+            }
+        }
+
+        HorizontalLayout {
+            alignment: start;
+
+            Button {
+                text: Texts.t("teams.create");
+                disabled: name.text == "";
+                loading: TeamsPage.busy;
+                clicked => {
+                    TeamsPage.create(name.text, root.new-color);
+                }
+            }
+        }
+    }
+
+    leave := ConfirmDialog {
+        title: Texts.fill("teams.leaveOf", [{ name: "name", value: root.leaving-name }]);
+        message: Texts.t("teams.confirmLeave");
+        cancel: Texts.t("teams.cancel");
+        action: Texts.t("teams.leaveYes");
+        busy: TeamsPage.busy;
+        confirmed => {
+            TeamsPage.leave(root.leaving-id);
+            self.close();
+        }
+    }
+}
+
+component TeamSettings inherits VerticalLayout {
+    in property <bool> titled;
+
+    // Member by default: the one before guest, the last.
+    property <int> invite-role: max(0, TeamsPage.invite-roles.length - 2);
+    property <int> notebook-visibility;
+    alignment: start;
+    spacing: Theme.space-4;
+
+    HorizontalLayout {
+        spacing: Theme.space-2;
+
+        IconButton {
+            icon: Icons.back;
+            label: Texts.t("teams.back");
+            clicked => {
+                Navigation.close-detail();
+            }
+        }
+
+        if root.titled && !TeamsPage.no-access: AppText {
+            text: TeamsPage.team-name;
+            step: TextStep.page;
+            vertical-alignment: center;
+        }
+    }
+
+    if TeamsPage.settings-loading: AppText {
+        text: Texts.t("common.loading");
+        tone: TextTone.muted;
+    }
+
+    // Someone outside the team, a member or a guest: nothing to show (`TK5`, `V9`).
+    if TeamsPage.no-access: EmptyState {
+        framed: true;
+        icon: Icons.teams;
+        title: Texts.t("teams.noAccess");
+    }
+
+    if !TeamsPage.settings-loading && !TeamsPage.no-access: VerticalLayout {
+        spacing: Theme.space-4;
+
+        HorizontalLayout {
+            alignment: start;
+            spacing: Theme.space-2;
+
+            TagChip {
+                text: TeamsPage.team-name;
+                team: true;
+                color: TeamsPage.team-color;
+            }
+
+            AppText {
+                text: TeamsPage.my-role;
+                tone: TextTone.muted;
+                vertical-alignment: center;
+            }
+        }
+
+        if TeamsPage.note != TeamNote.none: Note {
+            note: TeamsPage.note;
+        }
+
+        Section {
+            title: Texts.t("teams.members");
+
+            for member in TeamsPage.members: Divided {
+                HorizontalLayout {
+                    spacing: Theme.space-2;
+
+                    AppText {
+                        text: member.name;
+                        font-weight: 600;
+                        vertical-alignment: center;
+                    }
+
+                    if !member.can-change: AppText {
+                        text: member.role;
+                        tone: TextTone.muted;
+                        vertical-alignment: center;
+                    }
+
+                    Rectangle {
+                        horizontal-stretch: 1;
+                    }
+
+                    if member.removable: Button {
+                        text: Texts.t("teams.remove");
+                        label: Texts.fill("teams.removeLabel", [{ name: "name", value: member.name }]);
+                        kind: ButtonKind.quiet;
+                        size: ButtonSize.small;
+                        disabled: TeamsPage.busy;
+                        clicked => {
+                            TeamsPage.remove(member.id);
+                        }
+                    }
+                }
+
+                if member.can-change: HorizontalLayout {
+                    alignment: start;
+
+                    Tabs {
+                        label: Texts.fill("teams.roleOf", [{ name: "name", value: member.name }]);
+                        items: TeamsPage.roles;
+                        current: member.role-index;
+                        enabled: !TeamsPage.busy;
+                        selected(index) => {
+                            TeamsPage.set-role(member.id, index);
+                        }
+                    }
+                }
+            }
+
+            Divided {
+                username := TextField {
+                    property <int> created: TeamsPage.created;
+                    changed created => {
+                        self.text = "";
+                    }
+
+                    label: Texts.t("teams.inviteUsername");
+                    accepted => {
+                        if self.text != "" {
+                            TeamsPage.invite(self.text, root.invite-role);
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    alignment: start;
+
+                    Tabs {
+                        label: Texts.t("teams.inviteRole");
+                        items: TeamsPage.invite-roles;
+                        current: root.invite-role;
+                        selected(index) => {
+                            root.invite-role = index;
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    alignment: start;
+
+                    Button {
+                        text: Texts.t("teams.invite");
+                        icon: Icons.person-add;
+                        kind: ButtonKind.secondary;
+                        disabled: username.text == "";
+                        loading: TeamsPage.busy;
+                        clicked => {
+                            TeamsPage.invite(username.text, root.invite-role);
+                        }
+                    }
+                }
+            }
+        }
+
+        Section {
+            title: Texts.t("teams.permissions");
+
+            if !TeamsPage.admin: AppText {
+                text: Texts.t("teams.readOnly");
+                tone: TextTone.muted;
+                wrap: word-wrap;
+            }
+
+            if TeamsPage.matrix-loading: AppText {
+                text: Texts.t("common.loading");
+                tone: TextTone.muted;
+            }
+
+            for line in TeamsPage.matrix: Divided {
+                AppText {
+                    text: line.name;
+                    font-weight: 600;
+                }
+
+                AppText {
+                    text: Texts.t("teams.onItems");
+                    tone: TextTone.muted;
+                    step: TextStep.small;
+                }
+
+                Chips {
+                    cells: line.item;
+                    role: line.role;
+                    role-name: line.name;
+                    editable: TeamsPage.admin && !TeamsPage.busy;
+                }
+
+                AppText {
+                    text: Texts.t("teams.inTeam");
+                    tone: TextTone.muted;
+                    step: TextStep.small;
+                }
+
+                Chips {
+                    cells: line.team;
+                    role: line.role;
+                    role-name: line.name;
+                    editable: TeamsPage.admin && !TeamsPage.busy;
+                    per-row: 2;
+                }
+            }
+
+            if TeamsPage.admin && TeamsPage.matrix-dirty: HorizontalLayout {
+                alignment: start;
+                spacing: Theme.space-2;
+
+                Button {
+                    text: Texts.t("teams.save");
+                    loading: TeamsPage.busy;
+                    clicked => {
+                        TeamsPage.save-matrix();
+                    }
+                }
+
+                Button {
+                    text: Texts.t("teams.cancel");
+                    kind: ButtonKind.quiet;
+                    disabled: TeamsPage.busy;
+                    clicked => {
+                        TeamsPage.discard-matrix();
+                    }
+                }
+            }
+        }
+
+        Section {
+            title: Texts.t("teams.tags");
+
+            if TeamsPage.tags.length == 0: AppText {
+                text: Texts.t("teams.noTags");
+                tone: TextTone.muted;
+            }
+
+            for tag-line in TeamsPage.tags: HorizontalLayout {
+                spacing: Theme.space-2;
+
+                TagChip {
+                    text: tag-line.name;
+                    team: true;
+                    color: TeamsPage.team-color;
+                }
+
+                Rectangle {
+                    horizontal-stretch: 1;
+                }
+
+                Button {
+                    text: Texts.t("teams.remove");
+                    label: Texts.fill("teams.deleteTag", [{ name: "name", value: tag-line.name }]);
+                    kind: ButtonKind.quiet;
+                    size: ButtonSize.small;
+                    disabled: TeamsPage.busy;
+                    clicked => {
+                        TeamsPage.delete-tag(tag-line.id);
+                    }
+                }
+            }
+
+            tag := TextField {
+                property <int> created: TeamsPage.created;
+                changed created => {
+                    self.text = "";
+                }
+
+                label: Texts.t("teams.newTag");
+                accepted => {
+                    if self.text != "" {
+                        TeamsPage.add-tag(self.text);
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                alignment: start;
+
+                Button {
+                    text: Texts.t("teams.addTag");
+                    kind: ButtonKind.secondary;
+                    disabled: tag.text == "";
+                    loading: TeamsPage.busy;
+                    clicked => {
+                        TeamsPage.add-tag(tag.text);
+                    }
+                }
+            }
+        }
+
+        Section {
+            title: Texts.t("teams.notebooks");
+
+            if TeamsPage.notebooks.length == 0: AppText {
+                text: Texts.t("teams.noNotebooks");
+                tone: TextTone.muted;
+            }
+
+            for line in TeamsPage.notebooks: HorizontalLayout {
+                spacing: Theme.space-2;
+
+                AppText {
+                    text: line.title;
+                    vertical-alignment: center;
+                }
+
+                AppText {
+                    text: line.visibility;
+                    tone: TextTone.muted;
+                    vertical-alignment: center;
+                }
+            }
+
+            notebook := TextField {
+                property <int> created: TeamsPage.created;
+                changed created => {
+                    self.text = "";
+                }
+
+                label: Texts.t("teams.newNotebook");
+                accepted => {
+                    if self.text != "" {
+                        TeamsPage.create-notebook(self.text, root.notebook-visibility);
+                    }
+                }
+            }
+
+            // Who in the team sees it, chosen when it is made (`V12`).
+            HorizontalLayout {
+                alignment: start;
+
+                Tabs {
+                    label: Texts.t("placement.visibility");
+                    items: [
+                        { text: Texts.t("teams.visibility.all") },
+                        { text: Texts.t("teams.visibility.assignees") },
+                    ];
+                    current: root.notebook-visibility;
+                    selected(index) => {
+                        root.notebook-visibility = index;
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                alignment: start;
+
+                Button {
+                    text: Texts.t("teams.createNotebook");
+                    kind: ButtonKind.secondary;
+                    disabled: notebook.text == "";
+                    loading: TeamsPage.busy;
+                    clicked => {
+                        TeamsPage.create-notebook(notebook.text, root.notebook-visibility);
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component TeamsScreen inherits Rectangle {
+    // A narrow screen names it in its top row.
+    in property <bool> titled: true;
+
+    Flickable {
+        content-height: page.preferred-height;
+
+        page := VerticalLayout {
+            alignment: start;
+
+            if Navigation.detail == "": TeamList {
+                titled: root.titled;
+            }
+
+            if Navigation.detail != "": TeamSettings {
+                titled: root.titled;
+            }
+        }
+    }
+}

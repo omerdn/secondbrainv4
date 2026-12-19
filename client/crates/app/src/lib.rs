@@ -26,6 +26,7 @@ pub mod status;
 pub mod system_bars;
 pub mod tags;
 pub mod tasks;
+pub mod teams;
 pub mod text_size;
 mod texts;
 mod theme;
@@ -120,6 +121,7 @@ fn open(folders: Option<Folders>) -> Result<(), slint::PlatformError> {
     let tags = tags::start(&window, &signing, preferences.clone(), filter.clone());
     let _friends = friends::start(&window, &navigator, &signing);
     let _notifications = notifications::start(&window, &navigator, &signing);
+    let _teams = teams::start(&window, &navigator, &signing);
     // One list of toasts for the window: a second would take the first one's place.
     let toasts = client_ui::toasts::Toasts::new(&window);
     let _routines = routines::start(

@@ -1271,7 +1271,13 @@
     "visibility": {
       "all": "Tüm takım",
       "assignees": "Seçili kişiler"
-    }
+    },
+    "cellOf": "{{role}}: {{permission}}",
+    "joinOf": "Katıl: {{text}}",
+    "declineOf": "Reddet: {{text}}",
+    "back": "Takımlara dön",
+    "roleOf": "{{name}} adlı kişinin rolü",
+    "inviteRole": "Davet edilecek rol"
   },
   "placement": {
     "owner": "Sahip",

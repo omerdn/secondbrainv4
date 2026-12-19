@@ -20,18 +20,21 @@ use std::rc::Rc;
 use chrono::Local;
 use client_core::api::{Api, ApiError, Change, Failure, Nothing, Submission};
 use client_core::contracts::access::{
-    AccessPreview, Explanation, MemberRole as PreviewRole, Permission, PreviewRequest, Reason,
+    AccessPreview, Explanation, MemberRole as PreviewRole, Permission, PreviewRequest,
+    PreviewVisibility, Reason,
 };
 use client_core::contracts::error::FieldErrorCode;
 use client_core::contracts::identity::CurrentUser;
 use client_core::contracts::items::{
     Activity, ActivityKind, CreateInvitationRequest, InvitationRole, Item, ItemLink, ItemMembers,
-    LinkDirection, MemberRole, Owner, TransferOwnershipRequest,
+    LinkDirection, MemberRole, Owner, SetTeamVisibilityRequest, TeamVisibilityMode,
+    TransferOwnershipRequest,
 };
 use client_core::contracts::page::Page;
 use client_core::contracts::social::Friend;
 use client_core::contracts::teams::TeamRole;
 use client_core::i18n::Localization;
+use client_core::teams;
 use client_ui::sharing::{
     ActivityRow, Choice, LinkRow, MemberRow, PendingRow, ReasonRow, Sharing, SharingNote,
     WarnedObject, Warning,
@@ -106,6 +109,8 @@ enum Action {
     Link {
         target: Item,
     },
+    /// Who in the team sees a team object (`V12`).
+    Visibility(TeamVisibilityMode),
 }
 
 impl Loaded {
@@ -132,6 +137,14 @@ impl Loaded {
 
     fn can_invite(&self) -> bool {
         self.members.can_manage && !self.in_trash() && !self.roles().is_empty()
+    }
+
+    fn is_team(&self) -> bool {
+        matches!(self.item.owner, Owner::Team { .. })
+    }
+
+    fn can_set_visibility(&self) -> bool {
+        self.is_team() && self.may(Permission::Manage) && !self.in_trash()
     }
 
     fn can_link(&self) -> bool {
@@ -277,6 +290,8 @@ where
         model.on_make_owner(move |index| on(&|panel| panel.make_owner(index)));
         let on = with.clone();
         model.on_transfer_confirmed(move || on(&|panel| panel.transfer()));
+        let on = with.clone();
+        model.on_visibility_chosen(move |index| on(&|panel| panel.choose_visibility(index)));
         model.on_unlink(move |index| with(&|panel| panel.unlink(index)));
         panel
     }
@@ -534,6 +549,15 @@ where
         let title = loaded.item.title.clone();
         let can_invite = loaded.can_invite();
         let can_link = loaded.can_link();
+        let visibility = match (
+            loaded.is_team(),
+            loaded.item.team_visibility.unwrap_or_default(),
+        ) {
+            (false, _) => -1,
+            (true, TeamVisibilityMode::All) => 0,
+            (true, TeamVisibilityMode::Assignees) => 1,
+        };
+        let can_set_visibility = loaded.can_set_visibility();
         {
             let mut state = self.inner.state.borrow_mut();
             state.loaded = Some(loaded);
@@ -552,6 +576,8 @@ where
             model.set_friends(model_of(friend_choices));
             model.set_links(model_of(links));
             model.set_can_link(can_link);
+            model.set_visibility(visibility);
+            model.set_can_set_visibility(can_set_visibility);
             model.set_link_choices(model_of(link_choices));
             model.set_activity(model_of(activity));
             model.set_reasons(model_of(reasons));
@@ -629,6 +655,16 @@ where
                     .map(|friend| (friend.user_id, friend.display_name.clone()))
                     .collect(),
             )),
+            Action::Visibility(mode) => Some((
+                vec![PreviewRequest::SetVisibility {
+                    item_id: source,
+                    visibility: match mode {
+                        TeamVisibilityMode::All => PreviewVisibility::All,
+                        TeamVisibilityMode::Assignees => PreviewVisibility::Assignees,
+                    },
+                }],
+                HashMap::new(),
+            )),
             Action::Link { target } => Some((
                 vec![if loaded.item.kind == "page" {
                     PreviewRequest::Link {
@@ -651,11 +687,15 @@ where
         let Some((requests, known)) = self.requests() else {
             return;
         };
-        let link = matches!(self.inner.state.borrow().waiting, Some(Action::Link { .. }));
+        let action = match self.inner.state.borrow().waiting {
+            Some(Action::Link { .. }) => "link",
+            Some(Action::Visibility(_)) => "visibility",
+            _ => "invite",
+        };
         self.show(|model| {
             model.set_note(SharingNote::None);
             model.set_warning(Warning::Checking);
-            model.set_warned_action(if link { "link" } else { "invite" }.into());
+            model.set_warned_action(action.into());
         });
         let api = self.inner.around.api.clone();
         let task = self.inner.around.runtime.spawn(async move {
@@ -757,6 +797,43 @@ where
                 };
                 self.send_all(vec![(format!("link-{}", target.id), change)]);
             }
+            Action::Visibility(visibility) => {
+                let change = Change::put(format!("/items/{item}/visibility"))
+                    .json(&SetTeamVisibilityRequest { visibility });
+                self.send_all(vec![(
+                    format!("visibility-{}", teams::visibility_name(visibility)),
+                    change,
+                )]);
+            }
+        }
+    }
+
+    /// Who in the team sees the object (`V12`): narrowing applies at once, widening asks first
+    /// who would gain access (`V7`).
+    fn choose_visibility(&self, index: i32) {
+        let mode = match index {
+            0 => TeamVisibilityMode::All,
+            1 => TeamVisibilityMode::Assignees,
+            _ => return,
+        };
+        let current = {
+            let state = self.inner.state.borrow();
+            let Some(loaded) = &state.loaded else {
+                return;
+            };
+            if !loaded.can_set_visibility() {
+                return;
+            }
+            loaded.item.team_visibility.unwrap_or_default()
+        };
+        if mode == current {
+            return;
+        }
+        self.inner.state.borrow_mut().waiting = Some(Action::Visibility(mode));
+        if teams::widens(current, mode) {
+            self.preview();
+        } else {
+            self.confirmed();
         }
     }
 
