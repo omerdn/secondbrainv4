@@ -36,6 +36,7 @@ fn goals() {
     d6_every_linked_object_shows_its_own_part();
     d11_a_goal_is_completed_by_hand_and_opened_again();
     d11_only_its_owner_and_assignees_complete_it();
+    sb2_a_goal_is_saved_as_a_template();
     d1_d7_moving_the_dates_measures_the_goal_again();
     ux11_d8_a_new_goal_is_created_with_its_own_objects();
     d8_a_refused_link_says_why_next_to_the_object();
@@ -324,6 +325,36 @@ fn d11_a_goal_is_completed_by_hand_and_opened_again() {
         1
     );
     assert_eq!(part(&trial).get_problem(), "");
+}
+
+fn sb2_a_goal_is_saved_as_a_template() {
+    let trial = screen();
+    open(&trial, RUN, "Kitap okumak", json!(["view", "edit"]));
+    assert!(trial.says("Bu hedefi şablon olarak kaydet"));
+    trial.backend.set(
+        "POST /templates",
+        json!({
+            "id": Uuid::from_u128(9), "kind": "goal", "title": "Kitap okumak",
+            "description": null, "body": { "kind": "goal", "duration_days": 30 },
+            "visibility": "private", "source": "mine", "author": null, "shared_with": [],
+            "package": null
+        }),
+    );
+    part(&trial).invoke_save_template();
+    trial.until(|trial| part(trial).get_template_saved());
+    assert_eq!(
+        trial.backend.body("POST /templates"),
+        json!({ "item_id": RUN })
+    );
+    assert!(trial.says("Şablon kaydedildi. Galeriden arkadaşlarınla paylaşabilirsin."));
+    // Saved once: pressing again sends nothing, and the gallery is offered instead.
+    part(&trial).invoke_save_template();
+    assert_eq!(trial.backend.asked("POST /templates"), 1);
+    assert!(!trial.says("Bu hedefi şablon olarak kaydet"));
+    assert!(trial.says("Galeriyi aç"));
+    trial.backend.set("GET /templates", json!([]));
+    part(&trial).invoke_open_templates();
+    trial.until(|trial| trial.navigator.current().screen == Screen::Templates);
 }
 
 fn d11_only_its_owner_and_assignees_complete_it() {

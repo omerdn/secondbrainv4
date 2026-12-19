@@ -29,6 +29,7 @@ pub mod system_bars;
 pub mod tags;
 pub mod tasks;
 pub mod teams;
+pub mod templates;
 pub mod text_size;
 mod texts;
 mod theme;
@@ -126,6 +127,7 @@ fn open(folders: Option<Folders>) -> Result<(), slint::PlatformError> {
     let _teams = teams::start(&window, &navigator, &signing);
     let _budget = budget::start(&window, &navigator, &signing);
     let _lifestyle = lifestyle::start(&window, &navigator, &signing);
+    let _templates = templates::start(&window, &navigator, &signing, Arc::new(SystemClock));
     // One list of toasts for the window: a second would take the first one's place.
     let toasts = client_ui::toasts::Toasts::new(&window);
     let _routines = routines::start(

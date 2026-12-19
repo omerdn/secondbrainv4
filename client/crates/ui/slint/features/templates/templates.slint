@@ -1,0 +1,440 @@
+// Goal templates (T8.7.7, PRD `ŞB1`–`ŞB3`): the gallery in its sections, using a template with
+// what it will make and on which days shown first, and sharing one's own. What is said and checked
+// comes from `feature-templates`.
+
+import { Button, ButtonKind, ButtonSize } from "../../components/button.slint";
+import { Card } from "../../components/card.slint";
+import { DateField } from "../../components/date-field.slint";
+import { EmptyState } from "../../components/messages.slint";
+import { Pressable } from "../../components/pressable.slint";
+import { TagChip } from "../../components/tag.slint";
+import { TextField } from "../../components/text-field.slint";
+import { AppText, TextStep, TextTone } from "../../components/text.slint";
+import { TabItem, Tabs } from "../../components/toggles.slint";
+import { Icons } from "../../icons.slint";
+import { Texts } from "../../texts.slint";
+import { Day } from "../../values.slint";
+import { Theme } from "theme.slint";
+
+export struct TemplateLine {
+    id: string,
+    title: string,
+    // "30 günlük hedef · 3 görev · 1 rutin".
+    summary: string,
+    // "mert paylaştı" or "Yalnız sen".
+    audience: string,
+    description: string,
+    // One's own: it can be shared and deleted.
+    mine: bool,
+    // Delete was pressed once: the next press deletes.
+    confirming: bool,
+    deleting: bool,
+    failed: bool,
+}
+
+export struct TemplateGroup {
+    title: string,
+    templates: [TemplateLine],
+}
+
+// Something using the template makes, with its days.
+export struct PlannedLine {
+    kind: string,
+    title: string,
+    when: string,
+}
+
+export struct FriendChoice {
+    id: string,
+    name: string,
+    on: bool,
+}
+
+export global TemplatesPage {
+    in property <bool> loading;
+    in property <bool> failed;
+    in property <[TemplateGroup]> groups;
+
+    // The template being used, "" for none.
+    in property <string> using;
+    in-out property <string> use-title;
+    in-out property <Day> use-start;
+    // It makes a goal: it starts on a day.
+    in property <bool> use-dated;
+    in property <[PlannedLine]> planned;
+    in property <string> use-title-error;
+    in property <string> use-start-error;
+    in property <bool> use-busy;
+    in property <bool> use-failed;
+
+    // The template being shared, "" for none.
+    in property <string> sharing;
+    in property <[TabItem]> audiences;
+    in property <int> audience;
+    in property <[FriendChoice]> friends;
+    // "Yükleniyor…" or "Henüz arkadaşın yok.", while there is no friend to pick.
+    in property <string> friends-note;
+    in property <string> share-error;
+    in property <bool> share-busy;
+    in property <bool> share-failed;
+
+    callback retry();
+    callback searched(text: string);
+    callback use(id: string);
+    callback use-edited();
+    callback create();
+    callback cancel-use();
+    callback share(id: string);
+    callback audience-chosen(index: int);
+    callback friend-toggled(id: string);
+    callback save-share();
+    callback cancel-share();
+    callback delete(id: string);
+}
+
+component Danger inherits AppText {
+    tone: TextTone.danger;
+    wrap: word-wrap;
+}
+
+component Muted inherits AppText {
+    tone: TextTone.muted;
+    wrap: word-wrap;
+}
+
+component Line inherits Rectangle {
+    height: 1px;
+    background: Theme.border;
+}
+
+component FriendChip inherits Pressable {
+    in property <FriendChoice> choice;
+
+    label: root.choice.name;
+    accessible-role: checkbox;
+    accessible-checkable: true;
+    accessible-checked: root.choice.on;
+    horizontal-stretch: 0;
+    preferred-width: face.preferred-width;
+    height: face.height;
+    radius: 12px;
+
+    face := TagChip {
+        text: root.choice.name;
+        selected: root.choice.on;
+    }
+
+    clicked => {
+        TemplatesPage.friend-toggled(root.choice.id);
+    }
+}
+
+// Using a template: its title, its start, and what it will make on which days (`ŞB2`).
+component UsePanel inherits VerticalLayout {
+    in property <string> name;
+
+    spacing: Theme.space-3;
+    padding-top: Theme.space-2;
+
+    Line { }
+
+    AppText {
+        text: Texts.t("templates.useTitle");
+        step: TextStep.small;
+    }
+
+    TextField {
+        label: Texts.t("templates.fields.title");
+        text <=> TemplatesPage.use-title;
+        error: TemplatesPage.use-title-error;
+        edited => {
+            TemplatesPage.use-edited();
+        }
+    }
+
+    if TemplatesPage.use-dated: DateField {
+        label: Texts.t("templates.fields.start");
+        day <=> TemplatesPage.use-start;
+        error: TemplatesPage.use-start-error;
+        edited => {
+            TemplatesPage.use-edited();
+        }
+    }
+
+    if TemplatesPage.planned.length > 0: VerticalLayout {
+        spacing: Theme.space-1;
+
+        Muted {
+            text: Texts.t("templates.preview");
+            step: TextStep.small;
+        }
+
+        for line in TemplatesPage.planned: HorizontalLayout {
+            spacing: Theme.space-2;
+
+            Muted {
+                text: line.kind;
+                step: TextStep.small;
+                width: 64px;
+            }
+
+            AppText {
+                text: line.title;
+                horizontal-stretch: 1;
+                wrap: word-wrap;
+            }
+
+            Muted {
+                text: line.when;
+                horizontal-stretch: 0;
+            }
+        }
+    }
+
+    if TemplatesPage.use-failed: Danger {
+        text: Texts.t("templates.saveFailed");
+    }
+
+    HorizontalLayout {
+        alignment: start;
+        spacing: Theme.space-2;
+
+        Button {
+            text: Texts.t("templates.create");
+            loading: TemplatesPage.use-busy;
+            clicked => {
+                TemplatesPage.create();
+            }
+        }
+
+        Button {
+            text: Texts.t("templates.cancel");
+            kind: ButtonKind.quiet;
+            clicked => {
+                TemplatesPage.cancel-use();
+            }
+        }
+    }
+}
+
+// Who sees one's template (`ŞB3`, `V1`).
+component SharePanel inherits VerticalLayout {
+    property <int> per-row: 3;
+
+    spacing: Theme.space-3;
+    padding-top: Theme.space-2;
+
+    Line { }
+
+    AppText {
+        text: Texts.t("templates.share.title");
+        step: TextStep.small;
+    }
+
+    HorizontalLayout {
+        alignment: start;
+
+        Tabs {
+            label: Texts.t("templates.share.title");
+            items: TemplatesPage.audiences;
+            current: TemplatesPage.audience;
+            selected(index) => {
+                TemplatesPage.audience-chosen(index);
+            }
+        }
+    }
+
+    if TemplatesPage.audience == 2 && TemplatesPage.friends-note != "": Muted {
+        text: TemplatesPage.friends-note;
+    }
+
+    if TemplatesPage.audience == 2: VerticalLayout {
+        spacing: Theme.space-1;
+
+        for line-no in (TemplatesPage.friends.length + root.per-row - 1) / root.per-row: HorizontalLayout {
+            alignment: start;
+
+            for choice[index] in TemplatesPage.friends: HorizontalLayout {
+                property <bool> here: index >= line-no * root.per-row && index < (line-no + 1) * root.per-row;
+
+                padding-right: self.here && index + 1 < (line-no + 1) * root.per-row ? Theme.space-2 : 0px;
+
+                if self.here: FriendChip {
+                    choice: choice;
+                }
+            }
+        }
+    }
+
+    if TemplatesPage.share-error != "": Danger {
+        text: TemplatesPage.share-error;
+    }
+
+    if TemplatesPage.share-failed: Danger {
+        text: Texts.t("templates.saveFailed");
+    }
+
+    HorizontalLayout {
+        alignment: start;
+        spacing: Theme.space-2;
+
+        Button {
+            text: Texts.t("templates.share.save");
+            loading: TemplatesPage.share-busy;
+            clicked => {
+                TemplatesPage.save-share();
+            }
+        }
+
+        Button {
+            text: Texts.t("templates.cancel");
+            kind: ButtonKind.quiet;
+            clicked => {
+                TemplatesPage.cancel-share();
+            }
+        }
+    }
+}
+
+component TemplateCard inherits Card {
+    in property <TemplateLine> line;
+
+    VerticalLayout {
+        spacing: Theme.space-2;
+
+        AppText {
+            text: root.line.title;
+            step: TextStep.section;
+            wrap: word-wrap;
+            accessible-role: text;
+        }
+
+        Muted {
+            text: root.line.summary;
+            step: TextStep.small;
+        }
+
+        if root.line.audience != "": Muted {
+            text: root.line.audience;
+            step: TextStep.small;
+        }
+
+        if root.line.description != "": AppText {
+            text: root.line.description;
+            wrap: word-wrap;
+        }
+
+        HorizontalLayout {
+            alignment: start;
+            spacing: Theme.space-2;
+
+            Button {
+                text: Texts.t("templates.use");
+                label: Texts.fill("templates.useOf", [{ name: "title", value: root.line.title }]);
+                kind: ButtonKind.soft;
+                size: ButtonSize.small;
+                clicked => {
+                    TemplatesPage.use(root.line.id);
+                }
+            }
+
+            if root.line.mine: Button {
+                text: Texts.t("templates.share.open");
+                label: Texts.fill("templates.share.openOf", [{ name: "title", value: root.line.title }]);
+                kind: ButtonKind.secondary;
+                size: ButtonSize.small;
+                clicked => {
+                    TemplatesPage.share(root.line.id);
+                }
+            }
+
+            if root.line.mine: Button {
+                text: root.line.confirming ? Texts.t("templates.confirmDelete") : Texts.t("templates.delete");
+                kind: root.line.confirming ? ButtonKind.danger : ButtonKind.quiet;
+                size: ButtonSize.small;
+                loading: root.line.deleting;
+                clicked => {
+                    TemplatesPage.delete(root.line.id);
+                }
+            }
+        }
+
+        if root.line.failed: Danger {
+            text: Texts.t("templates.saveFailed");
+        }
+
+        if TemplatesPage.using == root.line.id: UsePanel {
+            name: root.line.title;
+        }
+
+        if TemplatesPage.sharing == root.line.id: SharePanel { }
+    }
+}
+
+export component TemplatesScreen inherits Rectangle {
+    // A narrow screen names it in its top row.
+    in property <bool> titled: true;
+
+    Flickable {
+        content-height: page.preferred-height;
+
+        page := VerticalLayout {
+            alignment: start;
+            spacing: Theme.space-4;
+
+            if root.titled: AppText {
+                text: Texts.t("nav.templates");
+                step: TextStep.page;
+            }
+
+            Muted {
+                text: Texts.t("templates.intro");
+            }
+
+            TextField {
+                label: Texts.t("templates.search");
+                icon: Icons.search;
+                edited(text) => {
+                    TemplatesPage.searched(text);
+                }
+            }
+
+            if TemplatesPage.loading: Muted {
+                text: Texts.t("common.loading");
+            }
+
+            if TemplatesPage.failed: EmptyState {
+                framed: true;
+                icon: Icons.templates;
+                title: Texts.t("templates.loadFailed");
+                action: Texts.t("detail.retry");
+                action-kind: ButtonKind.secondary;
+                action-clicked => {
+                    TemplatesPage.retry();
+                }
+            }
+
+            if !TemplatesPage.loading && !TemplatesPage.failed && TemplatesPage.groups.length == 0: EmptyState {
+                framed: true;
+                icon: Icons.templates;
+                title: Texts.t("templates.emptyTitle");
+                description: Texts.t("templates.emptyHint");
+            }
+
+            for group in TemplatesPage.groups: VerticalLayout {
+                spacing: Theme.space-3;
+
+                AppText {
+                    text: group.title;
+                    step: TextStep.small;
+                    tone: TextTone.subtle;
+                    accessible-role: text;
+                }
+
+                for line in group.templates: TemplateCard {
+                    line: line;
+                }
+            }
+        }
+    }
+}

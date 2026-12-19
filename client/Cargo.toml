@@ -52,6 +52,7 @@ feature-friends = { path = "crates/features/friends" }
 feature-notifications = { path = "crates/features/notifications" }
 feature-budget = { path = "crates/features/budget" }
 feature-lifestyle = { path = "crates/features/lifestyle" }
+feature-templates = { path = "crates/features/templates" }
 feature-teams = { path = "crates/features/teams" }
 feature-tasks = { path = "crates/features/tasks" }
 feature-routines = { path = "crates/features/routines" }

@@ -34,6 +34,9 @@ pub enum Topic {
     /// Which extra modules the user may use (`M1`). No event says they changed: the user's own
     /// switch and a reconnect refresh them.
     Modules,
+    /// The template gallery (`ŞB1`–`ŞB3`). No event says it changed: the user's own changes and a
+    /// reconnect refresh it.
+    Templates,
 }
 
 impl Topic {

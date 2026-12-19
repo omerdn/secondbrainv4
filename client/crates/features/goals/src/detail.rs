@@ -23,6 +23,7 @@ use client_core::contracts::error::ErrorCode;
 use client_core::contracts::goals::{Goal, GoalProgress};
 use client_core::contracts::items::{Item, ItemMembers};
 use client_core::contracts::page::Page;
+use client_core::contracts::templates::{CreateTemplateRequest, Template};
 use client_core::creation;
 use client_core::goal::{self, DatesProblem, LinkRefusal};
 use client_core::i18n::{Key, Language, Localization};
@@ -42,6 +43,8 @@ pub struct DetailSurroundings {
     pub localization: Localization,
     pub toasts: Toasts,
     pub clock: Arc<dyn Clock>,
+    /// Opens the template gallery.
+    pub templates: Rc<dyn Fn()>,
 }
 
 /// Fills `GoalDetail` while a goal is open. Clones share the same state.
@@ -98,6 +101,11 @@ struct State {
     linking: Option<Uuid>,
     link_busy: bool,
     link_problem: Option<Key>,
+    /// Saving it as a template (`ŞB2`).
+    template_busy: bool,
+    template_saved: bool,
+    template_failed: bool,
+    template: Submission,
 }
 
 impl<W> GoalDetailPanel<W>
@@ -154,6 +162,10 @@ where
                 panel.model(|model| model.set_warning(false));
             });
         });
+        let on = with.clone();
+        model.on_save_template(move || on(&|panel| panel.save_template()));
+        let on = with.clone();
+        model.on_open_templates(move || on(&|panel| (panel.inner.around.templates)()));
         model.on_retry(move || with(&|panel| panel.measure()));
         panel
     }
@@ -329,6 +341,61 @@ where
             Toast::done(language.fill(key!("goals.completion.completed"), &[("title", title)]))
                 .action(language.text(key!("tasks.undo")), reopen),
         );
+    }
+
+    // ---- Saving as a template (`ŞB1`, `ŞB2`) ----
+
+    /// Keeps the goal's structure as a template, private until shared from the gallery.
+    fn save_template(&self) {
+        let (id, mut submission) = {
+            let mut state = self.inner.state.borrow_mut();
+            let Some(id) = state.id else {
+                return;
+            };
+            if state.template_busy || state.template_saved {
+                return;
+            }
+            state.template_busy = true;
+            state.template_failed = false;
+            (id, std::mem::take(&mut state.template))
+        };
+        self.show();
+        let request = CreateTemplateRequest {
+            item_id: id,
+            title: None,
+            description: None,
+            visibility: None,
+            shared_with: None,
+        };
+        let mutation =
+            Mutation::new(Change::post("/templates").json(&request)).affects([Topic::Templates]);
+        let store = self.inner.around.store.clone();
+        let weak = Rc::downgrade(&self.inner);
+        let sent = slint::spawn_local(async move {
+            let answer: Result<Template, ApiError> = store.submit(&mut submission, mutation).await;
+            let Some(inner) = weak.upgrade() else {
+                return;
+            };
+            {
+                let mut state = inner.state.borrow_mut();
+                // Another goal may be open by now.
+                if state.id == Some(id) {
+                    state.template_busy = false;
+                    match answer {
+                        Ok(_) => state.template_saved = true,
+                        Err(error) => {
+                            tracing::warn!(area = "goals", code = ?error.failure, "a template was not saved");
+                            state.template_failed = true;
+                            state.template = submission;
+                        }
+                    }
+                }
+            }
+            Self { inner }.show();
+        });
+        if let Err(error) = sent {
+            tracing::error!(%error, "a template cannot be saved");
+        }
     }
 
     // ---- Dates (`D1`, `D7`) ----
@@ -693,6 +760,9 @@ where
         let goal = state.goal.as_deref();
         let progress = state.progress.as_deref();
         model.set_shown(state.id.is_some() && goal.is_some());
+        model.set_template_busy(state.template_busy);
+        model.set_template_saved(state.template_saved);
+        model.set_template_failed(state.template_failed);
         model.set_editable(state.editable && goal.is_some_and(|goal| goal::is_live(&goal.item)));
         model.set_dates(
             goal.map(|goal| words::dates(goal, locale))

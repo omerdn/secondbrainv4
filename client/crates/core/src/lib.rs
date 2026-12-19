@@ -32,6 +32,7 @@ pub mod state;
 pub mod tags;
 pub mod task;
 pub mod teams;
+pub mod templates;
 pub mod theme;
 pub mod today;
 pub mod tracker;

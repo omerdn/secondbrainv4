@@ -114,8 +114,15 @@ export global GoalDetail {
     in property <[string]> warned-people;
     in property <[GoalWarned]> warned-objects;
 
+    // Saving it as a template (`ŞB2`): on its way, saved, or failed.
+    in property <bool> template-busy;
+    in property <bool> template-saved;
+    in property <bool> template-failed;
+
     callback complete();
     callback reopen();
+    callback save-template();
+    callback open-templates();
     callback link-asked();
     callback searched(text: string);
     callback picked(index: int);
@@ -643,6 +650,46 @@ export component GoalPart inherits VerticalLayout {
                     clicked => {
                         GoalDetail.complete();
                     }
+                }
+            }
+
+            // Only a goal becomes a template; it carries what is linked to it (`ŞB1`, `ŞB2`).
+            if GoalDetail.editable: VerticalLayout {
+                spacing: Theme.space-2;
+
+                HorizontalLayout {
+                    alignment: start;
+                    spacing: Theme.space-2;
+
+                    // Once saved, the gallery is where it is shared.
+                    if !GoalDetail.template-saved: Button {
+                        text: Texts.t("templates.saveAsShort");
+                        label: Texts.t("templates.saveAs");
+                        kind: ButtonKind.secondary;
+                        size: ButtonSize.small;
+                        icon: Icons.templates;
+                        loading: GoalDetail.template-busy;
+                        disabled: GoalDetail.template-busy;
+                        clicked => {
+                            GoalDetail.save-template();
+                        }
+                    }
+
+                    if GoalDetail.template-saved: Button {
+                        text: Texts.t("templates.openGallery");
+                        kind: ButtonKind.quiet;
+                        size: ButtonSize.small;
+                        clicked => {
+                            GoalDetail.open-templates();
+                        }
+                    }
+                }
+
+                AppText {
+                    text: GoalDetail.template-failed ? Texts.t("templates.saveFailed") : GoalDetail.template-saved ? Texts.t("templates.saved") : Texts.t("templates.saveAsHint");
+                    step: TextStep.small;
+                    tone: GoalDetail.template-failed ? TextTone.danger : TextTone.muted;
+                    wrap: word-wrap;
                 }
             }
 
