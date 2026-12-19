@@ -112,13 +112,15 @@ fn ak1_every_list_is_shown_and_requests_are_answered() {
         .backend
         .set("GET /friend-requests/outgoing", json!([]));
     trial.press("selin isteğini geri çek");
-    trial.until(|trial| friends_of(trial).get_outgoing().row_count() == 0);
-    assert_eq!(
+    // Accepting Kaan's request may already have read the outgoing list anew: wait for the
+    // withdrawal itself.
+    trial.until(|trial| {
         trial
             .backend
-            .asked(&format!("DELETE /friend-requests/{SELIN_ASKED}")),
-        1
-    );
+            .asked(&format!("DELETE /friend-requests/{SELIN_ASKED}"))
+            == 1
+    });
+    trial.until(|trial| friends_of(trial).get_outgoing().row_count() == 0);
 }
 
 fn ak2_what_stands_before_a_request_is_said_before_sending() {
