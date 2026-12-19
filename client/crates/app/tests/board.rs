@@ -326,7 +326,14 @@ fn g6a_columns_are_added_renamed_colored_moved_and_deleted() {
         columns(&[(INBOX, "Inbox", None), (LATER, "Sonra", None)]),
     );
     trial.press("Sütunu sil");
-    trial.until(|trial| names(trial).len() == 2);
+    // The board as the server has it may come before the answer to the delete.
+    trial.until(|trial| {
+        names(trial).len() == 2
+            && trial
+                .backend
+                .asked(&format!("DELETE /board/columns/{DOING}"))
+                == 1
+    });
     assert_eq!(
         trial
             .backend
