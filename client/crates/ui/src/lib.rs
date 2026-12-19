@@ -87,8 +87,8 @@ pub mod notifications {
 
 pub mod teams {
     pub use crate::generated::{
-        MatrixLine, MemberLine, PermissionCell, TeamInvitationLine, TeamLine, TeamNote,
-        TeamNotebookLine, TeamTagLine, TeamsPage,
+        ActivityLine, BoardLine, FilterChip, MatrixLine, MemberLine, PermissionCell,
+        TeamInvitationLine, TeamLine, TeamNote, TeamNotebookLine, TeamTagLine, TeamsPage,
     };
 }
 

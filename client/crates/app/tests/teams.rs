@@ -32,6 +32,8 @@ fn teams() {
     tk3_an_admin_edits_the_matrix_and_saves_it();
     tk3_a_manager_reads_the_matrix_and_removes_members_only();
     tk3_the_last_admin_cannot_step_down();
+    tk6_the_board_shows_what_the_team_is_at();
+    a2_the_log_is_narrowed_and_read_a_page_at_a_time();
     v12_team_tags_and_notebooks_are_made_here();
 }
 
@@ -111,6 +113,46 @@ fn on_settings_with(role: &str, prepare: impl FnOnce(&Trial)) -> Rc<Trial> {
     trial
 }
 
+/// The request `GET /activity` with `filter` (JSON in the client's field order), as the client
+/// writes its query.
+fn activity(filter: &str, limit: u32, cursor: Option<&str>) -> String {
+    let encode = |text: &str| -> String {
+        text.bytes()
+            .map(|byte| match byte {
+                b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'*' | b'-' | b'.' | b'_' => {
+                    (byte as char).to_string()
+                }
+                b' ' => "+".to_owned(),
+                other => format!("%{other:02X}"),
+            })
+            .collect()
+    };
+    let mut path = format!("GET /activity?filter={}&limit={limit}", encode(filter));
+    if let Some(cursor) = cursor {
+        path.push_str(&format!("&cursor={}", encode(cursor)));
+    }
+    path
+}
+
+fn event(id: u128, kind: &str, actor: Option<&str>, title: &str) -> Value {
+    json!({
+        "id": Uuid::from_u128(id), "actor_id": actor, "item_id": Uuid::from_u128(id + 1000),
+        "item_kind": "task", "item_title": title, "kind": kind,
+        "related_item_id": null, "member_user_id": null, "member_role": null,
+        "created_at": "2026-12-19T08:00:00Z", "reactions": []
+    })
+}
+
+fn object(id: &str, kind: &str, title: &str) -> Value {
+    json!({
+        "id": id, "kind": kind, "title": title, "description": null,
+        "owner": { "type": "team", "team_id": HOME }, "team_visibility": "all",
+        "created_by": ADA, "created_at": "2026-12-17T08:00:00Z",
+        "updated_at": "2026-12-17T08:00:00Z", "last_touched_at": "2026-12-17T08:00:00Z",
+        "archived_at": null, "deleted_at": null
+    })
+}
+
 fn tk1_teams_are_listed_made_and_left() {
     let trial = on_teams(json!([
         team(HOME, "Ev", "admin"),
@@ -179,12 +221,16 @@ fn tk2_an_invitation_makes_a_member_only_when_accepted() {
 fn tk5_members_and_guests_see_no_settings() {
     for role in ["member", "guest"] {
         let trial = on_settings(role);
-        trial.until(|trial| page(trial).get_no_access());
-        assert!(trial.says("Takım ayarlarını yalnız takımın admin ve yöneticileri görür."));
-        // Nothing of the team is shown, nor is the matrix asked for.
-        assert!(!trial.says("mert"));
+        // They have the board and the log, not the settings.
+        trial.until(|trial| page(trial).get_sections().row_count() == 2);
+        assert!(!page(&trial).get_no_access());
+        assert!(trial.says("Pano"));
+        assert!(!trial.says("Ayarlar"));
         assert_eq!(page(&trial).get_members().row_count(), 0);
         assert_eq!(trial.backend.asked(&format!("GET /teams/{HOME}/matrix")), 0);
+        // Not even by asking for that part.
+        page(&trial).invoke_section_chosen(2);
+        assert_eq!(page(&trial).get_section(), 0);
     }
     // Outside the team the server says nothing more.
     let trial = on_teams(json!([]));
@@ -194,7 +240,9 @@ fn tk5_members_and_guests_see_no_settings() {
     trial.backend.set("GET /notebooks", json!([]));
     trial.navigator.show_detail(Uuid::parse_str(HOME).unwrap());
     trial.until(|trial| page(trial).get_no_access());
-    // The settings are the team's page; back is the list.
+    assert!(trial.says("Bu panoyu yalnız takımın üyeleri görür."));
+    assert_eq!(page(&trial).get_goals().row_count(), 0);
+    // The team's page is on the screen; back is the list.
     trial.press("Takımlara dön");
     trial.until(|trial| {
         trial.navigator.current()
@@ -377,4 +425,123 @@ fn v12_team_tags_and_notebooks_are_made_here() {
         trial.backend.body(&format!("POST /teams/{HOME}/notebooks")),
         json!({ "title": "Bütçe", "visibility": "assignees" })
     );
+}
+
+fn tk6_the_board_shows_what_the_team_is_at() {
+    const GOAL: &str = "0198f0a0-0000-7000-8000-0000000000c1";
+    const ROUTINE: &str = "0198f0a0-0000-7000-8000-0000000000c2";
+    const TASK: &str = "0198f0a0-0000-7000-8000-0000000000c3";
+    let today = chrono::Local::now().date_naive();
+    let trial = on_teams_with(json!([team(HOME, "Ev", "member")]), |trial| {
+        trial.backend.set(
+            &format!("GET /teams/{HOME}/dashboard?today={today}"),
+            json!({
+                "today": today,
+                "goals": [{ "item": object(GOAL, "goal", "Maraton"), "start_date": "2026-12-01",
+                            "end_date": "2027-01-31", "actual": 0.4, "expected": 0.5, "pace": 0.55 }],
+                "routines": [{ "item": object(ROUTINE, "routine", "Bulaşık"), "scheduled": 7,
+                               "complete": 5 }],
+                "adherence_days": 7,
+                "overdue": [{ "item": object(TASK, "task", "Fatura"), "due_date": "2026-12-15",
+                              "done": 1, "total": 3 }]
+            }),
+        );
+        trial.backend.set(
+            &activity(&format!(r#"{{"team_ids":["{HOME}"]}}"#), 20, None),
+            json!({ "items": [event(1, "completed", Some(MERT), "Bulaşık"),
+                              event(2, "created", Some(ZEYNEP), "Fatura"),
+                              event(3, "assigned", None, "Fatura")],
+                    "next_cursor": null }),
+        );
+    });
+    trial.backend.set(
+        &format!("GET /teams/{HOME}"),
+        json!({ "team": team(HOME, "Ev", "member"), "members": [
+            member(ADA, "ada", "member", true),
+            member(MERT, "mert", "admin", true)
+        ] }),
+    );
+    trial
+        .window
+        .window()
+        .set_size(slint::LogicalSize::new(900.0, 4000.0));
+    trial.press("Ev panosu");
+    trial.until(|trial| page(trial).get_goals().row_count() == 1);
+    assert!(trial.says("Maraton"));
+    let detail = |lines: slint::ModelRc<client_ui::teams::BoardLine>| {
+        lines.row_data(0).unwrap().detail.to_string()
+    };
+    assert_eq!(
+        detail(page(&trial).get_goals()),
+        "Gerçekleşen %40 · tempo %55"
+    );
+    assert!(trial.says("Rutin uyumu (son 7 gün)"));
+    assert_eq!(detail(page(&trial).get_routines()), "5/7 gün tamamlandı");
+    assert!(detail(page(&trial).get_overdue()).ends_with("· 1/3 alt görev"));
+    assert!(page(&trial).get_overdue().row_data(0).unwrap().late);
+    trial.until(|trial| page(trial).get_latest().row_count() == 3);
+    assert!(trial.says("mert, Bulaşık nesnesini tamamladı"));
+    // Someone no longer in the team, and the system (`V13`).
+    assert!(trial.says("Biri, Fatura nesnesini oluşturdu"));
+    assert!(trial.says("Sistem, Fatura için birini sorumlu yaptı"));
+    // An object opens over its own screen.
+    trial.press("Fatura");
+    trial.until(|trial| {
+        trial.navigator.current()
+            == Route {
+                screen: Screen::Tasks,
+                detail: Some(Uuid::parse_str(TASK).unwrap()),
+            }
+    });
+}
+
+fn a2_the_log_is_narrowed_and_read_a_page_at_a_time() {
+    let all = format!(r#"{{"team_ids":["{HOME}"]}}"#);
+    let first = activity(&all, 50, None);
+    let second = activity(&all, 50, Some("next"));
+    let mert = format!(r#"{{"team_ids":["{HOME}"],"people":["{MERT}"]}}"#);
+    let narrowed = activity(&mert, 50, None);
+    let trial = on_settings_with("admin", |trial| {
+        trial.backend.set(
+            &first,
+            json!({ "items": [event(1, "completed", Some(MERT), "Bulaşık")], "next_cursor": "next" }),
+        );
+        trial.backend.set(
+            &second,
+            json!({ "items": [event(2, "created", Some(ADA), "Fatura")], "next_cursor": null }),
+        );
+        trial.backend.set(
+            &narrowed,
+            json!({ "items": [event(1, "completed", Some(MERT), "Bulaşık")], "next_cursor": null }),
+        );
+    });
+    // Not read until the tab is opened.
+    assert_eq!(trial.backend.asked(&first), 0);
+    trial.press("Aktivite log'u");
+    trial.until(|trial| page(trial).get_log().row_count() == 1);
+    assert!(page(&trial).get_log_more());
+    trial.press("Daha fazla göster");
+    trial.until(|trial| page(trial).get_log().row_count() == 2);
+    assert!(!page(&trial).get_log_more());
+    assert!(trial.says("ada, Fatura nesnesini oluşturdu"));
+    assert_eq!(trial.backend.asked(&second), 1);
+
+    // Narrowed to one person: read anew from the first page.
+    trial.press("Kişi: mert");
+    trial.until(move |trial| trial.backend.asked(&narrowed) == 1);
+    trial.until(|trial| page(trial).get_log().row_count() == 1);
+    // Someone who is only invited is not among the people (`TK2`).
+    assert_eq!(page(&trial).get_log_people().row_count(), 2);
+    // Kinds and days narrow too; the server is asked with them.
+    let kinds = activity(
+        &format!(r#"{{"team_ids":["{HOME}"],"people":["{MERT}"],"kinds":["completed"]}}"#),
+        50,
+        None,
+    );
+    trial
+        .backend
+        .set(&kinds, json!({ "items": [], "next_cursor": null }));
+    trial.press("Tür: Tamamlama");
+    trial.until(move |trial| trial.backend.asked(&kinds) == 1);
+    trial.until(|trial| trial.says("Eşleşen aktivite yok."));
 }

@@ -4,12 +4,12 @@ use std::rc::Rc;
 
 use client_core::route::Screen;
 use client_ui::shell::AppWindow;
-use feature_teams::{Open, Surroundings, TeamsPanel};
+use feature_teams::{Open, Show, Surroundings, TeamsPanel};
 
 use crate::account::Signing;
 use crate::navigation::Navigator;
 
-/// Connects the screen. A team's settings are its page on Takımlar (`routune://teams/<id>`), so
+/// Connects the screen. A team's board, log and settings are its page on Takımlar (`routune://teams/<id>`), so
 /// going back closes them.
 pub fn start(
     window: &AppWindow,
@@ -23,12 +23,22 @@ pub fn start(
             navigator.show_detail(team);
         })
     };
+    let show: Show = {
+        let navigator = navigator.clone();
+        Rc::new(move |route| {
+            navigator.open(route.screen);
+            if let Some(id) = route.detail {
+                navigator.show_detail(id);
+            }
+        })
+    };
     let panel = TeamsPanel::attach(
         window,
         Surroundings {
             store: signing.store.clone(),
             localization: signing.localization.clone(),
             open,
+            show,
         },
     );
     let following = panel.clone();

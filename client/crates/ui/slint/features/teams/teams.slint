@@ -63,6 +63,29 @@ export struct MatrixLine {
     team: [PermissionCell],
 }
 
+// A goal, routine or overdue task on the board; pressing it opens it.
+export struct BoardLine {
+    id: string,
+    kind: string,
+    title: string,
+    // "Gerçekleşen %40 · tempo %55".
+    detail: string,
+    late: bool,
+}
+
+export struct ActivityLine {
+    // "mert, Koşu nesnesini tamamladı".
+    text: string,
+    when: string,
+}
+
+// A person, kind or "last days" the log can be narrowed to.
+export struct FilterChip {
+    key: string,
+    name: string,
+    on: bool,
+}
+
 export struct TeamTagLine {
     id: string,
     name: string,
@@ -105,11 +128,37 @@ export global TeamsPage {
     in property <[TeamTagLine]> tags;
     in property <[TeamNotebookLine]> notebooks;
 
+    // The team's page: 0 the board, 1 the log, 2 the settings (admins and managers only).
+    in property <int> section;
+    in property <[TabItem]> sections;
+    in property <bool> board-loading;
+    in property <bool> board-failed;
+    in property <[BoardLine]> goals;
+    in property <[BoardLine]> routines;
+    in property <string> routines-title;
+    in property <[BoardLine]> overdue;
+    in property <[ActivityLine]> latest;
+    in property <[FilterChip]> log-people;
+    in property <[FilterChip]> log-kinds;
+    in property <[FilterChip]> log-days;
+    in property <[ActivityLine]> log;
+    in property <bool> log-loading;
+    in property <bool> log-failed;
+    // A next page is on its way.
+    in property <bool> log-waiting;
+    in property <bool> log-more;
+
     callback create(string, string);
     callback join(string);
     callback decline(string);
     callback leave(string);
-    callback open(string);
+    callback open(string, int);
+    callback section-chosen(int);
+    callback object(string, string);
+    callback log-person(string);
+    callback log-kind(string);
+    callback log-since(int);
+    callback more();
     callback retry();
     callback invite(string, int);
     callback set-role(string, int);
@@ -333,6 +382,16 @@ component TeamList inherits VerticalLayout {
                     horizontal-stretch: 1;
                 }
 
+                Button {
+                    text: Texts.t("teams.dashboard.open");
+                    label: Texts.fill("teams.dashboard.openOf", [{ name: "name", value: team.name }]);
+                    kind: ButtonKind.secondary;
+                    size: ButtonSize.small;
+                    clicked => {
+                        TeamsPage.open(team.id, 0);
+                    }
+                }
+
                 if team.manages: Button {
                     text: Texts.t("teams.settings");
                     label: Texts.fill("teams.settingsOf", [{ name: "name", value: team.name }]);
@@ -340,7 +399,7 @@ component TeamList inherits VerticalLayout {
                     kind: ButtonKind.secondary;
                     size: ButtonSize.small;
                     clicked => {
-                        TeamsPage.open(team.id);
+                        TeamsPage.open(team.id, 2);
                     }
                 }
 
@@ -424,6 +483,306 @@ component TeamList inherits VerticalLayout {
     }
 }
 
+component BoardRow inherits Pressable {
+    in property <BoardLine> line;
+
+    label: root.line.title;
+    accessible-role: button;
+    accessible-description: root.line.detail;
+    min-height: rows.preferred-height;
+    radius: 8px;
+
+    rows := VerticalLayout {
+        padding-top: Theme.space-2;
+        padding-bottom: Theme.space-1;
+        spacing: Theme.space-1;
+
+        Rectangle {
+            height: 1px;
+            background: Theme.border;
+        }
+
+        AppText {
+            text: root.line.title;
+            wrap: word-wrap;
+            accessible-role: none;
+        }
+
+        AppText {
+            text: root.line.detail;
+            step: TextStep.small;
+            tone: root.line.late ? TextTone.danger : TextTone.muted;
+            accessible-role: none;
+        }
+    }
+
+    clicked => {
+        TeamsPage.object(root.line.id, root.line.kind);
+    }
+}
+
+component Events inherits VerticalLayout {
+    in property <[ActivityLine]> events;
+
+    spacing: Theme.space-2;
+
+    for event in root.events: Divided {
+        AppText {
+            text: event.text;
+            wrap: word-wrap;
+        }
+
+        AppText {
+            text: event.when;
+            step: TextStep.small;
+            tone: TextTone.muted;
+        }
+    }
+}
+
+component Muted inherits AppText {
+    tone: TextTone.muted;
+    wrap: word-wrap;
+}
+
+// What the team is at, as far as the user may see (`TK6`, `V9`).
+component TeamBoard inherits VerticalLayout {
+    spacing: Theme.space-4;
+
+    if TeamsPage.board-loading: Muted {
+        text: Texts.t("common.loading");
+    }
+
+    if TeamsPage.board-failed: HorizontalLayout {
+        spacing: Theme.space-2;
+
+        AppText {
+            text: Texts.t("teams.dashboard.loadFailed");
+            tone: TextTone.danger;
+            vertical-alignment: center;
+        }
+
+        Button {
+            text: Texts.t("detail.retry");
+            kind: ButtonKind.secondary;
+            size: ButtonSize.small;
+            clicked => {
+                TeamsPage.retry();
+            }
+        }
+    }
+
+    if !TeamsPage.board-loading && !TeamsPage.board-failed: VerticalLayout {
+        spacing: Theme.space-4;
+
+        Section {
+            title: Texts.t("teams.dashboard.goals");
+
+            if TeamsPage.goals.length == 0: Muted {
+                text: Texts.t("teams.dashboard.noGoals");
+            }
+
+            for line in TeamsPage.goals: BoardRow {
+                line: line;
+            }
+        }
+
+        Section {
+            title: TeamsPage.routines-title;
+
+            if TeamsPage.routines.length == 0: Muted {
+                text: Texts.t("teams.dashboard.noRoutines");
+            }
+
+            for line in TeamsPage.routines: BoardRow {
+                line: line;
+            }
+        }
+
+        Section {
+            title: Texts.t("teams.dashboard.overdue");
+
+            if TeamsPage.overdue.length == 0: Muted {
+                text: Texts.t("teams.dashboard.noOverdue");
+            }
+
+            for line in TeamsPage.overdue: BoardRow {
+                line: line;
+            }
+        }
+    }
+
+    Section {
+        title: Texts.t("teams.dashboard.activityTitle");
+
+        if TeamsPage.latest.length == 0: Muted {
+            text: Texts.t("teams.dashboard.noActivity");
+        }
+
+        Events {
+            events: TeamsPage.latest;
+        }
+
+        HorizontalLayout {
+            alignment: start;
+            padding-top: Theme.space-2;
+
+            Button {
+                text: Texts.t("teams.activityLog.open");
+                kind: ButtonKind.secondary;
+                size: ButtonSize.small;
+                clicked => {
+                    TeamsPage.section-chosen(1);
+                }
+            }
+        }
+    }
+}
+
+component FilterButton inherits Pressable {
+    in property <FilterChip> chip;
+    in property <string> group;
+
+    label: root.group + ": " + root.chip.name;
+    accessible-role: checkbox;
+    accessible-checkable: true;
+    accessible-checked: root.chip.on;
+    horizontal-stretch: 0;
+    preferred-width: face.preferred-width;
+    height: face.height;
+    radius: 12px;
+
+    face := TagChip {
+        text: root.chip.name;
+        selected: root.chip.on;
+    }
+}
+
+// A row of filter chips that wraps after `per-row`.
+component Filters inherits VerticalLayout {
+    in property <string> title;
+    in property <[FilterChip]> chips;
+    in property <int> per-row: 4;
+    callback pressed(string);
+
+    spacing: Theme.space-1;
+
+    AppText {
+        text: root.title;
+        step: TextStep.small;
+        tone: TextTone.muted;
+    }
+
+    for line-no in (root.chips.length + root.per-row - 1) / root.per-row: HorizontalLayout {
+        alignment: start;
+
+        for chip[index] in root.chips: HorizontalLayout {
+            property <bool> here: index >= line-no * root.per-row && index < (line-no + 1) * root.per-row;
+
+            padding-right: self.here && index + 1 < (line-no + 1) * root.per-row ? Theme.space-2 : 0px;
+            padding-bottom: self.here ? Theme.space-1 : 0px;
+
+            if self.here: FilterButton {
+                chip: chip;
+                group: root.title;
+                clicked => {
+                    root.pressed(chip.key);
+                }
+            }
+        }
+    }
+}
+
+// The team's activity, a page at a time, narrowed by person, kind and date (`A1`, `A2`).
+component TeamLog inherits VerticalLayout {
+    spacing: Theme.space-4;
+
+    Card {
+        VerticalLayout {
+            spacing: Theme.space-3;
+
+            Filters {
+                title: Texts.t("teams.activityLog.person");
+                chips: TeamsPage.log-people;
+                pressed(key) => {
+                    TeamsPage.log-person(key);
+                }
+            }
+
+            Filters {
+                title: Texts.t("teams.activityLog.kind");
+                chips: TeamsPage.log-kinds;
+                per-row: 3;
+                pressed(key) => {
+                    TeamsPage.log-kind(key);
+                }
+            }
+
+            Filters {
+                title: Texts.t("teams.activityLog.date");
+                chips: TeamsPage.log-days;
+                pressed(key) => {
+                    TeamsPage.log-since(key.to-float());
+                }
+            }
+        }
+    }
+
+    if TeamsPage.log-loading: Muted {
+        text: Texts.t("common.loading");
+    }
+
+    if TeamsPage.log-failed: HorizontalLayout {
+        spacing: Theme.space-2;
+
+        AppText {
+            text: Texts.t("teams.activityLog.loadFailed");
+            tone: TextTone.danger;
+            vertical-alignment: center;
+        }
+
+        Button {
+            text: Texts.t("detail.retry");
+            kind: ButtonKind.secondary;
+            size: ButtonSize.small;
+            clicked => {
+                TeamsPage.retry();
+            }
+        }
+    }
+
+    if !TeamsPage.log-loading && !TeamsPage.log-failed && TeamsPage.log.length == 0: EmptyState {
+        framed: true;
+        icon: Icons.filter;
+        title: Texts.t("teams.activityLog.empty");
+    }
+
+    if TeamsPage.log.length > 0: Card {
+        VerticalLayout {
+            spacing: Theme.space-2;
+
+            Events {
+                events: TeamsPage.log;
+            }
+
+            if TeamsPage.log-more || TeamsPage.log-waiting: HorizontalLayout {
+                alignment: start;
+                padding-top: Theme.space-2;
+
+                Button {
+                    text: Texts.t("teams.activityLog.more");
+                    kind: ButtonKind.secondary;
+                    size: ButtonSize.small;
+                    loading: TeamsPage.log-waiting;
+                    clicked => {
+                        TeamsPage.more();
+                    }
+                }
+            }
+        }
+    }
+}
+
 component TeamSettings inherits VerticalLayout {
     in property <bool> titled;
 
@@ -456,11 +815,11 @@ component TeamSettings inherits VerticalLayout {
         tone: TextTone.muted;
     }
 
-    // Someone outside the team, a member or a guest: nothing to show (`TK5`, `V9`).
+    // Someone outside the team: nothing of it is shown (`V9`).
     if TeamsPage.no-access: EmptyState {
         framed: true;
         icon: Icons.teams;
-        title: Texts.t("teams.noAccess");
+        title: Texts.t("teams.dashboard.notMember");
     }
 
     if !TeamsPage.settings-loading && !TeamsPage.no-access: VerticalLayout {
@@ -482,6 +841,27 @@ component TeamSettings inherits VerticalLayout {
                 vertical-alignment: center;
             }
         }
+
+        HorizontalLayout {
+            alignment: start;
+
+            Tabs {
+                label: Texts.fill("teams.dashboard.openOf", [{ name: "name", value: TeamsPage.team-name }]);
+                items: TeamsPage.sections;
+                current: TeamsPage.section;
+                selected(index) => {
+                    TeamsPage.section-chosen(index);
+                }
+            }
+        }
+
+        if TeamsPage.section == 0: TeamBoard { }
+
+        if TeamsPage.section == 1: TeamLog { }
+
+        // Only admins and managers have this part (`TK5`).
+        if TeamsPage.section == 2: VerticalLayout {
+        spacing: Theme.space-4;
 
         if TeamsPage.note != TeamNote.none: Note {
             note: TeamsPage.note;
@@ -782,6 +1162,7 @@ component TeamSettings inherits VerticalLayout {
                     }
                 }
             }
+        }
         }
     }
 }

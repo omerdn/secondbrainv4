@@ -1698,6 +1698,7 @@ dependencies = [
 name = "feature-teams"
 version = "0.3.0"
 dependencies = [
+ "chrono",
  "client-core",
  "client-ui",
  "slint",
