@@ -208,6 +208,11 @@ where
             }
         }
         self.send(received.replies);
+        // Mending what edits made at once broke is this editor's own change (`Editor::receive`).
+        if changed {
+            let mended = self.inner.collab.borrow_mut().outgoing();
+            self.send(mended);
+        }
         if changed || received.peers {
             self.show_peers();
         }

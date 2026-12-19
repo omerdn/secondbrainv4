@@ -25,6 +25,8 @@ use crate::tree::{element, empty, marks_at};
 
 /// The origin of this editor's transactions; only these are undone.
 const ORIGIN: &str = "client-editor";
+/// What mends a page that edits made at once left broken: sent like an edit, never undone.
+const MENDING: &str = "client-editor-mending";
 
 /// Changes closer together than this are one undo step.
 const GROUP_MILLIS: u64 = 500;
@@ -164,8 +166,26 @@ impl Editor {
     pub fn receive(&mut self, update: &[u8]) -> Result<Vec<Block>, Unreadable> {
         self.page.apply(update)?;
         self.tree = self.page.read();
+        self.mend();
         self.typed = None;
         Ok(self.blocks())
+    }
+
+    /// Two people taking out a list's items at once leave a list with none, which the schema
+    /// does not allow. The web editor (y-prosemirror) deletes such a node when it reads it; so
+    /// does this one, and the deletion goes out like an edit. Others doing the same at once is
+    /// harmless: a node is deleted once.
+    fn mend(&mut self) {
+        if !has_empty_list(&self.tree) {
+            return;
+        }
+        let mut mended = self.tree.clone();
+        drop_empty_lists(&mut mended);
+        {
+            let mut txn = self.page.doc().transact_mut_with(Origin::from(MENDING));
+            crate::sync::write_children(&mut txn, self.page.root(), &self.tree, &mended);
+        }
+        self.tree = self.page.read();
     }
 
     /// Runs a command on `blocks` (what [`blocks`](Self::blocks) gave) with `selection`.
@@ -343,7 +363,8 @@ impl Editor {
         // What the document holds now is exactly what the command made.
         #[cfg(test)]
         assert_eq!(
-            self.tree, tree,
+            crate::sync::joined(&self.tree),
+            crate::sync::joined(&tree),
             "the document differs from the command's tree"
         );
         let blocks = self.blocks();
@@ -404,7 +425,29 @@ fn place(blocks: &[Block], placed: &Placed, before: Selection) -> Selection {
     }
 }
 
-fn clamp(blocks: &[Block], selection: Selection) -> Selection {
+fn has_empty_list(nodes: &[Node]) -> bool {
+    nodes.iter().any(|node| match node {
+        Node::Element(element) => {
+            (crate::tree::is_list(&element.kind) && element.children.is_empty())
+                || has_empty_list(&element.children)
+        }
+        Node::Text(_) => false,
+    })
+}
+
+fn drop_empty_lists(nodes: &mut Vec<Node>) {
+    nodes.retain(|node| {
+        !matches!(node, Node::Element(element)
+            if crate::tree::is_list(&element.kind) && element.children.is_empty())
+    });
+    for node in nodes {
+        if let Node::Element(element) = node {
+            drop_empty_lists(&mut element.children);
+        }
+    }
+}
+
+pub(crate) fn clamp(blocks: &[Block], selection: Selection) -> Selection {
     let anchor = clamp_point(blocks, selection.anchor);
     let focus = clamp_point(blocks, selection.focus);
     Selection::new(anchor, focus)

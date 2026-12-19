@@ -4,8 +4,8 @@ use yrs::{Doc, ReadTxn, StateVector, Text as _, Transact, Update, XmlFragment, X
 
 use crate::caret::{Point, Selection};
 use crate::commands::Command;
-use crate::document::{Kind, MarkKind, Node, PAGE_FIELD, Page};
-use crate::fixtures::{Session, code, h, li, p, q, show, ti, tl, ul};
+use crate::document::{MarkKind, PAGE_FIELD, Page};
+use crate::fixtures::{Session, aim, code, commands, p, sample, show};
 
 /// A second copy of the page, as another person's editor holds it.
 fn other(session: &Session) -> Doc {
@@ -154,42 +154,6 @@ fn what_others_write_is_never_undone_here() {
     assert_eq!(s.show(), "p\"ab\"");
 }
 
-fn tree() -> Vec<Node> {
-    vec![
-        h(1, "Başlık"),
-        p("bir iki"),
-        ul(vec![
-            li(vec![p("madde"), ul(vec![li(vec![p("iç")])])]),
-            li(vec![p("ikinci")]),
-        ]),
-        tl(vec![ti(true, vec![p("iş")])]),
-        q(vec![p("alıntı"), p("")]),
-        code("kod\nsatır"),
-        p("son"),
-    ]
-}
-
-fn commands() -> impl Strategy<Value = Command> {
-    prop_oneof![
-        prop::sample::select(vec!["a", " ", "#", "-", "*", "`", ">", "1", ".", "ğ"])
-            .prop_map(|text| Command::Insert(text.to_owned())),
-        any::<bool>().prop_map(|forward| Command::Delete { forward, to: None }),
-        Just(Command::Enter),
-        Just(Command::HardBreak),
-        Just(Command::Indent),
-        Just(Command::Outdent),
-        Just(Command::Mark(MarkKind::Bold)),
-        Just(Command::Mark(MarkKind::Code)),
-        Just(Command::Paragraph),
-        (1u8..=3).prop_map(Command::Heading),
-        Just(Command::Code),
-        prop::sample::select(vec![Kind::BulletList, Kind::OrderedList, Kind::TaskList])
-            .prop_map(Command::List),
-        Just(Command::Quote),
-        (0usize..12).prop_map(Command::Task),
-    ]
-}
-
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(64))]
 
@@ -199,20 +163,10 @@ proptest! {
     fn any_edit_keeps_the_page_whole_and_undoes(
         steps in prop::collection::vec((0usize..40, 0usize..40, 0usize..12, commands()), 1..30),
     ) {
-        let start = tree();
+        let start = sample();
         let mut s = Session::new(start.clone());
         for (block, offset, length, command) in steps {
-            let block = block % s.blocks.len();
-            let text = &s.blocks[block].text;
-            let offset = text.floor_char_boundary(offset.min(text.len()));
-            let end = text.floor_char_boundary((offset + length).min(text.len()));
-            if s.blocks[block].is_text() {
-                if length % 3 == 0 {
-                    s.select((block, offset), (block, end));
-                } else {
-                    s.caret(block, offset);
-                }
-            }
+            aim(&mut s, block, offset, length);
             s.later();
             s.run(command);
         }
@@ -226,7 +180,7 @@ proptest! {
 
 #[test]
 fn the_tree_and_the_document_stay_the_same() {
-    let s = Session::new(tree());
+    let s = Session::new(sample());
     let state = s.editor.page().doc().transact().state_vector();
     assert_ne!(state, StateVector::default());
     assert_eq!(s.editor.tree(), &s.editor.page().read()[..]);
@@ -247,5 +201,19 @@ fn undo_inside_a_block_brought_back_keeps_its_letters() {
         s.run(Command::Undo);
         s.run(Command::Undo);
         assert_eq!(s.show(), "code\"kod\nsatır\"");
+    }
+}
+
+/// A page that starts with a rule opens with the caret on it; Delete and Backspace there leave
+/// the page whole (found by the random edits of T8.6.11).
+#[test]
+fn deleting_with_the_caret_on_a_rule_keeps_the_page_whole() {
+    use crate::fixtures::{hr, li, ul};
+    for forward in [true, false] {
+        let start = vec![hr(), ul(vec![li(vec![p("bir")])])];
+        let mut s = Session::new(start.clone());
+        s.select((0, 0), (0, 0));
+        s.run(Command::Delete { forward, to: None });
+        assert_eq!(s.editor.tree(), &start[..]);
     }
 }

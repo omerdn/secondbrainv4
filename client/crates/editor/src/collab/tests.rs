@@ -12,6 +12,9 @@ use crate::commands::Command;
 use crate::document::Page;
 use crate::fixtures::{Session, p, show};
 
+/// Where frames from the web editor come from: it is not one of the members.
+const WEB: usize = usize::MAX;
+
 /// One person with the page open.
 struct Member {
     session: Session,
@@ -22,6 +25,8 @@ struct Member {
 /// The server as `notebooks::collab` is: one document and awareness, fanning changes out.
 struct World {
     server: Awareness,
+    /// The old (web) editor's copy, when it has the page open: y-prosemirror writes into it.
+    web: Option<Doc>,
     members: Vec<Member>,
     to_server: VecDeque<(usize, Vec<u8>)>,
     to_member: VecDeque<(usize, Vec<u8>)>,
@@ -31,11 +36,17 @@ impl World {
     fn new(tree: Vec<crate::document::Node>) -> Self {
         let page = Page::new();
         page.append(&tree);
+        Self::saved(&page.save())
+    }
+
+    /// A page as the server keeps it.
+    fn saved(state: &[u8]) -> Self {
         let doc = Doc::new();
-        let update = Update::decode_v1(&page.save()).unwrap();
+        let update = Update::decode_v1(state).unwrap();
         doc.transact_mut().apply_update(update).unwrap();
         Self {
             server: Awareness::new(doc),
+            web: None,
             members: Vec::new(),
             to_server: VecDeque::new(),
             to_member: VecDeque::new(),
@@ -134,27 +145,46 @@ impl World {
 
     /// Delivers everything on the way.
     fn settle(&mut self) {
-        loop {
-            if let Some((from, frame)) = self.to_server.pop_front() {
-                if self.members[from].open {
-                    self.serve(from, &frame);
-                }
-            } else if let Some((to, frame)) = self.to_member.pop_front() {
-                let member = &mut self.members[to];
-                if !member.open {
-                    continue;
-                }
-                let received = member.collab.receive(&frame);
-                for update in received.updates {
-                    member.session.blocks = member.session.editor.receive(&update).unwrap();
-                }
-                for reply in received.replies {
-                    self.to_server.push_back((to, reply));
-                }
-            } else {
-                return;
+        while self.deliver() {}
+    }
+
+    /// Delivers the next frame on the way; `false` when there was none.
+    fn deliver(&mut self) -> bool {
+        if let Some((from, frame)) = self.to_server.pop_front() {
+            if from == WEB || self.members[from].open {
+                self.serve(from, &frame);
             }
+        } else if let Some((to, frame)) = self.to_member.pop_front() {
+            let member = &mut self.members[to];
+            if !member.open {
+                return true;
+            }
+            let received = member.collab.receive(&frame);
+            // The selection stays on its letters, as the view keeps it.
+            let session = &mut member.session;
+            let anchored = Anchored::new(session.editor.page(), &session.blocks, session.selection);
+            for update in &received.updates {
+                session.blocks = session.editor.receive(update).unwrap();
+            }
+            if !received.updates.is_empty() {
+                session.selection = anchored
+                    .and_then(|anchored| anchored.resolve(session.editor.page(), &session.blocks))
+                    .map(|(anchor, focus)| Selection::new(anchor, focus))
+                    .unwrap_or_else(|| crate::editor::clamp(&session.blocks, session.selection));
+            }
+            for reply in received.replies {
+                self.to_server.push_back((to, reply));
+            }
+            // What the editor mended goes out, as the live page sends it.
+            if !received.updates.is_empty() {
+                for frame in self.members[to].collab.outgoing() {
+                    self.to_server.push_back((to, frame));
+                }
+            }
+        } else {
+            return false;
         }
+        true
     }
 
     fn serve(&mut self, from: usize, frame: &[u8]) {
@@ -171,6 +201,10 @@ impl World {
                         .transact_mut()
                         .apply_update(decoded)
                         .unwrap();
+                    if let Some(web) = self.web.as_ref().filter(|_| from != WEB) {
+                        let decoded = Update::decode_v1(&update).unwrap();
+                        web.transact_mut().apply_update(decoded).unwrap();
+                    }
                     let forward = Message::Sync(SyncMessage::Update(update)).encode_v1();
                     for other in self.others(from) {
                         self.to_member.push_back((other, forward.clone()));
@@ -408,3 +442,5 @@ fn nothing_goes_out_while_the_link_is_down() {
     assert!(world.member(ayşe).collab.outgoing().is_empty());
     assert!(!world.member(ayşe).collab.is_synced());
 }
+
+mod resilience;
