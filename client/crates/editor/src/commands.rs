@@ -379,7 +379,9 @@ pub fn delete(
         return Some(Placed::At(delete_selection(tree, blocks, selection)));
     }
     let focus = selection.focus;
-    let path = blocks.get(focus.block)?.path.clone();
+    // A caret off the text (on a rule, as a page that starts with one opens) deletes nothing.
+    let block = blocks.get(focus.block).filter(|block| block.is_text())?;
+    let path = block.path.clone();
     if let Some(to) = to.filter(|to| *to != focus.offset) {
         let (from, until) = (to.min(focus.offset), to.max(focus.offset));
         remove_inline(inline_mut(tree, &path)?, from, until);

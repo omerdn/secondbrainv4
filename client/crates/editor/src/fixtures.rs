@@ -1,7 +1,9 @@
 //! Pages and fonts for the tests.
 
+use proptest::prelude::*;
+
 use crate::blocks::{Block, blocks};
-use crate::document::{Element, Kind, Node, Run, Text, Value};
+use crate::document::{Element, Kind, MarkKind, Node, Run, Text, Value};
 use crate::layout::Typesetter;
 use crate::sheet::Sheet;
 
@@ -161,6 +163,78 @@ pub(crate) fn q(children: Vec<Node>) -> Node {
 
 pub(crate) fn hr() -> Node {
     element(Kind::HorizontalRule, Vec::new())
+}
+
+/// A page with the common blocks, nested lists among them. Made up: no one's page.
+pub(crate) fn sample() -> Vec<Node> {
+    vec![
+        h(1, "Başlık"),
+        p("bir iki"),
+        ul(vec![
+            li(vec![p("madde"), ul(vec![li(vec![p("iç")])])]),
+            li(vec![p("ikinci")]),
+        ]),
+        tl(vec![ti(true, vec![p("iş")])]),
+        q(vec![p("alıntı"), p("")]),
+        code("kod\nsatır"),
+        p("son"),
+    ]
+}
+
+/// Made-up pages of every common block with short words (`T8.6.11`): tests never use live data.
+pub(crate) fn pages() -> impl Strategy<Value = Vec<Node>> {
+    let words = || prop::sample::select(vec!["", "bir", "iki üç", "çiçek", "Ödev 3", "ağaç"]);
+    let block = prop_oneof![
+        3 => words().prop_map(p),
+        1 => (1i64..=3, words()).prop_map(|(level, value)| h(level, value)),
+        1 => words().prop_map(|value| ul(vec![li(vec![p(value)])])),
+        1 => words().prop_map(|value| ol(vec![li(vec![p(value)]), li(vec![p("son")])])),
+        1 => (any::<bool>(), words()).prop_map(|(done, value)| tl(vec![ti(done, vec![p(value)])])),
+        1 => words().prop_map(|value| q(vec![p(value)])),
+        1 => words().prop_map(code),
+        1 => Just(hr()),
+    ];
+    prop::collection::vec(block, 1..7)
+}
+
+/// What keys and the toolbar do to a page.
+pub(crate) fn commands() -> impl Strategy<Value = Command> {
+    prop_oneof![
+        prop::sample::select(vec!["a", " ", "#", "-", "*", "`", ">", "1", ".", "ğ"])
+            .prop_map(|text| Command::Insert(text.to_owned())),
+        any::<bool>().prop_map(|forward| Command::Delete { forward, to: None }),
+        Just(Command::Enter),
+        Just(Command::HardBreak),
+        Just(Command::Indent),
+        Just(Command::Outdent),
+        Just(Command::Mark(MarkKind::Bold)),
+        Just(Command::Mark(MarkKind::Code)),
+        Just(Command::Paragraph),
+        (1u8..=3).prop_map(Command::Heading),
+        Just(Command::Code),
+        prop::sample::select(vec![Kind::BulletList, Kind::OrderedList, Kind::TaskList])
+            .prop_map(Command::List),
+        Just(Command::Quote),
+        (0usize..12).prop_map(Command::Task),
+    ]
+}
+
+/// Puts the selection where a generated step says, inside the page as it is now.
+pub(crate) fn aim(session: &mut Session, block: usize, offset: usize, length: usize) {
+    if session.blocks.is_empty() {
+        return;
+    }
+    let block = block % session.blocks.len();
+    let text = &session.blocks[block].text;
+    let offset = text.floor_char_boundary(offset.min(text.len()));
+    let end = text.floor_char_boundary((offset + length).min(text.len()));
+    if session.blocks[block].is_text() {
+        if length.is_multiple_of(3) {
+            session.select((block, offset), (block, end));
+        } else {
+            session.caret(block, offset);
+        }
+    }
 }
 
 pub(crate) fn table(rows: Vec<Node>) -> Node {
