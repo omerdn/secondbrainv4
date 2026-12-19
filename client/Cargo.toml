@@ -48,6 +48,7 @@ feature-settings = { path = "crates/features/settings" }
 feature-search = { path = "crates/features/search" }
 feature-sharing = { path = "crates/features/sharing" }
 feature-tags = { path = "crates/features/tags" }
+feature-friends = { path = "crates/features/friends" }
 feature-tasks = { path = "crates/features/tasks" }
 feature-routines = { path = "crates/features/routines" }
 feature-goals = { path = "crates/features/goals" }

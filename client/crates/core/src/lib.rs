@@ -23,6 +23,7 @@ pub mod routine;
 pub mod search;
 pub mod session;
 pub mod shortcuts;
+pub mod social;
 pub mod state;
 pub mod tags;
 pub mod task;

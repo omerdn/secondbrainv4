@@ -31,6 +31,7 @@ fn trackers() {
     k5_t1_a_tracker_is_created_like_a_sentence();
     k1_t1_an_entry_keeps_every_digit();
     k4_entries_and_the_tracker_are_deleted_by_whom_they_belong_to();
+    ak5_friends_values_are_shown_side_by_side();
 }
 
 fn list(trial: &Trial) -> Trackers<'_> {
@@ -398,4 +399,40 @@ fn k4_entries_and_the_tracker_are_deleted_by_whom_they_belong_to() {
     part(&trial).invoke_trash();
     trial.until(|trial| trial.navigator.current().detail.is_none());
     assert_eq!(trial.backend.asked(&format!("DELETE /items/{BUDGET}")), 1);
+}
+
+fn ak5_friends_values_are_shown_side_by_side() {
+    let trial = screen(true);
+    serve_history(&trial);
+    let mut shared = summary("1050.25", "1000", "0", "50.25");
+    shared["people"] = json!([
+        { "user_id": MERT, "value": "800" },
+        { "user_id": ADA, "value": "250.25" },
+        { "user_id": THEIRS, "value": "1000" }
+    ]);
+    trial
+        .backend
+        .set(&format!("GET /trackers/{BUDGET}/summary"), shared);
+    trial.backend.set(
+        &format!("GET /items/{BUDGET}/members"),
+        json!({
+            "members": [
+                { "user_id": ADA, "display_name": "ada", "roles": ["owner"], "via_goal": false },
+                { "user_id": MERT, "display_name": "Mert", "roles": ["watcher"], "via_goal": false }
+            ],
+            "pending": [], "can_manage": true, "synced_with": []
+        }),
+    );
+    open(&trial, json!(["view", "edit"]));
+    trial.until(|trial| part(trial).get_people().row_count() == 3);
+    let people: Vec<_> = part(&trial).get_people().iter().collect();
+    // The user first, then the largest; someone who left keeps their value under another name.
+    assert_eq!(people[0].name, "Sen");
+    assert_eq!(people[0].amount, "250,25 TL");
+    assert_eq!(people[1].name, "Eski üye");
+    assert!((people[1].share - 1.0).abs() < f32::EPSILON);
+    assert_eq!(people[2].name, "Mert");
+    assert!((people[2].share - 0.8).abs() < 0.001);
+    assert!(trial.says("Kişi bazında"));
+    assert!(trial.says("Mert: 800 TL"));
 }

@@ -1,0 +1,551 @@
+// Friends (PRD `AK1`–`AK6`, T8.7.1): asking someone by username, the requests both ways, friends'
+// completions with emoji reactions, the friends and the people the user blocked. A friend opens
+// a dialog to nudge, unfriend or block them.
+//
+// `feature-friends` fills `Friends` and answers its callbacks. Every text that says why something
+// did not happen is chosen there by `SendNote` and `NudgeNote`.
+
+import { Avatar, AvatarSize } from "../../components/avatar.slint";
+import { Button, ButtonKind, ButtonSize } from "../../components/button.slint";
+import { Card } from "../../components/card.slint";
+import { Dialog, NarrowDialog } from "../../components/layers.slint";
+import { EmptyState } from "../../components/messages.slint";
+import { Pressable } from "../../components/pressable.slint";
+import { TextField } from "../../components/text-field.slint";
+import { AppText, TextStep, TextTone } from "../../components/text.slint";
+import { Icons } from "../../icons.slint";
+import { Texts } from "../../texts.slint";
+import { Theme } from "theme.slint";
+
+export struct FriendRow {
+    id: string,
+    name: string,
+    // "19.12.2026 tarihinden beri arkadaş".
+    since: string,
+}
+
+export struct RequestRow {
+    id: string,
+    // The person who asked, for blocking them.
+    user: string,
+    name: string,
+}
+
+export struct ReactionChip {
+    emoji: string,
+    count: int,
+    mine: bool,
+}
+
+export struct FriendActivityRow {
+    id: string,
+    // "Mert, "Koşu" tamamladı".
+    text: string,
+    when: string,
+    title: string,
+    reactions: [ReactionChip],
+}
+
+// Why a request did not go, or that it went (`AK1`, `AK2`).
+export enum SendNote { none, sent, oneself, friends, waiting, blocked, too-many, cooling, name, failed }
+
+// How the last nudge went (`AK3`).
+export enum NudgeNote { none, sent, today, failed }
+
+export global Friends {
+    in property <[FriendRow]> friends;
+    in property <[RequestRow]> incoming;
+    in property <[RequestRow]> outgoing;
+    in property <[FriendRow]> blocked;
+    in property <[FriendActivityRow]> activity;
+    in property <bool> loading;
+    in property <bool> load-failed;
+    in property <bool> busy;
+    in property <SendNote> send-note;
+    // Something other than sending failed.
+    in property <bool> failed;
+    in property <bool> nudging;
+    in property <NudgeNote> nudge-note;
+    in property <bool> react-failed;
+    // Goes up after a request went out, and after unfriending or blocking.
+    in property <int> sent;
+    in property <int> parted;
+
+    callback send(string);
+    // The typed name changed: what was said about the last one is out of date.
+    callback typed();
+    callback accept(string);
+    callback decline(string);
+    callback cancel(string);
+    callback block(string, string);
+    callback unblock(string);
+    callback unfriend(string);
+    callback nudge(string);
+    // A friend's dialog opened: what was said about the last nudge goes.
+    callback opened();
+    callback react(string, string);
+    callback retry();
+}
+
+component Section inherits Card {
+    in property <string> title;
+
+    VerticalLayout {
+        spacing: Theme.space-2;
+
+        AppText {
+            text: root.title;
+            step: TextStep.section;
+        }
+
+        @children
+    }
+}
+
+component ReactionButton inherits Pressable {
+    in property <ReactionChip> chip;
+    in property <string> title;
+
+    label: Texts.fill("social.reactWith", [{ name: "emoji", value: root.chip.emoji }, { name: "title", value: root.title }]);
+    description: root.chip.mine ? Texts.t("social.yourReaction") : "";
+    radius: 14px;
+    min-height: 32px;
+    min-width: 44px;
+    horizontal-stretch: 0;
+
+    Rectangle {
+        border-radius: 14px;
+        border-width: 1px;
+        border-color: root.chip.mine ? Theme.primary : Theme.border;
+        background: root.chip.mine ? Theme.primary-soft : transparent;
+
+        HorizontalLayout {
+            padding-left: Theme.space-2;
+            padding-right: Theme.space-2;
+            alignment: center;
+
+            AppText {
+                text: root.chip.count > 0 ? root.chip.emoji + " " + root.chip.count : root.chip.emoji;
+                step: TextStep.small;
+                vertical-alignment: center;
+                accessible-role: none;
+            }
+        }
+    }
+}
+
+component Divided inherits VerticalLayout {
+    spacing: Theme.space-2;
+    padding-top: Theme.space-2;
+
+    Rectangle {
+        height: 1px;
+        background: Theme.border;
+    }
+
+    @children
+}
+
+export component FriendsScreen inherits Rectangle {
+    // A narrow screen names it in its top row.
+    in property <bool> titled: true;
+
+    property <string> profile-id;
+    property <string> profile-name;
+    property <string> profile-since;
+
+    function send() {
+        if name.text != "" && !Friends.busy {
+            Friends.send(name.text);
+        }
+    }
+
+    property <int> sent: Friends.sent;
+    property <int> parted: Friends.parted;
+
+    changed sent => {
+        name.text = "";
+    }
+    changed parted => {
+        profile.close();
+    }
+
+    Flickable {
+        content-height: page.preferred-height;
+
+        page := VerticalLayout {
+            alignment: start;
+            spacing: Theme.space-4;
+
+            if root.titled: AppText {
+                text: Texts.t("nav.friends");
+                step: TextStep.page;
+            }
+
+            Section {
+                title: Texts.t("friends.add");
+
+                name := TextField {
+                    label: Texts.t("friends.username");
+                    error: Friends.send-note == SendNote.too-many ? Texts.t("friends.errors.rateLimited")
+                        : Friends.send-note == SendNote.cooling ? Texts.t("friends.errors.cooling")
+                        : Friends.send-note == SendNote.name ? Texts.t("friends.errors.username")
+                        : Friends.send-note == SendNote.oneself ? Texts.t("friends.errors.oneself")
+                        : Friends.send-note == SendNote.friends ? Texts.t("friends.errors.friends")
+                        : Friends.send-note == SendNote.waiting ? Texts.t("friends.errors.waiting")
+                        : Friends.send-note == SendNote.blocked ? Texts.t("friends.errors.blocked")
+                        : Friends.send-note == SendNote.failed ? Texts.t("friends.failed") : "";
+                    edited => {
+                        Friends.typed();
+                    }
+                    accepted => {
+                        root.send();
+                    }
+                }
+
+                HorizontalLayout {
+                    alignment: start;
+
+                    Button {
+                        text: Texts.t("friends.send");
+                        icon: Icons.person-add;
+                        disabled: name.text == "";
+                        loading: Friends.busy;
+                        clicked => {
+                            root.send();
+                        }
+                    }
+                }
+
+                if Friends.send-note == SendNote.sent: AppText {
+                    text: Texts.t("friends.sent");
+                    tone: TextTone.primary;
+                    wrap: word-wrap;
+                    accessible-role: text;
+                }
+
+                AppText {
+                    text: Texts.t("friends.rules");
+                    tone: TextTone.muted;
+                    step: TextStep.small;
+                    wrap: word-wrap;
+                }
+            }
+
+            if Friends.failed: AppText {
+                text: Texts.t("friends.failed");
+                tone: TextTone.danger;
+                wrap: word-wrap;
+            }
+
+            if Friends.loading && Friends.friends.length == 0: AppText {
+                text: Texts.t("common.loading");
+                tone: TextTone.muted;
+            }
+
+            if Friends.load-failed: HorizontalLayout {
+                spacing: Theme.space-2;
+
+                AppText {
+                    text: Texts.t("friends.loadFailed");
+                    tone: TextTone.danger;
+                    vertical-alignment: center;
+                }
+
+                Button {
+                    text: Texts.t("detail.retry");
+                    kind: ButtonKind.secondary;
+                    size: ButtonSize.small;
+                    clicked => {
+                        Friends.retry();
+                    }
+                }
+            }
+
+            if Friends.incoming.length > 0: Section {
+                title: Texts.t("friends.incoming");
+
+                for request in Friends.incoming: Divided {
+                    AppText {
+                        text: Texts.fill("friends.wantsToBeFriends", [{ name: "name", value: request.name }]);
+                        wrap: word-wrap;
+                    }
+
+                    HorizontalLayout {
+                        alignment: start;
+                        spacing: Theme.space-2;
+
+                        Button {
+                            text: Texts.t("friends.accept");
+                            label: Texts.fill("friends.acceptOf", [{ name: "name", value: request.name }]);
+                            size: ButtonSize.small;
+                            disabled: Friends.busy;
+                            clicked => {
+                                Friends.accept(request.id);
+                            }
+                        }
+
+                        Button {
+                            text: Texts.t("friends.decline");
+                            label: Texts.fill("friends.declineOf", [{ name: "name", value: request.name }]);
+                            kind: ButtonKind.secondary;
+                            size: ButtonSize.small;
+                            disabled: Friends.busy;
+                            clicked => {
+                                Friends.decline(request.id);
+                            }
+                        }
+
+                        Button {
+                            text: Texts.t("friends.block");
+                            label: Texts.fill("friends.blockOf", [{ name: "name", value: request.name }]);
+                            kind: ButtonKind.quiet;
+                            size: ButtonSize.small;
+                            disabled: Friends.busy;
+                            clicked => {
+                                Friends.block(request.user, request.name);
+                            }
+                        }
+                    }
+                }
+            }
+
+            if Friends.activity.length > 0: Section {
+                title: Texts.t("social.friendsActivity");
+
+                for event in Friends.activity: Divided {
+                    AppText {
+                        text: event.text;
+                        wrap: word-wrap;
+                    }
+
+                    AppText {
+                        text: event.when;
+                        tone: TextTone.muted;
+                        step: TextStep.small;
+                    }
+
+                    HorizontalLayout {
+                        alignment: start;
+                        spacing: Theme.space-2;
+
+                        for chip in event.reactions: ReactionButton {
+                            chip: chip;
+                            title: event.title;
+                            clicked => {
+                                Friends.react(event.id, chip.emoji);
+                            }
+                        }
+                    }
+                }
+
+                if Friends.react-failed: AppText {
+                    text: Texts.t("social.reactFailed");
+                    tone: TextTone.danger;
+                    wrap: word-wrap;
+                }
+            }
+
+            Section {
+                title: Texts.t("friends.title");
+
+                if !Friends.loading && !Friends.load-failed && Friends.friends.length == 0: AppText {
+                    text: Texts.t("friends.none");
+                    tone: TextTone.muted;
+                    wrap: word-wrap;
+                }
+
+                for friend in Friends.friends: Pressable {
+                    label: Texts.fill("friends.openProfile", [{ name: "name", value: friend.name }]);
+                    min-height: 52px;
+                    clicked => {
+                        root.profile-id = friend.id;
+                        root.profile-name = friend.name;
+                        root.profile-since = friend.since;
+                        Friends.opened();
+                        profile.show();
+                    }
+
+                    HorizontalLayout {
+                        spacing: Theme.space-3;
+                        padding-top: Theme.space-1;
+                        padding-bottom: Theme.space-1;
+
+                        VerticalLayout {
+                            alignment: center;
+
+                            Avatar {
+                                name: friend.name;
+                                size: AvatarSize.small;
+                                accessible-role: none;
+                            }
+                        }
+
+                        VerticalLayout {
+                            alignment: center;
+
+                            AppText {
+                                text: friend.name;
+                                overflow: elide;
+                            }
+
+                            AppText {
+                                text: friend.since;
+                                tone: TextTone.muted;
+                                step: TextStep.small;
+                                overflow: elide;
+                            }
+                        }
+                    }
+                }
+            }
+
+            if Friends.outgoing.length > 0: Section {
+                title: Texts.t("friends.outgoing");
+
+                for request in Friends.outgoing: Divided {
+                    HorizontalLayout {
+                        spacing: Theme.space-2;
+
+                        VerticalLayout {
+                            alignment: center;
+
+                            AppText {
+                                text: request.name;
+                                overflow: elide;
+                            }
+
+                            AppText {
+                                text: Texts.t("friends.pending");
+                                tone: TextTone.muted;
+                                step: TextStep.small;
+                            }
+                        }
+
+                        Rectangle {
+                            horizontal-stretch: 1;
+                        }
+
+                        VerticalLayout {
+                            alignment: center;
+
+                            Button {
+                                text: Texts.t("friends.cancel");
+                                label: Texts.fill("friends.cancelTo", [{ name: "name", value: request.name }]);
+                                kind: ButtonKind.quiet;
+                                size: ButtonSize.small;
+                                disabled: Friends.busy;
+                                clicked => {
+                                    Friends.cancel(request.id);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if Friends.blocked.length > 0: Section {
+                title: Texts.t("friends.blocked");
+
+                for user in Friends.blocked: Divided {
+                    HorizontalLayout {
+                        spacing: Theme.space-2;
+
+                        AppText {
+                            text: user.name;
+                            overflow: elide;
+                            vertical-alignment: center;
+                        }
+
+                        Rectangle {
+                            horizontal-stretch: 1;
+                        }
+
+                        Button {
+                            text: Texts.t("friends.unblock");
+                            label: Texts.fill("friends.unblockOf", [{ name: "name", value: user.name }]);
+                            kind: ButtonKind.quiet;
+                            size: ButtonSize.small;
+                            disabled: Friends.busy;
+                            clicked => {
+                                Friends.unblock(user.id);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    profile := Dialog {
+        title: root.profile-name;
+        narrow: NarrowDialog.sheet;
+        dialog-width: 440px;
+        cancel: Texts.t("tags.close");
+
+        VerticalLayout {
+            spacing: Theme.space-3;
+
+            AppText {
+                text: root.profile-since;
+                tone: TextTone.muted;
+                wrap: word-wrap;
+            }
+
+            HorizontalLayout {
+                alignment: start;
+
+                Button {
+                    text: Texts.t("social.nudge");
+                    label: Texts.fill("social.nudgeOf", [{ name: "name", value: root.profile-name }]);
+                    loading: Friends.nudging;
+                    disabled: Friends.nudge-note == NudgeNote.sent || Friends.nudge-note == NudgeNote.today;
+                    clicked => {
+                        Friends.nudge(root.profile-id);
+                    }
+                }
+            }
+
+            AppText {
+                text: Friends.nudge-note == NudgeNote.sent ? Texts.fill("social.nudged", [{ name: "name", value: root.profile-name }])
+                    : Friends.nudge-note == NudgeNote.today ? Texts.t("social.nudgedToday")
+                    : Friends.nudge-note == NudgeNote.failed ? Texts.t("friends.failed")
+                    : Texts.t("social.nudgeLimit");
+                tone: Friends.nudge-note == NudgeNote.failed || Friends.nudge-note == NudgeNote.today ? TextTone.danger : TextTone.muted;
+                step: TextStep.small;
+                wrap: word-wrap;
+            }
+
+            AppText {
+                text: Texts.t("friends.profileHint");
+                tone: TextTone.muted;
+                step: TextStep.small;
+                wrap: word-wrap;
+            }
+
+            HorizontalLayout {
+                alignment: start;
+                spacing: Theme.space-2;
+
+                Button {
+                    text: Texts.t("friends.unfriend");
+                    kind: ButtonKind.secondary;
+                    disabled: Friends.busy;
+                    clicked => {
+                        Friends.unfriend(root.profile-id);
+                    }
+                }
+
+                Button {
+                    text: Texts.t("friends.block");
+                    label: Texts.fill("friends.blockOf", [{ name: "name", value: root.profile-name }]);
+                    kind: ButtonKind.danger-quiet;
+                    disabled: Friends.busy;
+                    clicked => {
+                        Friends.block(root.profile-id, root.profile-name);
+                    }
+                }
+            }
+        }
+    }
+}

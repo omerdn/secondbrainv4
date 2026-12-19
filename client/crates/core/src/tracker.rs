@@ -14,11 +14,11 @@ use rust_decimal::Decimal;
 use rust_decimal::prelude::ToPrimitive;
 use uuid::Uuid;
 
-use crate::contracts::items::{Item, ItemFilter};
+use crate::contracts::items::{Item, ItemFilter, ItemMembers};
 use crate::contracts::page::Page;
 use crate::contracts::tracking::{
-    Aggregation, CreateTrackerRequest, Direction, EntryView, OwnerKind, Period, TrackerSummary,
-    TrackerView,
+    Aggregation, CreateTrackerRequest, Direction, EntryView, OwnerKind, Period, PersonValue,
+    TrackerSummary, TrackerView,
 };
 use crate::state::{Query, Topic};
 
@@ -49,6 +49,45 @@ pub fn tracker(id: Uuid) -> Query<TrackerView> {
 /// The period containing the user's today, as the server works it out (`K2`).
 pub fn summary(id: Uuid) -> Query<TrackerSummary> {
     Query::new(format!("/trackers/{id}/summary")).about(Topic::Item(id))
+}
+
+/// The tracker's people, for the names beside their values (`AK5`).
+pub fn members(id: Uuid) -> Query<ItemMembers> {
+    Query::new(format!("/items/{id}/members")).about(Topic::Item(id))
+}
+
+/// Everyone's value in the period, side by side (`AK5`): the user first, then the largest, each
+/// with its share of the largest. Empty while fewer than two have an entry.
+pub fn side_by_side(people: &[PersonValue], me: Uuid) -> Vec<(&PersonValue, f32)> {
+    if people.len() < 2 {
+        return Vec::new();
+    }
+    let mut sorted: Vec<&PersonValue> = people.iter().collect();
+    sorted.sort_by(|a, b| {
+        (b.user_id == me)
+            .cmp(&(a.user_id == me))
+            .then(b.value.cmp(&a.value))
+            .then(a.user_id.cmp(&b.user_id))
+    });
+    let largest = people
+        .iter()
+        .map(|person| person.value)
+        .max()
+        .unwrap_or_default();
+    sorted
+        .into_iter()
+        .map(|person| {
+            let share = if largest > Decimal::ZERO {
+                (person.value / largest)
+                    .to_f32()
+                    .unwrap_or(0.0)
+                    .clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+            (person, share)
+        })
+        .collect()
 }
 
 /// The entries of the chart's days, newest first.

@@ -38,6 +38,7 @@ pub(crate) struct Trial {
     /// The filter the screens follow.
     pub(crate) filter: client_core::tags::TagFilter,
     _tags: feature_tags::TagsPanel<AppWindow>,
+    _friends: feature_friends::FriendsPanel<AppWindow>,
     _search: feature_search::SearchPanel<AppWindow>,
     _tasks: client_app::tasks::Tasks,
     _routines: client_app::routines::Routines,
@@ -198,6 +199,7 @@ pub(crate) fn start_with(platform: Platform, prepare: impl FnOnce(&Backend)) -> 
     .unwrap();
     let filter = client_core::tags::TagFilter::default();
     let tags = client_app::tags::start(&window, &signing, preferences.clone(), filter.clone());
+    let friends = client_app::friends::start(&window, &navigator, &signing);
     let search = client_app::search::start(
         &window,
         &navigator,
@@ -288,6 +290,7 @@ pub(crate) fn start_with(platform: Platform, prepare: impl FnOnce(&Backend)) -> 
         _detail: detail,
         filter,
         _tags: tags,
+        _friends: friends,
         _search: search,
         _tasks: tasks,
         _routines: routines,

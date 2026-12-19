@@ -20,6 +20,7 @@ import { Detail, DetailBody, DetailNote } from "shell/detail.slint";
 import { ActivityRow, LinkRow, MemberRow, PendingRow, ReasonRow, Sharing, SharingNote, SharingWindow, WarnedObject, Warning } from "features/sharing/sharing.slint";
 import { ConfirmDialog } from "components/layers.slint";
 import { TagNote, TagProblem, TagRow, Tags, TagStrip, TagsScreen } from "features/tags/tags.slint";
+import { FriendActivityRow, FriendRow, Friends, FriendsScreen, NudgeNote, ReactionChip, RequestRow, SendNote } from "features/friends/friends.slint";
 import { CommandRow, FoundRow, Search, SearchState, SearchWindow, TagChoice } from "features/search/search.slint";
 import { RoutineCardRow, Routines, RoutinesScreen } from "features/routines/routines.slint";
 import { PeopleDayRow, RoutineDetail, RoutinePart } from "features/routines/routine-detail.slint";
@@ -36,7 +37,7 @@ import { EditorBackdrop, EditorBlock, EditorBox, EditorCard, EditorEnds, EditorF
 import { FocusMode, SessionInviteRow, SessionItemRow, SessionLogRow, SessionOpenRow, SessionPage, SessionPastRow, SessionPickRow, SessionPresetRow, SessionScreen } from "features/sessions/sessions.slint";
 import { TrackerCardRow, TrackerPreset, Trackers, TrackersScreen } from "features/trackers/trackers.slint";
 import { NewTracker } from "features/trackers/tracker-form.slint";
-import { TrackerDetail, TrackerEntryRow, TrackerPart } from "features/trackers/tracker-detail.slint";
+import { TrackerDetail, TrackerEntryRow, TrackerPart, TrackerPersonRow } from "features/trackers/tracker-detail.slint";
 import { NotebookRow, Notes, NotesScreen, PageChip, PagePerson, PageRow, VersionRow } from "features/notes/notes.slint";
 import { MenuEntry } from "components/menu.slint";
 
@@ -45,6 +46,7 @@ export { LinkState, Status }
 export { ExportState, ModuleRow, Settings, SettingsNote, SettingsProblem, SharedRow }
 export { Detail, DetailNote }
 export { TagNote, TagProblem, TagRow, Tags }
+export { FriendActivityRow, FriendRow, Friends, NudgeNote, ReactionChip, RequestRow, SendNote }
 export { CommandRow, FoundRow, Search, SearchState, TagChoice }
 export { ActivityRow, LinkRow, MemberRow, PendingRow, ReasonRow, Sharing, SharingNote, WarnedObject, Warning }
 export { Appearance, Board, BoardCardRow, BoardColumnRow, BoardMetrics, GoalWarned, Look, NewTask, TaskDetail, TaskStepRow, Navigation, Texts, Toasts, ToastRow, ToastTone }
@@ -54,7 +56,7 @@ export { CalendarDayRow, CalendarEntryRow, CalendarPage, TabItem }
 export { TodayPage, TodayRoutineRow, TodayRow }
 export { EditorBackdrop, EditorBlock, EditorBox, EditorCard, EditorEnds, EditorFormat, EditorMarker, EditorPiece, EditorSlash, EditorSlashEntry, PageEditor }
 export { SessionInviteRow, SessionItemRow, SessionLogRow, SessionOpenRow, SessionPage, SessionPastRow, SessionPickRow, SessionPresetRow }
-export { Bar, NewTracker, TrackerCardRow, TrackerDetail, TrackerEntryRow, TrackerPreset, Trackers }
+export { Bar, NewTracker, TrackerCardRow, TrackerDetail, TrackerEntryRow, TrackerPersonRow, TrackerPreset, Trackers }
 export { MenuEntry, NotebookRow, Notes, PageChip, PagePerson, PageRow, VersionRow }
 export { Choice, Choices, Colors, Dates, Day, MaskedDay, Swatch, TimeOfDay, Times, TypedHour }
 
@@ -216,6 +218,11 @@ export component AppWindow inherits Window {
                                 vertical-stretch: 1;
                             }
 
+                            if Navigation.screen == "friends": FriendsScreen {
+                                titled: root.wide;
+                                vertical-stretch: 1;
+                            }
+
                             if Navigation.screen == "routines": RoutinesScreen {
                                 titled: root.wide;
                                 vertical-stretch: 1;
@@ -241,7 +248,7 @@ export component AppWindow inherits Window {
                                 vertical-stretch: 1;
                             }
 
-                            if Navigation.screen != "today" && Navigation.screen != "tasks" && Navigation.screen != "tags" && Navigation.screen != "routines" && Navigation.screen != "goals" && Navigation.screen != "trackers" && Navigation.screen != "calendar" && Navigation.screen != "session" && Navigation.screen != "notebooks": Coming {
+                            if Navigation.screen != "today" && Navigation.screen != "tasks" && Navigation.screen != "tags" && Navigation.screen != "friends" && Navigation.screen != "routines" && Navigation.screen != "goals" && Navigation.screen != "trackers" && Navigation.screen != "calendar" && Navigation.screen != "session" && Navigation.screen != "notebooks": Coming {
                                 titled: root.wide;
                                 vertical-stretch: 1;
                             }

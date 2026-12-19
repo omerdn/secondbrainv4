@@ -236,3 +236,28 @@ proptest! {
         prop_assert_eq!(parse_amount(&plain(expected)), Some(expected));
     }
 }
+
+fn person(n: u128, value: &str) -> PersonValue {
+    PersonValue {
+        user_id: Uuid::from_u128(n),
+        value: value.parse().unwrap(),
+    }
+}
+
+#[test]
+fn ak5_the_user_comes_first_then_the_largest() {
+    let me = Uuid::from_u128(1);
+    let people = [person(3, "4"), person(1, "2"), person(2, "8")];
+    let shown: Vec<(u128, f32)> = side_by_side(&people, me)
+        .into_iter()
+        .map(|(person, share)| (person.user_id.as_u128(), share))
+        .collect();
+    assert_eq!(shown, [(1, 0.25), (2, 1.0), (3, 0.5)]);
+    // Alone there is nothing to set side by side.
+    let alone = [person(1, "3")];
+    assert!(side_by_side(&alone, me).is_empty());
+    // Nobody has more than nothing: every bar is empty.
+    let nobody = [person(1, "0"), person(2, "0")];
+    let none = side_by_side(&nobody, me);
+    assert!(none.iter().all(|(_, share)| *share == 0.0));
+}

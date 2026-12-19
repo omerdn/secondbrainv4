@@ -78,6 +78,13 @@ pub mod tags {
     pub use crate::generated::{TagNote, TagProblem, TagRow, Tags};
 }
 
+/// The Arkadaşlar screen (`slint/features/friends`).
+pub mod friends {
+    pub use crate::generated::{
+        FriendActivityRow, FriendRow, Friends, NudgeNote, ReactionChip, RequestRow, SendNote,
+    };
+}
+
 /// The Rutinler screen and a routine's detail (`slint/features/routines`).
 pub mod routines {
     pub use crate::generated::{
@@ -115,7 +122,7 @@ pub mod sessions {
 pub mod trackers {
     pub use crate::generated::{
         Bar, Choice, Day, NewTracker, TrackerCardRow, TrackerDetail, TrackerEntryRow,
-        TrackerPreset, Trackers,
+        TrackerPersonRow, TrackerPreset, Trackers,
     };
 }
 
