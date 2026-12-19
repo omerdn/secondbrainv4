@@ -95,6 +95,57 @@ component Group inherits VerticalLayout {
     }
 }
 
+// Saved views pinned to the sidebar (`F2`); nothing when there are none.
+component Pinned inherits VerticalLayout {
+    spacing: 2px;
+
+    LabelText {
+        label: Texts.t("views.pinned");
+    }
+
+    for view in Navigation.pinned: Pressable {
+        property <bool> current: Navigation.screen == "views" && Navigation.pinned-current == view.id;
+
+        label: Texts.fill("views.openView", [{ name: "name", value: view.name }]);
+        height: max(Touch.finger ? 44px : 36px, Theme.leading-body + 12px);
+        radius: Theme.radius-md;
+        accessible-item-selected: self.current;
+        clicked => {
+            Navigation.open-pinned(view.id);
+        }
+
+        Rectangle {
+            border-radius: parent.radius;
+            background: parent.current ? Theme.surface : parent.held ? Theme.surface-pressed : parent.has-hover ? Theme.surface-hover : transparent;
+
+            HorizontalLayout {
+                padding-left: Theme.space-3;
+                padding-right: Theme.space-3;
+                spacing: Theme.space-3;
+
+                VerticalLayout {
+                    alignment: center;
+
+                    Icon {
+                        icon: Icons.views;
+                        size: 18px;
+                        color: current ? Theme.primary : Theme.ink-muted;
+                    }
+                }
+
+                AppText {
+                    text: view.name;
+                    accessible-role: none;
+                    tone: current ? TextTone.normal : TextTone.muted;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    horizontal-stretch: 1;
+                }
+            }
+        }
+    }
+}
+
 // Scrolls when the window is lower than it.
 export component SidebarContent inherits Flickable {
     in property <string> version;
@@ -152,6 +203,8 @@ export component SidebarContent inherits Flickable {
         label: Texts.t("shell.groups.organize");
         keys: Navigation.organize;
     }
+
+    if Navigation.pinned.length > 0: Pinned { }
 
     Rectangle {
         vertical-stretch: 1;

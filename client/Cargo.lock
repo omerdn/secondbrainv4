@@ -874,6 +874,7 @@ dependencies = [
  "feature-account",
  "feature-budget",
  "feature-calendar",
+ "feature-collections",
  "feature-friends",
  "feature-goals",
  "feature-lifestyle",
@@ -1564,6 +1565,18 @@ dependencies = [
 
 [[package]]
 name = "feature-calendar"
+version = "0.3.0"
+dependencies = [
+ "chrono",
+ "client-core",
+ "client-ui",
+ "slint",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "feature-collections"
 version = "0.3.0"
 dependencies = [
  "chrono",

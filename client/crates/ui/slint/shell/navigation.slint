@@ -4,6 +4,12 @@
 import { Icons, IconShape } from "../icons.slint";
 import { Texts } from "../texts.slint";
 
+// A saved view pinned to the sidebar (`F2`).
+export struct PinnedView {
+    id: string,
+    name: string,
+}
+
 export global Navigation {
     // The keys of the screens (`today`, `tasks`…: their address and their text, `nav.<key>`) in each
     // group of the sidebar, in order, and those with a bottom tab of their own on a phone.
@@ -29,7 +35,11 @@ export global Navigation {
     // For the user menu.
     in property <string> user-name;
 
+    // Saved views pinned to the sidebar, and the one open on Görünümler.
+    in property <[PinnedView]> pinned;
+    in property <string> pinned-current;
     callback open(key: string);
+    callback open-pinned(id: string);
     callback back();
     callback close-detail();
     // From the user menu: 0 the settings, 1 signing out.
