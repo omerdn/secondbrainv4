@@ -42,6 +42,7 @@ feature-tags.workspace = true
 feature-friends.workspace = true
 feature-notifications.workspace = true
 feature-budget.workspace = true
+feature-lifestyle.workspace = true
 feature-teams.workspace = true
 feature-tasks.workspace = true
 feature-routines.workspace = true

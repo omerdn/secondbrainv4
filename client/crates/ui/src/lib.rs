@@ -85,6 +85,13 @@ pub mod notifications {
     };
 }
 
+pub mod lifestyle {
+    pub use crate::generated::{
+        AlongLine, CalorieLine, LifestylePage, MealLine, PlaceGroup, ProgressLine, TabItem,
+        ThingLine,
+    };
+}
+
 pub mod budget {
     pub use crate::generated::{
         BudgetChoice, BudgetLine, BudgetPage, Day, SubscriptionLine, TabItem,

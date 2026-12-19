@@ -154,24 +154,6 @@ fn k2_the_bar_is_full_at_the_limit() {
     assert_eq!(share(Some(dec("10")), Decimal::ZERO), 0.0);
 }
 
-fn module(key: &str, available: bool) -> ModuleState {
-    ModuleState {
-        key: key.into(),
-        enabled: available,
-        available,
-    }
-}
-
-#[test]
-fn m1_only_available_modules_count() {
-    let on = available(&[module("budget", true), module("calories", false)]);
-    assert_eq!(on, ["budget"]);
-    use crate::route::Screen;
-    assert!(Screen::Budget.shown_with(&on));
-    assert!(!Screen::Budget.shown_with(&[]));
-    assert!(Screen::Tasks.shown_with(&[]));
-}
-
 fn subscription_of(every: Every, remind_days: Option<u8>) -> Subscription {
     let item: Item = serde_json::from_value(serde_json::json!({
         "id": Uuid::from_u128(9), "kind": SUBSCRIPTION_KIND, "title": "Müzik",

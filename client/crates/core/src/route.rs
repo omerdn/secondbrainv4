@@ -36,6 +36,11 @@ pub enum Screen {
     Notebooks,
     /// The budget module (`M2`): shown only while the module is on for the user.
     Budget,
+    /// The lifestyle modules (`M3`), likewise.
+    Calories,
+    Series,
+    Books,
+    Belongings,
     Teams,
     Friends,
     Templates,
@@ -49,7 +54,7 @@ pub enum Screen {
 
 impl Screen {
     /// In the order the sidebar shows them.
-    pub const ALL: [Self; 17] = [
+    pub const ALL: [Self; 21] = [
         Self::Today,
         Self::Tasks,
         Self::Routines,
@@ -58,6 +63,10 @@ impl Screen {
         Self::Session,
         Self::Notebooks,
         Self::Budget,
+        Self::Calories,
+        Self::Series,
+        Self::Books,
+        Self::Belongings,
         Self::Teams,
         Self::Friends,
         Self::Templates,
@@ -80,6 +89,10 @@ impl Screen {
             Self::Session => "session",
             Self::Notebooks => "notebooks",
             Self::Budget => "budget",
+            Self::Calories => "calories",
+            Self::Series => "series",
+            Self::Books => "books",
+            Self::Belongings => "belongings",
             Self::Teams => "teams",
             Self::Friends => "friends",
             Self::Templates => "templates",
@@ -101,7 +114,14 @@ impl Screen {
     pub fn group(self) -> Group {
         match self {
             Self::Today | Self::Tasks | Self::Routines | Self::Goals => Group::Focus,
-            Self::Trackers | Self::Session | Self::Notebooks | Self::Budget => Group::Track,
+            Self::Trackers
+            | Self::Session
+            | Self::Notebooks
+            | Self::Budget
+            | Self::Calories
+            | Self::Series
+            | Self::Books
+            | Self::Belongings => Group::Track,
             Self::Teams | Self::Friends | Self::Templates | Self::Tags | Self::Views => {
                 Group::Organize
             }
@@ -115,6 +135,10 @@ impl Screen {
     pub fn module(self) -> Option<&'static str> {
         match self {
             Self::Budget => Some("budget"),
+            Self::Calories => Some("calories"),
+            Self::Series => Some("series"),
+            Self::Books => Some("books"),
+            Self::Belongings => Some("belongings"),
             _ => None,
         }
     }

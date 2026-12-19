@@ -7,7 +7,6 @@ use chrono::NaiveDate;
 use rust_decimal::Decimal;
 
 use crate::contracts::finance::{BudgetOverview, Every, Subscription};
-use crate::contracts::items::ModuleState;
 use crate::i18n::{Key, Language};
 use crate::key;
 use crate::state::{Query, Topic};
@@ -23,20 +22,6 @@ pub const SUBSCRIPTION_KIND: &str = "module:budget-subscription";
 pub const MOST_REMIND_DAYS: u8 = 30;
 /// The longest name the server takes.
 pub const LONGEST_NAME: usize = 500;
-
-/// The modules and whether the user may use them (`M1`).
-pub fn modules() -> Query<Vec<ModuleState>> {
-    Query::new("/modules").about(Topic::Modules)
-}
-
-/// The keys of the modules the user may use now.
-pub fn available(modules: &[ModuleState]) -> Vec<String> {
-    modules
-        .iter()
-        .filter(|module| module.available)
-        .map(|module| module.key.clone())
-        .collect()
-}
 
 /// This month's categories and totals. A 404 means the module is off.
 pub fn overview() -> Query<BudgetOverview> {

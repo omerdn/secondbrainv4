@@ -24,6 +24,7 @@ use client_core::contracts::items::ModuleState;
 use client_core::contracts::tracking::{CreateEntryRequest, EntryView};
 use client_core::i18n::{Language, Locale, Localization};
 use client_core::key;
+use client_core::modules;
 use client_core::state::{Data, Mutation, Query, Status, Store, Topic};
 use client_ui::budget::{BudgetChoice, BudgetLine, BudgetPage, Day, SubscriptionLine, TabItem};
 use rust_decimal::Decimal;
@@ -161,7 +162,7 @@ where
             signed_in: true,
             ..State::default()
         };
-        let watched = self.watch(budget::modules(), |state, _, data| {
+        let watched = self.watch(modules::modules(), |state, _, data| {
             if data.is_some() {
                 state.modules = data;
             }
@@ -181,7 +182,7 @@ where
     fn on(&self) -> Option<bool> {
         let state = self.inner.state.borrow();
         let modules = state.modules.as_ref()?;
-        Some(budget::available(modules).iter().any(|key| key == MODULE))
+        Some(modules::available(modules).iter().any(|key| key == MODULE))
     }
 
     /// Reads the budget while the screen is wanted and the module is on; lets it go once it is off.
@@ -244,7 +245,7 @@ where
                 if let Some(modules) =
                     now.filter(|now| !before.as_ref().is_some_and(|was| Arc::ptr_eq(was, now)))
                 {
-                    (panel.inner.around.modules_changed)(budget::available(&modules));
+                    (panel.inner.around.modules_changed)(modules::available(&modules));
                     panel.read();
                 }
                 panel.show();

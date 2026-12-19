@@ -7,6 +7,7 @@
 use crate::contracts::search::SearchHit;
 use crate::i18n::{Key, Language, contains};
 use crate::key;
+use crate::lifestyle;
 use crate::route::Screen;
 use crate::shortcuts::Shortcut;
 use crate::state::{Query, Topic};
@@ -177,6 +178,13 @@ pub fn screen_of(kind: &str) -> Option<Screen> {
         // A budget category is a tracker: its history is the tracker's (ADR-0025).
         crate::budget::CATEGORY_KIND => Some(Screen::Trackers),
         crate::budget::SUBSCRIPTION_KIND => Some(Screen::Budget),
+        // Series, books and calorie limits are trackers too; a belonging has its own screen (`M3`).
+        lifestyle::CALORIES_KIND
+        | lifestyle::SERIES_KIND
+        | lifestyle::FILM_KIND
+        | lifestyle::BOOK_KIND
+        | lifestyle::COURSE_KIND => Some(Screen::Trackers),
+        lifestyle::BELONGING_KIND => Some(Screen::Belongings),
         _ => None,
     }
 }
@@ -303,6 +311,10 @@ mod tests {
             screen_of("module:budget-subscription"),
             Some(Screen::Budget)
         );
-        assert_eq!(screen_of("module:calories"), None);
+        assert_eq!(screen_of("module:series-film"), Some(Screen::Trackers));
+        assert_eq!(screen_of("module:books-course"), Some(Screen::Trackers));
+        assert_eq!(screen_of("module:calories"), Some(Screen::Trackers));
+        assert_eq!(screen_of("module:belongings"), Some(Screen::Belongings));
+        assert_eq!(screen_of("module:garden"), None);
     }
 }

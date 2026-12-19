@@ -42,6 +42,7 @@ pub(crate) struct Trial {
     _notifications: feature_notifications::NotificationsPanel<AppWindow>,
     _teams: feature_teams::TeamsPanel<AppWindow>,
     _budget: feature_budget::BudgetPanel<AppWindow>,
+    _lifestyle: feature_lifestyle::LifestylePanel<AppWindow>,
     _search: feature_search::SearchPanel<AppWindow>,
     _tasks: client_app::tasks::Tasks,
     _routines: client_app::routines::Routines,
@@ -209,6 +210,7 @@ pub(crate) fn start_with(platform: Platform, prepare: impl FnOnce(&Backend)) -> 
     let notifications = client_app::notifications::start(&window, &navigator, &signing);
     let teams = client_app::teams::start(&window, &navigator, &signing);
     let budget = client_app::budget::start(&window, &navigator, &signing);
+    let lifestyle = client_app::lifestyle::start(&window, &navigator, &signing);
     let search = client_app::search::start(
         &window,
         &navigator,
@@ -303,6 +305,7 @@ pub(crate) fn start_with(platform: Platform, prepare: impl FnOnce(&Backend)) -> 
         _notifications: notifications,
         _teams: teams,
         _budget: budget,
+        _lifestyle: lifestyle,
         _search: search,
         _tasks: tasks,
         _routines: routines,

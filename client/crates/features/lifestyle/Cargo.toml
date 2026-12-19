@@ -1,0 +1,20 @@
+[package]
+name = "feature-lifestyle"
+description = "The lifestyle modules: series and films, books and courses, a daily calorie limit and belongings."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+chrono.workspace = true
+client-core.workspace = true
+client-ui.workspace = true
+rust_decimal.workspace = true
+slint.workspace = true
+tracing.workspace = true
+uuid.workspace = true

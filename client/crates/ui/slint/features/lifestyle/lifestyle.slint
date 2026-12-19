@@ -1,0 +1,896 @@
+// The lifestyle modules (T8.7.6, PRD `M3`, `AK5`): series and films, books and courses, a daily
+// calorie limit and belongings by place. Series and books share one screen, told apart by their
+// words; progress shared with friends shows side by side. What is said and checked comes from
+// `feature-lifestyle`.
+
+import { Button, ButtonKind, ButtonSize } from "../../components/button.slint";
+import { Card } from "../../components/card.slint";
+import { ProgressBar } from "../../components/charts.slint";
+import { EmptyState } from "../../components/messages.slint";
+import { TagButton } from "../../components/tag.slint";
+import { TextField } from "../../components/text-field.slint";
+import { AppText, TextStep, TextTone } from "../../components/text.slint";
+import { TabItem, Tabs } from "../../components/toggles.slint";
+import { IconShape, Icons } from "../../icons.slint";
+import { Texts } from "../../texts.slint";
+import { Theme } from "theme.slint";
+
+// Someone sharing an item and how far they are (`AK5`).
+export struct AlongLine {
+    name: string,
+    // "4/8. bölüm" or "İzledi".
+    at: string,
+    share: float,
+}
+
+// A series, film, book or course with the user's progress.
+export struct ProgressLine {
+    id: string,
+    name: string,
+    kind: string,
+    single: bool,
+    // Finished, or watched for a film: nothing more to record.
+    done: bool,
+    // "4/8. bölümdesin".
+    status: string,
+    share: float,
+    next: int,
+    // "5. bölümü izledim" and its label with the name.
+    next-text: string,
+    next-label: string,
+    part-label: string,
+    save-label: string,
+    mark-label: string,
+    details-label: string,
+    // What was typed is no part: "1 ile 8 arasında bir bölüm yaz."
+    wrong: string,
+    busy: bool,
+    failed: bool,
+    // Grows when a part was recorded: the field empties.
+    cleared: int,
+    people: [AlongLine],
+}
+
+// What a progress module is called and says; each screen gives its own.
+export struct ProgressWords {
+    title: string,
+    new: string,
+    name: string,
+    add: string,
+    empty: string,
+    empty-hint: string,
+    load-failed: string,
+    failed: string,
+    details: string,
+    save: string,
+    mark-single: string,
+    together: string,
+}
+
+export struct MealLine {
+    name: string,
+    kcal: string,
+}
+
+// A daily calorie limit with today.
+export struct CalorieLine {
+    id: string,
+    name: string,
+    // "Bugün 1200 / 2000 kcal".
+    today: string,
+    share: float,
+    over: bool,
+    // "Kalan: 800 kcal" or "Sınırı 50 kcal aştın".
+    note: string,
+    meals: [MealLine],
+    wrong: bool,
+    busy: bool,
+    failed: bool,
+    cleared: int,
+}
+
+export struct ThingLine {
+    id: string,
+    name: string,
+    moving: bool,
+    error: string,
+    busy: bool,
+    failed: bool,
+    // The places it can be moved to with one press.
+    places: [string],
+}
+
+export struct PlaceGroup {
+    place: string,
+    things: [ThingLine],
+}
+
+export global LifestylePage {
+    // Series or books, whichever is shown.
+    in property <bool> progress-off;
+    in property <bool> progress-loading;
+    in property <bool> progress-failed;
+    in property <[ProgressLine]> progress-items;
+    in property <[TabItem]> progress-kinds;
+    in-out property <int> progress-kind;
+    // Which kind has one part (a film); -1 for none.
+    in property <int> progress-single-kind: -1;
+    in property <[string]> progress-total-labels;
+    in property <string> progress-name-error;
+    in property <string> progress-total-error;
+    in property <bool> progress-creating;
+    in property <bool> progress-create-failed;
+    in property <int> progress-created;
+
+    in property <bool> calories-off;
+    in property <bool> calories-loading;
+    in property <bool> calories-failed;
+    in property <[CalorieLine]> calories;
+    in property <string> calorie-name-error;
+    in property <string> calorie-limit-error;
+    in property <bool> calorie-creating;
+    in property <bool> calorie-create-failed;
+
+    in property <bool> belongings-off;
+    in property <bool> belongings-loading;
+    in property <bool> belongings-failed;
+    in property <bool> has-things;
+    in property <[PlaceGroup]> places;
+    in property <[string]> known-places;
+    in property <string> thing-name-error;
+    in property <string> thing-place-error;
+    in property <bool> thing-creating;
+    in property <bool> thing-create-failed;
+    in property <int> thing-created;
+
+    callback retry();
+    callback open-settings();
+    callback details(id: string);
+
+    callback record(id: string, part: string);
+    callback mark(id: string, part: int);
+    callback create-progress(name: string, total: string);
+
+    callback add-meal(id: string, meal: string, kcal: string);
+    callback create-limit(name: string, limit: string);
+
+    callback find(query: string);
+    callback toggle-move(id: string);
+    callback move(id: string, place: string);
+    callback create-thing(name: string, place: string);
+}
+
+component Danger inherits AppText {
+    tone: TextTone.danger;
+    wrap: word-wrap;
+}
+
+component Muted inherits AppText {
+    tone: TextTone.muted;
+    wrap: word-wrap;
+}
+
+component Line inherits Rectangle {
+    height: 1px;
+    background: Theme.border;
+}
+
+component Section inherits Card {
+    in property <string> title;
+
+    VerticalLayout {
+        spacing: Theme.space-3;
+
+        AppText {
+            text: root.title;
+            step: TextStep.small;
+        }
+
+        @children
+    }
+}
+
+// Places to pick with one press, a few to a row.
+component PlaceChips inherits VerticalLayout {
+    in property <[string]> places;
+    property <int> per-row: 3;
+    callback picked(place: string);
+
+    spacing: Theme.space-1;
+
+    for line-no in (root.places.length + root.per-row - 1) / root.per-row: HorizontalLayout {
+        alignment: start;
+
+        for place[index] in root.places: HorizontalLayout {
+            property <bool> here: index >= line-no * root.per-row && index < (line-no + 1) * root.per-row;
+
+            padding-right: self.here && index + 1 < (line-no + 1) * root.per-row ? Theme.space-2 : 0px;
+
+            if self.here: TagButton {
+                text: place;
+                label: Texts.fill("belongings.usePlace", [{ name: "place", value: place }]);
+                clicked => {
+                    root.picked(place);
+                }
+            }
+        }
+    }
+}
+
+// The screen's frame: title, the module turned off, loading and failing.
+component ModuleFrame inherits Rectangle {
+    in property <bool> titled: true;
+    in property <string> title;
+    in property <IconShape> icon;
+    in property <bool> off;
+    in property <bool> loading;
+    in property <bool> failed;
+    in property <string> load-failed;
+
+    Flickable {
+        content-height: page.preferred-height;
+
+        page := VerticalLayout {
+            alignment: start;
+            spacing: Theme.space-4;
+
+            if root.titled: AppText {
+                text: root.title;
+                step: TextStep.page;
+            }
+
+            // Off for the user: nothing of it is read (`M1`).
+            if root.off: EmptyState {
+                framed: true;
+                icon: root.icon;
+                title: Texts.t("modules.off");
+                description: Texts.t("modules.offHint");
+                action: Texts.t("modules.openSettings");
+                action-clicked => {
+                    LifestylePage.open-settings();
+                }
+            }
+
+            if !root.off && root.loading: Muted {
+                text: Texts.t("common.loading");
+            }
+
+            if !root.off && root.failed: EmptyState {
+                framed: true;
+                icon: root.icon;
+                title: root.load-failed;
+                action: Texts.t("detail.retry");
+                action-kind: ButtonKind.secondary;
+                action-clicked => {
+                    LifestylePage.retry();
+                }
+            }
+
+            // Always there, as `@children` cannot be in a condition; empty while nothing is shown.
+            VerticalLayout {
+                property <bool> shown: !root.off && !root.loading && !root.failed;
+
+                visible: self.shown;
+                height: self.shown ? self.preferred-height : 0px;
+                spacing: Theme.space-4;
+
+                @children
+            }
+        }
+    }
+}
+
+component ProgressCard inherits Card {
+    in property <ProgressLine> line;
+    in property <ProgressWords> words;
+
+    VerticalLayout {
+        spacing: Theme.space-2;
+
+        HorizontalLayout {
+            spacing: Theme.space-2;
+
+            VerticalLayout {
+                horizontal-stretch: 1;
+
+                AppText {
+                    text: root.line.name;
+                    wrap: word-wrap;
+                }
+
+                Muted {
+                    text: root.line.kind;
+                    step: TextStep.small;
+                }
+            }
+
+            Button {
+                text: root.words.details;
+                label: root.line.details-label;
+                kind: ButtonKind.quiet;
+                size: ButtonSize.small;
+                clicked => {
+                    LifestylePage.details(root.line.id);
+                }
+            }
+        }
+
+        AppText {
+            text: root.line.status;
+            tone: root.line.single && !root.line.done ? TextTone.muted : TextTone.normal;
+            wrap: word-wrap;
+        }
+
+        if !root.line.single: ProgressBar {
+            value: root.line.share;
+            label: root.line.name;
+            value-text: root.line.status;
+        }
+
+        if root.line.single && !root.line.done: HorizontalLayout {
+            alignment: start;
+
+            Button {
+                text: root.words.mark-single;
+                label: root.line.mark-label;
+                loading: root.line.busy;
+                clicked => {
+                    LifestylePage.mark(root.line.id, 1);
+                }
+            }
+        }
+
+        if !root.line.single && !root.line.done: VerticalLayout {
+            spacing: Theme.space-2;
+
+            HorizontalLayout {
+                alignment: start;
+
+                Button {
+                    text: root.line.next-text;
+                    label: root.line.next-label;
+                    loading: root.line.busy;
+                    clicked => {
+                        LifestylePage.mark(root.line.id, root.line.next);
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                spacing: Theme.space-2;
+
+                part := TextField {
+                    property <int> cleared: root.line.cleared;
+
+                    horizontal-stretch: 1;
+                    label: root.line.part-label;
+                    input-type: number;
+                    error: root.line.wrong;
+                    changed cleared => {
+                        self.text = "";
+                    }
+                    accepted => {
+                        LifestylePage.record(root.line.id, self.text);
+                    }
+                }
+
+                VerticalLayout {
+                    alignment: end;
+
+                    Button {
+                        text: root.words.save;
+                        label: root.line.save-label;
+                        kind: ButtonKind.secondary;
+                        clicked => {
+                            LifestylePage.record(root.line.id, part.text);
+                        }
+                    }
+                }
+            }
+        }
+
+        if root.line.failed: Danger {
+            text: root.words.failed;
+        }
+
+        // Everyone's progress side by side (`AK5`).
+        if root.line.people.length > 0: VerticalLayout {
+            spacing: Theme.space-2;
+            padding-top: Theme.space-1;
+
+            Line { }
+
+            Muted {
+                text: root.words.together;
+                step: TextStep.small;
+            }
+
+            for person in root.line.people: VerticalLayout {
+                spacing: Theme.space-1;
+
+                HorizontalLayout {
+                    spacing: Theme.space-2;
+
+                    AppText {
+                        text: person.name;
+                        horizontal-stretch: 1;
+                    }
+
+                    AppText {
+                        text: person.at;
+                        tone: TextTone.muted;
+                    }
+                }
+
+                if !root.line.single: ProgressBar {
+                    value: person.share;
+                    label: person.name;
+                    value-text: person.at;
+                }
+            }
+        }
+    }
+}
+
+component NewProgress inherits Section {
+    in property <ProgressWords> words;
+    property <bool> single: LifestylePage.progress-kind == LifestylePage.progress-single-kind;
+
+    title: root.words.new;
+
+    HorizontalLayout {
+        alignment: start;
+
+        Tabs {
+            label: root.words.new;
+            items: LifestylePage.progress-kinds;
+            current: LifestylePage.progress-kind;
+            selected(index) => {
+                LifestylePage.progress-kind = index;
+            }
+        }
+    }
+
+    name := TextField {
+        property <int> created: LifestylePage.progress-created;
+
+        label: root.words.name;
+        error: LifestylePage.progress-name-error;
+        changed created => {
+            self.text = "";
+        }
+    }
+
+    total := TextField {
+        property <int> created: LifestylePage.progress-created;
+
+        visible: !root.single;
+        height: root.single ? 0px : self.preferred-height;
+        label: LifestylePage.progress-total-labels[LifestylePage.progress-kind];
+        input-type: number;
+        error: LifestylePage.progress-total-error;
+        changed created => {
+            self.text = "";
+        }
+        accepted => {
+            LifestylePage.create-progress(name.text, self.text);
+        }
+    }
+
+    if LifestylePage.progress-create-failed: Danger {
+        text: root.words.failed;
+    }
+
+    HorizontalLayout {
+        alignment: start;
+
+        Button {
+            text: root.words.add;
+            loading: LifestylePage.progress-creating;
+            clicked => {
+                LifestylePage.create-progress(name.text, total.text);
+            }
+        }
+    }
+}
+
+component ProgressScreen inherits ModuleFrame {
+    in property <ProgressWords> words;
+
+    title: root.words.title;
+    off: LifestylePage.progress-off;
+    loading: LifestylePage.progress-loading;
+    failed: LifestylePage.progress-failed;
+    load-failed: root.words.load-failed;
+
+    if LifestylePage.progress-items.length == 0: EmptyState {
+        framed: true;
+        icon: root.icon;
+        title: root.words.empty;
+        description: root.words.empty-hint;
+    }
+
+    for line in LifestylePage.progress-items: ProgressCard {
+        line: line;
+        words: root.words;
+    }
+
+    NewProgress {
+        words: root.words;
+    }
+}
+
+export component SeriesScreen inherits ProgressScreen {
+    icon: Icons.watch;
+    words: {
+        title: Texts.t("series.title"),
+        new: Texts.t("series.new"),
+        name: Texts.t("series.name"),
+        add: Texts.t("series.add"),
+        empty: Texts.t("series.empty"),
+        empty-hint: Texts.t("series.emptyHint"),
+        load-failed: Texts.t("series.loadFailed"),
+        failed: Texts.t("series.failed"),
+        details: Texts.t("series.details"),
+        save: Texts.t("series.save"),
+        mark-single: Texts.t("series.markSingle"),
+        together: Texts.t("series.together"),
+    };
+}
+
+export component BooksScreen inherits ProgressScreen {
+    icon: Icons.book;
+    words: {
+        title: Texts.t("books.title"),
+        new: Texts.t("books.new"),
+        name: Texts.t("books.name"),
+        add: Texts.t("books.add"),
+        empty: Texts.t("books.empty"),
+        empty-hint: Texts.t("books.emptyHint"),
+        load-failed: Texts.t("books.loadFailed"),
+        failed: Texts.t("books.failed"),
+        details: Texts.t("books.details"),
+        save: Texts.t("books.save"),
+        mark-single: Texts.t("books.markSingle"),
+        together: Texts.t("books.together"),
+    };
+}
+
+component LimitCard inherits Card {
+    in property <CalorieLine> line;
+
+    VerticalLayout {
+        spacing: Theme.space-2;
+
+        HorizontalLayout {
+            spacing: Theme.space-2;
+
+            AppText {
+                text: root.line.name;
+                horizontal-stretch: 1;
+                wrap: word-wrap;
+                vertical-alignment: center;
+            }
+
+            Button {
+                text: Texts.t("calories.history");
+                label: Texts.fill("calories.historyOf", [{ name: "name", value: root.line.name }]);
+                kind: ButtonKind.quiet;
+                size: ButtonSize.small;
+                clicked => {
+                    LifestylePage.details(root.line.id);
+                }
+            }
+        }
+
+        AppText {
+            text: root.line.today;
+            step: TextStep.section;
+        }
+
+        ProgressBar {
+            value: root.line.share;
+            label: root.line.name;
+            value-text: root.line.today;
+            tint: root.line.over ? Theme.danger : Theme.primary;
+        }
+
+        AppText {
+            text: root.line.note;
+            tone: root.line.over ? TextTone.danger : TextTone.muted;
+            wrap: word-wrap;
+        }
+
+        meal := TextField {
+            property <int> cleared: root.line.cleared;
+
+            label: Texts.fill("calories.mealFor", [{ name: "name", value: root.line.name }]);
+            changed cleared => {
+                self.text = "";
+            }
+        }
+
+        HorizontalLayout {
+            spacing: Theme.space-2;
+
+            kcal := TextField {
+                property <int> cleared: root.line.cleared;
+
+                horizontal-stretch: 1;
+                label: Texts.fill("calories.kcalFor", [{ name: "name", value: root.line.name }]);
+                input-type: number;
+                changed cleared => {
+                    self.text = "";
+                }
+                accepted => {
+                    LifestylePage.add-meal(root.line.id, meal.text, self.text);
+                }
+            }
+
+            VerticalLayout {
+                alignment: end;
+
+                Button {
+                    text: Texts.t("calories.add");
+                    label: Texts.fill("calories.addTo", [{ name: "name", value: root.line.name }]);
+                    loading: root.line.busy;
+                    clicked => {
+                        LifestylePage.add-meal(root.line.id, meal.text, kcal.text);
+                    }
+                }
+            }
+        }
+
+        if root.line.wrong: Danger {
+            text: Texts.t("calories.errors.meal");
+        }
+
+        if root.line.failed: Danger {
+            text: Texts.t("calories.failed");
+        }
+
+        if root.line.meals.length > 0: VerticalLayout {
+            spacing: Theme.space-1;
+            padding-top: Theme.space-1;
+
+            Line { }
+
+            Muted {
+                text: Texts.t("calories.todaysMeals");
+                step: TextStep.small;
+            }
+
+            for eaten in root.line.meals: HorizontalLayout {
+                spacing: Theme.space-2;
+
+                AppText {
+                    text: eaten.name;
+                    horizontal-stretch: 1;
+                    wrap: word-wrap;
+                }
+
+                AppText {
+                    text: eaten.kcal;
+                    tone: TextTone.muted;
+                }
+            }
+        }
+    }
+}
+
+component NewLimit inherits Section {
+    title: Texts.t("calories.new");
+
+    name := TextField {
+        label: Texts.t("calories.name");
+        text: Texts.t("calories.defaultName");
+        error: LifestylePage.calorie-name-error;
+    }
+
+    limit := TextField {
+        label: Texts.t("calories.dailyLimit");
+        input-type: number;
+        error: LifestylePage.calorie-limit-error;
+        accepted => {
+            LifestylePage.create-limit(name.text, self.text);
+        }
+    }
+
+    if LifestylePage.calorie-create-failed: Danger {
+        text: Texts.t("calories.failed");
+    }
+
+    HorizontalLayout {
+        alignment: start;
+
+        Button {
+            text: Texts.t("calories.create");
+            loading: LifestylePage.calorie-creating;
+            clicked => {
+                LifestylePage.create-limit(name.text, limit.text);
+            }
+        }
+    }
+}
+
+export component CaloriesScreen inherits ModuleFrame {
+    title: Texts.t("calories.title");
+    icon: Icons.nutrition;
+    off: LifestylePage.calories-off;
+    loading: LifestylePage.calories-loading;
+    failed: LifestylePage.calories-failed;
+    load-failed: Texts.t("calories.loadFailed");
+
+    if LifestylePage.calories.length == 0: EmptyState {
+        framed: true;
+        icon: Icons.nutrition;
+        title: Texts.t("calories.empty");
+        description: Texts.t("calories.emptyHint");
+    }
+
+    for line in LifestylePage.calories: LimitCard {
+        line: line;
+    }
+
+    // One limit is enough: the form is there only before it.
+    if LifestylePage.calories.length == 0: NewLimit { }
+}
+
+component Thing inherits VerticalLayout {
+    in property <ThingLine> line;
+
+    spacing: Theme.space-2;
+
+    HorizontalLayout {
+        spacing: Theme.space-2;
+
+        AppText {
+            text: root.line.name;
+            horizontal-stretch: 1;
+            wrap: word-wrap;
+            vertical-alignment: center;
+        }
+
+        Button {
+            text: root.line.moving ? Texts.t("belongings.cancel") : Texts.t("belongings.move");
+            label: root.line.moving ? Texts.fill("belongings.cancelMove", [{ name: "name", value: root.line.name }]) : Texts.fill("belongings.moveThing", [{ name: "name", value: root.line.name }]);
+            kind: ButtonKind.quiet;
+            size: ButtonSize.small;
+            clicked => {
+                LifestylePage.toggle-move(root.line.id);
+            }
+        }
+    }
+
+    if root.line.moving: VerticalLayout {
+        spacing: Theme.space-2;
+
+        HorizontalLayout {
+            spacing: Theme.space-2;
+
+            place := TextField {
+                horizontal-stretch: 1;
+                label: Texts.fill("belongings.newPlaceFor", [{ name: "name", value: root.line.name }]);
+                error: root.line.error;
+                accepted => {
+                    LifestylePage.move(root.line.id, self.text);
+                }
+            }
+
+            VerticalLayout {
+                alignment: end;
+
+                Button {
+                    text: Texts.t("belongings.save");
+                    label: Texts.fill("belongings.saveMove", [{ name: "name", value: root.line.name }]);
+                    loading: root.line.busy;
+                    clicked => {
+                        LifestylePage.move(root.line.id, place.text);
+                    }
+                }
+            }
+        }
+
+        PlaceChips {
+            places: root.line.places;
+            picked(place) => {
+                LifestylePage.move(root.line.id, place);
+            }
+        }
+
+        if root.line.failed: Danger {
+            text: Texts.t("belongings.failed");
+        }
+    }
+}
+
+component NewThing inherits Section {
+    title: Texts.t("belongings.new");
+
+    name := TextField {
+        property <int> created: LifestylePage.thing-created;
+
+        label: Texts.t("belongings.name");
+        error: LifestylePage.thing-name-error;
+        changed created => {
+            self.text = "";
+        }
+    }
+
+    place := TextField {
+        label: Texts.t("belongings.place");
+        error: LifestylePage.thing-place-error;
+        accepted => {
+            LifestylePage.create-thing(name.text, self.text);
+        }
+    }
+
+    PlaceChips {
+        places: LifestylePage.known-places;
+        picked(chosen) => {
+            place.text = chosen;
+        }
+    }
+
+    if LifestylePage.thing-create-failed: Danger {
+        text: Texts.t("belongings.failed");
+    }
+
+    HorizontalLayout {
+        alignment: start;
+
+        Button {
+            text: Texts.t("belongings.add");
+            loading: LifestylePage.thing-creating;
+            clicked => {
+                LifestylePage.create-thing(name.text, place.text);
+            }
+        }
+    }
+}
+
+export component BelongingsScreen inherits ModuleFrame {
+    title: Texts.t("belongings.title");
+    icon: Icons.inbox;
+    off: LifestylePage.belongings-off;
+    loading: LifestylePage.belongings-loading;
+    failed: LifestylePage.belongings-failed;
+    load-failed: Texts.t("belongings.loadFailed");
+
+    if !LifestylePage.has-things: EmptyState {
+        framed: true;
+        icon: Icons.inbox;
+        title: Texts.t("belongings.empty");
+        description: Texts.t("belongings.emptyHint");
+    }
+
+    if LifestylePage.has-things: TextField {
+        label: Texts.t("belongings.find");
+        placeholder: Texts.t("belongings.findHint");
+        icon: Icons.search;
+        edited(text) => {
+            LifestylePage.find(text);
+        }
+    }
+
+    if LifestylePage.has-things && LifestylePage.places.length == 0: Muted {
+        text: Texts.t("belongings.noMatch");
+    }
+
+    for group in LifestylePage.places: Card {
+        VerticalLayout {
+            spacing: Theme.space-2;
+
+            Muted {
+                text: group.place == "" ? Texts.t("belongings.noPlace") : group.place;
+                step: TextStep.small;
+            }
+
+            for line in group.things: Thing {
+                line: line;
+            }
+        }
+    }
+
+    NewThing { }
+}
