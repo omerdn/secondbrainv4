@@ -1,0 +1,69 @@
+// The page with its toolbar (`Y4`, T8.6.8). With a mouse the toolbar sits above the page; on a
+// phone it sits on the keyboard while the page has it, with a button that hides the keyboard,
+// and the page ends where the keyboard begins.
+
+import { IconButton, IconButtonSize } from "../components/button.slint";
+import { Screen } from "../components/screen.slint";
+import { Icons } from "../icons.slint";
+import { Texts } from "../texts.slint";
+import { Theme } from "theme.slint";
+import { PageEditor, PageText } from "page.slint";
+import { EditorToolbar } from "toolbar.slint";
+
+export component PageBody inherits Rectangle {
+    // Sees through this component to the page.
+    public function grab() {
+        text.grab();
+    }
+
+    VerticalLayout {
+        if !PageEditor.touch: EditorToolbar {
+            done => {
+                text.grab();
+            }
+        }
+
+        text := PageText { }
+
+        if PageEditor.touch && text.focused && PageEditor.editable: Rectangle {
+            height: bar.preferred-height;
+            background: Theme.bg;
+
+            bar := HorizontalLayout {
+                EditorToolbar {
+                    horizontal-stretch: 1;
+                    done => {
+                        text.grab();
+                    }
+                }
+
+                VerticalLayout {
+                    alignment: start;
+                    padding-top: Theme.space-1;
+                    padding-right: Theme.space-2;
+
+                    IconButton {
+                        size: IconButtonSize.small;
+                        icon: Icons.collapse;
+                        label: Texts.t("editor.edit.hideKeyboard");
+                        clicked => {
+                            text.release();
+                        }
+                    }
+                }
+            }
+
+            // Over the toolbar's own background.
+            Rectangle {
+                y: 0;
+                height: 1px;
+                background: Theme.border;
+            }
+        }
+
+        // What the keyboard covers, or the home indicator while it is down.
+        Rectangle {
+            height: PageEditor.touch ? max(Screen.keyboard, Screen.inset-bottom) : 0;
+        }
+    }
+}

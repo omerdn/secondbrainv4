@@ -1,6 +1,6 @@
 //! The system clipboard with plain text and HTML (`Y4`, T8.6.6). On macOS and Windows it is the
-//! one Slint uses there (`arboard`); on Android and iOS the editor's clipboard comes with the
-//! mobile editor (T8.6.8), and until then nothing is read or written here.
+//! one Slint uses there (`arboard`). On Android and iOS the editor goes through Slint's own
+//! clipboard with plain text (T8.6.8), so nothing is read or written here.
 
 /// What the clipboard holds.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

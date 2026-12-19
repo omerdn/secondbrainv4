@@ -8,6 +8,7 @@ pub mod collab;
 pub mod commands;
 pub mod document;
 pub mod editor;
+pub mod field;
 pub mod format;
 pub mod keymap;
 pub mod layout;

@@ -1011,6 +1011,16 @@
           "hint": "A task, routine, goal or tracker"
         }
       }
+    },
+    "edit": {
+      "cut": "Cut",
+      "copy": "Copy",
+      "paste": "Paste",
+      "selectAll": "Select all",
+      "startHandle": "Selection start",
+      "endHandle": "Selection end",
+      "field": "Page text",
+      "hideKeyboard": "Hide keyboard"
     }
   },
   "notebooks": {
