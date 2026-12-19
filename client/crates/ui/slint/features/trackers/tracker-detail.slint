@@ -23,6 +23,16 @@ export struct TrackerEntryRow {
     deletable: bool,
 }
 
+// One person's value in the period, beside the others', on a tracker shared with friends (`AK5`).
+export struct TrackerPersonRow {
+    // "Sen", or the person's name.
+    name: string,
+    // "12,5 sayfa".
+    amount: string,
+    // Against the largest value.
+    share: float,
+}
+
 export global TrackerDetail {
     in property <bool> shown;
     // A new entry may be written.
@@ -39,6 +49,8 @@ export global TrackerDetail {
     in property <float> share;
     in property <bool> over;
     in property <string> note;
+    // Everyone's value, the user first; shown while more than one has an entry (`AK5`).
+    in property <[TrackerPersonRow]> people;
 
     // A new entry (`K1`, `T2`).
     in-out property <string> value;
@@ -204,6 +216,47 @@ export component TrackerPart inherits VerticalLayout {
                 text: TrackerDetail.note;
                 tone: TrackerDetail.over ? TextTone.danger : TextTone.muted;
                 wrap: word-wrap;
+            }
+
+            if TrackerDetail.measured && TrackerDetail.people.length > 1: AppText {
+                text: Texts.t("trackers.sideBySide");
+                step: TextStep.meta;
+                tone: TextTone.muted;
+            }
+
+            if TrackerDetail.measured && TrackerDetail.people.length > 1: VerticalLayout {
+                spacing: Theme.space-2;
+
+                for person in TrackerDetail.people: VerticalLayout {
+                    spacing: Theme.space-1;
+
+                    HorizontalLayout {
+                        spacing: Theme.space-2;
+
+                        AppText {
+                            text: person.name;
+                            overflow: elide;
+                            accessible-role: none;
+                        }
+
+                        Rectangle {
+                            horizontal-stretch: 1;
+                        }
+
+                        AppText {
+                            text: person.amount;
+                            accessible-role: none;
+                        }
+                    }
+
+                    ProgressBar {
+                        value: person.share;
+                        thickness: 6px;
+                        label: Texts.fill("trackers.personValue", [{ name: "name", value: person.name }, { name: "value", value: person.amount }]);
+                        value-text: person.amount;
+                        track: Theme.border;
+                    }
+                }
             }
         }
     }

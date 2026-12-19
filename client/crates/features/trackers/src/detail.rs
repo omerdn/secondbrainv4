@@ -15,7 +15,7 @@ use std::sync::Arc;
 use chrono::Datelike;
 use client_core::api::{ApiError, Change, Failure, Nothing, Submission};
 use client_core::contracts::error::ErrorCode;
-use client_core::contracts::items::Item;
+use client_core::contracts::items::{Item, ItemMembers};
 use client_core::contracts::page::Page;
 use client_core::contracts::tracking::{
     CreateEntryRequest, EntryView, TrackerSummary, TrackerView,
@@ -24,7 +24,7 @@ use client_core::i18n::{Key, Localization};
 use client_core::key;
 use client_core::state::{Mutation, Status, Store, Topic};
 use client_core::tracker;
-use client_ui::trackers::{Bar, TrackerDetail, TrackerEntryRow};
+use client_ui::trackers::{Bar, TrackerDetail, TrackerEntryRow, TrackerPersonRow};
 use slint::{ComponentHandle, Global, JoinHandle, ModelRc, SharedString, VecModel, Weak};
 use uuid::Uuid;
 
@@ -66,6 +66,8 @@ struct State {
     me: Option<Uuid>,
     tracker: Option<Arc<TrackerView>>,
     summary: Option<Arc<TrackerSummary>>,
+    /// The names beside everyone's values (`AK5`).
+    members: Option<Arc<ItemMembers>>,
     unmeasured: bool,
     history: Option<Arc<Page<EntryView>>>,
     history_failed: bool,
@@ -206,11 +208,22 @@ where
             panel.show();
             true
         });
+        let weak = Rc::downgrade(&self.inner);
+        let named = follow(store, &tracker::members(id), move |snapshot| {
+            let Some(inner) = weak.upgrade() else {
+                return false;
+            };
+            if snapshot.data.is_some() {
+                inner.state.borrow_mut().members = snapshot.data;
+            }
+            Self { inner }.show();
+            true
+        });
         self.inner
             .state
             .borrow_mut()
             .following
-            .extend([read, measured].into_iter().flatten());
+            .extend([read, measured, named].into_iter().flatten());
     }
 
     /// Reads the 14 days up to the summary's today, once that is known or when it moves.
@@ -459,6 +472,7 @@ where
             model.set_over(summary.over_limit);
             model.set_note(words::note(tracker, summary, language).into());
         }
+        model.set_people(ModelRc::new(VecModel::from(people(&state, language))));
         let unit = tracker
             .map(|tracker| tracker.unit.as_str())
             .unwrap_or_default();
@@ -552,4 +566,38 @@ fn refusal(error: &ApiError) -> Key {
     } else {
         key!("trackers.deleteFailed")
     }
+}
+
+/// Everyone's value in the period, the user first (`AK5`).
+fn people(state: &State, language: client_core::i18n::Language) -> Vec<TrackerPersonRow> {
+    let (Some(tracker), Some(summary), Some(me)) =
+        (state.tracker.as_deref(), state.summary.as_deref(), state.me)
+    else {
+        return Vec::new();
+    };
+    let members = state
+        .members
+        .as_deref()
+        .map_or(&[][..], |members| members.members.as_slice());
+    tracker::side_by_side(&summary.people, me)
+        .into_iter()
+        .map(|(person, share)| {
+            let name = if person.user_id == me {
+                language.text(key!("trackers.you")).to_owned()
+            } else {
+                members
+                    .iter()
+                    .find(|member| member.user_id == person.user_id)
+                    .map_or_else(
+                        || language.text(key!("trackers.formerMember")).to_owned(),
+                        |member| member.display_name.clone(),
+                    )
+            };
+            TrackerPersonRow {
+                name: name.into(),
+                amount: words::amount(person.value, &tracker.unit, language).into(),
+                share,
+            }
+        })
+        .collect()
 }

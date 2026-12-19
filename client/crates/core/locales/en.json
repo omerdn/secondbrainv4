@@ -807,7 +807,9 @@
     "nudge": "Nudge 👋",
     "nudgeOf": "Nudge {{name}}",
     "nudged": "{{name}} was nudged.",
-    "nudgedToday": "You already nudged them today; try again tomorrow."
+    "nudgedToday": "You already nudged them today; try again tomorrow.",
+    "yourReaction": "Your reaction; press to take it back",
+    "nudgeLimit": "You can nudge a friend once a day."
   },
   "trackers": {
     "page": {
@@ -1310,10 +1312,17 @@
     "unfriend": "Unfriend",
     "failed": "That did not work. Try again.",
     "errors": {
-      "rateLimited": "You sent too many requests in a short time. Try again later.",
+      "rateLimited": "You sent too many requests today (at most 20 a day). Try again tomorrow.",
       "username": "A request cannot go to this username. Check it.",
-      "conflict": "You asked this person recently, or you are friends already."
-    }
+      "conflict": "You asked this person recently, or you are friends already.",
+      "cooling": "You asked this person recently, or your request was declined. After a declined request you can ask the same person again once 30 days have passed.",
+      "oneself": "That is your own username.",
+      "friends": "You are friends already.",
+      "waiting": "Your request to this person is waiting for an answer.",
+      "blocked": "You blocked this person. Unblock them first to send a request."
+    },
+    "rules": "Requests go by username. You can send at most 20 a day; after a request is declined you can ask the same person again in 30 days.",
+    "loadFailed": "Your friends could not be loaded."
   },
   "notifications": {
     "loadFailed": "Could not load notifications",

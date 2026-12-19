@@ -807,7 +807,9 @@
     "nudge": "Dürt 👋",
     "nudgeOf": "{{name}} kişisini dürt",
     "nudged": "{{name}} dürtüldü.",
-    "nudgedToday": "Bugün zaten dürttün; yarın tekrar deneyebilirsin."
+    "nudgedToday": "Bugün zaten dürttün; yarın tekrar deneyebilirsin.",
+    "yourReaction": "Senin tepkin; geri almak için bas",
+    "nudgeLimit": "Bir arkadaşını günde bir kez dürtebilirsin."
   },
   "trackers": {
     "page": {
@@ -1310,10 +1312,17 @@
     "unfriend": "Arkadaşlıktan çıkar",
     "failed": "İşlem yapılamadı. Tekrar dene.",
     "errors": {
-      "rateLimited": "Kısa sürede çok fazla istek gönderdin. Daha sonra tekrar dene.",
+      "rateLimited": "Bugün çok fazla istek gönderdin (günde en çok 20). Yarın tekrar dene.",
       "username": "Bu kullanıcı adına istek gönderilemez. Adı kontrol et.",
-      "conflict": "Bu kişiye yakın zamanda istek gönderdin ya da zaten arkadaşsınız."
-    }
+      "conflict": "Bu kişiye yakın zamanda istek gönderdin ya da zaten arkadaşsınız.",
+      "cooling": "Bu kişiye yakın zamanda istek gönderdin ya da isteğin reddedildi. Reddedilen bir istekten sonra aynı kişiye 30 gün geçince yeniden istek gönderebilirsin.",
+      "oneself": "Bu senin kullanıcı adın.",
+      "friends": "Bu kişiyle zaten arkadaşsınız.",
+      "waiting": "Bu kişiye gönderdiğin istek yanıt bekliyor.",
+      "blocked": "Bu kişiyi engelledin. İstek göndermek için önce engeli kaldır."
+    },
+    "rules": "Kullanıcı adıyla istek gönderilir. Günde en çok 20 istek gönderebilirsin; reddedilen bir isteği aynı kişiye 30 gün sonra yeniden gönderebilirsin.",
+    "loadFailed": "Arkadaşların yüklenemedi."
   },
   "notifications": {
     "loadFailed": "Bildirimler yüklenemedi",

@@ -7,6 +7,7 @@ pub mod calendar;
 pub mod detail;
 #[cfg(debug_assertions)]
 pub mod editor_trial;
+pub mod friends;
 #[cfg(debug_assertions)]
 pub mod gallery;
 pub mod goals;
@@ -116,6 +117,7 @@ fn open(folders: Option<Folders>) -> Result<(), slint::PlatformError> {
     )?;
     let filter = TagFilter::default();
     let tags = tags::start(&window, &signing, preferences.clone(), filter.clone());
+    let _friends = friends::start(&window, &navigator, &signing);
     // One list of toasts for the window: a second would take the first one's place.
     let toasts = client_ui::toasts::Toasts::new(&window);
     let _routines = routines::start(

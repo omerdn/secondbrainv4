@@ -13,6 +13,7 @@ mod calendar;
 mod collab;
 mod detail;
 mod editor;
+mod friends;
 mod gallery;
 mod goal;
 mod log_lines;
