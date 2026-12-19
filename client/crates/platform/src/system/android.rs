@@ -1,13 +1,22 @@
-//! `java/SystemEvents.java`, loaded from memory.
+//! `java/SystemEvents.java` and `java/Share.java`, loaded from memory.
+
+use std::sync::OnceLock;
 
 use jni::errors::Error;
 use jni::objects::{JClass, JClassLoader, JObject, JValue};
-use jni::refs::LoaderContext;
+use jni::refs::{Global, LoaderContext};
 use jni::sys::jboolean;
 use jni::{EnvUnowned, JavaVM, NativeMethod, jni_sig, jni_str};
 
 /// Made by build.rs.
 static CLASSES: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/classes.dex"));
+
+/// `dev.routune.client.Share`, for `crate::share`.
+static SHARE: OnceLock<Global<JClass<'static>>> = OnceLock::new();
+
+pub(crate) fn share_class() -> Option<&'static Global<JClass<'static>>> {
+    SHARE.get()
+}
 
 #[allow(unsafe_code)]
 pub(super) fn start() -> Result<(), Error> {
@@ -34,6 +43,12 @@ pub(super) fn start() -> Result<(), Error> {
             jni_str!("dev.routune.client.SystemEvents"),
             true,
         )?;
+        let share = LoaderContext::Loader(&loader).load_class(
+            env,
+            jni_str!("dev.routune.client.Share"),
+            true,
+        )?;
+        let _ = SHARE.set(env.new_global_ref(&share)?);
         // SAFETY: static methods with exactly these parameters.
         unsafe {
             env.register_native_methods(

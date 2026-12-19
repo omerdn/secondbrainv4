@@ -1847,7 +1847,10 @@
       "week": "Haftam",
       "month": "{{month}} ayım",
       "year": "{{year}} yılım"
-    }
+    },
+    "save": "Görseli kaydet",
+    "saved": "Görsel İndirilenler klasörüne kaydedildi: {{file}}",
+    "unsupported": "Görsel paylaşımı Android 10 ve sonrasında çalışır."
   },
   "glance": {
     "title": "Bugün",

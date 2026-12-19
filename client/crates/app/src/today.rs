@@ -7,10 +7,13 @@ use client_core::clock::Clock;
 use client_core::route::Screen;
 use client_core::search::screen_of;
 use client_core::tags::TagFilter;
+use client_platform::share::{self, ShareError, Shared};
 use client_platform::system::{self, SystemEvent};
 use client_ui::shell::AppWindow;
 use client_ui::toasts::Toasts;
-use feature_today::{Open, Place, Surroundings, TodayPanel};
+use feature_today::{
+    Open, Outcome, Place, Share, Surroundings, TodayPanel, WrappedPanel, WrappedSurroundings,
+};
 use slint::ComponentHandle;
 
 use crate::account::Signing;
@@ -75,6 +78,53 @@ pub fn start(
     let following = panel.clone();
     signing.when_entered(move |user| following.follow(&user.username));
     panel
+}
+
+/// The Wrapped cards under the day (`OZ2`, `OZ5`), read again with every user who signs in.
+pub fn start_wrapped(
+    window: &AppWindow,
+    signing: &Signing,
+    share: Share,
+) -> WrappedPanel<AppWindow> {
+    let panel = WrappedPanel::attach(
+        window,
+        WrappedSurroundings {
+            store: signing.store.clone(),
+            localization: signing.localization.clone(),
+            share,
+            saves: cfg!(any(target_os = "macos", target_os = "windows")),
+        },
+    );
+    let following = panel.clone();
+    signing.when_entered(move |_| following.follow());
+    panel
+}
+
+/// Draws the image away from the window's thread, then saves it on the desktop or opens the
+/// phone's share screen there (`OZ6`: it never leaves the device otherwise).
+pub fn device_share(runtime: tokio::runtime::Handle) -> Share {
+    Rc::new(move |svg, name, answer| {
+        let drawing = runtime.spawn_blocking(move || share::png(&svg));
+        let started = slint::spawn_local(async move {
+            let outcome = match drawing.await.ok().flatten() {
+                None => Outcome::Failed,
+                Some(png) => match share::share_png(&png, &name) {
+                    Ok(Shared::Saved(path)) => Outcome::Saved(
+                        path.file_name()
+                            .map(|file| file.to_string_lossy().into_owned())
+                            .unwrap_or_default(),
+                    ),
+                    Ok(Shared::Opened) => Outcome::Opened,
+                    Err(ShareError::Unsupported) => Outcome::Unsupported,
+                    Err(ShareError::Failed) => Outcome::Failed,
+                },
+            };
+            answer(outcome);
+        });
+        if let Err(error) = started {
+            tracing::error!(%error, "the image cannot be made");
+        }
+    })
 }
 
 /// Timers stand still while the device sleeps, so the date is looked at again when it wakes up.

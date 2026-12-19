@@ -18,6 +18,7 @@ final class SystemEvents extends ConnectivityManager.NetworkCallback
     private static native void resumed();
 
     static void start(Application application) {
+        Share.context = application;
         SystemEvents events = new SystemEvents();
         application.registerActivityLifecycleCallbacks(events);
         ConnectivityManager manager =

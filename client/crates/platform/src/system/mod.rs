@@ -23,6 +23,8 @@ mod windows;
 
 #[cfg(target_os = "android")]
 use android as source;
+#[cfg(target_os = "android")]
+pub(crate) use android::share_class as android_class;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 use apple as source;
 #[cfg(target_os = "windows")]

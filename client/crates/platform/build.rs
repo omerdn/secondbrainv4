@@ -1,4 +1,4 @@
-//! Compiles the Java part for Android into the library (`src/system/android.rs`). Slint does the
+//! Compiles the Java part for Android into the library (`src/system/android.rs`, `src/share/android.rs`). Slint does the
 //! same, so this needs nothing new: the Android SDK and a JDK.
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
@@ -7,10 +7,12 @@ use std::{env, fs};
 
 use android_build::{Dexer, JavaBuild};
 
-const SOURCE: &str = "java/SystemEvents.java";
+const SOURCES: [&str; 2] = ["java/SystemEvents.java", "java/Share.java"];
 
 fn main() {
-    println!("cargo:rerun-if-changed={SOURCE}");
+    for source in SOURCES {
+        println!("cargo:rerun-if-changed={source}");
+    }
     println!("cargo:rerun-if-changed=build.rs");
     if env::var("CARGO_CFG_TARGET_OS").unwrap() != "android" {
         return;
@@ -21,15 +23,18 @@ fn main() {
     fs::create_dir_all(&classes).unwrap();
     let android = android_build::android_jar(None).expect("the Android SDK (ANDROID_HOME)");
 
-    let compiled = JavaBuild::new()
-        .file(SOURCE)
+    let mut build = JavaBuild::new();
+    for source in SOURCES {
+        build.file(source);
+    }
+    let compiled = build
         .class_path(&android)
         .classes_out_dir(&classes)
         .java_source_version(8)
         .java_target_version(8)
         .compile()
         .expect("a JDK");
-    assert!(compiled.success(), "{SOURCE} could not be compiled");
+    assert!(compiled.success(), "the Java part could not be compiled");
 
     let packed = Dexer::new()
         .android_jar(&android)
