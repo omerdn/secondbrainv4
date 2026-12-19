@@ -137,6 +137,13 @@ export struct EditorSlash {
     entries: [EditorSlashEntry],
 }
 
+// The selection's two ends, for the handles a finger moves (T8.6.8).
+export struct EditorEnds {
+    some: bool,
+    start: EditorBox,
+    end: EditorBox,
+}
+
 export global PageEditor {
     in property <[EditorPiece]> pieces;
     in property <[EditorBox]> selection;
@@ -153,7 +160,28 @@ export global PageEditor {
     in property <EditorFormat> format;
     in property <EditorSlash> slash;
     in property <[EditorCard]> cards;
+    // Used with a finger and the phone's keyboard: the page scrolls by dragging, a long press
+    // selects, handles and a menu appear (ADR-0035).
+    in property <bool> touch: Platform.os == OperatingSystemType.android || Platform.os == OperatingSystemType.ios;
+    in property <EditorEnds> ends;
+    // Under the word the keyboard is still composing.
+    in property <EditorBox> composing;
+    // What the hidden field the keyboard writes into should hold; taken when `field-version` grows.
+    in property <string> field-text;
+    in property <int> field-anchor;
+    in property <int> field-cursor;
+    in property <int> field-version;
+    // The phone's clipboard, through a second hidden field: copies `clip-text` when
+    // `copy-request` grows, and pastes into `pasted` when `paste-request` grows.
+    in property <string> clip-text;
+    in property <int> copy-request;
+    in property <int> paste-request;
 
+    // The hidden field's committed text, the part still being composed, anchor and cursor.
+    callback field(string, string, int, int);
+    // A finger took the selection's start (true) or end handle.
+    callback grab-end(bool);
+    callback pasted(string);
     // The pointer, in page coordinates; `bool`: Shift is held.
     callback press(length, length, bool);
     callback drag(length, length);
@@ -394,6 +422,127 @@ component SlashMenu inherits Rectangle {
     }
 }
 
+// Every piece of text in sight; drawn on the page and again, larger, in the loupe.
+component PagePieces inherits Rectangle {
+    for piece in PageEditor.pieces: Text {
+        x: piece.x;
+        y: piece.y;
+        height: piece.height;
+        line-height-factor: piece.line-factor;
+        vertical-alignment: TextVerticalAlignment.top;
+        text: piece.text;
+        font-family: piece.family;
+        font-size: piece.size;
+        font-weight: piece.weight;
+        font-italic: piece.italic;
+        color: piece.link ? Theme.primary-ink : piece.faded ? Theme.ink-muted : Theme.ink;
+        accessible-role: none;
+
+        if piece.underline || piece.link: Rectangle {
+            y: piece.baseline + 2px;
+            width: piece.width;
+            height: 1px;
+            background: piece.link ? Theme.primary-ink : Theme.ink;
+        }
+        if piece.strike || piece.faded: Rectangle {
+            y: piece.baseline - piece.size * 0.28;
+            width: piece.width;
+            height: 1px;
+            background: piece.faded ? Theme.ink-muted : Theme.ink;
+        }
+    }
+}
+
+// One end of the selection, for a finger: a knob under the line, with room around it to grab.
+component Handle inherits Rectangle {
+    in property <EditorBox> at;
+    in property <string> label;
+    callback grabbed();
+    callback moved-to(length, length);
+    callback released();
+
+    width: 44px;
+    height: 44px;
+    accessible-role: none;
+    accessible-label: root.label;
+
+    Rectangle {
+        x: (parent.width - 2px) / 2;
+        y: 6px - root.at.height;
+        width: 2px;
+        height: root.at.height;
+        background: Theme.primary;
+    }
+    Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: 6px;
+        width: 14px;
+        height: 14px;
+        border-radius: 7px;
+        background: Theme.primary;
+    }
+
+    // Where the finger and the line's middle were at the press, in the parent's coordinates: the
+    // handle moves with the selection, so its own coordinates cannot be the reference.
+    property <length> grip-x;
+    property <length> grip-y;
+    property <length> from-x;
+    property <length> from-y;
+
+    touch := TouchArea {
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down) {
+                root.grip-x = root.x + self.mouse-x;
+                root.grip-y = root.y + self.mouse-y;
+                root.from-x = root.x + root.width / 2;
+                root.from-y = root.y + 6px - root.at.height / 2;
+                root.grabbed();
+            }
+            if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
+                root.released();
+            }
+        }
+        moved => {
+            if (self.pressed) {
+                root.moved-to(root.from-x + root.x + self.mouse-x - root.grip-x, root.from-y + root.y + self.mouse-y - root.grip-y);
+            }
+        }
+    }
+}
+
+component EditItem inherits Rectangle {
+    in property <string> text;
+    callback clicked();
+
+    min-width: 48px;
+    height: 44px;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => {
+        root.clicked();
+    }
+
+    HorizontalLayout {
+        padding-left: Theme.space-3;
+        padding-right: Theme.space-3;
+
+        Text {
+            text: root.text;
+            color: Theme.ink;
+            font-family: Theme.font-body;
+            font-size: Theme.text-small;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+
+    TouchArea {
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
 export component PageText inherits Rectangle {
     // The widest the writing column gets (the design's 720px).
     in property <length> column: 720px;
@@ -403,6 +552,20 @@ export component PageText inherits Rectangle {
     property <length> left: (root.width - root.page-width) / 2;
     property <int> reveal: PageEditor.reveal;
     property <string> sight: root.top / 1px + "|" + flick.height / 1px + "|" + root.page-width / 1px;
+    // The page has the keyboard: the desktop's keys, or on a phone the hidden field.
+    out property <bool> focused: keys.has-focus || input.has-focus;
+    // Phones: the Cut/Copy/Paste menu is open; a handle is being moved.
+    property <bool> menu;
+    property <bool> handling;
+    // Where the page column sits in this component.
+    property <length> page-top: Theme.space-8 + flick.content-y;
+
+    // The phone's hidden field, as the keyboard leaves it after a whole input event.
+    property <string> field-state: input.text + "|" + input.preedit-text + "|" + input.anchor-position-byte-offset + "|" + input.cursor-position-byte-offset;
+    property <int> field-version: PageEditor.field-version;
+    property <int> copy-request: PageEditor.copy-request;
+    property <int> paste-request: PageEditor.paste-request;
+    property <Point> field-cursor;
 
     changed sight => {
         PageEditor.view(root.top, flick.height, root.page-width);
@@ -415,12 +578,42 @@ export component PageText inherits Rectangle {
             flick.content-y = -max(0px, caret.y - Theme.space-4);
         }
     }
+    changed field-state => {
+        PageEditor.field(input.text, input.preedit-text, input.anchor-position-byte-offset, input.cursor-position-byte-offset);
+    }
+    // Text and cursor together: a cursor set later would be read as a place in the old text.
+    changed field-version => {
+        input.text = PageEditor.field-text;
+        input.set-selection-offsets(PageEditor.field-anchor, PageEditor.field-cursor);
+    }
+    changed copy-request => {
+        clip.text = PageEditor.clip-text;
+        clip.select-all();
+        clip.copy();
+        clip.text = "";
+    }
+    changed paste-request => {
+        clip.text = "";
+        clip.paste();
+        PageEditor.pasted(clip.text);
+        clip.text = "";
+    }
     init => {
         PageEditor.view(root.top, flick.height, root.page-width);
     }
 
     public function grab() {
-        keys.focus();
+        if (PageEditor.touch) {
+            input.focus();
+        } else {
+            keys.focus();
+        }
+    }
+
+    // Phones: lets go of the keyboard, which then hides.
+    public function release() {
+        input.clear-focus();
+        root.menu = false;
     }
 
     keys := FocusScope {
@@ -430,15 +623,41 @@ export component PageText inherits Rectangle {
 
         flick := Flickable {
             content-height: max(self.height, PageEditor.page-height + Theme.space-8 * 2);
-            // With a finger the page scrolls; a mouse selects (touch selection is T8.6.8).
-            interactive: Platform.os == OperatingSystemType.android || Platform.os == OperatingSystemType.ios;
+            // With a finger the page scrolls and a long press selects; a mouse selects.
+            interactive: PageEditor.touch;
 
             area := TouchArea {
                 mouse-cursor: text;
                 property <bool> down;
+                // Phones: a finger resting in place, and whether that already selected a word.
+                property <bool> holding;
+                property <bool> held;
+
+                // A finger that stays put selects the word under it and opens the menu.
+                Timer {
+                    interval: 450ms;
+                    running: area.holding;
+                    triggered => {
+                        area.holding = false;
+                        area.held = true;
+                        input.focus();
+                        PageEditor.word(area.pressed-x - root.left, area.pressed-y - Theme.space-8);
+                        root.menu = true;
+                    }
+                }
+
                 pointer-event(event) => {
+                    if (PageEditor.touch) {
+                        if (event.kind == PointerEventKind.down) {
+                            self.held = false;
+                            self.holding = true;
+                            root.menu = false;
+                        }
+                        if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
+                            self.holding = false;
+                        }
                     // Slint gives Command on macOS as `control`.
-                    if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left && event.modifiers.control) {
+                    } else if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left && event.modifiers.control) {
                         keys.focus();
                         PageEditor.follow(self.mouse-x - root.left, self.mouse-y - Theme.space-8);
                     } else if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
@@ -451,9 +670,20 @@ export component PageText inherits Rectangle {
                     }
                 }
                 moved => {
+                    if (abs(self.mouse-x - self.pressed-x) + abs(self.mouse-y - self.pressed-y) > 10px) {
+                        self.holding = false;
+                    }
                     if (self.down) {
                         PageEditor.drag(self.mouse-x - root.left, self.mouse-y - Theme.space-8);
                     }
+                }
+                // Phones: a tap places the caret and brings up the keyboard; a drag scrolls.
+                clicked => {
+                    if (!PageEditor.touch || self.held) {
+                        return;
+                    }
+                    input.focus();
+                    PageEditor.press(self.pressed-x - root.left, self.pressed-y - Theme.space-8, false);
                 }
                 double-clicked => {
                     self.down = false;
@@ -502,7 +732,7 @@ export component PageText inherits Rectangle {
                     y: box.y;
                     width: max(box.width, 4px);
                     height: box.height;
-                    background: keys.has-focus ? Theme.primary.with-alpha(0.25) : Theme.ink-subtle.with-alpha(0.2);
+                    background: root.focused ? Theme.primary.with-alpha(0.25) : Theme.ink-subtle.with-alpha(0.2);
                 }
 
                 for marker in PageEditor.markers: Rectangle {
@@ -529,32 +759,9 @@ export component PageText inherits Rectangle {
                     }
                 }
 
-                for piece in PageEditor.pieces: Text {
-                    x: piece.x;
-                    y: piece.y;
-                    height: piece.height;
-                    line-height-factor: piece.line-factor;
-                    vertical-alignment: TextVerticalAlignment.top;
-                    text: piece.text;
-                    font-family: piece.family;
-                    font-size: piece.size;
-                    font-weight: piece.weight;
-                    font-italic: piece.italic;
-                    color: piece.link ? Theme.primary-ink : piece.faded ? Theme.ink-muted : Theme.ink;
-                    accessible-role: none;
-
-                    if piece.underline || piece.link: Rectangle {
-                        y: piece.baseline + 2px;
-                        width: piece.width;
-                        height: 1px;
-                        background: piece.link ? Theme.primary-ink : Theme.ink;
-                    }
-                    if piece.strike || piece.faded: Rectangle {
-                        y: piece.baseline - piece.size * 0.28;
-                        width: piece.width;
-                        height: 1px;
-                        background: piece.faded ? Theme.ink-muted : Theme.ink;
-                    }
+                PagePieces {
+                    width: parent.width;
+                    height: parent.height;
                 }
 
                 for peer in PageEditor.peers: Rectangle {
@@ -584,12 +791,68 @@ export component PageText inherits Rectangle {
                     }
                 }
 
-                if keys.has-focus && PageEditor.editable: Rectangle {
+                if root.focused && PageEditor.editable: Rectangle {
                     x: PageEditor.caret.x;
                     y: PageEditor.caret.y;
                     width: PageEditor.caret.width;
                     height: PageEditor.caret.height;
                     background: Theme.primary;
+                }
+
+                // The word being composed is in the page already; this only marks it.
+                if PageEditor.composing.width > 0: Rectangle {
+                    x: PageEditor.composing.x;
+                    y: PageEditor.composing.y;
+                    width: PageEditor.composing.width;
+                    height: 1px;
+                    background: Theme.ink;
+                }
+
+                // Phones: the keyboard, its suggestions and autocorrect write into this field,
+                // which holds the focused block's plain text (ADR-0035). It is a 2px strip at the
+                // caret whose text runs out of the clip: a visible caret would bring the
+                // platform's own handles, an invisible field would lose the keyboard.
+                Rectangle {
+                    x: PageEditor.caret.x;
+                    y: PageEditor.caret.y - root.field-cursor.y;
+                    width: 2px;
+                    height: 2px;
+                    clip: true;
+
+                    input := TextInput {
+                        // Its cursor lies on ours, so the keyboard's candidate window does too.
+                        x: -root.field-cursor.x;
+                        y: 0;
+                        width: root.field-cursor.x + 2px;
+                        height: 2px;
+                        vertical-alignment: bottom;
+                        single-line: false;
+                        wrap: no-wrap;
+                        enabled: PageEditor.touch && PageEditor.editable;
+                        color: transparent;
+                        text-cursor-width: 0px;
+                        selection-background-color: transparent;
+                        selection-foreground-color: transparent;
+                        accessible-role: text-input;
+                        accessible-label: Texts.t("editor.edit.field");
+                        accessible-value: self.text;
+                        key-pressed(event) => {
+                            PageEditor.key(event) ? EventResult.accept : EventResult.reject
+                        }
+                        cursor-position-changed(point) => {
+                            root.field-cursor = point;
+                        }
+                    }
+
+                    // Carries text to and from the phone's clipboard; the page holds more than
+                    // the keyboard's field.
+                    clip := TextInput {
+                        y: 20px;
+                        width: 1px;
+                        height: 1px;
+                        single-line: false;
+                        accessible-role: none;
+                    }
                 }
 
                 for card in PageEditor.cards: PageCard {
@@ -603,6 +866,135 @@ export component PageText inherits Rectangle {
                 if PageEditor.slash.open: SlashMenu {
                     x: max(0px, min(PageEditor.slash.x, root.page-width - self.width));
                     y: PageEditor.slash.y + 4px;
+                }
+            }
+        }
+    }
+
+    // Phones, above the page so dragging a handle never scrolls it.
+    if PageEditor.touch && PageEditor.ends.some && root.focused: Rectangle {
+        clip: true;
+
+        Handle {
+            x: root.left + PageEditor.ends.start.x - 22px;
+            y: root.page-top + PageEditor.ends.start.y + PageEditor.ends.start.height - 6px;
+            at: PageEditor.ends.start;
+            label: Texts.t("editor.edit.startHandle");
+            grabbed => {
+                root.menu = false;
+                root.handling = true;
+                PageEditor.grab-end(true);
+            }
+            moved-to(x, y) => {
+                PageEditor.drag(x - root.left, y - root.page-top);
+            }
+            released => {
+                root.handling = false;
+                root.menu = true;
+            }
+        }
+        Handle {
+            x: root.left + PageEditor.ends.end.x - 22px;
+            y: root.page-top + PageEditor.ends.end.y + PageEditor.ends.end.height - 6px;
+            at: PageEditor.ends.end;
+            label: Texts.t("editor.edit.endHandle");
+            grabbed => {
+                root.menu = false;
+                root.handling = true;
+                PageEditor.grab-end(false);
+            }
+            moved-to(x, y) => {
+                PageEditor.drag(x - root.left, y - root.page-top);
+            }
+            released => {
+                root.handling = false;
+                root.menu = true;
+            }
+        }
+    }
+
+    // While a handle moves: the line at the caret, larger, above the finger.
+    if root.handling: Rectangle {
+        property <float> zoom: 1.4;
+        width: 160px;
+        height: PageEditor.caret.height * self.zoom + 12px;
+        x: clamp(root.left + PageEditor.caret.x - self.width / 2, 0px, root.width - self.width);
+        y: max(0px, root.page-top + PageEditor.caret.y - self.height - 36px);
+        border-radius: self.height / 2;
+        background: Theme.surface;
+        border-width: 1px;
+        border-color: Theme.border;
+        drop-shadow-blur: 12px;
+        drop-shadow-color: #00000030;
+        clip: true;
+        accessible-role: none;
+
+        Rectangle {
+            // The caret's point sits in the loupe's middle.
+            x: parent.width / 2 - PageEditor.caret.x * parent.zoom;
+            y: 6px - PageEditor.caret.y * parent.zoom;
+            width: root.page-width;
+            height: PageEditor.page-height;
+            transform-origin: { x: 0, y: 0 };
+            transform-scale: parent.zoom;
+
+            PagePieces {
+                width: parent.width;
+                height: parent.height;
+            }
+            Rectangle {
+                x: PageEditor.caret.x;
+                y: PageEditor.caret.y;
+                width: 2px;
+                height: PageEditor.caret.height;
+                background: Theme.primary;
+            }
+        }
+    }
+
+    // Phones: Cut, Copy, Paste and Select all over the selection, or under it near the top.
+    if PageEditor.touch && root.menu && root.focused && !root.handling: Rectangle {
+        property <length> anchor-x: root.left + (PageEditor.ends.some ? PageEditor.ends.start.x : PageEditor.caret.x);
+        property <length> above: root.page-top + (PageEditor.ends.some ? PageEditor.ends.start.y : PageEditor.caret.y) - self.height - Theme.space-2;
+        property <EditorBox> low: PageEditor.ends.some ? PageEditor.ends.end : PageEditor.caret;
+        x: clamp(self.anchor-x - Theme.space-5, Theme.space-2, root.width - self.width - Theme.space-2);
+        y: self.above >= Theme.space-2 ? self.above : min(root.height - self.height - Theme.space-2, root.page-top + self.low.y + self.low.height + 40px);
+        width: items.preferred-width;
+        height: 44px;
+        border-radius: Theme.radius-card-sm;
+        background: Theme.surface;
+        border-width: 1px;
+        border-color: Theme.border;
+        drop-shadow-blur: 12px;
+        drop-shadow-color: #00000030;
+        accessible-role: groupbox;
+
+        items := HorizontalLayout {
+            if PageEditor.ends.some && PageEditor.editable: EditItem {
+                text: Texts.t("editor.edit.cut");
+                clicked => {
+                    root.menu = false;
+                    PageEditor.command("cut");
+                }
+            }
+            if PageEditor.ends.some: EditItem {
+                text: Texts.t("editor.edit.copy");
+                clicked => {
+                    root.menu = false;
+                    PageEditor.command("copy");
+                }
+            }
+            if PageEditor.editable: EditItem {
+                text: Texts.t("editor.edit.paste");
+                clicked => {
+                    root.menu = false;
+                    PageEditor.command("paste");
+                }
+            }
+            EditItem {
+                text: Texts.t("editor.edit.selectAll");
+                clicked => {
+                    PageEditor.command("selectAll");
                 }
             }
         }

@@ -566,3 +566,143 @@ fn cards_open_and_are_added_from_the_link_field() {
     assert!(titles.contains(&"Yeni kart".to_owned()), "{titles:?}");
     assert_eq!(texts(&view)[texts(&view).len() - 1], " altındaki paragraf.");
 }
+
+/// A phone-sized window used with a finger (`PageEditor.touch`), showing two paragraphs.
+fn touch_window() -> (EditorTrial, PageView<EditorTrial>) {
+    ui::start();
+    let (window, view) = editor_trial::window().unwrap();
+    window.global::<PageEditor<'_>>().set_touch(true);
+    window.window().set_size(LogicalSize::new(390.0, 800.0));
+    window.show().unwrap();
+    let page = client_editor::document::Page::new();
+    page.append(&[paragraph("Merhaba dünya"), paragraph("İkinci satır")]);
+    view.open(page);
+    (window, view)
+}
+
+/// A page point in the phone window: the column is 16px in, under the page's top space.
+fn on_phone(x: f32, y: f32) -> LogicalPosition {
+    LogicalPosition::new(16.0 + x, 32.0 + y)
+}
+
+fn finger_tap(window: &EditorTrial, position: LogicalPosition) {
+    ui::hold(window, position);
+    ui::release(window, position);
+    ui::advance(std::time::Duration::from_millis(20));
+}
+
+fn long_press(window: &EditorTrial, position: LogicalPosition) {
+    ui::hold(window, position);
+    ui::advance(std::time::Duration::from_millis(500));
+    ui::release(window, position);
+    ui::advance(std::time::Duration::from_millis(20));
+}
+
+/// The middle of the first drawn piece whose text starts with `start`.
+fn piece_at(window: &EditorTrial, start: &str) -> (f32, f32, f32) {
+    let piece = window
+        .global::<PageEditor<'_>>()
+        .get_pieces()
+        .iter()
+        .find(|piece| piece.text.starts_with(start))
+        .unwrap();
+    (piece.x, piece.y + piece.height / 2.0, piece.width)
+}
+
+/// ADR-0035, `Y4`: on a phone a tap places the caret and brings the keyboard with the toolbar
+/// on it; the keyboard writes through the hidden field, and a change the keyboard makes to a
+/// whole word (autocorrect, a suggestion) replaces only that word (T8.6.8).
+#[test]
+fn a_finger_types_and_the_keyboard_corrects() {
+    let (window, view) = touch_window();
+    let (x, y, _) = piece_at(&window, "Merhaba");
+    finger_tap(&window, on_phone(x + 1.0, y));
+    assert_eq!(view.selection(), Selection::caret(Point::new(0, 0)));
+    // The toolbar sits on the keyboard while the page has it.
+    ui::element(&window, "Klavyeyi kapat");
+    ui::element(&window, "Biçim araçları");
+
+    type_text(&window, "Ah ");
+    ui::advance(std::time::Duration::from_millis(20));
+    assert_eq!(texts(&view)[0], "Ah Merhaba dünya");
+    assert_eq!(view.selection(), Selection::caret(Point::new(0, 3)));
+
+    // The keyboard rewrites the word before the caret.
+    let field = ui::element(&window, "Sayfa metni");
+    assert_eq!(field.accessible_value().unwrap(), "Ah Merhaba dünya");
+    field.set_accessible_value("Ahh Merhaba dünya");
+    ui::advance(std::time::Duration::from_millis(20));
+    assert_eq!(texts(&view)[0], "Ahh Merhaba dünya");
+    assert_eq!(texts(&view)[1], "İkinci satır");
+
+    // A Turkish letter through the field stays whole.
+    type_text(&window, "ğ");
+    ui::advance(std::time::Duration::from_millis(20));
+    assert!(texts(&view)[0].contains('ğ'), "{:?}", texts(&view));
+
+    // Hiding the keyboard takes the toolbar with it.
+    ui::click(&ui::element(&window, "Klavyeyi kapat"));
+    ui::advance(std::time::Duration::from_millis(20));
+    assert!(ui::elements(&window, "Klavyeyi kapat").is_empty());
+}
+
+/// ADR-0035, `Y4`: a long press selects the word and opens Cut/Copy/Paste; a handle moves one
+/// end of the selection while a loupe shows the line; copy and paste go through the phone's
+/// clipboard (T8.6.8).
+#[test]
+fn a_long_press_selects_and_the_menu_copies_and_pastes() {
+    let (window, view) = touch_window();
+    let model = window.global::<PageEditor<'_>>();
+    let (x, y, _) = piece_at(&window, "Merhaba");
+    long_press(&window, on_phone(x + 20.0, y));
+    assert_eq!(
+        view.selection(),
+        Selection::new(Point::new(0, 0), Point::new(0, "Merhaba".len()))
+    );
+    assert!(model.get_ends().some);
+    ui::element(&window, "Kopyala");
+    ui::element(&window, "Kes");
+
+    // The end handle, dragged to the end of the line.
+    let end = model.get_ends().end;
+    let grip = on_phone(end.x, end.y + end.height + 16.0);
+    ui::hold(&window, grip);
+    ui::advance(std::time::Duration::from_millis(20));
+    assert!(
+        ui::elements(&window, "Kopyala").is_empty(),
+        "the menu waits"
+    );
+    let (_, line, width) = piece_at(&window, "Merhaba");
+    window.window().dispatch_event(WindowEvent::PointerMoved {
+        position: on_phone(x + width + 30.0, line + end.height + 16.0),
+    });
+    ui::advance(std::time::Duration::from_millis(20));
+    ui::release(
+        &window,
+        on_phone(x + width + 30.0, line + end.height + 28.0),
+    );
+    ui::advance(std::time::Duration::from_millis(20));
+    assert_eq!(
+        view.selection(),
+        Selection::new(Point::new(0, 0), Point::new(0, "Merhaba dünya".len()))
+    );
+
+    ui::click(&ui::element(&window, "Kopyala"));
+    ui::advance(std::time::Duration::from_millis(20));
+    // The second line's word, replaced by what was copied; the handles hang over its start.
+    let (x, y, _) = piece_at(&window, "İkinci");
+    long_press(&window, on_phone(x + 30.0, y));
+    assert_eq!(view.selection().focus.block, 1);
+    ui::click(&ui::element(&window, "Yapıştır"));
+    ui::advance(std::time::Duration::from_millis(20));
+    assert_eq!(texts(&view)[1], "Merhaba dünya satır");
+}
+
+/// `Y4`: the handles, the menu and the toolbar on the keyboard, as agreed (T8.6.8).
+#[test]
+fn touch_selection_looks_as_agreed() {
+    let (window, _view) = touch_window();
+    let (x, y, _) = piece_at(&window, "Merhaba");
+    long_press(&window, on_phone(x + 20.0, y));
+    ui::assert_screenshots(&window, env!("CARGO_MANIFEST_DIR"), "editor-touch");
+}

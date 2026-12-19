@@ -1,8 +1,9 @@
 // A window with only the editor's page body, to try layout, caret and selection on a long page
-// (T8.6.2), with the toolbar (T8.6.6). Only debug builds have it; `cargo run -p client-app -- --editor` opens it.
+// (T8.6.2), with the toolbar (T8.6.6) and, on phones, touch editing (T8.6.8). Only debug builds
+// have it; `cargo run -p client-app -- --editor` opens it.
 
-import { PageText } from "../editor/page.slint";
-import { EditorToolbar } from "../editor/toolbar.slint";
+import { Screen } from "../components/screen.slint";
+import { PageBody } from "../editor/body.slint";
 import { Theme } from "theme.slint";
 
 export component EditorTrial inherits Window {
@@ -11,17 +12,21 @@ export component EditorTrial inherits Window {
     preferred-height: 760px;
     background: Theme.bg;
 
-    VerticalLayout {
-        EditorToolbar {
-            done => {
-                text.grab();
-            }
-        }
-
-        text := PageText { }
+    body := PageBody {
+        y: root.safe-area-insets.top;
+        height: root.height - root.safe-area-insets.top;
     }
 
+    // What `Foreground` tells the app's layers; this window has none.
     init => {
-        text.grab();
+        body.grab();
+    }
+    changed safe-area-insets => {
+        Screen.inset-top = root.safe-area-insets.top;
+        Screen.inset-bottom = root.safe-area-insets.bottom;
+    }
+    property <length> keyboard: root.virtual-keyboard-position.y <= 0 ? 0 : clamp(root.height - root.virtual-keyboard-position.y, 0, root.virtual-keyboard-size.height);
+    changed keyboard => {
+        Screen.keyboard = root.keyboard;
     }
 }

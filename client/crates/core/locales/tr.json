@@ -1011,6 +1011,16 @@
           "hint": "Görev, rutin, hedef ya da takibe"
         }
       }
+    },
+    "edit": {
+      "cut": "Kes",
+      "copy": "Kopyala",
+      "paste": "Yapıştır",
+      "selectAll": "Tümünü seç",
+      "startHandle": "Seçimin başı",
+      "endHandle": "Seçimin sonu",
+      "field": "Sayfa metni",
+      "hideKeyboard": "Klavyeyi kapat"
     }
   },
   "notebooks": {

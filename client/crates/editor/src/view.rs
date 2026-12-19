@@ -11,8 +11,8 @@ use std::ops::Range;
 use std::rc::Rc;
 
 use client_ui::editor::{
-    EditorBackdrop, EditorBlock, EditorBox, EditorCard, EditorFormat, EditorMarker, EditorPeer,
-    EditorPeerBox, EditorPiece, EditorSlash, EditorSlashEntry, PageEditor,
+    EditorBackdrop, EditorBlock, EditorBox, EditorCard, EditorEnds, EditorFormat, EditorMarker,
+    EditorPeer, EditorPeerBox, EditorPiece, EditorSlash, EditorSlashEntry, PageEditor,
 };
 use slint::platform::Key as SlintKey;
 use slint::{ComponentHandle, Global, ModelRc, SharedString, VecModel, Weak};
@@ -25,6 +25,7 @@ use crate::collab::{Anchored, Peer};
 use crate::commands::Command;
 use crate::document::{Node, Page};
 use crate::editor::{Editor, Outcome};
+use crate::field::{Edit as FieldEdit, Mirror, edit as field_edit, shifted};
 use crate::keymap::{Edit, edit, types};
 use crate::layout::{CODE_PADDING, Laid, QUOTE_INDENT, Rect, Typesetter};
 use crate::sheet::Sheet;
@@ -66,6 +67,12 @@ struct Inner<W: ComponentHandle> {
     clipboard: RefCell<Option<Rc<dyn Clipboard>>>,
     opener: RefCell<Option<Opener>>,
     cards: RefCell<Option<Rc<dyn CardSource>>>,
+    /// The phone's keyboard writes into a hidden field (ADR-0035): what it holds, as last seen
+    /// or written, and how much of it is still being composed.
+    field: RefCell<Mirror>,
+    composing: std::cell::Cell<usize>,
+    /// Plain text pasted through the hidden field arrives later; whether only text was asked.
+    pasting: std::cell::Cell<bool>,
     /// Drawing now; a card's details that come meanwhile draw again after it (`again`).
     drawing: std::cell::Cell<bool>,
     again: std::cell::Cell<bool>,
@@ -131,6 +138,9 @@ where
                 clipboard: RefCell::new(None),
                 opener: RefCell::new(None),
                 cards: RefCell::new(None),
+                field: RefCell::new(Mirror::default()),
+                composing: std::cell::Cell::new(0),
+                pasting: std::cell::Cell::new(false),
                 drawing: std::cell::Cell::new(false),
                 again: std::cell::Cell::new(false),
                 details: RefCell::new(HashMap::new()),
@@ -169,6 +179,14 @@ where
                 view.named(&name);
             })
         });
+        let on = with.clone();
+        model.on_field(move |text, composed, anchor, cursor| {
+            on(&|view| view.field(&text, &composed, anchor, cursor));
+        });
+        let on = with.clone();
+        model.on_grab_end(move |start| on(&|view| view.grab_end(start)));
+        let on = with.clone();
+        model.on_pasted(move |text| on(&|view| view.pasted(&text)));
         let on = with.clone();
         model.on_open_card(move |index| on(&|view| view.open_card(index as usize)));
         let on = with.clone();
@@ -432,6 +450,10 @@ where
     }
 
     fn key(&self, event: &slint::language::KeyEvent) -> bool {
+        // While the phone's keyboard composes a word, its keys belong to the hidden field.
+        if self.inner.composing.get() > 0 {
+            return false;
+        }
         let keys = self.inner.keys;
         let Some(press) = press(keys, event) else {
             return false;
@@ -454,6 +476,11 @@ where
             };
         }
         if types(keys, press, &event.text) {
+            // On a phone the hidden field takes letters, so the keyboard sees what it wrote;
+            // a selection beyond the focused block is replaced here, as the field cannot.
+            if self.touch() && !self.beyond_field() {
+                return false;
+            }
             return self.run(Command::Insert(event.text.to_string()));
         }
         let Some(action) = action(keys, press) else {
@@ -623,9 +650,14 @@ where
                 html: Some(crate::clip::to_html(&tree)),
             }
         };
-        let clipboard = self.inner.clipboard.borrow().clone();
+        let clipboard = self.phone_clipboard_or(self.inner.clipboard.borrow().clone());
         if let Some(clipboard) = clipboard {
             clipboard.write(&clip);
+        } else if let Some(window) = self.inner.window.upgrade() {
+            // Phones: plain text through the hidden field, the platform's own clipboard.
+            let model = window.global::<PageEditor<'_>>();
+            model.set_clip_text(SharedString::from(clip.text.as_deref().unwrap_or_default()));
+            model.set_copy_request(model.get_copy_request().wrapping_add(1));
         }
         if cut {
             self.run(Command::Delete {
@@ -639,9 +671,16 @@ where
     /// Pastes the clipboard at the caret; `plain` takes only its text. An address pasted over
     /// selected text makes it a link.
     fn paste(&self, plain: bool) -> bool {
-        let clipboard = self.inner.clipboard.borrow().clone();
+        let clipboard = self.phone_clipboard_or(self.inner.clipboard.borrow().clone());
         let Some(clipboard) = clipboard else {
-            return false;
+            // Phones: the hidden field reads the clipboard and hands the text to `pasted`.
+            let Some(window) = self.inner.window.upgrade() else {
+                return false;
+            };
+            self.inner.pasting.set(plain);
+            let model = window.global::<PageEditor<'_>>();
+            model.set_paste_request(model.get_paste_request().wrapping_add(1));
+            return true;
         };
         let clip = clipboard.read();
         let selected = !self.inner.state.borrow().selection.is_collapsed();
@@ -682,6 +721,22 @@ where
             "deleteColumn" => Command::DeleteColumn,
             "deleteTable" => Command::DeleteTable,
             "unlink" => Command::Link(None),
+            "cut" => return self.copy(true),
+            "copy" => return self.copy(false),
+            "paste" => return self.paste(false),
+            "selectAll" => {
+                {
+                    let mut state = self.inner.state.borrow_mut();
+                    let state = &mut *state;
+                    let height = state.height;
+                    state
+                        .selection
+                        .apply(&state.sheet, self.inner.keys, Action::SelectAll, height);
+                }
+                self.draw_selection(false);
+                self.tell(Change::Selected);
+                return true;
+            }
             "undo" => Command::Undo,
             "redo" => Command::Redo,
             "openLink" => {
@@ -960,6 +1015,170 @@ where
         true
     }
 
+    /// Whether the page is used with a finger and the phone's keyboard.
+    fn touch(&self) -> bool {
+        self.inner
+            .window
+            .upgrade()
+            .is_some_and(|window| window.global::<PageEditor<'_>>().get_touch())
+    }
+
+    /// On a phone the platform's own clipboard is used, through Slint; it holds plain text.
+    fn phone_clipboard_or(
+        &self,
+        clipboard: Option<Rc<dyn Clipboard>>,
+    ) -> Option<Rc<dyn Clipboard>> {
+        if self.touch() { None } else { clipboard }
+    }
+
+    /// Whether the selection reaches past the focused block, which the field does not hold.
+    fn beyond_field(&self) -> bool {
+        let state = self.inner.state.borrow();
+        let selection = state.selection;
+        selection.anchor.block != selection.focus.block
+            || (!state.sheet.is_empty() && !state.sheet.block(selection.focus.block).is_text())
+    }
+
+    /// The hidden field changed: typing, a suggestion, autocorrect, the keyboard's own cursor.
+    fn field(&self, text: &str, composed: &str, anchor: i32, cursor: i32) {
+        let new = Mirror::read(text, composed, anchor, cursor);
+        let old = self.inner.field.replace(new.clone());
+        let was = self.inner.composing.replace(composed.len());
+        match field_edit(&old, &new) {
+            FieldEdit::None => {
+                if was != composed.len() {
+                    self.draw_selection(false);
+                }
+            }
+            FieldEdit::Select { anchor, cursor } => {
+                {
+                    let mut state = self.inner.state.borrow_mut();
+                    let state = &mut *state;
+                    if state.sheet.is_empty() {
+                        return;
+                    }
+                    let focus = state.selection.focus;
+                    let block = &state.sheet.block(focus.block).text;
+                    let at = |by: isize| Point::new(focus.block, shifted(block, focus.offset, by));
+                    state.selection = Selection::new(at(anchor), at(cursor));
+                    if let Some(editor) = state.editor.as_mut() {
+                        editor.moved();
+                    }
+                }
+                self.update_menu(false);
+                self.draw_selection(true);
+                self.tell(Change::Selected);
+            }
+            FieldEdit::Replace { from, to, with } => {
+                let spans = self.beyond_field();
+                if !spans {
+                    let mut state = self.inner.state.borrow_mut();
+                    let state = &mut *state;
+                    if state.sheet.is_empty() {
+                        return;
+                    }
+                    let focus = state.selection.focus;
+                    let block = &state.sheet.block(focus.block).text;
+                    let (start, end) = (
+                        shifted(block, focus.offset, from),
+                        shifted(block, focus.offset, to),
+                    );
+                    state.selection = Selection::new(
+                        Point::new(focus.block, start),
+                        Point::new(focus.block, end),
+                    );
+                }
+                self.replace_with(&with);
+            }
+        }
+    }
+
+    /// Puts `with` in place of the selection: lines split the block, as Return does.
+    fn replace_with(&self, with: &str) {
+        if with.is_empty() {
+            if !self.inner.state.borrow().selection.is_collapsed() {
+                self.run(Command::Delete {
+                    forward: false,
+                    to: None,
+                });
+            } else {
+                self.draw_selection(true);
+            }
+            return;
+        }
+        for (index, line) in with.split('\n').enumerate() {
+            if index > 0 {
+                self.run(Command::Enter);
+            }
+            if !line.is_empty() {
+                self.run(Command::Insert(line.to_owned()));
+            }
+        }
+    }
+
+    /// What the hidden field should hold now: the focused block, its selection within it.
+    fn mirror(&self) -> Option<Mirror> {
+        let state = self.inner.state.borrow();
+        if state.sheet.is_empty() {
+            return None;
+        }
+        let selection = state.selection;
+        let block = state.sheet.block(selection.focus.block);
+        let anchor = if selection.anchor.block == selection.focus.block {
+            selection.anchor.offset
+        } else {
+            selection.focus.offset
+        };
+        Some(Mirror {
+            text: block.text.clone(),
+            anchor,
+            cursor: selection.focus.offset,
+        })
+    }
+
+    /// Writes the focused block into the hidden field, unless the keyboard is composing.
+    fn push_field(&self, model: &PageEditor<'_>) {
+        if !model.get_touch() || self.inner.composing.get() > 0 {
+            return;
+        }
+        let Some(mirror) = self.mirror() else {
+            return;
+        };
+        if *self.inner.field.borrow() == mirror {
+            return;
+        }
+        let number = |offset: usize| i32::try_from(offset).unwrap_or(i32::MAX);
+        model.set_field_text(SharedString::from(mirror.text.as_str()));
+        model.set_field_anchor(number(mirror.anchor));
+        model.set_field_cursor(number(mirror.cursor));
+        model.set_field_version(model.get_field_version().wrapping_add(1));
+        *self.inner.field.borrow_mut() = mirror;
+    }
+
+    /// A finger took one end of the selection: the other end stays put while it moves.
+    fn grab_end(&self, start: bool) {
+        let mut state = self.inner.state.borrow_mut();
+        let (first, last) = state.selection.ordered();
+        state.selection = if start {
+            Selection::new(last, first)
+        } else {
+            Selection::new(first, last)
+        };
+    }
+
+    /// Text pasted through the hidden field (phones).
+    fn pasted(&self, text: &str) {
+        let plain = self.inner.pasting.replace(false);
+        let clip = Clip {
+            text: Some(text.to_owned()),
+            html: None,
+        };
+        let nodes = crate::clip::pasted(&clip, plain);
+        if !nodes.is_empty() {
+            self.run(Command::Paste(nodes));
+        }
+    }
+
     fn draw_peers(&self) {
         let Some(window) = self.inner.window.upgrade() else {
             return;
@@ -1032,9 +1251,39 @@ where
             state.sheet.laid(focus.block).caret(focus.offset),
             state.sheet.top(focus.block),
         ));
+        let (first, last) = state.selection.ordered();
+        let at = |point: Point| {
+            rect(
+                state.sheet.laid(point.block).caret(point.offset),
+                state.sheet.top(point.block),
+            )
+        };
+        model.set_ends(EditorEnds {
+            some: !state.selection.is_collapsed(),
+            start: at(first),
+            end: at(last),
+        });
+        let composing = self.inner.composing.get();
+        model.set_composing(
+            if composing > 0 && state.sheet.block(focus.block).is_text() {
+                let laid = state.sheet.laid(focus.block);
+                let from = laid.caret(focus.offset.saturating_sub(composing));
+                let to = laid.caret(focus.offset);
+                EditorBox {
+                    x: from.x,
+                    y: state.sheet.top(focus.block) + to.y + to.height - 2.0,
+                    width: (to.x - from.x).max(0.0),
+                    height: 1.0,
+                }
+            } else {
+                EditorBox::default()
+            },
+        );
         if reveal {
             model.set_reveal(state.reveal);
         }
+        drop(state);
+        self.push_field(&model);
     }
 }
 
