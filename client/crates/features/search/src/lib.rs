@@ -47,6 +47,8 @@ pub struct Surroundings {
     pub tags: Rc<dyn Fn() -> Vec<Shown>>,
     /// Selects a tag on the strip, or unselects it (`E6`).
     pub toggle_tag: Rc<dyn Fn(Uuid) -> Toggled>,
+    /// The extra modules the user may use: the screens of the others are not offered (`M1`).
+    pub modules: Rc<dyn Fn() -> Vec<String>>,
 }
 
 /// Fills `Search` and answers it. Clones share the same state.
@@ -167,7 +169,8 @@ where
     fn typed(&self, text: &str) {
         let language = self.language();
         let evening = (self.inner.around.evening)();
-        let commands = search::matching(&Command::all(), text, |command| {
+        let modules = (self.inner.around.modules)();
+        let commands = search::matching(&Command::all(&modules), text, |command| {
             command.label(language, evening)
         });
         let (mode, term) = search::parse(text);

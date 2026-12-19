@@ -85,6 +85,12 @@ pub mod notifications {
     };
 }
 
+pub mod budget {
+    pub use crate::generated::{
+        BudgetChoice, BudgetLine, BudgetPage, Day, SubscriptionLine, TabItem,
+    };
+}
+
 pub mod teams {
     pub use crate::generated::{
         ActivityLine, BoardLine, FilterChip, MatrixLine, MemberLine, PermissionCell,

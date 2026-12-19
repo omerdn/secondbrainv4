@@ -41,6 +41,7 @@ pub(crate) struct Trial {
     _friends: feature_friends::FriendsPanel<AppWindow>,
     _notifications: feature_notifications::NotificationsPanel<AppWindow>,
     _teams: feature_teams::TeamsPanel<AppWindow>,
+    _budget: feature_budget::BudgetPanel<AppWindow>,
     _search: feature_search::SearchPanel<AppWindow>,
     _tasks: client_app::tasks::Tasks,
     _routines: client_app::routines::Routines,
@@ -143,6 +144,8 @@ pub(crate) fn start_with(platform: Platform, prepare: impl FnOnce(&Backend)) -> 
     backend.set("GET /tags", json!([]));
     backend.set("GET /teams", json!([]));
     backend.set("GET /team-invitations", json!([]));
+    // No extra module is on unless a test turns one on.
+    backend.set("GET /modules", json!([]));
     backend.set("GET /board", json!({ "columns": [] }));
     prepare(&backend);
     let localization = Localization::new(&["tr-TR".to_owned()]);
@@ -205,6 +208,7 @@ pub(crate) fn start_with(platform: Platform, prepare: impl FnOnce(&Backend)) -> 
     let friends = client_app::friends::start(&window, &navigator, &signing);
     let notifications = client_app::notifications::start(&window, &navigator, &signing);
     let teams = client_app::teams::start(&window, &navigator, &signing);
+    let budget = client_app::budget::start(&window, &navigator, &signing);
     let search = client_app::search::start(
         &window,
         &navigator,
@@ -298,6 +302,7 @@ pub(crate) fn start_with(platform: Platform, prepare: impl FnOnce(&Backend)) -> 
         _friends: friends,
         _notifications: notifications,
         _teams: teams,
+        _budget: budget,
         _search: search,
         _tasks: tasks,
         _routines: routines,

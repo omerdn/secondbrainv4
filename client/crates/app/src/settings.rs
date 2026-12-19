@@ -3,6 +3,7 @@
 
 use client_core::contracts::identity::CurrentUser;
 use client_core::preferences::DevicePreferences;
+use client_core::state::Topic;
 use client_ui::settings::Settings;
 use client_ui::shell::{AppWindow, Navigation};
 use feature_settings::{SettingsPanel, Surroundings};
@@ -37,6 +38,11 @@ pub fn start(
             version: client_core::VERSION.to_owned(),
             licenses: LICENSES.to_owned(),
             open: Box::new(open),
+            modules_changed: {
+                let store = signing.store.clone();
+                // The objects of a module that is off are no longer seen anywhere.
+                Box::new(move || store.invalidate(&[Topic::Modules, Topic::Items]))
+            },
             user_changed: Box::new(move |user: &CurrentUser| {
                 localization.follow(Some(user));
                 if let Some(window) = user_window.upgrade() {

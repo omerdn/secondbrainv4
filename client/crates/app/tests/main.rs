@@ -9,6 +9,7 @@ mod support;
 
 mod account;
 mod board;
+mod budget;
 mod calendar;
 mod collab;
 mod detail;

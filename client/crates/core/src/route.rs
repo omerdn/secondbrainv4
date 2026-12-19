@@ -34,6 +34,8 @@ pub enum Screen {
     Trackers,
     Session,
     Notebooks,
+    /// The budget module (`M2`): shown only while the module is on for the user.
+    Budget,
     Teams,
     Friends,
     Templates,
@@ -47,7 +49,7 @@ pub enum Screen {
 
 impl Screen {
     /// In the order the sidebar shows them.
-    pub const ALL: [Self; 16] = [
+    pub const ALL: [Self; 17] = [
         Self::Today,
         Self::Tasks,
         Self::Routines,
@@ -55,6 +57,7 @@ impl Screen {
         Self::Trackers,
         Self::Session,
         Self::Notebooks,
+        Self::Budget,
         Self::Teams,
         Self::Friends,
         Self::Templates,
@@ -76,6 +79,7 @@ impl Screen {
             Self::Trackers => "trackers",
             Self::Session => "session",
             Self::Notebooks => "notebooks",
+            Self::Budget => "budget",
             Self::Teams => "teams",
             Self::Friends => "friends",
             Self::Templates => "templates",
@@ -97,13 +101,28 @@ impl Screen {
     pub fn group(self) -> Group {
         match self {
             Self::Today | Self::Tasks | Self::Routines | Self::Goals => Group::Focus,
-            Self::Trackers | Self::Session | Self::Notebooks => Group::Track,
+            Self::Trackers | Self::Session | Self::Notebooks | Self::Budget => Group::Track,
             Self::Teams | Self::Friends | Self::Templates | Self::Tags | Self::Views => {
                 Group::Organize
             }
             Self::Archive | Self::Trash => Group::Bottom,
             Self::Calendar | Self::Notifications => Group::Top,
         }
+    }
+
+    /// The module it belongs to (`M1`); the screen is shown only while the module is on. The
+    /// core screens belong to none.
+    pub fn module(self) -> Option<&'static str> {
+        match self {
+            Self::Budget => Some("budget"),
+            _ => None,
+        }
+    }
+
+    /// Whether it is shown while the modules `on` are on for the user (`M1`).
+    pub fn shown_with(self, on: &[String]) -> bool {
+        self.module()
+            .is_none_or(|module| on.iter().any(|key| key == module))
     }
 
     /// It has a bottom tab of its own on a phone; the others are in the drawer ("Daha fazla").

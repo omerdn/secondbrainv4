@@ -3,6 +3,7 @@
 pub mod account;
 #[cfg(target_os = "android")]
 mod android;
+pub mod budget;
 pub mod calendar;
 pub mod detail;
 #[cfg(debug_assertions)]
@@ -122,6 +123,7 @@ fn open(folders: Option<Folders>) -> Result<(), slint::PlatformError> {
     let _friends = friends::start(&window, &navigator, &signing);
     let _notifications = notifications::start(&window, &navigator, &signing);
     let _teams = teams::start(&window, &navigator, &signing);
+    let _budget = budget::start(&window, &navigator, &signing);
     // One list of toasts for the window: a second would take the first one's place.
     let toasts = client_ui::toasts::Toasts::new(&window);
     let _routines = routines::start(

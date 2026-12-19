@@ -68,15 +68,30 @@ fn detail_open(window: &AppWindow) -> bool {
 
 #[test]
 fn ux6_the_sidebar_has_three_groups_and_the_quiet_bottom() {
-    let (window, _) = open(Shape::Wide);
+    let (window, navigator) = open(Shape::Wide);
     for group in ["Odak", "Takip", "Düzen"] {
         assert!(!ui::elements(&window, group).is_empty(), "{group}");
     }
-    for screen in Screen::ALL.into_iter().filter(|s| s.key() != "calendar") {
-        let navigation = window.global::<Navigation<'_>>();
-        let label = navigation.invoke_label_of(screen.key().into());
-        let _ = control(&window, &label);
+    let navigation = window.global::<Navigation<'_>>();
+    let label_of = |screen: Screen| navigation.invoke_label_of(screen.key().into());
+    // Every screen has its name, not its key.
+    for screen in Screen::ALL {
+        assert_ne!(label_of(screen), screen.key(), "{screen:?}");
     }
+    for screen in Screen::ALL
+        .into_iter()
+        .filter(|s| s.key() != "calendar" && s.module().is_none())
+    {
+        let _ = control(&window, &label_of(screen));
+    }
+    // The screen of a module is there only while the module is on (`M1`).
+    assert!(controls(&window, &label_of(Screen::Budget)).is_empty());
+    navigator.set_modules(vec!["budget".into()]);
+    settle();
+    let _ = control(&window, &label_of(Screen::Budget));
+    navigator.set_modules(Vec::new());
+    settle();
+    assert!(controls(&window, &label_of(Screen::Budget)).is_empty());
 }
 
 #[test]
