@@ -37,4 +37,8 @@ You sign in with the same account on every platform. On the first sign-in (and w
 - **No notifications:** allow notifications for Routune in the operating system's settings (macOS: System Settings → Notifications; Windows: Settings → System → Notifications; Android: Settings → Apps → Routune → Notifications).
 - **Android says "App not installed":** an APK signed with another key cannot be installed over the old one. Uninstall the old Routune first, then install again; your data is on the server.
 
+## Faults and ideas
+
+Open an [issue](https://github.com/omerdn/secondbrainv4/issues/new/choose); you need a free GitHub account. Issues are public: do not write anything personal.
+
 © 2026 Routune. All rights reserved. The libraries and fonts in the app belong to their authors; the app lists them under Settings → About.

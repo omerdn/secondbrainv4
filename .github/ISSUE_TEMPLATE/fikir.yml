@@ -1,0 +1,22 @@
+name: Fikir
+description: Yeni bir özellik ya da daha iyi olabilecek bir şey
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: "**Burası herkese açık.** Kişisel bilgi yazma."
+  - type: textarea
+    id: fikir
+    attributes:
+      label: Fikrin ne?
+      description: Neyi kolaylaştırırdı? Bugün nasıl yapıyorsun?
+    validations:
+      required: true
+  - type: input
+    id: surum
+    attributes:
+      label: Routune sürümü
+  - type: input
+    id: platform
+    attributes:
+      label: Cihaz

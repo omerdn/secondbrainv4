@@ -1,0 +1,33 @@
+name: Hata
+description: Çalışmayan ya da beklediğin gibi davranmayan bir şey
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "**Burası herkese açık.** Adını, e-postanı, notlarının içeriğini ya da başkasına ait bir bilgiyi yazma; ekran görüntüsünde de görünmesin."
+  - type: textarea
+    id: ne-oldu
+    attributes:
+      label: Ne oldu?
+      description: Ne yaptın, ne bekliyordun, ne gördün?
+    validations:
+      required: true
+  - type: textarea
+    id: adimlar
+    attributes:
+      label: Nasıl tekrar oluyor?
+      description: Biliyorsan adım adım yaz.
+  - type: input
+    id: surum
+    attributes:
+      label: Routune sürümü
+      description: Ayarlar → Hakkında'da yazar.
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Cihaz
+      placeholder: macOS, Windows ya da Android
+    validations:
+      required: true
